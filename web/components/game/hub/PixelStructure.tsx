@@ -60,8 +60,8 @@ function LaunchpadKit({ tier, parts, phase = 'idle', rocket = true }: { tier: nu
       {rocket && (
         <span className={styles.padFlight} style={{ left: units(pad.mount!.x - 22), bottom: units(pad.mount!.z + 2) }}>
           <KitRocket parts={parts} space={rocket === 'core'} className={styles.padRocket} testId="pad-rocket" />
-          {launching && <FlameCanvas palette={FLAME_PALETTES.kit} pixel={3} widthRatio={0.42} power={1.6} seed={1.3} className={styles.padExhaust} testId="pad-exhaust" />}
-          <FlameCanvas palette={FLAME_PALETTES.kit} pixel={3} widthRatio={0.42} power={1.4} seed={4.1} ground className={styles.padLandFlame} testId="pad-landing-flame" />
+          {launching && <FlameCanvas palette={FLAME_PALETTES.fire} pixel={3} widthRatio={0.42} power={1.6} seed={1.3} className={styles.padExhaust} testId="pad-exhaust" />}
+          <FlameCanvas palette={FLAME_PALETTES.fire} pixel={3} widthRatio={0.42} power={1.4} seed={4.1} ground className={styles.padLandFlame} testId="pad-landing-flame" />
         </span>
       )}
       {rocket === 'core' && <>
