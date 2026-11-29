@@ -97,6 +97,7 @@ export const DEV_GROUPS: DevGroup[] = [
     label: 'Extraction',
     color: '#50d9bc',
     shots: [
+      { key: 'ui-agency-gradient', label: 'Agency gradient', hint: 'Earned Mars finish and base choices', stage: 'free-ops' },
       { key: 'm1-intro',  label: 'Intro',   hint: 'Fresh start, no progress', stage: 'tutorial' },
       { key: 'm1-hub',    label: 'Hub',     hint: 'Launchpad built, Extraction coach active', stage: 'tutorial' },
       { key: 'm1-fab',    label: 'Fab',     hint: 'First generated mission + Eros picked, at fab', stage: 'tutorial' },

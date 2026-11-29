@@ -347,7 +347,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
         // taller hit area below covers the gantry without creating an
         // oversized box that shifts the building label away from the structure.
         w: BUILDING_W.launchpad,
-        callout: menuOpen ? undefined : launchpadCallout,
+        callout: menuOpen || agencyTray ? undefined : launchpadCallout,
         onClick: () => padWorn && onServiceLaunchpad ? setServicingPad(true) : onFocusBuilding('launchpad'),
       }
     }
@@ -359,7 +359,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
         status: 'ok' as const,
         w: 60,
         // Sky prompts share one spot in open sky, so only one speaks at a time: the pad goes first.
-        callout: menuOpen || agencyLandmark || launchpadCallout ? undefined : stationCallout,
+        callout: menuOpen || agencyTray || agencyLandmark || launchpadCallout ? undefined : stationCallout,
         onClick: () => onOpenScene('mission-history'),
       }
     }

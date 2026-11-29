@@ -10,14 +10,14 @@ export function useRuntimeCatalog(catalog: Catalog, state: GameState): Catalog {
     discoveredExoplanetTargets, freeOperations, transitSatelliteLaunchedAt, missionsDone,
     deepSpaceTelescopeLaunchedAt, deepSpaceTelescopeBuilt, placed, saturnImagerLaunchedAt,
     missionPlans, resourceFocus, stash, orionidsEventStage, probes, completedMissions, badges, meteoriteMastery, orionidsFinds,
-    craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches,
+    craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches, agencyUnlocks,
   } = player
   const catalogPlayer = useMemo(() => ({
     deepSpaceTelescopeLaunchedAt, deepSpaceTelescopeBuilt, placed, saturnImagerLaunchedAt,
     missionPlans, resourceFocus, stash, orionidsEventStage, probes, completedMissions, badges, meteoriteMastery, orionidsFinds,
     // SSL-852: craft condition decides which servicing missions are offered.
-    transitSatelliteLaunchedAt, craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches,
-  }), [deepSpaceTelescopeLaunchedAt, deepSpaceTelescopeBuilt, placed, saturnImagerLaunchedAt, missionPlans, resourceFocus, stash, orionidsEventStage, probes, completedMissions, badges, meteoriteMastery, orionidsFinds, transitSatelliteLaunchedAt, craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches])
+    transitSatelliteLaunchedAt, craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches, agencyUnlocks,
+  }), [deepSpaceTelescopeLaunchedAt, deepSpaceTelescopeBuilt, placed, saturnImagerLaunchedAt, missionPlans, resourceFocus, stash, orionidsEventStage, probes, completedMissions, badges, meteoriteMastery, orionidsFinds, transitSatelliteLaunchedAt, craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches, agencyUnlocks])
   return useMemo(() => buildRuntimeCatalog({
     catalog, discoveredTargets: discoveredExoplanetTargets, freeOperations,
     transitSatelliteLaunchedAt, missionId, targetId, missionsDone, player: catalogPlayer,
