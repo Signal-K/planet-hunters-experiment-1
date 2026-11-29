@@ -44,7 +44,7 @@ function flameCanvas(w: number, h: number, seed: number) {
       // Nozzle on the right edge, burn pointing left.
       g.translate(w, h / 2)
       g.rotate(Math.PI / 2)
-      drawFlame(g, { length, width, time, seed, palette: FLAME_PALETTES.kit })
+      drawFlame(g, { length, width, time, seed, palette: FLAME_PALETTES.fire })
       g.restore()
       posterize(g, w, h)
       texture.source.update()

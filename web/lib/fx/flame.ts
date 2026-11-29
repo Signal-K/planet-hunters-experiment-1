@@ -20,8 +20,6 @@ export interface FlamePalette {
 }
 
 export const FLAME_PALETTES = {
-  /** The pixel-art kit burn: white core, yellow body, cyan edge, no orange (SSL-458, SSL-523). */
-  kit: { glow: 'rgba(120,205,255,0.5)', outer: '#3f9be0', mid: '#8fd6f2', hot: '#ffe27a', core: '#ffffff' },
   /** Kerolox: the default orange burn. */
   fire: { glow: 'rgba(255,150,60,0.55)', outer: '#ff5a1f', mid: '#ff9a2e', hot: '#ffd35c', core: '#fff6df' },
   /** Fitted high-power engines. */
