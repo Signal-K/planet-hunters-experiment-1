@@ -95,15 +95,31 @@ type Target = Catalog['targets'][number]
 type MapView = 'system' | 'inner' | 'belt' | 'outer' | 'moons'
 type MapMode = 'route' | 'pick' | 'ambient'
 
-// Fixed schematic itinerary; slots are empty until the server publishes a target.
-const SUN = { x: 4, y: 32 }
-const EARTH_POS = { x: 32, y: 32 }
-const SYSTEM_POSITIONS: Record<string, { x: number; y: number }> = {
- mercury: {x:10,y:52}, venus:{x:21,y:68}, mars:{x:43,y:58},
- jupiter:{x:61,y:40}, saturn:{x:72,y:62}, uranus:{x:83,y:34}, neptune:{x:94,y:58},
+// One fixed chain of dashed links, Sol first, so the whole system is in one view. Planets never move.
+// Landscape runs left to right in a zigzag; portrait folds the same chain into three rows (a serpentine).
+const SYSTEM_CHAIN = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const
+const SYSTEM_WIDE: Record<string, { x: number; y: number }> = {
+  sun: { x: 5, y: 50 }, mercury: { x: 14, y: 64 }, venus: { x: 23, y: 38 }, earth: { x: 33, y: 60 }, mars: { x: 44, y: 38 },
+  jupiter: { x: 56, y: 60 }, saturn: { x: 68, y: 38 }, uranus: { x: 80, y: 60 }, neptune: { x: 92, y: 38 },
 }
-export const ANOMALY_SLOTS = [32,46,59,72,85,95].map((x,slot)=>({slot,x,y:slot % 2 ? 90 : 68}))
-const BELT_POS = {x:52,y:20}
+const SYSTEM_TALL: Record<string, { x: number; y: number }> = {
+  sun: { x: 18, y: 14 }, mercury: { x: 50, y: 14 }, venus: { x: 82, y: 14 }, earth: { x: 82, y: 46 }, mars: { x: 50, y: 46 },
+  jupiter: { x: 18, y: 46 }, saturn: { x: 18, y: 80 }, uranus: { x: 50, y: 80 }, neptune: { x: 82, y: 80 },
+}
+const SUN = SYSTEM_WIDE.sun
+const EARTH_POS = SYSTEM_WIDE.earth
+const SYSTEM_POSITIONS = SYSTEM_WIDE
+const mid = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
+// Anomaly slots: the midpoint of six links (Venus-Earth, Earth-Mars, Mars-Jupiter, Jupiter-Saturn, Saturn-Uranus,
+// Uranus-Neptune). `x`,`y` are landscape percentages, `vx`,`vy` portrait. Slots draw nothing until a target spawns.
+export const ANOMALY_SLOTS = (['venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus'] as const).map((from, slot) => {
+  const to = SYSTEM_CHAIN[SYSTEM_CHAIN.indexOf(from) + 1]
+  const w = mid(SYSTEM_WIDE[from], SYSTEM_WIDE[to])
+  const t = mid(SYSTEM_TALL[from], SYSTEM_TALL[to])
+  return { slot, x: w.x, y: w.y, vx: t.x, vy: t.y }
+})
+const BELT_POS = { x: 50, y: 17 }
+const BELT_TALL = { x: 50, y: 63 }
 const isGasGiant = (t: { type: string; orbit: number }) => t.type !== 'asteroid' && t.orbit > 4
 const STAR_TINTS = ['#ecebe8', '#ecebe8', '#bcd2ff', '#ffd9e6', '#d9c8ff', '#b9eaf5']
 
@@ -240,7 +256,7 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
     const t = real.find(x => x.id === id)
     return t ? [pos(t)] : []
   })]
-  const style = (p: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%` })
+  const style = (p: { x: number; y: number }, v?: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%`, ...(v ? { '--vx': `${v.x}%`, '--vy': `${v.y}%` } : {}) }) as CSSProperties
   const line = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ')
   const chooseLocation = (id: string) => {
     // Enter a planet's system first; a second click on the planet or a moon
@@ -251,27 +267,27 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
     }
     onPick?.(id)
   }
-  const node = (t: Target, p: { x: number; y: number }, label: string) => pickable
+  const node = (t: Target, p: { x: number; y: number }, label: string, v?: { x: number; y: number }) => pickable
     ? <button key={t.id} type="button" className={styles.gxNode}
       data-lit={lit.has(t.id) || undefined} data-selected={t.id === selectedId || undefined} data-route={stops.includes(t.id) || undefined}
-      style={style(p)} aria-label={t.name} aria-pressed={t.id === selectedId} data-testid={`map-node-${t.id}`} onClick={() => chooseLocation(t.id)}>
+      style={style(p, v)} aria-label={t.name} aria-pressed={t.id === selectedId} data-testid={`map-node-${t.id}`} onClick={() => chooseLocation(t.id)}>
       <MapGlobe target={t} /><span>{label}</span>
     </button>
     : <div key={t.id} className={`${styles.gxNode} ${styles.gxStaticNode}`}
       data-lit={lit.has(t.id) || undefined} data-route={stops.includes(t.id) || undefined}
-      style={style(p)} aria-label={t.name} data-testid={`map-node-${t.id}`}>
+      style={style(p, v)} aria-label={t.name} data-testid={`map-node-${t.id}`}>
       <MapGlobe target={t} /><span>{label}</span>
     </div>
-  const earth = (p: { x: number; y: number }) => pickable
-    ? <button type="button" className={styles.gxNode} data-home data-selected={selectedId === 'earth' || undefined} style={style(p)} aria-label="Earth" aria-pressed={selectedId === 'earth'} data-testid="map-node-earth" onClick={() => chooseLocation('earth')}><MapGlobe /><span>Earth</span></button>
-    : <div className={`${styles.gxNode} ${styles.gxStaticNode}`} data-home style={style(p)} aria-label="Earth"><MapGlobe /><span>Earth</span></div>
+  const earth = (p: { x: number; y: number }, v?: { x: number; y: number }) => pickable
+    ? <button type="button" className={styles.gxNode} data-home data-selected={selectedId === 'earth' || undefined} style={style(p, v)} aria-label="Earth" aria-pressed={selectedId === 'earth'} data-testid="map-node-earth" onClick={() => chooseLocation('earth')}><MapGlobe /><span>Earth</span></button>
+    : <div className={`${styles.gxNode} ${styles.gxStaticNode}`} data-home style={style(p, v)} aria-label="Earth"><MapGlobe /><span>Earth</span></div>
   return <div ref={mapRef} className={styles.gx} data-view={view} data-mode={mode} data-location-open={locationOpen || undefined} data-testid="galaxy-map" tabIndex={pickable ? 0 : undefined} aria-label={pickable ? "Space map. Scroll to explore, or Tab to a destination." : undefined} aria-hidden={mode === 'ambient' || undefined}>
     <div className={styles.mapSpace}>
     {STARS.map((s, i) => <i key={i} className={styles.gxStar} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, opacity: s.glow, background: s.tint, color: s.tint }} />)}
     {view === 'system' ? <>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <path className={`${styles.gxSpoke} ${styles.gxShipWide}`} d={line([SUN, SYSTEM_POSITIONS.mercury, SYSTEM_POSITIONS.venus, EARTH_POS, ...['mars','jupiter','saturn','uranus','neptune'].map(id=>SYSTEM_POSITIONS[id])])} />
-        <path className={`${styles.gxSpoke} ${styles.gxShipPortrait}`} d="M7 17 L22 17 L72 17 L22 33 L72 33 L22 49 L72 49" />
+        <path className={`${styles.gxSpoke} ${styles.gxShipWide}`} d={line(SYSTEM_CHAIN.map(id => SYSTEM_WIDE[id]))} />
+        <path className={`${styles.gxSpoke} ${styles.gxShipPortrait}`} d={line(SYSTEM_CHAIN.map(id => SYSTEM_TALL[id]))} />
         {mode === 'pick' && shipTargets.map((id, index) => {
           const target = real.find(body => body.id === id)
           if (!target) return null
@@ -295,14 +311,14 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
           ? <path d={line(route)} className={styles.gxRoute} />
           : route.slice(1).map((p, i) => <path key={i} d={line([route[0], p])} className={styles.gxSpoke} />))}
       </svg>
-      <i className={styles.gxSun} style={style(SUN)} aria-label="Sol" />
+      <i className={styles.gxSun} style={style(SUN, SYSTEM_TALL.sun)} aria-label="Sol" />
       {anomalies.length>0 && <span className={styles.anomalyCount} data-testid="map-live-targets" role="status">{anomalies.length} live {anomalies.length===1?'target':'targets'}</span>}
-      {anomalies.map(a => { const p = ANOMALY_SLOTS[a.slot]; return p && <button key={a.id} type="button" className={styles.anomalyNode} data-slot={a.slot} style={style(p)} onClick={()=>onAnomaly?.(a.id)} aria-label={`${a.type}, ${remaining(a.expires-anomalyNow)} left`}><span>{a.type==='comet'?'☄':'◆'}</span><small>{remaining(a.expires-anomalyNow)}</small></button> })}
+      {anomalies.map(a => { const p = ANOMALY_SLOTS[a.slot]; return p && <button key={a.id} type="button" className={styles.anomalyNode} data-slot={a.slot} style={style(p, { x: p.vx, y: p.vy })} onClick={()=>onAnomaly?.(a.id)} aria-label={`${a.type}, ${remaining(a.expires-anomalyNow)} left`}><span>{a.type==='comet'?'☄':'◆'}</span><small>{remaining(a.expires-anomalyNow)}</small></button> })}
       {mode !== 'ambient' && <>
-        {earth(EARTH_POS)}
-        {pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(EARTH_POS)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
-        {shownPlanets.map(t => node(t, planetPos(t), t.name))}
-        <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor)} data-testid="map-belt" onClick={() => onView('belt')}>
+        {earth(EARTH_POS, SYSTEM_TALL.earth)}
+        {pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(EARTH_POS, SYSTEM_TALL.earth)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
+        {shownPlanets.map(t => node(t, planetPos(t), t.name, SYSTEM_TALL[t.id]))}
+        <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" onClick={() => onView('belt')}>
           <i /><span>Asteroid belt<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5M10.5 8v5M8 10.5h5" /></svg></span>
         </button>
       </>}
@@ -777,7 +793,7 @@ export default function MissionBoard({
           <span>{locationName ? 'Location missions' : 'Solar system'}</span><h2>{locationName ?? 'Choose a location'}</h2>
         </div>{locationName && <button type="button" className={styles.clearFilter} aria-label="Close location missions" onClick={() => setPickedId(null)}>Close</button>}</header>
         {!locationName && <>
-          <p className={styles.dockBrief}>Select a world. Swipe or scroll sideways to explore.</p>
+          <p className={styles.dockBrief}>Select a world. Targets appear along the dashed links.</p>
           <details className={styles.mapExtras}><summary>Your agency</summary><p data-testid="map-agency-overview">{player.activeMission ? `Active: ${player.activeMission.mission?.title ?? player.activeMission.target?.name ?? 'Mission underway'}` : 'No active mission'} · {player.missionsDone} completed{(player.pausedMissionRuns?.length ?? 0) > 0 ? ` · ${player.pausedMissionRuns!.length} paused` : ''}</p></details>
           {isDevLauncherEnabled() && <details className={styles.mapExtras}><summary>Dev targets</summary><button disabled={anomalyBusy} onClick={()=>void actOnAnomaly('spawn',{type:'asteroid'})}>Spawn asteroid</button><button disabled={anomalyBusy} onClick={()=>void actOnAnomaly('spawn',{type:'comet',seconds:30})}>30s comet</button></details>}
         </>}
