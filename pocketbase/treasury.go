@@ -205,13 +205,16 @@ func registerTreasuryRoutes(app core.App) {
 	})
 }
 
-// Cycle 12: one share per pilot, reserved and paid within server transactions.
 const asteroidWindow = 72 * time.Hour
 const cometWindow = 48 * time.Hour
 const anomalySchedule = "0 12 * * 1,3,5" // UTC, independent of connected players.
 // SSL-912: the whole player action is send -> wait -> collect a flat payout.
 var anomalyTrip = map[string]time.Duration{"asteroid": 10 * time.Minute, "comet": 5 * time.Minute}
 var anomalyPayoutFrancs = map[string]int{"asteroid": 150, "comet": 100}
+// Samples picked up on the flight add a bonus. The flight runs in the client, so the server only caps the claim.
+const anomalySampleBonus = 10
+const anomalyMaxSamples = 5
+
 var anomalyMinerals = map[string]string{"asteroid": "iron", "comet": "hydrogen"}
 
 func ensureAnomalies(app core.App) error {
@@ -340,7 +343,7 @@ func addMiningClaimFields(c *core.Collection) {
 			c.Fields.Add(&core.TextField{Name: key})
 		}
 	}
-	for _, key := range []string{"units", "finish", "challenge_start", "last_hit", "hits", "completed"} {
+	for _, key := range []string{"units", "finish", "challenge_start", "last_hit", "hits", "completed", "samples"} {
 		if c.Fields.GetByName(key) == nil {
 			c.Fields.Add(&core.NumberField{Name: key})
 		}
@@ -386,8 +389,10 @@ func strikeAnomaly(app core.App, user, id string, now time.Time) (*core.Record, 
 	return claim, err
 }
 
-func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]any, error) {
+func collectAnomaly(app core.App, user, id string, now time.Time, samples int) (map[string]any, error) {
 	var receipt map[string]any
+	samples = min(max(samples, 0), anomalyMaxSamples)
+	paid := 0
 	err := app.RunInTransaction(func(tx core.App) error {
 		r, err := tx.FindRecordById("claims", id)
 		if err != nil {
@@ -420,8 +425,10 @@ func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]an
 			if !ok {
 				return apis.NewBadRequestError("invalid player balance", nil)
 			}
-			// Flat payout reserved at Send time; collecting after expiry still pays.
-			player["francs"] = francs + float64(r.GetInt("amount"))
+			// Payout reserved at Send time plus the sample bonus; collecting after expiry still pays.
+			paid = r.GetInt("amount") + samples*anomalySampleBonus
+			player["francs"] = francs + float64(paid)
+			r.Set("samples", samples)
 			gameState.Set("state", saved)
 			if err := tx.Save(gameState); err != nil {
 				return err
@@ -432,8 +439,10 @@ func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]an
 			if err := tx.Save(r); err != nil {
 				return err
 			}
+		} else {
+			paid = r.GetInt("amount") + r.GetInt("samples")*anomalySampleBonus
 		}
-		receipt = map[string]any{"week": r.GetString("week"), "mineral": r.GetString("mineral"), "units": r.GetInt("units"), "francs": r.GetInt("amount"), "claim": r.Id}
+		receipt = map[string]any{"week": r.GetString("week"), "mineral": r.GetString("mineral"), "units": r.GetInt("units"), "francs": paid, "samples": r.GetInt("samples"), "claim": r.Id}
 		return nil
 	})
 	return receipt, err
@@ -497,7 +506,11 @@ func registerAnomalyRoutes(app core.App) {
 			return e.JSON(200, r)
 		})
 		g.POST("/{id}/collect", func(e *core.RequestEvent) error {
-			state, err := collectAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now())
+			var body struct {
+				Samples int `json:"samples"`
+			}
+			_ = e.BindBody(&body)
+			state, err := collectAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now(), body.Samples)
 			if err != nil {
 				return err
 			}

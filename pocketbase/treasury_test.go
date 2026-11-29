@@ -95,10 +95,10 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 	if _, err = reserveAnomaly(app, "c", target.Id, now); err == nil {
 		t.Fatal("oversold target")
 	}
-	if _, err = collectAnomaly(app, "b", a.Id, now.Add(time.Hour)); err == nil {
+	if _, err = collectAnomaly(app, "b", a.Id, now.Add(time.Hour), 0); err == nil {
 		t.Fatal("collected another pilot's claim")
 	}
-	if _, err = collectAnomaly(app, "a", a.Id, now); err == nil {
+	if _, err = collectAnomaly(app, "a", a.Id, now, 0); err == nil {
 		t.Fatal("collected before arrival")
 	}
 	if francsOf(t, app, "a") != 50 {
@@ -108,20 +108,22 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 	if _, err = strikeAnomaly(app, "a", a.Id, now); err == nil {
 		t.Fatal("struck before arrival")
 	}
-	if _, err = collectAnomaly(app, "a", a.Id, completion); err == nil {
+	if _, err = collectAnomaly(app, "a", a.Id, completion, 0); err == nil {
 		t.Fatal("collected without three strikes")
 	}
 	strikeThrice(t, app, "a", a.Id, now.Add(11*time.Minute))
-	for i := 0; i < 2; i++ {
-		receipt, err := collectAnomaly(app, "a", a.Id, completion)
+	// Nine samples are claimed; five count. A repeat collect cannot change what was paid.
+	want := anomalyPayoutFrancs["asteroid"] + anomalyMaxSamples*anomalySampleBonus
+	for i, claimed := range []int{9, 0} {
+		receipt, err := collectAnomaly(app, "a", a.Id, completion, claimed)
 		if err != nil {
-			t.Fatal(err)
+			t.Fatalf("collect %d: %v", i, err)
 		}
-		if receipt["francs"] != anomalyPayoutFrancs["asteroid"] || receipt["mineral"] != "iron" {
+		if receipt["francs"] != want || receipt["mineral"] != "iron" {
 			t.Fatalf("receipt: %v", receipt)
 		}
 	}
-	if got := francsOf(t, app, "a"); got != 50+float64(anomalyPayoutFrancs["asteroid"]) {
+	if got := francsOf(t, app, "a"); got != 50+float64(want) {
 		t.Fatalf("paid %v; want one flat payout", got)
 	}
 	totals, err := miningTreasury(app, passportWeekKey(completion))
@@ -171,7 +173,7 @@ func TestCometHaulIsHydrogen(t *testing.T) {
 		t.Fatal(err)
 	}
 	strikeThrice(t, app, "pilot", claim.Id, now.Add(6*time.Minute))
-	if _, err = collectAnomaly(app, "pilot", claim.Id, now.Add(8*time.Minute)); err != nil {
+	if _, err = collectAnomaly(app, "pilot", claim.Id, now.Add(8*time.Minute), 0); err != nil {
 		t.Fatal(err)
 	}
 	totals, err := miningTreasury(app, passportWeekKey(now.Add(6*time.Minute)))

@@ -4,14 +4,18 @@ import { useEffect, useRef, useState } from 'react'
 
 /** Takeon's seeded surface generator and lit, rotating body renderer. The host
  * supplies the server challenge clock and confirmed captures, never rewards. */
-export default function TakeOnPocket({ kind, seed, start, hits, active, onReady, onError, survey = false }: {
+export default function TakeOnPocket({ kind, seed, start, hits, active, onReady, onError, survey = false, onPocket }: {
   survey?: boolean
   kind: 'asteroid' | 'comet'; seed: number; start: number; hits: number; active: boolean
   onReady: () => void; onError: (message: string) => void
+  /** Scan mode: the host passes this and the next ring pulses; tapping it reports its index. */
+  onPocket?: (index: number) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const latest = useRef({ start, hits, active, onReady, onError })
-  latest.current = { start, hits, active, onReady, onError }
+  const latest = useRef({ start, hits, active, onReady, onError, onPocket })
+  latest.current = { start, hits, active, onReady, onError, onPocket }
+  const geometry = useRef({ cx: 0, cy: 0, radius: 1, seed })
+  geometry.current.seed = seed
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const canvas = canvasRef.current
@@ -58,6 +62,7 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
         const inPocket = state.active && phase >= .3 && phase <= .7
         const cx = width * .5, cy = height * .48
         const radius = Math.max(20, Math.min(width * (survey ? .23 : .34), height * (survey ? .25 : .37), 310))
+        geometry.current = { cx, cy, radius, seed }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.clearRect(0, 0, width, height)
         if (!survey) { ctx.fillStyle = ink; ctx.fillRect(0, 0, width, height) }
@@ -90,6 +95,11 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
           ctx.fillStyle = glow; ctx.fillRect(px - radius * .25, py - radius * .25, radius * .5, radius * .5)
           ctx.strokeStyle = secured ? paper : accent; ctx.lineWidth = secured ? 2 : 3
           ctx.beginPath(); ctx.arc(px, py, radius * .08, 0, Math.PI * 2); ctx.stroke()
+          if (state.onPocket && pocket === state.hits) {
+            const ping = (time % 1100) / 1100
+            ctx.save(); ctx.globalAlpha = 1 - ping; ctx.lineWidth = 2
+            ctx.beginPath(); ctx.arc(px, py, radius * (.08 + ping * .14), 0, Math.PI * 2); ctx.stroke(); ctx.restore()
+          }
           if (secured) { ctx.beginPath(); ctx.moveTo(px - 5, py); ctx.lineTo(px, py + 5); ctx.lineTo(px + 8, py - 6); ctx.stroke() }
         }
         if (state.active) {
@@ -115,5 +125,15 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
     }).catch(() => { if (!cancelled) latest.current.onError('The Takeon renderer could not load. Reopen the target to retry.') })
     return () => { cancelled = true; cancelAnimationFrame(raf); observer?.disconnect() }
   }, [kind, seed, survey])
-  return <canvas ref={canvasRef} data-testid="takeon-pocket" data-ready={ready} aria-hidden="true" style={{ width: '100%', height: '100%', display: 'block' }} />
+  const tap = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const host = latest.current.onPocket
+    if (!host) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const { cx, cy, radius, seed: s0 } = geometry.current
+    const index = latest.current.hits
+    const px = cx + (index - 1) * radius * .3
+    const py = cy + Math.sin(index * 2 + s0) * radius * .25
+    if (Math.hypot(event.clientX - rect.left - px, event.clientY - rect.top - py) <= Math.max(26, radius * .2)) host(index)
+  }
+  return <canvas ref={canvasRef} data-testid="takeon-pocket" data-ready={ready} aria-hidden={onPocket ? undefined : 'true'} aria-label={onPocket ? `Scan site ${hits + 1} of 3` : undefined} onPointerDown={onPocket ? tap : undefined} style={{ width: '100%', height: '100%', display: 'block', touchAction: 'manipulation' }} />
 }
