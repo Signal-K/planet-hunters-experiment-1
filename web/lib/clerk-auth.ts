@@ -10,8 +10,8 @@ import { isStagingDeploy, isStagingPlaytestAccount } from '@/lib/staging-account
  * for the same `users` auth PocketBase always gave us, so everything after
  * sign-in is unchanged.
  *
- * Clerk itself only loads while the sign-in sheet is open: `ClerkGate`
- * mounts the provider there and hands its hook objects to this module, and
+ * Clerk stays mounted throughout gameplay: `ClerkGate`
+ * mounts the provider and hands its hook objects to this module, and
  * the auth hook (which lives outside that tree) calls through them. The
  * hooks are Clerk's supported custom-flow API, the one that can show its
  * suspicious-sign-up challenge.
@@ -26,6 +26,7 @@ export interface ClerkBridge {
   signUp: ReturnType<typeof useSignUp>['signUp']
 }
 
+let recoveryAllowed = true
 let bridge: ClerkBridge | null = null
 let waiters: ((b: ClerkBridge) => void)[] = []
 
@@ -66,6 +67,7 @@ async function freshBridge(): Promise<ClerkBridge> {
 }
 
 export async function signOutOfClerk(): Promise<void> {
+  recoveryAllowed = false
   if (bridge?.clerk.session) await bridge.clerk.signOut().catch(() => {})
 }
 
@@ -93,6 +95,7 @@ async function exchange(b: ClerkBridge): Promise<ClerkPocketBaseAuth> {
     '/auth/clerk-exchange',
     { method: 'POST', body: { token } },
   )
+  recoveryAllowed = true
   pbShared.authStore.save(res.token, res.record)
   return { record: res.record, created: Boolean(res.meta?.created) }
 }
@@ -169,4 +172,51 @@ export function clerkErrorMessage(e: unknown): string | null {
 function clerkErrorCode(e: unknown): string | null {
   const err = e as ClerkApiErrorShape | null
   return err?.errors?.[0]?.code ?? err?.code ?? null
+}
+
+// A downstream token can expire while Clerk is still signed in (sleep/reload).
+// Refreshes are shared and may only commit while their starting token remains current.
+let sharedRefresh: { token: string; promise: Promise<boolean> } | null = null
+export function refreshSharedSession(): Promise<boolean> {
+  if (!recoveryAllowed) return Promise.resolve(false)
+  const token = pbShared.authStore.token
+  const userId = pbShared.authStore.record?.id
+  if (sharedRefresh?.token === token) return sharedRefresh.promise
+  const current = () => recoveryAllowed && pbShared.authStore.token === token && pbShared.authStore.record?.id === userId
+  const promise = (async () => {
+    let rejection: unknown
+    if (token) {
+      try {
+        const auth = await pbShared.send<{ token: string; record: RecordModel }>('/api/collections/users/auth-refresh', {
+          method: 'POST', headers: { Authorization: token }, requestKey: null,
+        })
+        if (!current()) return false
+        pbShared.authStore.save(auth.token, auth.record)
+        return true
+      } catch (error) {
+        if (!current()) return false
+        if (!(error && typeof error === 'object' && 'status' in error && error.status === 401)) throw error
+        rejection = error
+      }
+    }
+    if (clerkPublishableKey()) {
+      const b = await getBridge()
+      const upstream = await b.clerk.session?.getToken({ skipCache: true })
+      if (!current()) return false
+      if (upstream) {
+        const auth = await pbShared.send<{ token: string; record: RecordModel }>('/auth/clerk-exchange', {
+          method: 'POST', body: { token: upstream }, requestKey: null,
+        })
+        if (!current()) return false
+        if (userId && auth.record.id !== userId) throw new Error('Session recovery returned a different account.')
+        pbShared.authStore.save(auth.token, auth.record)
+        return true
+      }
+    }
+    if (rejection) throw rejection
+    return false
+  })()
+  sharedRefresh = { token, promise }
+  void promise.finally(() => { if (sharedRefresh?.promise === promise) sharedRefresh = null }).catch(() => {})
+  return promise
 }

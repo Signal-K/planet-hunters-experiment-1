@@ -18,7 +18,7 @@ function ClerkBridgeSync() {
   return null
 }
 
-/** Loads Landnam's Clerk instance only while the sign-in sheet is open. */
+/** Keep upstream session recovery available across gameplay and reloads. */
 export default function ClerkGate({ children }: { children: React.ReactNode }) {
   const publishableKey = clerkPublishableKey()
   if (!publishableKey) return <>{children}</>

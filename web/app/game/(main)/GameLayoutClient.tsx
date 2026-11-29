@@ -26,6 +26,7 @@ import { queueEventBadge, queueFragmentLedger, queueMeteoriteMastery, queueOrion
 import { grantLookedUp, LOOKED_UP_BADGE_ID, LOOKED_UP_LANDNAM_SUBJECT, LOOKED_UP_MARKER } from '@/lib/orionids/looked-up'
 import { ORIONIDS_EVENT_ID } from '@/lib/orionids/finds'
 import DevShortcuts from '@/components/dev/DevShortcuts'
+import ClerkGate from '@/components/game/ClerkGate'
 import AuthGateSheet from '@/components/game/AuthGateSheet'
 import SettingsSheet from '@/components/game/SettingsSheet'
 import FriendsSheet from '@/components/game/FriendsSheet'
@@ -539,8 +540,8 @@ function GameChrome({ children }: { children: ReactNode }) {
 
 export default function GameLayoutClient({ children }: { children: ReactNode }) {
   return (
-    <GameProvider>
+    <ClerkGate><GameProvider>
       <GameChrome>{children}</GameChrome>
-    </GameProvider>
+    </GameProvider></ClerkGate>
   )
 }

@@ -1,3 +1,4 @@
+import { refreshSharedSession } from '@/lib/clerk-auth'
 import PocketBase, { LocalAuthStore, type RecordModel } from 'pocketbase'
 import { pbShared } from '@/lib/pb'
 import { landnamPbUrl, sharedPbUrl } from '@/lib/pb-config'
@@ -63,7 +64,7 @@ export function refreshLandnamAuthOnce(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight
   refreshInFlight = (async () => {
     if (!pbShared.authStore.token) return false
-    await pbShared.collection('users').authRefresh()
+    await refreshSharedSession()
     const sharedToken = pbShared.authStore.token
     if (!sharedToken) return false
     const { token, record } = await exchangeLandnamAuth(sharedToken)
