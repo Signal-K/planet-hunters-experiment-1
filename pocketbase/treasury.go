@@ -340,11 +340,50 @@ func addMiningClaimFields(c *core.Collection) {
 			c.Fields.Add(&core.TextField{Name: key})
 		}
 	}
-	for _, key := range []string{"units", "finish", "completed"} {
+	for _, key := range []string{"units", "finish", "challenge_start", "last_hit", "hits", "completed"} {
 		if c.Fields.GetByName(key) == nil {
 			c.Fields.Add(&core.NumberField{Name: key})
 		}
 	}
+}
+
+// strikeAnomaly validates one beam pass. The first call after the ship has
+// arrived starts the sweep; each later call is a strike checked against the
+// server clock (two-second sweep, central 40% counts, 500ms between strikes).
+func strikeAnomaly(app core.App, user, id string, now time.Time) (*core.Record, error) {
+	var claim *core.Record
+	err := app.RunInTransaction(func(tx core.App) error {
+		r, err := tx.FindRecordById("claims", id)
+		if err != nil {
+			return err
+		}
+		if r.GetString("user") != user {
+			return apis.NewForbiddenError("Not your ship", nil)
+		}
+		claim = r
+		if r.GetBool("collected") || r.GetInt("hits") >= 3 {
+			return nil
+		}
+		ms := now.UnixMilli()
+		if ms < int64(r.GetInt("finish")) {
+			return apis.NewBadRequestError("Ship has not arrived yet", nil)
+		}
+		if r.GetInt("challenge_start") == 0 {
+			r.Set("challenge_start", ms)
+			return tx.Save(r)
+		}
+		elapsed := ms - int64(r.GetInt("challenge_start"))
+		phase := elapsed % 2000
+		if elapsed < 0 || ms-int64(r.GetInt("last_hit")) < 500 {
+			return nil
+		}
+		r.Set("last_hit", ms)
+		if phase >= 600 && phase <= 1400 {
+			r.Set("hits", r.GetInt("hits")+1)
+		}
+		return tx.Save(r)
+	})
+	return claim, err
 }
 
 func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]any, error) {
@@ -360,6 +399,9 @@ func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]an
 		if !r.GetBool("collected") {
 			if now.UnixMilli() < int64(r.GetInt("finish")) {
 				return apis.NewBadRequestError("Ship has not arrived yet", nil)
+			}
+			if r.GetInt("hits") < 3 {
+				return apis.NewBadRequestError("Hit three pockets first", nil)
 			}
 			gameState, err := tx.FindFirstRecordByFilter("game_states", "user = {:user}", dbx.Params{"user": user})
 			if err != nil {
@@ -439,6 +481,13 @@ func registerAnomalyRoutes(app core.App) {
 				return err
 			}
 			return e.JSON(200, map[string]any{"week": week, "minerals": totals})
+		})
+		g.POST("/{id}/strike", func(e *core.RequestEvent) error {
+			r, err := strikeAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now())
+			if err != nil {
+				return err
+			}
+			return e.JSON(200, r)
 		})
 		g.POST("/{id}/send", func(e *core.RequestEvent) error {
 			r, err := reserveAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now())

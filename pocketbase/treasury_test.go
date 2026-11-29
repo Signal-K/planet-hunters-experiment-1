@@ -52,6 +52,20 @@ func francsOf(t *testing.T, app core.App, user string) float64 {
 	return s["player"].(map[string]any)["francs"].(float64)
 }
 
+// strikeThrice plays the beam: start the sweep once the ship is back, then
+// land three strikes in the centre of the pass (600ms into each 2s sweep).
+func strikeThrice(t *testing.T, app core.App, user, claim string, arrival time.Time) {
+	t.Helper()
+	if _, err := strikeAnomaly(app, user, claim, arrival); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := strikeAnomaly(app, user, claim, arrival.Add(time.Duration(2000*i+1000)*time.Millisecond)); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestAnomalyReservationsAndPayout(t *testing.T) {
 	app := newLedgerTestApp(t)
 	if err := ensureAnomalies(app); err != nil {
@@ -91,6 +105,13 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 		t.Fatal("paid before arrival")
 	}
 	completion := now.Add(2 * time.Hour) // target expired; reserved share still belongs to pilot.
+	if _, err = strikeAnomaly(app, "a", a.Id, now); err == nil {
+		t.Fatal("struck before arrival")
+	}
+	if _, err = collectAnomaly(app, "a", a.Id, completion); err == nil {
+		t.Fatal("collected without three strikes")
+	}
+	strikeThrice(t, app, "a", a.Id, now.Add(11*time.Minute))
 	for i := 0; i < 2; i++ {
 		receipt, err := collectAnomaly(app, "a", a.Id, completion)
 		if err != nil {
@@ -149,7 +170,8 @@ func TestCometHaulIsHydrogen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = collectAnomaly(app, "pilot", claim.Id, now.Add(6*time.Minute)); err != nil {
+	strikeThrice(t, app, "pilot", claim.Id, now.Add(6*time.Minute))
+	if _, err = collectAnomaly(app, "pilot", claim.Id, now.Add(8*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 	totals, err := miningTreasury(app, passportWeekKey(now.Add(6*time.Minute)))

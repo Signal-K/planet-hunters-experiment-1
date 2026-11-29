@@ -24,8 +24,8 @@
   ]
  },
  "scenes": [
-  {"id":"timed-asteroid","name":"Timed asteroid mining","flow":"core-loop","web":"ui-timed-asteroid","tickets":["SSL-911","SSL-912"],"objective":"Tap Send, wait for the short preview trip, collect the flat francs payout. No account or real treasury writes."},
-  {"id":"timed-comet","name":"Timed comet gas capture","flow":"core-loop","web":"ui-timed-comet","tickets":["SSL-911","SSL-912"],"objective":"Tap Send, wait for the short preview trip, collect the flat francs payout. No account or real treasury writes."},
+  {"id":"timed-asteroid","name":"Timed asteroid mining","flow":"core-loop","web":"ui-timed-asteroid","tickets":["SSL-911","SSL-912"],"objective":"Scan the three glowing sites, tap Send, wait for the short preview trip, strike three pockets, collect the flat francs payout. No account or real treasury writes."},
+  {"id":"timed-comet","name":"Timed comet gas capture","flow":"core-loop","web":"ui-timed-comet","tickets":["SSL-911","SSL-912"],"objective":"Scan the three glowing sites, tap Send, wait for the short preview trip, strike three pockets, collect the flat francs payout. No account or real treasury writes."},
   {
    "id": "intro",
    "name": "Intro",
