@@ -30,7 +30,7 @@ class ImmediateIntersectionObserver {
 }
 
 describe('RoadRover', () => {
-  it('uses the responsive road coordinate and Blender side-on sprite', () => {
+  it('uses the responsive road coordinate', () => {
     const markup = renderToStaticMarkup(
       <RoadRover
         road={{
@@ -42,7 +42,6 @@ describe('RoadRover', () => {
 
     expect(markup).toContain('data-testid="road-rover"')
     expect(markup).toContain('data-road-id="site-service-road"')
-    expect(markup).toContain('/game/assets/actors/road_rover.png')
     expect(markup).toContain('left:12%')
     expect(markup).toContain('calc(var(--hub-ground) - 7%)')
   })
@@ -62,6 +61,7 @@ describe('RoadRover idle motion', () => {
       cb(0)
       return 1
     })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     vi.stubGlobal('requestAnimationFrame', raf)
     vi.stubGlobal('cancelAnimationFrame', vi.fn())
     vi.stubGlobal('IntersectionObserver', ImmediateIntersectionObserver)
@@ -79,6 +79,7 @@ describe('RoadRover idle motion', () => {
     act(() => { root.unmount() })
     container.remove()
     document.querySelector('[data-testid="mission-history-tray"]')?.remove()
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })

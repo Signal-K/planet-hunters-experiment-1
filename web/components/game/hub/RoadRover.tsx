@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { groundOffsetCss, type SceneRoadPath, type SceneRoadPoint } from '@/lib/scene/terrain-kit'
 
-// KES-260: ambient Earth Base traffic stays on the composition's road path.
-const ROVER_SRC = '/game/assets/actors/road_rover.png'
+// Ambient Base traffic uses the same Takeon model as surface missions.
 
 function pathLength(points: SceneRoadPoint[]): number {
   return points.slice(1).reduce((total, point, index) => {
@@ -37,6 +36,7 @@ function pointAtProgress(points: SceneRoadPoint[], progress: number): SceneRoadP
 
 export function RoadRover({ road, durationMs = 18000 }: { road?: SceneRoadPath; durationMs?: number }) {
   const roverRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
   const [progress, setProgress] = useState(0)
   const [canAnimate, setCanAnimate] = useState(false)
   const total = useMemo(() => road ? pathLength(road.points) : 0, [road])
@@ -90,6 +90,35 @@ export function RoadRover({ road, durationMs = 18000 }: { road?: SceneRoadPath; 
     return () => window.clearInterval(interval)
   }, [canAnimate, durationMs, road, total])
 
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx || !road) return
+    let disposed = false
+    void import('@takeon/engine').then(engine => {
+      if (disposed) return
+      const spec = engine.defaultSpec()
+      const stats = engine.computeStats(spec)
+      const next = pointAtProgress(road.points, Math.min(1, progress + .01))
+      const facing = next.x >= point.x ? 0 : 2
+      const rover = {
+        spec, stats, pos: { x: 0, y: 0 }, renderPos: { x: 0, y: 0 }, facing,
+        battery: stats.batteryCapacity, fuel: 0, durability: stats.durabilityMax,
+        cargo: {}, cargoUsed: 0, moveT: 0, moveFrom: null, mining: null,
+      } satisfies import('@takeon/engine').RoverState
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.save()
+      ctx.translate(canvas.width / 2, 120)
+      ctx.scale(4, 4)
+      const paint = engine.roverPaintContext(rover, 1, facing, 0)
+      // The shared part undoes drawRover's mirror before projecting its heading.
+      ctx.scale(paint.flip, 1)
+      engine.explorationRoverPart().draw(ctx, paint)
+      ctx.restore()
+    })
+    return () => { disposed = true }
+  }, [road, point, progress])
+
   if (!road || road.points.length === 0) return null
 
   return (
@@ -115,10 +144,10 @@ export function RoadRover({ road, durationMs = 18000 }: { road?: SceneRoadPath; 
         filter: 'drop-shadow(0 3px 3px color-mix(in srgb, var(--ln-void) 48%, transparent))',
       }}
     >
-      <img
-        src={ROVER_SRC}
-        alt=""
-        draggable={false}
+      <canvas
+        ref={canvasRef}
+        width={256}
+        height={192}
         style={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain', objectPosition: 'center bottom' }}
       />
     </div>
