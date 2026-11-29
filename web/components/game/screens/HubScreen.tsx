@@ -99,7 +99,7 @@ const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
 }
 
 export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets = [], rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
-  const [agencyTray, setAgencyTray] = useState(false)
+  const [agencyTray, setAgencyTray] = useState(hubQuery().get('preset') === 'ui-agency-gradient')
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
   const [baseBiome, setBaseBiome] = useState(sanitizeEarthBiome(player.earthBiome))

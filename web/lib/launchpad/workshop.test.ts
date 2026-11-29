@@ -6,7 +6,7 @@ import { loadoutBonuses } from './rocketBuilder'
 import { DEFAULT_STATE, normalizeAndRepair, mergeRemoteState } from '@/lib/game-state'
 import { applyConfirmShipCustomizerBuild } from '@/lib/systems/EconomySystem'
 import { BUILDER_SLOTS, installSlot, rocketBuilderStats } from './rocketBuilder'
-import { STARTER_ACCENTS, locationPalette, locationColourCount, accentColour, earnedRocketParts, sanitizeLivery, workshopParts } from './workshop'
+import { STARTER_ACCENTS, accentGradient, locationPalette, locationColourCount, accentColour, earnedRocketParts, sanitizeLivery, workshopParts } from './workshop'
 
 describe('rocket workshop', () => {
   it('clears the fixture mission limits with the earned parts and opens without a selected mission', () => {
@@ -81,4 +81,11 @@ describe('agency colours', () => {
     expect(merged.player.locationColourMissions).toEqual({mars:5,venus:3})
     expect(merged.player.earthBiomeChosenAt).toBe(100)
   })
+})
+
+it('only equips a full location gradient after earning all five colours', () => {
+  const mars = TARGETS.find(t => t.id === 'mars')!
+  const agencyAccent = {id:'mars:gradient',updatedAt:1}
+  expect(accentGradient({agencyAccent,locationColourMissions:{mars:5}},[mars])).toEqual([])
+  expect(accentGradient({agencyAccent,locationColourMissions:{mars:10}},[mars])).toEqual(locationPalette(mars))
 })

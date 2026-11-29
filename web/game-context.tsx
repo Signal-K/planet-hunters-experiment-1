@@ -1,5 +1,5 @@
 'use client'
-import { accentColour } from '@/lib/launchpad/workshop'
+import { accentColour, accentGradient } from '@/lib/launchpad/workshop'
 
 import { rocketBuilderStats, asLoadout } from '@/lib/launchpad/rocketBuilder'
 
@@ -283,8 +283,9 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.freeOperations, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
+    document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
     document.documentElement.style.setProperty('--agency-accent', accentColour(state.player, runtimeCatalog.targets))
-    return () => { document.documentElement.style.removeProperty('--agency-accent') }
+    return () => { document.documentElement.style.removeProperty('--agency-accent'); delete document.documentElement.dataset.agencyGradient }
   }, [state.player.agencyAccent, state.player.chartedBodies, state.player.locationColourMissions, runtimeCatalog.targets])
 
   const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast })

@@ -322,6 +322,10 @@ function leonidRecordings(ids: string[], submittedAt: number): NonNullable<Playe
 function fixture(name: string): Partial<GameState> | null {
   switch (name) {
     // ── Sandbox starting points (SSL-641): no campaign, nothing built, nothing owed ──
+    case 'ui-agency-gradient': {
+      const base = fixture('cp-mid')!
+      return { ...base, screen: 'hub', player: { ...base.player!, agencyAccent: { id: 'mars:gradient', updatedAt: Date.now() }, locationColourMissions: { mars: 10 } } }
+    }
     case 'sandbox-hub':
       return {
         screen: 'hub',

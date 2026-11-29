@@ -11,3 +11,5 @@ Each current location has five accent colours forming a visible gradient. Milest
 Historical palettes wait for playable historical locations. Per-mission/entity patterns, badges and cross-game achievements are later work; do not claim an entitlement before its connection exists.
 
 Craft mirror: craftdocs://open?spaceId=0bcd7f0f-89fb-99be-c62a-ba05d8019e12&documentId=846d3ca3-b0db-f646-77ed-a8702983e197
+
+Collecting all five location colours also unlocks its wearable gradient. The shared Takeon painter applies it to body panels; wheels, tools and simulation are unchanged.

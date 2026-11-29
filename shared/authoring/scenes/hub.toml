@@ -9,7 +9,7 @@ type = "base"
 name = "Earth Base"
 summary = "The home base. Structures stand on fixed sites, can be tapped, and the dock leads to the Map, the Menu and the other places."
 tickets = ["SSL-345", "SSL-451", "SSL-615", "SSL-641", "SSL-868", "SSL-855", "SSL-873", "SSL-875", "SSL-895"]
-qa = ["hub-first-run", "ground-telescope-upgrades", "signal-dialogue", "hub", "transport-hub", "telescope-hub", "cp-early", "cp-mid", "cp-late"]
+qa = ["agency-gradient", "hub-first-run", "ground-telescope-upgrades", "signal-dialogue", "hub", "transport-hub", "telescope-hub", "cp-early", "cp-mid", "cp-late"]
 
 [runtime]
 surface = "canvas"
@@ -146,4 +146,4 @@ id = "agency-choices"
 kind = "panel"
 layout = "host"
 mechanics = ["construction"]
-note = "Your agency tray: unfinished accent and first biome choices for existing players. Repeat colour changes, five-colour location palettes earned at scan and 1/3/5/10 completed missions. Historical palettes and cross-game badges wait for their gameplay."
+note = "Your agency tray: unfinished accent and first biome choices for existing players. Repeat colour changes, five-colour location palettes earned at scan and 1/3/5/10 completed missions. All five earned colours unlock an equippable gradient painted by Takeon on rover body panels. Historical palettes and cross-game badges wait for their gameplay."

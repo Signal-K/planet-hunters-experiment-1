@@ -1102,7 +1102,7 @@ enum AuthoredSceneDeclarations {
           "mechanics": [
             "construction"
           ],
-          "note": "Your agency tray: unfinished accent and first biome choices for existing players. Repeat colour changes, five-colour location palettes earned at scan and 1/3/5/10 completed missions. Historical palettes and cross-game badges wait for their gameplay."
+          "note": "Your agency tray: unfinished accent and first biome choices for existing players. Repeat colour changes, five-colour location palettes earned at scan and 1/3/5/10 completed missions. All five earned colours unlock an equippable gradient painted by Takeon on rover body panels. Historical palettes and cross-game badges wait for their gameplay."
         }
       ]
     },

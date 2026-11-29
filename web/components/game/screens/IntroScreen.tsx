@@ -9,7 +9,7 @@ import { homeCenter, kitScale } from '@/lib/scene/base-site'
 import { BIOME_PITCH, INTRO_COPY } from '@/lib/scene/biome-pitch'
 import { EARTH_BIOMES, sanitizeEarthBiome, type EarthBiomeId } from '@/lib/scene/base-world'
 
-import { STARTER_ACCENTS, LOCATION_COLOUR_GOALS, locationPalette, locationColourCount, accentColour } from '@/lib/launchpad/workshop'
+import { STARTER_ACCENTS, LOCATION_COLOUR_GOALS, accentGradient, locationPalette, locationColourCount, accentColour } from '@/lib/launchpad/workshop'
 import type { Player } from '@/lib/game-types'
 import type { Target } from '@/lib/data'
 import styles from '@/components/game/hub/HubLayout.module.css'
@@ -121,10 +121,10 @@ export function AgencyColourPicker({ value, onChange, player, targets = [] }: { 
       const rover = { spec, stats, pos: {x:0,y:0}, renderPos: {x:0,y:0}, facing: 0, battery: stats.batteryCapacity, fuel:0, durability:stats.durabilityMax, cargo:{}, cargoUsed:0, moveT:0, moveFrom:null, mining:null } satisfies import('@takeon/engine').RoverState
       const paint = engine.roverPaintContext(rover, 1, 0, 0)
       ctx.clearRect(0,0,520,260); ctx.save(); ctx.translate(260,190); ctx.scale(6 * paint.flip,6)
-      engine.explorationRoverPart().draw(ctx,paint); ctx.restore()
+      engine.explorationRoverPart({ bodyColors: () => accentGradient({ ...player, agencyAccent: { id: value, updatedAt: 0 } }, targets) }).draw(ctx,paint); ctx.restore()
     })
     return () => { cancelled = true }
-  }, [colour])
+  }, [colour, value, player, targets])
   return <div className={styles.colourPicker}>
     <canvas ref={canvasRef} width={520} height={260} className={styles.roverPreview} role="img" aria-label="Takeon rover in your agency colour" />
     <p className={styles.colourLabel}>Agency accent · {value.replace(':', ' · ')}</p>
@@ -135,6 +135,7 @@ export function AgencyColourPicker({ value, onChange, player, targets = [] }: { 
       <label>Location<select aria-label="Colour location" value={location} onChange={e => setLocation(e.target.value)}><option value="">Choose a location</option>{targets.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       {target && <><div className={styles.gradient} style={{ background: `linear-gradient(90deg, ${locationPalette(target).join(',')})` }} aria-label={`${target.name} five-colour gradient`} />
         <div className={styles.locationSwatches}>{locationPalette(target).map((hex, index) => <button key={index} type="button" disabled={index >= count} aria-label={`${target.name} colour ${index + 1}${index >= count ? ', locked' : ''}`} aria-pressed={value === `${target.id}:${index}`} onClick={() => onChange(`${target.id}:${index}`)} style={{ '--swatch': hex } as CSSProperties}><span />{index < count ? 'Choose' : index === 0 ? 'Scan' : `${LOCATION_COLOUR_GOALS[index]} missions`}</button>)}</div>
+        <button type="button" disabled={count < 5} aria-pressed={value === `${target.id}:gradient`} onClick={() => onChange(`${target.id}:gradient`)}>{count === 5 ? 'Use location gradient' : 'Gradient · earn all five colours'}</button>
         <p>{count} / 5 earned · Scan, then complete missions here.</p></>}
     </details>}
   </div>

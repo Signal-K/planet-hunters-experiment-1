@@ -58,6 +58,13 @@ export function accentColour(player: Pick<Player, 'agencyAccent' | 'chartedBodie
   if (Object.hasOwn(STARTER_ACCENTS, id)) return STARTER_ACCENTS[id as keyof typeof STARTER_ACCENTS]
   const [targetId, rawIndex] = id.split(':')
   const target = targets.find(t => t.id === targetId)
+  if (rawIndex === 'gradient' && target && locationColourCount(player, targetId) === 5) return locationPalette(target)[2]
   const index = Number(rawIndex)
   return target && Number.isInteger(index) && index >= 0 && index < locationColourCount(player, targetId) ? locationPalette(target)[index] : STARTER_ACCENTS.blue
+}
+
+export function accentGradient(player: Parameters<typeof accentColour>[0], targets: readonly Target[] = []): string[] {
+  const [id, finish] = (player.agencyAccent?.id ?? '').split(':')
+  const target = targets.find(t => t.id === id)
+  return finish === 'gradient' && target && locationColourCount(player, id) === 5 ? locationPalette(target) : []
 }

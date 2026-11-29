@@ -12,7 +12,7 @@ export function installHighObliqueRover(engine: Registry): void {
   for (const part of engine.listRoverParts()) {
     engine.registerRoverPart({ ...part, when: p => p.rover.spec.id === 'field-probe' && (part.when?.(p) ?? true) })
   }
-  const model = engine.explorationRoverPart({ when: p => p.rover.spec.id !== 'field-probe' })
+  const model = engine.explorationRoverPart({ when: p => p.rover.spec.id !== 'field-probe', bodyColors: () => document.documentElement.dataset.agencyGradient?.split(',').filter(Boolean) ?? [] })
   engine.registerRoverPart({ ...model, draw(ctx, paint) {
     const accent = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--agency-accent').trim()
     model.draw(ctx, accent ? { ...paint, body: accent } : paint)
