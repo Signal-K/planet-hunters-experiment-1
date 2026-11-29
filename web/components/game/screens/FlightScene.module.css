@@ -7,11 +7,11 @@
   background-color: var(--ln-world-night-top);
   background-image: radial-gradient(circle at 20% 30%, var(--ln-map-sun) 1px, transparent 1.5px), radial-gradient(circle at 80% 70%, var(--ln-cyan) 1px, transparent 1.5px);
   background-size: 160px 120px, 230px 190px;
-  color: var(--ln-blueprint-paper);
+  color: var(--dusk-ink);
   touch-action: none;
   /* The shared round button reads its ink and paper from these; a dusk scene mounted behind must not flip them. */
-  --ln-bp-ink: var(--ln-blueprint-ink);
-  --ln-bp-paper: var(--ln-blueprint-paper);
+  --ln-bp-ink: var(--dusk-deep);
+  --ln-bp-paper: var(--dusk-ink);
 }
 
 .canvas {
@@ -40,7 +40,7 @@
   border: 1px solid rgba(244, 239, 228, .4);
   border-radius: 999px;
   background: rgba(16, 24, 44, .84);
-  color: var(--ln-blueprint-paper);
+  color: var(--dusk-ink);
 }
 
 .exit {
@@ -107,7 +107,7 @@
   transform: translateX(-50%);
   border-radius: 14px;
   background: rgba(16, 24, 44, .78);
-  color: var(--ln-blueprint-paper);
+  color: var(--dusk-ink);
   font: 600 16px/1.35 var(--ln-font-body, system-ui);
   text-align: center;
   pointer-events: none;
@@ -128,10 +128,10 @@
   min-width: 132px;
   min-height: 56px;
   padding: 0 24px;
-  border: 2px solid var(--ln-blueprint-paper);
+  border: 2px solid var(--dusk-ink);
   border-radius: 999px;
-  background: var(--ln-blueprint-paper);
-  color: var(--ln-blueprint-ink);
+  background: var(--dusk-ink);
+  color: var(--dusk-deep);
   font: 800 16px var(--ln-font-display);
   letter-spacing: .1em;
   text-transform: uppercase;
@@ -149,7 +149,7 @@
   .goal { animation: none; }
 }
 
-.arrivalNote { position: absolute; z-index: 6; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(560px, calc(100% - 360px)); margin: 0; padding: 8px 16px; color: var(--ln-blueprint-paper); background: var(--ln-blueprint-ink); border-radius: 12px; font: var(--ln-fs-micro)/1.4 var(--ln-font-body); text-align: center; pointer-events: none; }
+.arrivalNote { position: absolute; z-index: 6; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(560px, calc(100% - 360px)); margin: 0; padding: 8px 16px; color: var(--dusk-ink); background: var(--dusk-deep); border-radius: 12px; font: var(--ln-fs-micro)/1.4 var(--ln-font-body); text-align: center; pointer-events: none; }
 @media (max-width: 560px) { .arrivalNote { bottom: 208px; width: calc(100% - 32px); } }
 
 @media (max-width: 560px) {
