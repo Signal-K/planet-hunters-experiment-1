@@ -302,16 +302,18 @@
 :global([data-pad-landing='true']) .padFlight {
   animation: padTouchdown 6.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
-:global([data-pad-landing='true']) .padFlight::after {
-  content: '';
+.padLandFlame {
+  display: none;
   position: absolute;
   left: 0;
   top: 100%;
   width: 100%;
-  height: calc(20 * var(--px, 3px));
-  background: url('/game/assets/base/kit/pad-exhaust-1.png') center / 100% 100% no-repeat;
-  image-rendering: pixelated;
-  animation: padTouchdownFlame 6.2s steps(6) both;
+  height: calc(26 * var(--px, 3px));
+  pointer-events: none;
+}
+:global([data-pad-landing='true']) .padLandFlame {
+  display: block;
+  animation: padTouchdownFlame 6.2s linear both;
 }
 @keyframes padTouchdown {
   0%, 30% { transform: translateY(-120vh); }
@@ -338,8 +340,8 @@
 @keyframes catchLeft { 0%, 78% { transform: translateX(-14px); } 90%, 100% { transform: translateX(0); } }
 @keyframes catchRight { 0%, 78% { transform: translateX(14px); } 90%, 100% { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  :global([data-pad-landing='true']) .padFlight, :global([data-pad-landing='true']) .padFlight::after { animation: none; }
-  :global([data-pad-landing='true']) .padFlight::after { opacity: 0; }
+  :global([data-pad-landing='true']) .padFlight { animation: none; }
+  :global([data-pad-landing='true']) .padLandFlame { animation: none; opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) { .recoveryCapsule, .catchArmLeft, .catchArmRight { animation: none !important; } }

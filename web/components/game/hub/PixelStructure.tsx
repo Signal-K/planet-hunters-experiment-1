@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import { structureTier } from '@/lib/scene/base-world'
 import { KitRocket } from '@/components/game/hub/KitRocket'
+import FlameCanvas from '@/components/fx/FlameCanvas'
+import { FLAME_PALETTES } from '@/lib/fx/flame'
 import type { InstalledCustomizerPartsByKind } from '@/lib/data'
 import { ASSET_ROOT, structureSprite, units } from '@/lib/scene/base-site'
 import styles from './BaseLayerScene.module.css'
 
 const KIT = '/game/assets/base/kit'
-const EXHAUST_FRAMES = [0, 1, 2, 3].map(frame => `${KIT}/pad-exhaust-${frame}.png`)
 const SMOKE_FRAMES = [0, 1, 2, 3].map(frame => `${KIT}/pad-smoke-${frame}.png`)
 
 function useSpriteFrame(frameCount: number, intervalMs: number, hold: boolean, active = true) {
@@ -59,7 +60,8 @@ function LaunchpadKit({ tier, parts, phase = 'idle', rocket = true }: { tier: nu
       {rocket && (
         <span className={styles.padFlight} style={{ left: units(pad.mount!.x - 22), bottom: units(pad.mount!.z + 2) }}>
           <KitRocket parts={parts} space={rocket === 'core'} className={styles.padRocket} testId="pad-rocket" />
-          {launching && <SpriteLoop frames={EXHAUST_FRAMES} intervalMs={90} className={styles.padExhaust} testId="pad-exhaust" />}
+          {launching && <FlameCanvas palette={FLAME_PALETTES.kit} pixel={3} widthRatio={0.42} power={1.6} seed={1.3} className={styles.padExhaust} testId="pad-exhaust" />}
+          <FlameCanvas palette={FLAME_PALETTES.kit} pixel={3} widthRatio={0.42} power={1.4} seed={4.1} ground className={styles.padLandFlame} testId="pad-landing-flame" />
         </span>
       )}
       {rocket === 'core' && <>

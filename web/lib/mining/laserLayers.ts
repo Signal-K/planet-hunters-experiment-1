@@ -1,3 +1,4 @@
+import { drawFlame, FLAME_PALETTES, posterize } from '@/lib/fx/flame'
 import { Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite, Rectangle } from 'pixi.js'
 import { LAUNCH_ROCKET_SPRITE, ORBIT_ROCKET_FRAME } from '@/lib/rocket-assets'
 import type { LaserPalette } from './laserPalette'
@@ -25,6 +26,30 @@ async function artTex(name: string): Promise<Texture> {
   const texture = await Assets.load<Texture>(`/game/assets/mining/${name}.png`)
   texture.source.scaleMode = 'nearest'
   return texture
+}
+
+/** A live flame drawn into a small canvas and shown as a pixel-art sprite; `paint` redraws it for a given time and length. */
+function flameCanvas(w: number, h: number, seed: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const g = canvas.getContext('2d', { willReadFrequently: true })!
+  const texture = Texture.from(canvas)
+  texture.source.scaleMode = 'nearest'
+  return {
+    texture,
+    paint(time: number, length: number, width: number) {
+      g.clearRect(0, 0, w, h)
+      g.save()
+      // Nozzle on the right edge, burn pointing left.
+      g.translate(w, h / 2)
+      g.rotate(Math.PI / 2)
+      drawFlame(g, { length, width, time, seed, palette: FLAME_PALETTES.kit })
+      g.restore()
+      posterize(g, w, h)
+      texture.source.update()
+    },
+  }
 }
 
 async function tex(name: string): Promise<Texture> {
@@ -100,7 +125,7 @@ export async function buildLaserField(opts: {
 
   const [
     dither0, dither1, dither2, starTex, disc48, disc24, moteTex,
-    ridgeTex, crustTex, soilTex, fleckTex, shipTex, flame0, flame1, beamTex, sparkTex,
+    ridgeTex, crustTex, soilTex, fleckTex, shipTex, beamTex, sparkTex,
     deposit0, deposit1,
   ] = await Promise.all([
     tex('sky-dither-0'), tex('sky-dither-1'), tex('sky-dither-2'),
@@ -108,7 +133,7 @@ export async function buildLaserField(opts: {
     // ridge-ice carries snow pines; barren bodies get no plants, so ice reuses the rubble ridge (SSL-536).
     tex(palette.terrain === 'dunes' ? 'ridge-dunes' : 'ridge-rubble'),
     tex('crust'), tex('soil'), tex('soil-flecks'),
-    Assets.load<Texture>(opts.rocketImageSrc ?? LAUNCH_ROCKET_SPRITE), tex('flame-0'), tex('flame-1'), tex('beam'), tex('spark-0'),
+    Assets.load<Texture>(opts.rocketImageSrc ?? LAUNCH_ROCKET_SPRITE), tex('beam'), tex('spark-0'),
     tex('deposit-0'), tex('deposit-1'),
   ])
   const dither = [dither0, dither1, dither2]
@@ -384,7 +409,8 @@ export async function buildLaserField(opts: {
   spark.y = surfaceY
 
   const ship = new Container()
-  const plume = new Sprite(flame0)
+  const plumeArt = flameCanvas(48, 24, 0)
+  const plume = new Sprite(plumeArt.texture)
   plume.anchor.set(1, 0.5)
   plume.scale.set(px)
   plume.x = -30
@@ -399,7 +425,8 @@ export async function buildLaserField(opts: {
   hull.rotation = Math.PI / 2
   ship.addChild(hull)
   // Retro burn: the same flame, flipped to fire forward from the nose, under the hull.
-  const retro = new Sprite(flame0)
+  const retroArt = flameCanvas(48, 24, 3.7)
+  const retro = new Sprite(retroArt.texture)
   retro.anchor.set(1, 0.5)
   retro.scale.set(-px * 0.7, px * 0.7)
   retro.x = 30
@@ -409,7 +436,7 @@ export async function buildLaserField(opts: {
   ship.x = shipX
   ship.y = shipY
 
-  const flameFrames = [flame0, flame1]
+  let mainLen = 1
   const field: LaserField = {
     backdrop, far, near, mid, surface, midW, obstacles, depositArt: depositTex as Record<DepositKind, Texture>, ground, beam, dig, spark, ship, plume, retro, hull, thrust: 0, climb: 0,
     soilW, ridgeW, pixelScale: px, depositFrames: [deposit0, deposit1], hover: 0,
@@ -448,18 +475,17 @@ export async function buildLaserField(opts: {
       // flicker, lights the retro jets at the nose and lifts the nose as the ship brakes backwards.
       const thrust = field.thrust
       const ease = reduced ? 1 : 0.18
-      const mainLen = thrust > 0 ? 1.45 : thrust < 0 ? 0.35 : 1
-      plume.scale.x += (px * mainLen - plume.scale.x) * ease
-      plume.alpha = (thrust < 0 ? 0.35 : 0.7) + pulse * 0.3
-      retro.alpha += ((thrust < 0 ? 0.75 + pulse * 0.25 : 0) - retro.alpha) * ease
-      retro.scale.x = -px * 0.7 * (thrust < 0 ? 0.85 + pulse * 0.3 : 0.6)
+      const targetLen = thrust > 0 ? 1.45 : thrust < 0 ? 0.35 : 1
+      mainLen += (targetLen - mainLen) * ease
+      plume.alpha = thrust < 0 ? 0.55 : 0.95
+      retro.alpha += ((thrust < 0 ? 0.9 : 0) - retro.alpha) * ease
+      retro.scale.x = -px * 0.7
       // Rotate their shared parent: flames stay attached to the engine as the nose pitches.
       const pitch = field.climb * 0.55 + (thrust < 0 ? -0.07 : thrust > 0 ? 0.02 : 0)
       ship.rotation += (pitch - ship.rotation) * ease
-      if (!reduced) {
-        plume.texture = flameFrames[Math.floor(time * 10) % 2]
-        retro.texture = flameFrames[(Math.floor(time * 12) + 1) % 2]
-      }
+      // The flame is redrawn every frame so it licks and sparks; a still frame under reduced motion.
+      plumeArt.paint(reduced ? 0.6 : time, 30 * mainLen, 13)
+      if (retro.alpha > 0.02) retroArt.paint(reduced ? 0.6 : time, 30 * (thrust < 0 ? 0.9 : 0.5), 11)
       field.hover = reduced ? 0 : Math.sin(time * 2.2) * 2
     },
   }

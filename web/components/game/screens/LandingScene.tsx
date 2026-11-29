@@ -1,6 +1,7 @@
 'use client'
 
 import styles from './LandingScene.module.css'
+import { flamePathData } from '@/lib/fx/flame'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SolarOrbitGlobe from './SolarOrbitGlobe'
 import SolarSurface from './SolarSurface'
@@ -60,7 +61,7 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
     return () => ro.disconnect()
   }, [])
   useEffect(() => {
-    const id = window.setInterval(() => setTick(t => t + 1), 90)
+    const id = window.setInterval(() => setTick(t => t + 1), 40)
     return () => window.clearInterval(id)
   }, [])
 
@@ -92,7 +93,7 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
   const landerY = lerp(topPad, padY - 4, ease(1 - alt))
   const scale = lerp(0.8, 1.3, low)
   const burning = mode === 'descend' ? progress < 0.985 : progress > 0.02
-  const flick = 0.75 + 0.25 * Math.sin(tick * 1.9)
+  const flick = 0.75 + 0.25 * Math.sin(tick * 0.85)
   const legs = Math.min(1, Math.max(0, (low - 0.45) / 0.35))
   const dust = Math.max(0, (low - 0.82) / 0.18)
   const orbX = padX
@@ -206,8 +207,11 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
 
         <g transform={`translate(${padX} ${landerY}) scale(${scale})`}>
           {burning && <>
-            <ellipse cx={0} cy={5.5} rx={4.5 * flick} ry={7 * flick} fill="url(#ls-glow)" />
-            <path d={`M-1.3 3.6L0 ${5 + 9 * flick}L1.3 3.6Z`} fill="#ffe9bf" opacity="0.9" />
+            <ellipse cx={0} cy={6} rx={4.5 * flick} ry={7 * flick} fill="url(#ls-glow)" />
+            {/* Layered flame from the shared engine burn: sheath, body, hot core, each licking on its own phase. */}
+            {[['#ff5a1f', 1, 1, 0.8], ['#ff9a2e', 0.7, 0.8, 0.9], ['#ffd35c', 0.46, 0.6, 0.95], ['#fff6df', 0.24, 0.4, 1]].map(([color, w, l, opacity], layer) => (
+              <path key={layer} transform="translate(0 3.9)" d={flamePathData({ length: 13 * (0.7 + 0.3 * low), width: 4.6, time: tick * 0.04, seed: layer * 0.9 }, w as number, l as number)} fill={color as string} opacity={opacity as number} />
+            ))}
           </>}
           {/* Landing legs: struts with foot pads, swung out as the ground nears. */}
           {[-1, 1].map((d) => {

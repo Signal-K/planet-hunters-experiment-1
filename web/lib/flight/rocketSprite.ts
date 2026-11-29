@@ -1,5 +1,6 @@
 import type { FlightCraftLook, FlightSceneHandle } from '@takeon/flight-engine'
 import { authoredScene, resolvePrefab } from '@/lib/engine/SceneGraph'
+import { drawFlame, FLAME_PALETTES } from '@/lib/fx/flame'
 import { DEFAULT_LIVERY, } from './looks'
 
 // Use the launchpad's authored asset, including its panel lines and ink outline.
@@ -87,17 +88,13 @@ export function installRocketSprite(scene: FlightSceneHandle, canvas: HTMLCanvas
     g.translate(x * (1 - orbit) + w * 0.42 * orbit, y * (1 - orbit) + orbitY * orbit)
     g.rotate((0.18 + state.vx * 0.12) * (1 - orbit) + Math.PI / 2 * orbit)
     const thrust = state.phase === 'approach' ? 0.45 : state.slowed ? 0.3 : state.boosting ? 2 : 1
-    const flame = length * (0.18 + 0.12 * thrust) * (0.92 + 0.08 * Math.sin(state.time * 31))
-    const glow = g.createLinearGradient(0, 0, 0, flame)
-    glow.addColorStop(0, '#fff8e8')
-    glow.addColorStop(0.35, craft?.plume ?? '#ffb23e')
-    glow.addColorStop(1, 'transparent')
-    g.fillStyle = glow
-    g.beginPath()
-    g.moveTo(-width * 0.23, -2)
-    g.quadraticCurveTo(-width * 0.2, flame * 0.55, 0, flame)
-    g.quadraticCurveTo(width * 0.2, flame * 0.55, width * 0.23, -2)
-    g.fill()
+    // The shared engine flame, drawn under the hull so the burn reads as coming out of the nozzle.
+    drawFlame(g, {
+      length: length * (0.5 + 0.22 * thrust),
+      width: width * 0.85,
+      time: state.time,
+      palette: craft?.plume === '#b9a8ff' ? FLAME_PALETTES.violet : FLAME_PALETTES.fire,
+    })
     g.drawImage(sprite, -width / 2, -length, width, length)
     g.restore()
   }
