@@ -33,7 +33,7 @@ describe('Base next flight', () => {
   })
 
   it('starts with a scanning instrument and then the location scan before preparing a mining job', () => {
-    expect(baseNextFlight({ ...player, freeOperations: true, transitSatelliteLaunchedAt: null, probes: {} }, null, null, next).cta).toBe('Open Earth')
+    expect(baseNextFlight({ ...player, freeOperations: true, transitSatelliteLaunchedAt: null, probes: {} }, null, null, next).cta).toBe('Launch satellite')
     expect(baseNextFlight({ ...player, freeOperations: true, transitSatelliteLaunchedAt: 1, chartedBodies: {}, probes: {} }, null, null, next).cta).toBe('Open map')
   })
 

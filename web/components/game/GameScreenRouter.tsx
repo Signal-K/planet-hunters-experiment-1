@@ -1,5 +1,7 @@
 'use client'
 
+import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
+
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import { scienceAccessPlayer } from '@/lib/agency/community'
 
@@ -295,7 +297,7 @@ function ScreenBody({
               ...current,
               ...(biome ? { earthBiome: biome, earthBiomeChosenAt: Date.now() } : {}),
               ...(accent ? { agencyAccent: { id: accent, updatedAt: Date.now() } } : {}),
-              ...(current.placed.length === 0 ? { freeOperations: true, placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } } : {}),
+              ...(current.placed.length === 0 ? { freeOperations: true, agencyUnlocks: mergeAgencyUnlocks(current.agencyUnlocks, constructionUnlocks({ ...current, placed: [...STARTER_BASE_PLACED] })), placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } } : {}),
             }))
             // The solar system is the agency's home; Earth opens the Base.
             game.go('missions')
