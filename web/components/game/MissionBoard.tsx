@@ -37,8 +37,6 @@ import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
 import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
 import MapPlanet3D from './screens/MapPlanet3D'
-import TakeOnPocket from '@/components/takeon/TakeOnPocket'
-import { stableSeed } from '@/lib/data/biomes'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
 import { missionTypePrimer } from '@/lib/data/mission-primers'
@@ -63,6 +61,8 @@ interface MissionBoardProps {
   onPickTarget?: (id: string) => void
   onRedeemFragments?: () => void
   onCombineFragments?: () => void
+  /** Credits the francs the server already paid for a collected mining trip. */
+  onCreditFrancs?: (francs: number) => void
   /** The rocket now stands on the pad in the scene behind the board. */
   rocketImg?: string
   tutorialBlocked: boolean
@@ -161,7 +161,7 @@ function MapGlobe({ target }: { target?: Target }) {
 }
 
 interface Anomaly { id: string; type: 'asteroid'|'comet'; slot: number; expires: number; left: number }
-interface AnomalyClaim { id: string; anomaly: string; collected: boolean; challenge_start: number; hits: number; mineral: string; units: number; kind: string }
+interface AnomalyClaim { id: string; anomaly: string; collected: boolean; finish: number; sent?: number; amount: number; kind: string }
 const remaining = (ms: number) => { const seconds=Math.max(0,Math.ceil(ms/1000)); return seconds>=3600 ? `${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m` : `${Math.floor(seconds/60)}m ${seconds%60}s` }
 
 
@@ -282,6 +282,7 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
           : route.slice(1).map((p, i) => <path key={i} d={line([route[0], p])} className={styles.gxSpoke} />))}
       </svg>
       <i className={styles.gxSun} style={style(SUN)} aria-label="Sol" />
+      {anomalies.length>0 && <span className={styles.anomalyCount} data-testid="map-live-targets" role="status">{anomalies.length} live {anomalies.length===1?'target':'targets'}</span>}
       {anomalies.map(a => { const p = ANOMALY_SLOTS[a.slot]; return p && <button key={a.id} type="button" className={styles.anomalyNode} data-slot={a.slot} style={style(p)} onClick={()=>onAnomaly?.(a.id)} aria-label={`${a.type}, ${remaining(a.expires-anomalyNow)} left`}><span>{a.type==='comet'?'☄':'◆'}</span><small>{remaining(a.expires-anomalyNow)}</small></button> })}
       {mode !== 'ambient' && <>
         {earth(EARTH_POS)}
@@ -423,7 +424,7 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
 
 export default function MissionBoard({
   catalog, player, cards, onAccept, onClose, onOpenEvent, onPickTarget,
-  onRedeemFragments, onCombineFragments, tutorialBlocked, onboardingComplete,
+  onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete,
 }: MissionBoardProps) {
   const [anomalies,setAnomalies] = useState<Anomaly[]>([])
   const [claims,setClaims] = useState<AnomalyClaim[]>([])
@@ -431,10 +432,7 @@ export default function MissionBoard({
   const [anomalyNow,setAnomalyNow] = useState(Date.now())
   const [anomalyError,setAnomalyError] = useState('')
   const [anomalyBusy,setAnomalyBusy] = useState(false)
-  const [strikeFeedback,setStrikeFeedback] = useState('')
-  const [pocketReady,setPocketReady] = useState(false)
   const [pocketFixture,setPocketFixture] = useState<'asteroid'|'comet'|null>(null)
-  const pocketInput = useRef<HTMLButtonElement>(null)
   const loadAnomalies = async () => {
     const [targets,trips] = await Promise.all([
       pbLandnam.collection('anomalies').getFullList<Anomaly>({filter:`expires > ${Date.now()} && left > 0`,requestKey:null}),
@@ -451,8 +449,10 @@ export default function MissionBoard({
       const id = `preview-${kind}`
       setPocketFixture(kind)
       setAnomalies([{id,type:kind,slot:0,expires:Date.now()+3600000,left:2}])
+      setAnomalyNow(Date.now())
       setAnomalyId(id)
-      return
+      const fixtureClock=setInterval(()=>setAnomalyNow(Date.now()),1000)
+      return ()=>clearInterval(fixtureClock)
     }
     let active=true
     const load=()=>{ if(active) void loadAnomalies().catch(()=>{if(active)setAnomalyError('Targets unavailable · Retry')}) }
@@ -465,33 +465,22 @@ export default function MissionBoard({
   const selectedAnomaly=liveAnomalies.find(a=>a.id===anomalyId)
   const selectedClaim=claims.find(c=>c.anomaly===anomalyId)
   const selectedKind = selectedClaim?.kind === 'comet' || selectedAnomaly?.type === 'comet' ? 'comet' : 'asteroid'
-  useEffect(()=>{ if (!anomalyBusy && selectedClaim?.challenge_start && !selectedClaim.collected && selectedClaim.hits < 3) pocketInput.current?.focus() },[selectedClaim?.challenge_start,selectedClaim?.collected,pocketReady,anomalyBusy])
-  const chooseAnomaly = (id:string) => { setAnomalyId(id); setStrikeFeedback(''); setAnomalyError(''); setPocketReady(false) }
+  const chooseAnomaly = (id:string) => { setAnomalyId(id); setAnomalyError('') }
   const actOnAnomaly=async (path:string,body?:object)=>{
     setAnomalyBusy(true);setAnomalyError('')
     try {
       if (pocketFixture) {
-        const now = Date.now()
-        if (path.endsWith('/send')) setClaims([{id:'preview-claim',anomaly:anomalyId!,kind:pocketFixture,mineral:pocketFixture==='comet'?'hydrogen':'iron',units:10,hits:0,collected:false,challenge_start:0}])
+        if (path.endsWith('/send')) setClaims([{id:'preview-claim',anomaly:anomalyId!,kind:pocketFixture,amount:pocketFixture==='comet'?100:150,collected:false,finish:Date.now()+5000,sent:Date.now()}])
         else if (path.endsWith('/collect')) setClaims(old=>old.map(c=>({...c,collected:true})))
-        else if (selectedClaim && path.endsWith('/strike')) {
-          if (!selectedClaim.challenge_start) setClaims(old=>old.map(c=>({...c,challenge_start:now})))
-          else {
-            const phase = (now-selectedClaim.challenge_start)%2000
-            const hit = phase>=600 && phase<=1400
-            setClaims(old=>old.map(c=>({...c,hits:Math.min(3,c.hits+(hit?1:0))})))
-            setStrikeFeedback(hit?'Pocket secured':'Miss — try the next pass')
-          }
-        }
         return
       }
-      const result=await pbLandnam.send<AnomalyClaim & {receipt?:{week:string}}>(`/api/anomalies/${path}`,{method:'POST',body})
-      if(result.id) {
-        setClaims(old=>[...old.filter(c=>c.id!==result.id),result])
-        if(path.endsWith('/strike') && selectedClaim?.challenge_start) setStrikeFeedback(result.hits>selectedClaim.hits?'Pocket secured':'Miss — try the next pass')
-      }
+      const result=await pbLandnam.send<AnomalyClaim & {receipt?:{francs:number}}>(`/api/anomalies/${path}`,{method:'POST',body})
+      if(result.id) setClaims(old=>[...old.filter(c=>c.id!==result.id),{...result,sent:old.find(c=>c.id===result.id)?.sent??Date.now()}])
       if(result.receipt) {
-        setClaims(old=>old.map(claim=>claim.id===path.split('/')[0]?{...claim,collected:true}:claim))
+        // Only the first collect changes the balance; repeats are no-ops on the server.
+        const claimId=path.split('/')[0]
+        if(!claims.find(c=>c.id===claimId)?.collected) onCreditFrancs?.(result.receipt.francs)
+        setClaims(old=>old.map(claim=>claim.id===claimId?{...claim,collected:true}:claim))
         window.dispatchEvent(new Event('landnam:mining-treasury'))
       }
       await loadAnomalies()
@@ -624,25 +613,40 @@ export default function MissionBoard({
   </article>
 
   if (anomalyId) {
-    const working = !!selectedClaim?.challenge_start && !selectedClaim.collected && selectedClaim.hits < 3
-    const ready = (selectedClaim?.hits ?? 0) >= 3
-    const mineral = selectedKind === 'comet' ? 'hydrogen' : 'iron'
+    const arrived = !!selectedClaim && selectedClaim.finish <= anomalyNow
+    const payout = selectedClaim?.amount ?? (selectedKind === 'comet' ? 100 : 150)
+    const tripMs = selectedKind==='comet' ? 300000 : 600000
+    const sentAt = selectedClaim ? (selectedClaim.sent ?? selectedClaim.finish-tripMs) : 0
+    const progress = !selectedClaim ? 0 : selectedClaim.collected || arrived ? 1 : Math.min(1,Math.max(0,(anomalyNow-sentAt)/Math.max(1,selectedClaim.finish-sentAt)))
+    const status = selectedClaim?.collected ? `${payout} francs collected.` : selectedClaim ? arrived ? 'Your ship is back with the haul.' : `Ship returns in ${remaining(selectedClaim.finish-anomalyNow)}.` : selectedAnomaly ? 'Send a ship to claim a share.' : 'Target out of range.'
     return <section className={styles.pocketScreen} data-screen="timed-mining" aria-label="Timed mining">
       <header className={styles.pocketHeader}>
         <button type="button" onClick={()=>{setAnomalyId(null);setAnomalyError('')}}>← Map</button>
-        <div><strong>{selectedKind === 'comet' ? 'Comet · gas capture' : 'Asteroid · seam mining'}</strong><span>{pocketFixture ? 'Isolated preview' : selectedClaim ? 'Share reserved' : selectedAnomaly ? `${remaining(selectedAnomaly.expires-anomalyNow)} · ${selectedAnomaly.left} shares` : 'Target out of range'}</span></div>
-        <span className={styles.pocketCount} aria-label={`${selectedClaim?.hits ?? 0} of 3 pockets secured`}>{selectedClaim?.hits ?? 0}/3</span>
+        <div><strong>{selectedKind === 'comet' ? 'Comet' : 'Near-Earth asteroid'}</strong><span>{pocketFixture ? 'Isolated preview' : selectedAnomaly ? `${remaining(selectedAnomaly.expires-anomalyNow)} left · ${selectedAnomaly.left} shares left` : selectedClaim ? 'Share reserved' : 'Target out of range'}</span></div>
       </header>
-      <button type="button" ref={pocketInput} className={styles.pocketCanvas} disabled={!working || anomalyBusy || !pocketReady}
-        aria-label={selectedKind === 'comet' ? 'Capture gas' : 'Cut seam'} aria-describedby="pocket-instruction"
-        onClick={()=>void actOnAnomaly(`${selectedClaim?.id}/strike`)}>
-        <TakeOnPocket kind={selectedKind} seed={stableSeed(anomalyId)} start={selectedClaim?.challenge_start ?? 0}
-          hits={selectedClaim?.hits ?? 0} active={working} onReady={()=>setPocketReady(true)} onError={setAnomalyError}/>
-      </button>
+      <div className={styles.anomalyBody}>
+        <ol className={styles.anomalySteps} aria-label="Trip steps">
+          {['Send','Trip','Collect'].map((label,i)=>{
+            const at = selectedClaim?.collected ? 3 : selectedClaim ? arrived ? 2 : 1 : 0
+            return <li key={label} data-state={i<at?'done':i===at?'now':'next'}><b>{i<at?'✓':i+1}</b>{label}</li>
+          })}
+        </ol>
+        <div className={styles.anomalyLane} data-testid="timed-mining-lane" aria-hidden="true">
+          <span className={styles.laneEnd}>Earth</span>
+          <div className={styles.laneTrack}><i style={{width:`${Math.round(progress*100)}%`}} /><em style={{left:`${Math.round(progress*100)}%`}}>▲</em></div>
+          <span className={styles.laneEnd}><strong>{selectedKind==='comet'?'☄':'◆'}</strong>{selectedKind==='comet'?'Comet':'Asteroid'}</span>
+        </div>
+        <dl className={styles.anomalyFacts} data-testid="timed-mining-facts">
+          <div><dt>Payout</dt><dd>{payout} francs</dd></div>
+          <div><dt>Trip</dt><dd>{selectedKind==='comet'?'5 min':'10 min'}</dd></div>
+          <div><dt>Shares left</dt><dd>{pocketFixture ? 2 : selectedAnomaly ? selectedAnomaly.left : '–'}</dd></div>
+          <div><dt>Closes in</dt><dd>{pocketFixture ? 'Preview' : selectedAnomaly ? remaining(selectedAnomaly.expires-anomalyNow) : '–'}</dd></div>
+        </dl>
+      </div>
       <footer className={styles.pocketControls}>
-        <p id="pocket-instruction" aria-live="polite">{!pocketReady && !anomalyError ? 'Generating target…' : selectedClaim?.collected ? pocketFixture ? 'Preview delivered · no treasury was changed.' : `10 ${mineral} delivered · logged in Community Research.` : ready ? 'Cargo secured. Deliver it to this week’s community treasury.' : working ? strikeFeedback || 'Tap the target as the beam crosses the glowing pockets.' : `Secure three pockets · 10 ${mineral} for this week’s treasury.`}</p>
+        <p id="pocket-instruction" aria-live="polite" data-testid="timed-mining-status">{status}{selectedClaim?.collected ? "" : ` Payout ${payout} francs.`}</p>
         {anomalyError && <p role="alert">{anomalyError}</p>}
-        {selectedClaim ? selectedClaim.collected ? <button type="button" onClick={()=>setAnomalyId(null)}>Return to map</button> : ready ? <button disabled={anomalyBusy} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`)}>Deliver 10 {mineral}</button> : !working ? <button disabled={anomalyBusy || !pocketReady} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/strike`)}>Begin mining</button> : <span className={styles.pocketHint}>Tap target · Space / Enter when focused</span> : <button disabled={anomalyBusy || !selectedAnomaly || !pocketReady} onClick={()=>void actOnAnomaly(`${anomalyId}/send`)}>Send ship</button>}
+        {selectedClaim ? selectedClaim.collected ? <button type="button" onClick={()=>setAnomalyId(null)}>Return to map</button> : <button disabled={anomalyBusy || !arrived} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`)}>Collect {payout} francs</button> : <button disabled={anomalyBusy || !selectedAnomaly} onClick={()=>void actOnAnomaly(`${anomalyId}/send`)}>Send</button>}
       </footer>
     </section>
   }
@@ -659,7 +663,7 @@ export default function MissionBoard({
           else { setPickedId(id); setRunId(null) }
         }} />
       {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Mining trips">
-        {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)}>Ship · {c.hits>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
+        {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)}>Ship · {c.finish<=anomalyNow?'Collect':remaining(c.finish-anomalyNow)}</button>)}
         {anomalyError && !anomalyId && <button onClick={()=>void loadAnomalies().then(()=>setAnomalyError('')).catch(()=>{})}>{anomalyError}</button>}
       </aside>}
       {tab === 'free' ? <article className={locationName ? styles.locationPanel : `${styles.dock} ${styles.freeDock}`} data-testid="mission-board-solar">

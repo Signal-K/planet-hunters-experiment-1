@@ -209,6 +209,9 @@ func registerTreasuryRoutes(app core.App) {
 const asteroidWindow = 72 * time.Hour
 const cometWindow = 48 * time.Hour
 const anomalySchedule = "0 12 * * 1,3,5" // UTC, independent of connected players.
+// SSL-912: the whole player action is send -> wait -> collect a flat payout.
+var anomalyTrip = map[string]time.Duration{"asteroid": 10 * time.Minute, "comet": 5 * time.Minute}
+var anomalyPayoutFrancs = map[string]int{"asteroid": 150, "comet": 100}
 var anomalyMinerals = map[string]string{"asteroid": "iron", "comet": "hydrogen"}
 
 func ensureAnomalies(app core.App) error {
@@ -314,7 +317,8 @@ func reserveAnomaly(app core.App, user, id string, now time.Time) (*core.Record,
 		claim = core.NewRecord(col)
 		claim.Set("user", user)
 		claim.Set("anomaly", id)
-		claim.Set("amount", 1)
+		claim.Set("amount", anomalyPayoutFrancs[r.GetString("type")])
+		claim.Set("finish", now.Add(anomalyTrip[r.GetString("type")]).UnixMilli())
 		claim.Set("kind", r.GetString("type"))
 		claim.Set("mineral", anomalyMinerals[r.GetString("type")])
 		claim.Set("units", 10)
@@ -336,45 +340,11 @@ func addMiningClaimFields(c *core.Collection) {
 			c.Fields.Add(&core.TextField{Name: key})
 		}
 	}
-	for _, key := range []string{"units", "challenge_start", "last_hit", "hits", "completed"} {
+	for _, key := range []string{"units", "finish", "completed"} {
 		if c.Fields.GetByName(key) == nil {
 			c.Fields.Add(&core.NumberField{Name: key})
 		}
 	}
-}
-
-func strikeAnomaly(app core.App, user, id string, now time.Time) (*core.Record, error) {
-	var claim *core.Record
-	err := app.RunInTransaction(func(tx core.App) error {
-		r, err := tx.FindRecordById("claims", id)
-		if err != nil {
-			return err
-		}
-		if r.GetString("user") != user {
-			return apis.NewForbiddenError("Not your ship", nil)
-		}
-		claim = r
-		if r.GetBool("collected") || r.GetInt("hits") >= 3 {
-			return nil
-		}
-		ms := now.UnixMilli()
-		if r.GetInt("challenge_start") == 0 {
-			r.Set("challenge_start", ms)
-			return tx.Save(r)
-		}
-		elapsed := ms - int64(r.GetInt("challenge_start"))
-		// Two-second sweep, central 40% is a valid strike. Server checks timing.
-		phase := elapsed % 2000
-		if elapsed < 0 || ms-int64(r.GetInt("last_hit")) < 500 {
-			return nil
-		}
-		r.Set("last_hit", ms)
-		if phase >= 600 && phase <= 1400 {
-			r.Set("hits", r.GetInt("hits")+1)
-		}
-		return tx.Save(r)
-	})
-	return claim, err
 }
 
 func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]any, error) {
@@ -388,8 +358,31 @@ func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]an
 			return apis.NewForbiddenError("Not your ship", nil)
 		}
 		if !r.GetBool("collected") {
-			if r.GetInt("hits") < 3 {
-				return apis.NewBadRequestError("Hit three pockets first", nil)
+			if now.UnixMilli() < int64(r.GetInt("finish")) {
+				return apis.NewBadRequestError("Ship has not arrived yet", nil)
+			}
+			gameState, err := tx.FindFirstRecordByFilter("game_states", "user = {:user}", dbx.Params{"user": user})
+			if err != nil {
+				return err
+			}
+			raw, _ := json.Marshal(gameState.GetRaw("state"))
+			var saved map[string]any
+			if err := json.Unmarshal(raw, &saved); err != nil {
+				return err
+			}
+			player, ok := saved["player"].(map[string]any)
+			if !ok {
+				return apis.NewBadRequestError("invalid player state", nil)
+			}
+			francs, ok := player["francs"].(float64)
+			if !ok {
+				return apis.NewBadRequestError("invalid player balance", nil)
+			}
+			// Flat payout reserved at Send time; collecting after expiry still pays.
+			player["francs"] = francs + float64(r.GetInt("amount"))
+			gameState.Set("state", saved)
+			if err := tx.Save(gameState); err != nil {
+				return err
 			}
 			r.Set("week", passportWeekKey(now))
 			r.Set("completed", now.UnixMilli())
@@ -398,7 +391,7 @@ func collectAnomaly(app core.App, user, id string, now time.Time) (map[string]an
 				return err
 			}
 		}
-		receipt = map[string]any{"week": r.GetString("week"), "mineral": r.GetString("mineral"), "units": r.GetInt("units"), "claim": r.Id}
+		receipt = map[string]any{"week": r.GetString("week"), "mineral": r.GetString("mineral"), "units": r.GetInt("units"), "francs": r.GetInt("amount"), "claim": r.Id}
 		return nil
 	})
 	return receipt, err
@@ -446,13 +439,6 @@ func registerAnomalyRoutes(app core.App) {
 				return err
 			}
 			return e.JSON(200, map[string]any{"week": week, "minerals": totals})
-		})
-		g.POST("/{id}/strike", func(e *core.RequestEvent) error {
-			r, err := strikeAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now())
-			if err != nil {
-				return err
-			}
-			return e.JSON(200, r)
 		})
 		g.POST("/{id}/send", func(e *core.RequestEvent) error {
 			r, err := reserveAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now())

@@ -63,6 +63,13 @@ to be visible to him as it happens.
   commit, and mirror the note into Craft (folder Landnam decisions).
 - Work in the account-free stage fixture (`/game/stage?preset=`). Use a local
   account only to check the signed-in path before a commit that touches it.
+- Cloud sessions have no Docker stack and no running backend. Before driving a
+  scene or checking a backend change, start the local one:
+  `LANDNAM_MINING_DEV=1 nohup bash scripts/dev-local.sh > /tmp/dev-local.log 2>&1 &`
+  (shared PB :8090, Landnam PB :8096 with `LANDNAM_DEV_ANOMALIES=1`, web :4320),
+  then check `/api/health` on both. `pocketbase/` here mirrors
+  `tickets-please/backend/landnam`; port any backend change to both copies.
+  `ERR_CONNECTION_REFUSED` in `scene-drive` means the stack is not running.
 - Never write an e2e test or scripted flow to prove a change works. Driving
   the real scene with `scene-drive.mjs` is using the site; a spec file, test
   runner or long automated playthrough is not.

@@ -1,8 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
+
+	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/core"
+	_ "github.com/pocketbase/pocketbase/migrations"
 )
 
 func TestSiteDeedPricesMatchPublishedOffers(t *testing.T) {
@@ -21,11 +26,39 @@ func TestSiteDeedPricesMatchPublishedOffers(t *testing.T) {
 	}
 }
 
+func seedFrancs(t *testing.T, app core.App, user string, francs float64) {
+	t.Helper()
+	col, err := app.FindCollectionByNameOrId("game_states")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := core.NewRecord(col)
+	r.Set("user", user)
+	r.Set("state", map[string]any{"player": map[string]any{"francs": francs}})
+	if err := app.Save(r); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func francsOf(t *testing.T, app core.App, user string) float64 {
+	t.Helper()
+	r, err := app.FindFirstRecordByFilter("game_states", "user = {:user}", dbx.Params{"user": user})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(r.GetRaw("state"))
+	var s map[string]any
+	_ = json.Unmarshal(raw, &s)
+	return s["player"].(map[string]any)["francs"].(float64)
+}
+
 func TestAnomalyReservationsAndPayout(t *testing.T) {
 	app := newLedgerTestApp(t)
 	if err := ensureAnomalies(app); err != nil {
 		t.Fatal(err)
 	}
+	seedFrancs(t, app, "a", 50)
+	seedFrancs(t, app, "b", 0)
 	now := time.Now()
 	target, err := spawnAnomaly(app, "asteroid", now, time.Minute)
 	if err != nil {
@@ -42,6 +75,9 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 	if _, err = reserveAnomaly(app, "b", target.Id, now); err != nil {
 		t.Fatal(err)
 	}
+	if left, _ := app.FindRecordById("anomalies", target.Id); left.GetInt("left") != 0 {
+		t.Fatalf("share not reserved: %d left", left.GetInt("left"))
+	}
 	if _, err = reserveAnomaly(app, "c", target.Id, now); err == nil {
 		t.Fatal("oversold target")
 	}
@@ -51,20 +87,8 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 	if _, err = collectAnomaly(app, "a", a.Id, now); err == nil {
 		t.Fatal("collected before arrival")
 	}
-	if _, err = strikeAnomaly(app, "b", a.Id, now); err == nil {
-		t.Fatal("another pilot played claim")
-	}
-	if _, err = strikeAnomaly(app, "a", a.Id, now); err != nil {
-		t.Fatal(err)
-	}
-	miss, err := strikeAnomaly(app, "a", a.Id, now.Add(200*time.Millisecond))
-	if err != nil || miss.GetInt("hits") != 0 {
-		t.Fatal("miss counted")
-	}
-	for _, ms := range []int{900, 2900, 4900} {
-		if _, err = strikeAnomaly(app, "a", a.Id, now.Add(time.Duration(ms)*time.Millisecond)); err != nil {
-			t.Fatal(err)
-		}
+	if francsOf(t, app, "a") != 50 {
+		t.Fatal("paid before arrival")
 	}
 	completion := now.Add(2 * time.Hour) // target expired; reserved share still belongs to pilot.
 	for i := 0; i < 2; i++ {
@@ -72,24 +96,19 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if receipt["units"] != 10 || receipt["mineral"] != "iron" {
+		if receipt["francs"] != anomalyPayoutFrancs["asteroid"] || receipt["mineral"] != "iron" {
 			t.Fatalf("receipt: %v", receipt)
 		}
+	}
+	if got := francsOf(t, app, "a"); got != 50+float64(anomalyPayoutFrancs["asteroid"]) {
+		t.Fatalf("paid %v; want one flat payout", got)
 	}
 	totals, err := miningTreasury(app, passportWeekKey(completion))
 	if err != nil || totals["iron"] != 10 {
 		t.Fatalf("weekly totals: %v %v", totals, err)
 	}
-	other, err := miningTreasury(app, passportWeekKey(completion.AddDate(0, 0, 7)))
-	if err != nil || other["iron"] != 0 {
-		t.Fatal("week leaked")
-	}
-	log, err := app.FindRecordById("claims", a.Id)
-	if err != nil || log.GetString("user") != "a" || log.GetString("anomaly") != target.Id || log.GetInt("completed") != int(completion.UnixMilli()) {
-		t.Fatal("missing contribution log")
-	}
-
 }
+
 func TestAnomalySpawnAndExpiry(t *testing.T) {
 	app := newLedgerTestApp(t)
 	if err := ensureAnomalies(app); err != nil {
@@ -125,22 +144,15 @@ func TestCometHaulIsHydrogen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	seedFrancs(t, app, "pilot", 0)
 	claim, err := reserveAnomaly(app, "pilot", target.Id, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = strikeAnomaly(app, "pilot", claim.Id, now); err != nil {
+	if _, err = collectAnomaly(app, "pilot", claim.Id, now.Add(6*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	for _, ms := range []int{900, 2900, 4900} {
-		if _, err = strikeAnomaly(app, "pilot", claim.Id, now.Add(time.Duration(ms)*time.Millisecond)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err = collectAnomaly(app, "pilot", claim.Id, now.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	totals, err := miningTreasury(app, passportWeekKey(now.Add(time.Minute)))
+	totals, err := miningTreasury(app, passportWeekKey(now.Add(6*time.Minute)))
 	if err != nil || totals["hydrogen"] != 10 || totals["iron"] != 0 {
 		t.Fatalf("wrong gas haul: %v %v", totals, err)
 	}

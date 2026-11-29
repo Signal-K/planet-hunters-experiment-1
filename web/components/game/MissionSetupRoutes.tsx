@@ -67,6 +67,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
       onPickTarget={game.onPickTarget}
       onRedeemFragments={game.onRedeemFragments}
       onCombineFragments={game.onCombineFragments}
+      onCreditFrancs={francs => game.setPlayer(p => ({ ...p, francs: p.francs + francs }))}
       rocketImg={rocketDisplayForConfig(game.rocket).img}
       tutorialBlocked={relay.tutorialMissionInProgress}
       onboardingComplete={relay.onboardingComplete}
