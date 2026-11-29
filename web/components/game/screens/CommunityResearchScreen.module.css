@@ -196,3 +196,11 @@
   .right .readoutTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 18px; }
   .readoutTabs button { padding: 8px; border-radius: 14px; }
 }
+
+/* Shared resources sit with the pathway; personal stamps retain the action pane. */
+.weeklyOverview:empty { display: none; }
+.weeklyOverview { margin-top: 12px; padding: 24px 0; border-top: 1px solid var(--ln-text-muted); }
+.workspace[data-readout='week'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (orientation: portrait) and (max-width: 700px) {
+  .workspace[data-readout='week'] .right { order: 0; height: auto; min-height: 540px; }
+}

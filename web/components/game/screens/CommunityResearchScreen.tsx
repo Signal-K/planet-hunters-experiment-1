@@ -238,6 +238,7 @@ function ResearchActivities({ onOpenEvents, player, passportStatus, onWorkshop, 
   const firstOpen = Math.max(0, progress.findIndex(p => p.have < p.need))
   const [picked, setPicked] = useState<number | null>(null)
   // One screen: This week (your stamps and the shared weekly goal) opens first; a reviewer back from the instrument lands on Votes.
+  const [weeklyOverview, setWeeklyOverview] = useState<HTMLDivElement | null>(null)
   const [readout, setReadout] = useState<'week' | 'mission' | 'rewards' | 'votes'>(pendingReview ? 'votes' : 'mission')
   // SSL-757: community votes. They sit beside the path choice and never block it.
   const ballotState = useBallots(true)
@@ -280,7 +281,7 @@ function ResearchActivities({ onOpenEvents, player, passportStatus, onWorkshop, 
         </nav>
         </div>}>
 
-        <article className={styles.workspace} data-testid="community-research-board">
+        <article className={styles.workspace} data-testid="community-research-board" data-readout={readout}>
           {path === null ? (
             <>
               <section className={styles.left} data-testid="community-research-picker">
@@ -296,6 +297,7 @@ function ResearchActivities({ onOpenEvents, player, passportStatus, onWorkshop, 
                   <p>{PATH_BLURB[selectedPath]}</p>
                   {selectedPath === 'agency' && <AgencyLine agency={agency} />}
                 </div>
+                <div className={styles.weeklyOverview} ref={setWeeklyOverview} />
               </section>
             </>
           ) : (
@@ -326,6 +328,7 @@ function ResearchActivities({ onOpenEvents, player, passportStatus, onWorkshop, 
                     </button>)}
                   </div>
                 </details>
+                <div className={styles.weeklyOverview} ref={setWeeklyOverview} />
               </section>
             </>
           )}
@@ -344,7 +347,7 @@ function ResearchActivities({ onOpenEvents, player, passportStatus, onWorkshop, 
                   action={path ? step.title : `Start ${PATH_NAME[selectedPath]}`}
                   onAction={() => path ? onGo(step.kind) : setConfirmingPath(true)}
                 >
-                {readout === 'week' ? <ResearchPassport player={player} status={passportStatus} onGo={onGo} onReview={() => setReadout('votes')} onWorkshop={() => onWorkshop?.()} calendarOnly /> : readout === 'mission' && path === null ? <>
+                {readout === 'week' ? <ResearchPassport player={player} status={passportStatus} onGo={onGo} onReview={() => setReadout('votes')} onWorkshop={() => onWorkshop?.()} overviewHost={weeklyOverview} calendarOnly /> : readout === 'mission' && path === null ? <>
                   <p className={styles.readoutCopy}>{PATH_BLURB[selectedPath]}</p>
                 </> : readout === 'mission' ? <>
                   <span className={styles.eyebrow}>Step {at + 1} of {steps.length} · {progress[at].have}/{progress[at].need}</span>

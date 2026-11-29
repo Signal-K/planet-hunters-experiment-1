@@ -1147,7 +1147,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .mapExtras summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 .mapExtras p { overflow-wrap: anywhere; }
 .mapExtras button { min-height: 44px; padding: 8px 12px; background: transparent; color: inherit; border: 1px solid var(--ln-text-muted); }
-.anomalyTrips { top: 64px; left: 16px; right: 16px; max-width: none; display: flex; flex-direction: row; gap: 8px; overflow: auto; }
+.anomalyTrips { top: 64px; left: 76px; right: 16px; max-width: none; display: flex; flex-direction: row; gap: 8px; overflow: auto; }
 .anomalyTrips > * { flex-shrink: 0; }
 .eventsCorner { right: 120px; top: 12px; }
 .scene[data-tab='free']:has(.anomalyTrips > button):not(:has(.locationPanel)) :global([data-frame-slot='main']) { padding-top: 120px; }

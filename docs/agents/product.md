@@ -140,3 +140,5 @@ A mining run, catch or other scene objective should finish in about one minute o
 - Maps need space (Liam, 28 Nov): keep rendered worlds large and separated; explore a scrollable map on small screens instead of compressing destinations into an icon grid. Reveal details on selection, with short instructions and secondary information collapsed. See notes/decisions/Maps keep space for worlds, details open on selection (2026-11-28).md.
 
 - Events navigation belongs in Community Research (Liam, 28 Nov), not as a persistent button on the main map. Live event and mining targets remain clickable in-world.
+
+- One shared rover (Liam, 29 Nov): use Takeon's exposed six-wheel exploration model throughout Landnam, including surface deliveries and Base traffic. Keep the stationary field camera on landing feet. See notes/decisions/One shared Takeon rover throughout Landnam (2026-11-29).md.

@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { pbLandnam } from '@/lib/pb-landnam'
 import type { Player } from '@/lib/game-types'
 import { customizerPartById } from '@/lib/data/shipCustomizer'
@@ -11,8 +12,10 @@ import styles from './ResearchPassport.module.css'
 const PROJECT_LABEL: Record<string, string> = { 'exoplanet-hunters': 'Transit', 'asteroid-discovery': 'Asteroid', 'saturn-storms': 'Saturn', 'deposit-survey': 'Probe', 'meteor-echoes': 'Meteor' }
 
 /** This week in Community research: seven day stamps, this week's rocket part and the one shared weekly goal. It lives inside the research screen, not on a screen of its own. */
-export default function ResearchPassport({ player, onGo, onReview, onWorkshop, status, calendarOnly = false, rewardOnly = false }: {
+export default function ResearchPassport({ player, onGo, onReview, onWorkshop, status, overviewHost, calendarOnly = false, rewardOnly = false }: {
   player: Player; onGo: (kind: StampKind) => void; onReview?: () => void; onWorkshop: () => void
+  /** Place shared resources in the surrounding summary while retaining one week selection. */
+  overviewHost?: HTMLElement | null
   calendarOnly?: boolean
   rewardOnly?: boolean
   status?: 'loading' | 'live' | 'offline' | 'signed-out'
@@ -47,19 +50,22 @@ export default function ResearchPassport({ player, onGo, onReview, onWorkshop, s
   const rewardLine = owned ? 'Part earned · saved to your agency'
     : confirmed?.reachedAt != null ? (pending ? 'Your stamp is waiting to sync. The part unlocks after it is confirmed.' : contributed ? 'Confirming your part…' : current ? 'Goal reached. Add one research stamp this week to earn the part.' : 'Goal reached · you did not contribute this week.')
       : current && pending > 0 && total >= goal ? 'Waiting for synced stamps. The shared goal and reward will be confirmed online.' : current ? 'The community goal unlocks this part for everyone who contributes at least one stamp this week.' : 'The community goal was not reached. This week’s part was not earned.'
-  return <div className={styles.week} data-testid="research-passport">
-    <main className={styles.book}>
-      {!rewardOnly && <section className={styles.page} aria-label="Weekly passport page">
+  const overview = <section className={styles.overview} aria-label="Shared weekly resources">
         <nav className={styles.paging} aria-label="Passport pages">
           <button aria-label="Previous week" disabled={index < 0 || index >= weeks.length - 1} onClick={() => setSelectedWeek(weeks[index + 1])}>‹</button>
           <div><span>{current ? 'THIS WEEK' : 'PASSPORT ARCHIVE'}</span><h2>{date(week)} – {date(days[6].key)}</h2></div>
           <button aria-label="Next week" disabled={index <= 0} onClick={() => setSelectedWeek(weeks[index - 1])}>›</button>
         </nav>
         <div className={styles.bar} aria-label="Weekly mineral treasury">
-          <strong>Community treasury · this page’s week</strong>
+          <strong>Community treasury</strong>
           {treasury?.week===week ? <p>{treasury.minerals.iron ?? 0} iron · {treasury.minerals.hydrogen ?? 0} hydrogen</p> : <p>{treasuryUnavailable?'Treasury unavailable · retrying when connected':'Loading treasury…'}</p>}
-          <small>Mining hauls · contributions recorded for future community projects</small>
+          <small>Mining hauls saved for future community projects</small>
         </div>
+  </section>
+  return <div className={styles.week} data-testid="research-passport">
+    <main className={styles.book}>
+      {!rewardOnly && <section className={styles.page} aria-label="Weekly passport page">
+        {overviewHost ? createPortal(overview, overviewHost) : overview}
         <p className={styles.hint}>Your first research action each day inks that day. Extra work keeps helping.</p>
         <ol className={styles.stamps} aria-label="Seven daily stamp places" data-testid="community-research-week">
           {days.map((day, i) => <li key={day.key} className={styles.stamp} data-stamped={!!day.kind} data-today={day.today} data-future={day.future} title={day.kind ? player.researchStampProjects?.[day.key]?.[day.kind]?.replaceAll('-', ' ') : undefined} aria-label={`${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][i]}, ${date(day.key)}: ${day.kind ? label(day) : day.future ? 'not yet open' : 'empty'}`}>
@@ -67,7 +73,7 @@ export default function ResearchPassport({ player, onGo, onReview, onWorkshop, s
             <div className={styles.ink}><b aria-hidden="true">{day.kind ? (day.kind === 'event' ? '☄' : day.kind === 'survey' ? '◎' : day.kind === 'gift' ? '◇' : '✦') : day.future ? '·' : '○'}</b></div>
           </li>)}
         </ol>
-        <p className={styles.contribution} data-testid="passport-contribution">{contributed ? `You contributed · ${Math.max(mine, confirmed?.mine ?? 0)} of 7 days inked` : current ? 'No contribution yet this week.' : 'No contribution recorded for this week.'}{pending > 0 && <span> {pending} day{pending === 1 ? '' : 's'} waiting to sync.</span>}</p>
+        <p className={styles.contribution} data-testid="passport-contribution">{contributed ? `You contributed · ${Math.max(mine, confirmed?.mine ?? 0)} of 7 days inked` : current ? 'No research stamp yet this week.' : 'No research stamp recorded for this week.'}{pending > 0 && <span> {pending} day{pending === 1 ? '' : 's'} waiting to sync.</span>}</p>
         {current && <div className={styles.actions} aria-label="Earn a research stamp">
           <button onClick={() => onGo('classification')}>Classify a signal</button><button onClick={() => onGo('survey')}>Survey a world</button>{onReview && <button onClick={onReview}>Review a finding</button>}
         </div>}
