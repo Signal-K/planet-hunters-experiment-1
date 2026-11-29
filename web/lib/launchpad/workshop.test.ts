@@ -6,7 +6,7 @@ import { loadoutBonuses } from './rocketBuilder'
 import { DEFAULT_STATE, normalizeAndRepair, mergeRemoteState } from '@/lib/game-state'
 import { applyConfirmShipCustomizerBuild } from '@/lib/systems/EconomySystem'
 import { BUILDER_SLOTS, installSlot, rocketBuilderStats } from './rocketBuilder'
-import { earnedRocketParts, sanitizeLivery, workshopParts } from './workshop'
+import { STARTER_ACCENTS, locationPalette, locationColourCount, accentColour, earnedRocketParts, sanitizeLivery, workshopParts } from './workshop'
 
 describe('rocket workshop', () => {
   it('clears the fixture mission limits with the earned parts and opens without a selected mission', () => {
@@ -51,5 +51,34 @@ describe('rocket workshop', () => {
     expect(merged.player.rocketLivery).toEqual(local.player.rocketLivery)
     expect(normalizeAndRepair(JSON.parse(JSON.stringify(merged))).player.rocketLivery).toEqual(local.player.rocketLivery)
     expect(sanitizeLivery({ hull: 'bad' as 'blue', updatedAt: NaN })).toMatchObject({ hull: 'cream', updatedAt: 0 })
+  })
+})
+
+describe('agency colours', () => {
+  const mars = TARGETS.find(t => t.id === 'mars')!
+  it('starts with 16 colours and keeps all location colours locked before exploration', () => {
+    expect(Object.keys(STARTER_ACCENTS)).toHaveLength(16)
+    expect(locationPalette(mars)).toHaveLength(5)
+    expect(locationColourCount({}, 'mars')).toBe(0)
+    expect(accentColour({agencyAccent:{id:'mars:4',updatedAt:1}}, [mars])).toBe(STARTER_ACCENTS.blue)
+  })
+  it('awards colours for a scan and mission milestones, including existing mission history', () => {
+    expect(locationColourCount({chartedBodies:{mars:{chartedAt:1,researchXpAwarded:12}}}, 'mars')).toBe(1)
+    for (const [missions, count] of [[1,2],[2,2],[3,3],[5,4],[10,5]]) expect(locationColourCount({locationColourMissions:{mars:missions}}, 'mars')).toBe(count)
+    const completedMissions = [{id:'run',runId:'one',title:'Mars',targetId:'mars',completedAt:1}]
+    expect(locationColourCount({completedMissions:[...completedMissions,...completedMissions]}, 'mars')).toBe(2)
+    expect(accentColour({agencyAccent:{id:'mars:4',updatedAt:1},locationColourMissions:{mars:10}}, [mars])).toBe(locationPalette(mars)[4])
+  })
+  it('preserves newer choices and earned progress through a stale save and reload', () => {
+    const local = structuredClone(DEFAULT_STATE), remote = structuredClone(DEFAULT_STATE)
+    local.player.agencyAccent = {id:'mars:2',updatedAt:200}
+    local.player.locationColourMissions = {mars:5}
+    local.player.earthBiomeChosenAt = 100
+    remote.player.agencyAccent = {id:'rust',updatedAt:100}
+    remote.player.locationColourMissions = {mars:1,venus:3}
+    const merged = normalizeAndRepair(mergeRemoteState(local,remote))
+    expect(merged.player.agencyAccent).toEqual(local.player.agencyAccent)
+    expect(merged.player.locationColourMissions).toEqual({mars:5,venus:3})
+    expect(merged.player.earthBiomeChosenAt).toBe(100)
   })
 })

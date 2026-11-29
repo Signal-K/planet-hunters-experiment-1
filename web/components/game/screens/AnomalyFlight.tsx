@@ -17,8 +17,8 @@ const LOOKS: Record<'asteroid' | 'comet', (seed: number) => FlightBodyLook> = {
  * server owns the clock (`sentAt`..`finish`); the flight only shows where that clock is. Steering never changes the
  * arrival time. Samples picked up add to the payout (capped, and the server re-applies the cap).
  */
-export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, samples, sampleMax, onSample, onBack }: {
-  kind: 'asteroid' | 'comet'; anomalyId: string; sentAt: number; finish: number; now: number; samples: number; sampleMax: number; onSample: () => void; onBack: () => void
+export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, samples, sampleMax, onSample, onBack, accent }: {
+  accent?: string; kind: 'asteroid' | 'comet'; anomalyId: string; sentAt: number; finish: number; now: number; samples: number; sampleMax: number; onSample: () => void; onBack: () => void
 }) {
   const flightRef = useRef<TakeOnFlightHandle | null>(null)
   const [snapshot, setSnapshot] = useState<FlightSnapshot | null>(null)
@@ -32,13 +32,14 @@ export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, sa
     seed: seedFromText(`${anomalyId}:out`), hostPaced: true, debris: 0.34, pickups: 0.5, samples: 1, boostGain: 0, boostCharges: 0,
   }), [anomalyId])
   const destination = useMemo(() => LOOKS[kind](seedFromText(anomalyId)), [kind, anomalyId])
-  const craft = useMemo(() => flightCraftLook(null, DEFAULT_LIVERY), [])
+  const livery = useMemo(() => ({ ...DEFAULT_LIVERY, trim: accent ?? DEFAULT_LIVERY.trim }), [accent])
+  const craft = useMemo(() => flightCraftLook(null, livery), [livery])
   const onEvent = useCallback((event: FlightEvent) => { if (event.kind === 'sample') onSample() }, [onSample])
   const remainingMs = Math.max(0, finish - now)
   const eta = remainingMs >= 60_000 ? `${Math.floor(remainingMs / 60_000)}m ${Math.round((remainingMs % 60_000) / 1000)}s left` : `${Math.ceil(remainingMs / 1000)}s left`
   return (
     <div className={styles.screen} data-screen="timed-mining-flight" data-testid="anomaly-flight" data-phase={snapshot?.phase ?? 'departure'} aria-label="Flight to target">
-      <TakeOnFlight ref={flightRef} className={styles.canvas} testId="anomaly-flight-canvas" config={config} destination={destination} craft={craft} livery={DEFAULT_LIVERY} progress={exact} onEvent={onEvent} onSnapshot={setSnapshot} />
+      <TakeOnFlight ref={flightRef} className={styles.canvas} testId="anomaly-flight-canvas" config={config} destination={destination} craft={craft} livery={livery} progress={exact} onEvent={onEvent} onSnapshot={setSnapshot} />
       <div className={styles.top}>
         <button type="button" className={styles.exit} onClick={onBack}>← Map</button>
         <div className={styles.route}>

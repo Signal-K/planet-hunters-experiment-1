@@ -2,6 +2,7 @@
 
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { accentColour } from '@/lib/launchpad/workshop'
 import AnomalyFlight from '@/components/game/screens/AnomalyFlight'
 import TakeOnPocket from '@/components/takeon/TakeOnPocket'
 import { stableSeed } from '@/lib/data/biomes'
@@ -734,7 +735,7 @@ export default function MissionBoard({
     }
     const tripMs = selectedKind==='comet' ? 300000 : 600000
     // A reserved share goes straight to the flight; the server clock decides when the ship is back.
-    if (selectedClaim && !arrived) return <AnomalyFlight kind={selectedKind} anomalyId={anomalyId} sentAt={selectedClaim.sent ?? selectedClaim.finish-tripMs} finish={selectedClaim.finish} now={anomalyNow} samples={samples} sampleMax={SAMPLE_MAX} onSample={()=>addSample(anomalyId)} onBack={()=>{setAnomalyId(null);setAnomalyError('')}} />
+    if (selectedClaim && !arrived) return <AnomalyFlight accent={player.agencyAccent ? accentColour(player, catalog.targets) : undefined} kind={selectedKind} anomalyId={anomalyId} sentAt={selectedClaim.sent ?? selectedClaim.finish-tripMs} finish={selectedClaim.finish} now={anomalyNow} samples={samples} sampleMax={SAMPLE_MAX} onSample={()=>addSample(anomalyId)} onBack={()=>{setAnomalyId(null);setAnomalyError('')}} />
     const status = selectedClaim?.collected ? (pocketFixture ? `${payout} francs collected · preview, nothing was saved.` : `${payout} francs added to your balance.`)
       : ready ? `Cargo secured. Collect your ${payout} francs${samples ? ` (includes ${samples} sample${samples===1?'':'s'})` : ''}.`
       : working ? strikeFeedback || 'Tap the target as the beam crosses the glowing pockets.'

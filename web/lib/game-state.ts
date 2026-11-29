@@ -717,6 +717,11 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   merged.player.deliveryReceipts = sanitizeDeliveryReceipts({ ...remoteState.player?.deliveryReceipts, ...current.player.deliveryReceipts })
   merged.player.researchStamps = mergeStamps(current.player.researchStamps, remoteState.player?.researchStamps)
   merged.player.researchRocketParts = [...new Set([...earnedRocketParts(current.player), ...earnedRocketParts(remoteState.player ?? {})])]
+  const localAccent = current.player.agencyAccent
+  const remoteAccent = remoteState.player?.agencyAccent
+  merged.player.agencyAccent = (remoteAccent?.updatedAt ?? 0) > (localAccent?.updatedAt ?? 0) ? remoteAccent : localAccent
+  merged.player.locationColourMissions = maxMergeRecord(current.player.locationColourMissions, remoteState.player?.locationColourMissions)
+  merged.player.earthBiomeChosenAt = Math.max(current.player.earthBiomeChosenAt ?? 0, remoteState.player?.earthBiomeChosenAt ?? 0)
   const localLivery = sanitizeLivery(current.player.rocketLivery)
   const remoteLivery = sanitizeLivery(remoteState.player?.rocketLivery)
   merged.player.rocketLivery = remoteLivery.updatedAt > localLivery.updatedAt ? remoteLivery : localLivery

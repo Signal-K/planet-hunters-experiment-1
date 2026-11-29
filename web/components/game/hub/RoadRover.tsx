@@ -97,7 +97,7 @@ export function RoadRover({ road, durationMs = 18000 }: { road?: SceneRoadPath; 
     let disposed = false
     void import('@takeon/engine').then(engine => {
       if (disposed) return
-      const spec = engine.defaultSpec()
+      const spec = { ...engine.defaultSpec(), color: getComputedStyle(document.documentElement).getPropertyValue('--agency-accent').trim() || engine.defaultSpec().color }
       const stats = engine.computeStats(spec)
       const next = pointAtProgress(road.points, Math.min(1, progress + .01))
       const facing = next.x >= point.x ? 0 : 2

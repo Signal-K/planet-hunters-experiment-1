@@ -1,4 +1,7 @@
 'use client'
+import { AgencyColourPicker } from './IntroScreen'
+import { BIOME_PITCH } from '@/lib/scene/biome-pitch'
+import type { Target } from '@/lib/data'
 
 import { agencyTier, hasAgencyUnlock, type AgencyLevelId } from '@/lib/agency/construction-translation'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
@@ -10,7 +13,7 @@ import { buildPlotEntities } from '@/lib/engine/prefabs'
 import { readComponentNumber } from '@/lib/engine/registry'
 import { BaseLayerScene } from '@/components/game/hub/BaseLayerScene'
 import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
-import { sanitizeEarthBiome } from '@/lib/scene/base-world'
+import { EARTH_BIOMES, sanitizeEarthBiome } from '@/lib/scene/base-world'
 import { BaseDock, } from '@/components/game/hub/BaseDock'
 import { liveEventWeek } from '@/lib/research/event-week'
 import { BaseMenuSheet, type BaseMenuItem } from '@/components/game/hub/BaseMenuSheet'
@@ -71,6 +74,8 @@ const TELESCOPE_NAMES: Record<InstrumentPointing, string> = { transit: 'space te
 interface HubScreenProps {
   nextFlight?: (onService: () => void) => React.ReactNode
   player: Player
+  onUpdatePlayer?: React.Dispatch<React.SetStateAction<Player>>
+  targets?: Target[]
   rocketVariant?: HubBuildingDef['rocketVariant']
   onboardingActive?: boolean
   coachVisible?: boolean
@@ -93,7 +98,12 @@ const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
   launchpad: 'launch', 'surface-silo': 'ore-storage', hangar: 'rocket-discounts', 'control-station': 'data-hub', market: 'exchange', refinery: 'refining',
 }
 
-export default function HubScreen({ nextFlight, player, rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
+export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets = [], rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
+  const [agencyTray, setAgencyTray] = useState(false)
+  const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
+  const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
+  const [baseBiome, setBaseBiome] = useState(sanitizeEarthBiome(player.earthBiome))
+  const pendingChoices = Number(!player.agencyAccent) + Number(!player.earthBiomeChosenAt && !player.earthBiomeMoveUsed)
   const { grade: skyGrade } = useTimeOfDay()
   const skySeason = useBaseSeason()
   // Kit scale and strip width from the shared site map: the world is the 520-unit strip, the camera pans along it
@@ -553,6 +563,17 @@ export default function HubScreen({ nextFlight, player, rocketVariant = 'explore
           rather than corner-scattered readouts. Surface and subsurface now
           share the same dark treatment; no more light/dark split. */}
       {/* SSL-834: Build hides every piece of HUD. The row stays mounted (the sync chip and inbox bell live in it), only unseen. */}
+      {agencyTray && onUpdatePlayer && <div className={layoutStyles.choiceBackdrop}>
+        <section className={layoutStyles.choiceTray} role="dialog" aria-modal="true" aria-label="Your agency">
+          <header><h2>Your agency</h2><button onClick={() => setAgencyTray(false)}>Close</button></header>
+          <nav aria-label="Agency choices"><button aria-pressed={choiceTab === 'colour'} onClick={() => setChoiceTab('colour')}>Colours</button><button aria-pressed={choiceTab === 'landscape'} onClick={() => setChoiceTab('landscape')}>Base landscape</button></nav>
+          {choiceTab === 'colour' ? <AgencyColourPicker value={accent} onChange={setAccent} player={player} targets={targets} /> : <div className={layoutStyles.biomeChoices}>{EARTH_BIOMES.map(id => <button key={id} aria-pressed={baseBiome === id} onClick={() => setBaseBiome(id)}>{BIOME_PITCH[id].label}<small>{BIOME_PITCH[id].tagline}</small></button>)}<p>{BIOME_PITCH[baseBiome].trait} · Your first choice is free.</p></div>}
+          {choiceTab === 'landscape' && (player.earthBiomeChosenAt || player.earthBiomeMoveUsed) ? <p>Landscape chosen. Relocation is in Settings.</p> : <button onClick={() => {
+            onUpdatePlayer(current => choiceTab === 'colour' ? { ...current, agencyAccent: { id: accent, updatedAt: Date.now() } } : { ...current, earthBiome: baseBiome, earthBiomeChosenAt: Date.now() })
+            setAgencyTray(false)
+          }}>Save {choiceTab === 'colour' ? 'agency colour' : 'base landscape'}</button>}
+        </section>
+      </div>}
       <div className={layoutStyles.topHud}>
         <div className={layoutStyles.topRow}>
           {(
@@ -565,6 +586,7 @@ export default function HubScreen({ nextFlight, player, rocketVariant = 'explore
               <span className="scene-chip" data-testid="hub-francs-chip">{formatCurrency(player.francs, { compact: true })}</span>
             </div>
           )}
+          {onUpdatePlayer && <button className={layoutStyles.agencyTrayButton} onClick={() => { setAccent(player.agencyAccent?.id ?? 'blue'); setAgencyTray(true) }}>Your agency{pendingChoices > 0 ? ` · ${pendingChoices} to choose` : ''}</button>}
           {/* The signed-in inbox bell portals here so it shares the row's padding at every breakpoint (SSL-740). */}
           {<div id="hub-top-right" className={layoutStyles.topRight} />}
         </div>

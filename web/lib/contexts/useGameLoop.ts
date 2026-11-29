@@ -1465,6 +1465,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           freeOperations: nextFreeOperations,
           clientMissions,
           completedMissions,
+          locationColourMissions: completedTarget ? { ...s.player.locationColourMissions, [completedTarget.id]: Math.max(s.player.locationColourMissions?.[completedTarget.id] ?? 0, (s.player.completedMissions ?? []).filter(r => r.targetId === completedTarget.id).length) + 1 } : s.player.locationColourMissions,
           stash: recovered.player.stash,
           missionRocketSource: undefined,
           lastClient: (isStoryMission || isProgramOperation) ? s.player.lastClient : client,

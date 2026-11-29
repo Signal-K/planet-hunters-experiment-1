@@ -1,4 +1,5 @@
 'use client'
+import { accentColour } from '@/lib/launchpad/workshop'
 
 import { LAUNCH_ROCKET_SPRITE } from '@/lib/rocket-assets'
 
@@ -199,6 +200,7 @@ export default function MissionOperationRoutes({
           fragmentCount={Math.max(0, Math.floor(game.player.stash?.orionid_debris ?? 0))}
           parts={game.player.shipCustomizerParts}
           livery={game.player.rocketLivery}
+          agencyAccent={game.player.agencyAccent ? accentColour(game.player, game.catalog.targets) : undefined}
           onBack={() => game.go('hub')}
           onPrev={() => stepFlightDock(game, -1)}
           onNext={() => stepFlightDock(game, 1)}

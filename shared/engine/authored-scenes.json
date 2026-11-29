@@ -1089,6 +1089,15 @@
           ],
           "slot": "hud",
           "note": "One persistent Base action resumes the live run, continues unfinished setup, or prepares the shortest eligible single-stop mining contract using normal board eligibility. Destination and loadout are selected before launch review. Paid rockets and launch remain explicit; no progress or currency is granted. Hide during placement, homecoming, menus and competing telescope callouts. The first mining coach points to this actual button. Idle recommendations are labelled Suggested flight and include Choose another flight, plus Plan my own flight on web when Free Ops permits. These alternatives appear only for a new suggestion; active runs, unfinished setup and service states keep their existing continuation actions."
+        },
+        {
+          "id": "agency-choices",
+          "kind": "panel",
+          "layout": "host",
+          "mechanics": [
+            "construction"
+          ],
+          "note": "Your agency tray: unfinished accent and first biome choices for existing players. Repeat colour changes, five-colour location palettes earned at scan and 1/3/5/10 completed missions. Historical palettes and cross-game badges wait for their gameplay."
         }
       ]
     },
@@ -1238,7 +1247,7 @@
           "mechanics": [
             "construction"
           ],
-          "note": "Choose the base biome before the first placement."
+          "note": "Choose the base biome after the agency accent. The starter base is placed automatically; Earth launches the satellite before other locations can be scanned."
         },
         {
           "id": "begin-action",
@@ -1249,6 +1258,15 @@
             "training"
           ],
           "note": "Continue through the canonical intro transition."
+        },
+        {
+          "id": "agency-colours",
+          "kind": "panel",
+          "layout": "host",
+          "mechanics": [
+            "construction"
+          ],
+          "note": "16 starter colours, live Takeon six-wheel rover preview. Agency choice persists. First step, then landscape; no forced replay for returning players."
         }
       ]
     },

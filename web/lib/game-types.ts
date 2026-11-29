@@ -274,6 +274,9 @@ export interface Player {
   /** Launches since the pad was last serviced (SSL-693). Absent means 0. */
   padLaunches?: number
   /** Earth Base landscape. Missing saves read as mountains. */
+  agencyAccent?: import('@/lib/launchpad/workshop').AgencyAccent
+  locationColourMissions?: Record<string, number>
+  earthBiomeChosenAt?: number
   earthBiome?: EarthBiomeId
   /** Set after an existing player uses their one-time base relocation. */
   earthBiomeMoveUsed?: boolean

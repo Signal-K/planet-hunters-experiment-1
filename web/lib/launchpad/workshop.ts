@@ -1,3 +1,6 @@
+import tokens from '@/lib/scene/tokens.json'
+import type { Target } from '@/lib/data'
+import { terrainLookForTarget, mixHex } from '@/lib/takeon/terrainColour'
 import { weeklyRocketPartById, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import type { Player } from '@/lib/game-types'
 import { customizerPartById } from '@/lib/data/shipCustomizer'
@@ -34,3 +37,27 @@ const WEEKLY_ROCKET_PARTS: Record<number, string> = {
 }
 
 const LIVERY_DECALS = ['none', 'star', 'orbit', 'stripes'] as const
+
+// Agency cosmetics share the existing workshop/save path; none changes equipment stats.
+export const STARTER_ACCENTS = tokens.agencyCosmetics.starter
+export type AgencyAccent = { id: string; updatedAt: number }
+export const LOCATION_COLOUR_GOALS = [0, 1, 3, 5, 10] as const
+export function locationPalette(target: Pick<Target, 'id' | 'type' | 'orbit' | 'archetype'>): string[] {
+  const authored = tokens.agencyCosmetics.locations[target.id as keyof typeof tokens.agencyCosmetics.locations]
+  if (authored) return authored
+  const look = terrainLookForTarget(target)
+  return [look.rock[2], look.rock[0], look.ground[0], mixHex(look.ground[0], STARTER_ACCENTS.chalk, .45), STARTER_ACCENTS.chalk]
+}
+export function locationColourCount(player: Pick<Player, 'chartedBodies' | 'probes' | 'completedMissions' | 'locationColourMissions'>, id: string): number {
+  const missions = Math.max(player.locationColourMissions?.[id] ?? 0, new Set((player.completedMissions ?? []).filter(row => row.targetId === id).map(row => row.runId ?? `${row.id}:${row.completedAt}`)).size)
+  const scanned = !!player.chartedBodies?.[id] || Object.keys(player.probes?.[id]?.readings ?? {}).length > 0
+  return LOCATION_COLOUR_GOALS.filter((goal, index) => index === 0 ? scanned || missions > 0 : missions >= goal).length
+}
+export function accentColour(player: Pick<Player, 'agencyAccent' | 'chartedBodies' | 'probes' | 'completedMissions' | 'locationColourMissions'>, targets: readonly Target[] = []): string {
+  const id = player.agencyAccent?.id ?? ''
+  if (Object.hasOwn(STARTER_ACCENTS, id)) return STARTER_ACCENTS[id as keyof typeof STARTER_ACCENTS]
+  const [targetId, rawIndex] = id.split(':')
+  const target = targets.find(t => t.id === targetId)
+  const index = Number(rawIndex)
+  return target && Number.isInteger(index) && index >= 0 && index < locationColourCount(player, targetId) ? locationPalette(target)[index] : STARTER_ACCENTS.blue
+}

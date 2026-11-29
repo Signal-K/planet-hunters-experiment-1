@@ -289,12 +289,13 @@ function ScreenBody({
     case 'intro':
       return (
         <IntroScreen
-          onBegin={biome => {
+          onBegin={(biome, accent) => {
             // A game with no base yet (an old empty save) gets the starter Base now. Nobody places buildings.
             game.setPlayer(current => ({
               ...current,
-              ...(biome ? { earthBiome: biome } : {}),
-              ...(current.placed.length === 0 ? { placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } } : {}),
+              ...(biome ? { earthBiome: biome, earthBiomeChosenAt: Date.now() } : {}),
+              ...(accent ? { agencyAccent: { id: accent, updatedAt: Date.now() } } : {}),
+              ...(current.placed.length === 0 ? { freeOperations: true, placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } } : {}),
             }))
             // The solar system is the agency's home; Earth opens the Base.
             game.go('missions')
@@ -312,6 +313,8 @@ function ScreenBody({
         <HubScreen
           nextFlight={onService => <BaseNextFlight game={game} onService={onService} />}
           player={game.player}
+          onUpdatePlayer={game.setPlayer}
+          targets={game.catalog.targets}
           rocketVariant={rocketModelForConfig(game.rocket).tier >= 2 ? 'prospector' : 'explorer'}
           onboardingActive={onboardingActive}
           coachVisible={coachVisible}
