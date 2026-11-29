@@ -111,6 +111,27 @@ when logic changed, and a checked Simple Browser scene. State
 exactly what ran and what was skipped; source checks never substitute for a
 rendered scene.
 
+## Saved-feature verification (Liam, 29 Nov 2026)
+
+- For a feature that saves player choices or progression, prepare the existing
+  local stack and one reusable seeded account at the start of the slice. Verify
+  all three endpoints (shared :8090, Landnam :8096, web :4320) before opening
+  the scene. Use `scripts/dev-local.sh` and the existing seed command; do not
+  invent another runner or auth system.
+- Keep the stack in a live execution session and retain its session ID. A
+  background PID or successful web render does not prove both backends are up.
+  Reuse a healthy stack and the account; do not rebuild/reseed every turn.
+- Verify only the changed saved value: change it through the normal signed-in
+  UI, observe sync, reload the normal route without `preset`/`preview`, and
+  confirm the value. Do this within the feature slice, not as a separate
+  recurring task or an excuse to replay every mission.
+- If infrastructure fails, diagnose the actual endpoint/process once and make
+  one targeted recovery attempt. Then record the exact failure and continue
+  independent authorised work. Never keep handing back the same vague
+  "signed-in persistence remains" caveat. Never claim proof not observed.
+- No new e2e suite, verification tooling, permission request or mandatory
+  repeated full-loop run is implied. See docs/agents/testing.md for commands.
+
 ## Commit
 
 After a verified ticket outcome: inspect `git status --short`, stage the task

@@ -33,7 +33,7 @@ import { MISSIONS } from '../lib/data.ts'
 import type { GameState } from '../lib/game-types.ts'
 
 const SHARED_URL = process.env.SHARED_PB_SEED_URL ?? 'http://localhost:8090'
-const LANDNAM_URL = process.env.LANDNAM_PB_URL_OVERRIDE ?? 'http://localhost:8095'
+const LANDNAM_URL = process.env.LANDNAM_PB_URL_OVERRIDE ?? 'http://localhost:8096'
 const SUPERUSER_EMAIL = 'liam@skinetics.tech'
 const SUPERUSER_PASSWORD = 'ThisIsATestPassword'
 // Distinct from player account credentials so a seeded dev preset
