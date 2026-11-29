@@ -1,7 +1,7 @@
 'use client'
 
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import AnomalyFlight from '@/components/game/screens/AnomalyFlight'
 import TakeOnPocket from '@/components/takeon/TakeOnPocket'
 import { stableSeed } from '@/lib/data/biomes'
@@ -164,6 +164,12 @@ function MapGlobe({ target }: { target?: Target }) {
 }
 
 interface Anomaly { id: string; type: 'asteroid'|'comet'; slot: number; expires: number; left: number }
+/** Samples picked up on the flight; each adds francs to the payout. The server applies the same cap. */
+const SAMPLE_BONUS = 10
+const SAMPLE_MAX = 5
+const SAMPLES_KEY = 'landnam:anomaly-samples'
+const readSamples = (): Record<string, number> => { try { return JSON.parse(window.localStorage.getItem(SAMPLES_KEY) ?? '{}') } catch { return {} } }
+
 interface AnomalyClaim { id: string; anomaly: string; collected: boolean; finish: number; sent?: number; amount: number; kind: string; hits?: number; challenge_start?: number }
 const remaining = (ms: number) => { const seconds=Math.max(0,Math.ceil(ms/1000)); return seconds>=3600 ? `${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m` : `${Math.floor(seconds/60)}m ${seconds%60}s` }
 
@@ -439,6 +445,9 @@ export default function MissionBoard({
   const [pocketReady,setPocketReady] = useState(false)
   const pocketInput = useRef<HTMLButtonElement>(null)
   const [scan,setScan] = useState<{id:string|null;hits:number}>({id:null,hits:0})
+  const [sampled,setSampled] = useState<Record<string,number>>({})
+  useEffect(()=>{ setSampled(readSamples()) },[])
+  const addSample = useCallback((id:string)=>setSampled(old=>{ const next={...old,[id]:Math.min(SAMPLE_MAX,(old[id]??0)+1)}; try{window.localStorage.setItem(SAMPLES_KEY,JSON.stringify(next))}catch{} return next }),[])
   const [pocketFixture,setPocketFixture] = useState<'asteroid'|'comet'|null>(null)
   const loadAnomalies = async () => {
     const [targets,trips] = await Promise.all([
@@ -641,13 +650,14 @@ export default function MissionBoard({
     const working = arrived && !!selectedClaim?.challenge_start && !selectedClaim.collected && hits < 3
     const striking = arrived && !!selectedClaim && !selectedClaim.collected && hits < 3
     const ready = arrived && hits >= 3
-    const payout = selectedClaim?.amount ?? (selectedKind === 'comet' ? 100 : 150)
+    const samples = anomalyId ? Math.min(SAMPLE_MAX, sampled[anomalyId] ?? 0) : 0
+    const payout = (selectedClaim?.amount ?? (selectedKind === 'comet' ? 100 : 150)) + samples * SAMPLE_BONUS
     const tripMs = selectedKind==='comet' ? 300000 : 600000
     const scanned = scanHits>=3
     // A reserved share goes straight to the flight; the server clock decides when the ship is back.
-    if (selectedClaim && !arrived) return <AnomalyFlight kind={selectedKind} anomalyId={anomalyId} sentAt={selectedClaim.sent ?? selectedClaim.finish-tripMs} finish={selectedClaim.finish} now={anomalyNow} onBack={()=>{setAnomalyId(null);setAnomalyError('')}} />
+    if (selectedClaim && !arrived) return <AnomalyFlight kind={selectedKind} anomalyId={anomalyId} sentAt={selectedClaim.sent ?? selectedClaim.finish-tripMs} finish={selectedClaim.finish} now={anomalyNow} samples={samples} sampleMax={SAMPLE_MAX} onSample={()=>addSample(anomalyId)} onBack={()=>{setAnomalyId(null);setAnomalyError('')}} />
     const status = selectedClaim?.collected ? (pocketFixture ? `${payout} francs collected · preview, nothing was saved.` : `${payout} francs added to your balance.`)
-      : ready ? `Cargo secured. Collect your ${payout} francs.`
+      : ready ? `Cargo secured. Collect your ${payout} francs${samples ? ` (includes ${samples} sample${samples===1?'':'s'})` : ''}.`
       : working ? strikeFeedback || 'Tap the target as the beam crosses the glowing pockets.'
       : striking ? 'Your ship is back. Secure three pockets to unlock the payout.'
       : selectedAnomaly ? (scanned ? `Scan complete · ${payout} francs for a ${tripMs/60000} min trip.` : `Scan the target: tap the pulsing ring (${scanHits}/3).`)
@@ -672,7 +682,7 @@ export default function MissionBoard({
         <p id="pocket-instruction" aria-live="polite" data-testid="timed-mining-status">{status}</p>
         {anomalyError && <p role="alert">{anomalyError}</p>}
         {selectedClaim ? selectedClaim.collected ? <button type="button" onClick={()=>setAnomalyId(null)}>Return to map</button>
-          : ready ? <button disabled={anomalyBusy} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`)}>Collect {payout} francs</button>
+          : ready ? <button disabled={anomalyBusy} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`,{samples})}>Collect {payout} francs</button>
           : working ? <span className={styles.pocketHint}>Tap target · Space / Enter when focused</span>
           : <button disabled={anomalyBusy || !pocketReady} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/strike`)}>Begin mining</button>
           : <button disabled={anomalyBusy || !selectedAnomaly || !scanned || !pocketReady} onClick={()=>void actOnAnomaly(`${anomalyId}/send`)}>Send ship</button>}

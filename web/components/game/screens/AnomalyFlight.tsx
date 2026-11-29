@@ -14,15 +14,14 @@ const LOOKS: Record<'asteroid' | 'comet', (seed: number) => FlightBodyLook> = {
 
 /**
  * The timed trip of a Send: a Takeon flight the player steers around debris, collecting samples on the way. The
- * server owns the clock (`sentAt`..`finish`); the flight only shows where that clock is. Nothing flown here changes
- * the arrival time or the payout.
+ * server owns the clock (`sentAt`..`finish`); the flight only shows where that clock is. Steering never changes the
+ * arrival time. Samples picked up add to the payout (capped, and the server re-applies the cap).
  */
-export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, onBack }: {
-  kind: 'asteroid' | 'comet'; anomalyId: string; sentAt: number; finish: number; now: number; onBack: () => void
+export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, samples, sampleMax, onSample, onBack }: {
+  kind: 'asteroid' | 'comet'; anomalyId: string; sentAt: number; finish: number; now: number; samples: number; sampleMax: number; onSample: () => void; onBack: () => void
 }) {
   const flightRef = useRef<TakeOnFlightHandle | null>(null)
   const [snapshot, setSnapshot] = useState<FlightSnapshot | null>(null)
-  const [samples, setSamples] = useState(0)
   const steer = useRef({ x: 0, y: 0 })
   const nudge = (axis: 'x' | 'y', value: number) => {
     steer.current[axis] = value
@@ -34,7 +33,7 @@ export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, on
   }), [anomalyId])
   const destination = useMemo(() => LOOKS[kind](seedFromText(anomalyId)), [kind, anomalyId])
   const craft = useMemo(() => flightCraftLook(null, DEFAULT_LIVERY), [])
-  const onEvent = useCallback((event: FlightEvent) => { if (event.kind === 'sample') setSamples(n => n + 1) }, [])
+  const onEvent = useCallback((event: FlightEvent) => { if (event.kind === 'sample') onSample() }, [onSample])
   const remainingMs = Math.max(0, finish - now)
   const eta = remainingMs >= 60_000 ? `${Math.floor(remainingMs / 60_000)}m ${Math.round((remainingMs % 60_000) / 1000)}s left` : `${Math.ceil(remainingMs / 1000)}s left`
   return (
@@ -43,7 +42,7 @@ export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, on
       <div className={styles.top}>
         <button type="button" className={styles.exit} onClick={onBack}>← Map</button>
         <div className={styles.route}>
-          <span className={styles.routeName}>{kind === 'comet' ? 'To the comet' : 'To the asteroid'} · samples {samples}</span>
+          <span className={styles.routeName}>{kind === 'comet' ? 'To the comet' : 'To the asteroid'} · samples {samples}/{sampleMax}</span>
           <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(exact * 100)} aria-label="Flight progress"><span style={{ width: `${exact * 100}%` }} /></div>
           <span className={styles.routeEta}>{eta}</span>
         </div>
