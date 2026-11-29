@@ -659,7 +659,7 @@ export default function MissionBoard({
           else { setPickedId(id); setRunId(null) }
         }} />
       {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Mining trips">
-        {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)}>Ship · {c.hits>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
+        {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining, ${c.hits >= 3 ? 'haul ready' : `${c.hits ?? 0} of 3 pockets`}`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.hits>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
         {anomalyError && !anomalyId && <button onClick={()=>void loadAnomalies().then(()=>setAnomalyError('')).catch(()=>{})}>{anomalyError}</button>}
       </aside>}
       {tab === 'free' ? <article className={locationName ? styles.locationPanel : `${styles.dock} ${styles.freeDock}`} data-testid="mission-board-solar">
