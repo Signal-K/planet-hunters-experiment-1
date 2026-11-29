@@ -11,9 +11,17 @@ import { applyReturnArrived } from './systems/MiningSystem'
 import { placeProbe, startProbeScan, sectorsMapped, nextSector, probeSectorGoal } from './probes/survey-probe'
 const plan: MissionPlan = { id: 'self-plan-test', targetId: 'mercury', work: 'deliver', mineral: 'iron', amount: 3, createdAt: 100 }
 const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId)!
-const player = () => ({ ...structuredClone(DEFAULT_STATE.player), freeOperations: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 } })
+const player = () => ({ ...structuredClone(DEFAULT_STATE.player), freeOperations: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 } })
 
 describe('self-planned missions', () => {
+  it('blocks unscanned mining and deliveries before cargo can be deducted', () => {
+    const p = { ...player(), chartedBodies: {} }
+    for (const work of ['mine', 'deliver'] as const) expect(planQuote({ ...plan, work }, p, STATIC_CATALOG).issues).toContain('Scan this location from the map first.')
+    const mission = missionFromPlan(plan, target, STATIC_CATALOG.minerals)
+    const before = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, player: p }
+    expect(loadPlannedCargo(before, mission)).toBeNull()
+    expect(p.stash.iron).toBe(12)
+  })
   it('prepares only confirmed reachable worlds, grants no viewing reward and prevents a second probe', () => {
     const world = { ...target, id: 'exo-confirmed', type: 'exoplanet' as const, orbit: 1 }
     const unconfirmed = { ...world, id: 'exo-unconfirmed' }

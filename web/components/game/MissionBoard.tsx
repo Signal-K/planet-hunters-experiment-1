@@ -43,6 +43,7 @@ import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
 import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
+import { locationScanned, missionNeedsScan, scanSignal, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
 import { moonParent } from '@/lib/solar-moons'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 
@@ -56,6 +57,10 @@ interface MissionBoardProps {
   onSelectRelative: (offset: number) => void
   onSelectMission: (id: string) => void
   onAccept: (id: string) => void
+  onStartScan?: (id: string) => void
+  onCaptureScan?: (id: string) => void
+  onCancelScan?: () => void
+  onResolveScan?: () => void
   onClose: () => void
   onOpenPlanner?: () => void
   onOpenLog: () => void
@@ -164,7 +169,6 @@ function MapGlobe({ target }: { target?: Target }) {
 
 interface Anomaly { id: string; type: 'asteroid'|'comet'; slot: number; expires: number; left: number }
 interface AnomalyClaim { id: string; anomaly: string; collected: boolean; finish: number; sent?: number; amount: number; kind: string; hits?: number; challenge_start?: number }
-const SCAN_SITES: Record<string,[number,number][]> = { asteroid:[[30,34],[66,28],[52,70]], comet:[[28,62],[50,32],[72,58]] }
 const remaining = (ms: number) => { const seconds=Math.max(0,Math.ceil(ms/1000)); return seconds>=3600 ? `${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m` : `${Math.floor(seconds/60)}m ${seconds%60}s` }
 
 
@@ -194,7 +198,7 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
     const map = mapRef.current
     if (!map || mode !== 'pick') return
     const centerMap = () => {
-      const center = view === 'system' ? EARTH_POS.x : 42
+      const center = view === 'system' ? SYSTEM_POSITIONS[selectedId ?? '']?.x ?? EARTH_POS.x : 42
       map.scrollLeft = Math.max(0, map.scrollWidth * center / 100 - map.clientWidth / 2)
     }
     centerMap()
@@ -202,7 +206,7 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
     const observer = new ResizeObserver(centerMap)
     observer.observe(map)
     return () => observer.disconnect()
-  }, [view, mode])
+  }, [view, mode, selectedId])
   const lit = new Set([...stops, ...candidates, ...(selectedId ? [selectedId] : [])])
   const pickable = mode === 'pick'
   const real = targets.filter(t => t.type !== 'exoplanet')
@@ -425,10 +429,66 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
   )
 }
 
+/** Orbital game uses the same Takeon terrain generator as map, landing and surface. */
+function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, kind }: {
+  kind?: 'asteroid' | 'comet'; target: Target; player: Player; onStart?: (id: string) => void; onCapture?: (id: string) => void; onResolve?: () => void; onClose: () => void
+}) {
+  const [now, setNow] = useState(Date.now())
+  const [ready, setReady] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const [renderError, setRenderError] = useState('')
+  const active = player.activeScan?.targetId === target.id
+  const signal = scanSignal(active ? player : {}, now)
+  const done = locationScanned(player, target.id)
+  const other = player.activeScan && !active
+  useEffect(() => {
+    const clock = setInterval(() => setNow(Date.now()), 50)
+    return () => clearInterval(clock)
+  }, [])
+  useEffect(() => { if (active && signal.readings >= 3) onResolve?.() }, [active, signal.readings, onResolve])
+  const capture = () => {
+    const current = scanSignal(player, Date.now())
+    if (!current.ready) { setFeedback('Wait for the satellite to enter the lit arc.'); return }
+    onCapture?.(target.id)
+    setFeedback('Reading captured')
+  }
+  const point = (degrees: number, radius = 38) => ({ x: 50 + Math.cos(degrees * Math.PI / 180) * radius, y: 50 + Math.sin(degrees * Math.PI / 180) * radius })
+  const craft = point(signal.bearing)
+  const zone = point(signal.target)
+  const arcStart = point(signal.target - 55), arcEnd = point(signal.target + 55)
+  const colours = terrainLookForTarget(target).ground
+  return <section className={styles.locationScan} data-screen="location-scan" data-testid="location-scan">
+    <header><button type="button" onClick={onClose}>← Map</button><div><span>Satellite survey</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : `${signal.readings} / 3`}</strong></header>
+    <div className={styles.scanStage} data-ready={signal.ready} data-complete={done}>
+      {kind ? <TakeOnPocket kind={kind} seed={stableSeed(target.id)} start={0} hits={0} active={false} survey onReady={() => setReady(true)} onError={setRenderError} /> : <div className={styles.scanWorld}>
+        <SolarOrbitGlobe targetId={target.id} colours={colours} scale={1} opacity={1} mapIcon onReady={setReady} onError={setRenderError} />
+      </div>}
+      <svg className={styles.scanOrbit} viewBox="0 0 100 100" aria-hidden="true">
+        <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth=".2" strokeDasharray="1 2" />
+        {!done && <path d={`M ${arcStart.x} ${arcStart.y} A 38 38 0 0 1 ${arcEnd.x} ${arcEnd.y}`} fill="none" stroke="var(--ln-cyan)" strokeWidth="1.4" />}
+        {active && <path d={`M ${craft.x} ${craft.y} L 50 50 L ${zone.x} ${zone.y}`} fill="var(--ln-cyan)" opacity={signal.ready ? '.2' : '.04'} />}
+        {[0, 1, 2].map(i => { const p = point(60 + i * 120); return <circle key={i} cx={p.x} cy={p.y} r={i === signal.readings && !done ? 1.6 : .8} fill={i < signal.readings || done ? 'var(--ln-cyan)' : 'currentColor'} opacity={i <= signal.readings ? 1 : .3} /> })}
+        <g transform={`translate(${craft.x} ${craft.y}) rotate(${signal.bearing + 90})`}>
+          <path d="M-5-1.5H-1V1.5H-5ZM1-1.5H5V1.5H1Z" fill="var(--ln-cyan)" stroke="var(--ln-text-muted)" strokeWidth=".2" />
+          <path d="M-1-2H1V2H-1Z" fill="var(--dusk-ink)" />
+          <path d="M-1 2Q0 4 1 2M0 3V5" fill="none" stroke="var(--dusk-ink)" strokeWidth=".4" />
+        </g>
+      </svg>
+      {!ready && <p className={styles.scanLoading} role="status">{renderError || 'Preparing Takeon terrain…'}</p>}
+    </div>
+    <footer>
+      <div aria-live="polite"><h2>{done ? 'Location unlocked' : !active ? 'Map before you fly' : signal.ready ? 'Signal aligned · capture now' : 'Follow the next lit arc'}</h2>
+        <p>{done ? 'Choose a mission at this location.' : other ? 'Finish your current satellite scan first.' : !active ? !scanInstrumentLaunched(player) ? 'Launch a satellite from Earth to scan this location.' : 'Capture three orbital readings to unlock missions here.' : signal.ready ? 'Capture now to record the next sector.' : feedback || 'Capture when the satellite reaches the cyan arc.'}</p></div>
+      {done ? <button type="button" onClick={onClose}>View missions →</button> : active ? <button type="button" data-testid="scan-capture" data-aligned={signal.ready} disabled={!ready || signal.readings >= 3} onClick={capture}>Capture reading · {Math.min(3, signal.readings + 1)}/3</button> : !scanInstrumentLaunched(player) ? <button type="button" onClick={onClose}>Return to map</button> : <button type="button" disabled={!ready || !!other} onClick={() => { onStart?.(target.id); setFeedback('') }}>Begin scan</button>}
+    </footer>
+  </section>
+}
+
 export default function MissionBoard({
-  catalog, player, cards, onAccept, onClose, onOpenEvent, onPickTarget,
+  catalog, player, cards, onAccept, onClose, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onCancelScan,
   onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete,
 }: MissionBoardProps) {
+  const [scanTarget, setScanTarget] = useState<string | null>(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('scan') === '1' || new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') ? 'mars' : null)
   const [anomalies,setAnomalies] = useState<Anomaly[]>([])
   const [claims,setClaims] = useState<AnomalyClaim[]>([])
   const [anomalyId,setAnomalyId] = useState<string|null>(null)
@@ -438,7 +498,6 @@ export default function MissionBoard({
   const [strikeFeedback,setStrikeFeedback] = useState('')
   const [pocketReady,setPocketReady] = useState(false)
   const pocketInput = useRef<HTMLButtonElement>(null)
-  const [scan,setScan] = useState<{id:string|null;hits:number}>({id:null,hits:0})
   const [pocketFixture,setPocketFixture] = useState<'asteroid'|'comet'|null>(null)
   const loadAnomalies = async () => {
     const [targets,trips] = await Promise.all([
@@ -474,8 +533,7 @@ export default function MissionBoard({
   const selectedKind = selectedClaim?.kind === 'comet' || selectedAnomaly?.type === 'comet' ? 'comet' : 'asteroid'
   useEffect(()=>{ if (!anomalyBusy && selectedClaim?.challenge_start && !selectedClaim.collected && (selectedClaim.hits ?? 0) < 3) pocketInput.current?.focus() },[selectedClaim?.challenge_start,selectedClaim?.collected,pocketReady,anomalyBusy])
   const chooseAnomaly = (id:string) => { setAnomalyId(id); setStrikeFeedback(''); setAnomalyError(''); setPocketReady(false) }
-  const scanHits = scan.id===anomalyId ? scan.hits : 0
-  const scanSite = (i:number) => { if(i===scanHits) setScan({id:anomalyId,hits:scanHits+1}) }
+  const scanHits = anomalyId && locationScanned(player, anomalyId) ? 3 : 0
   const actOnAnomaly=async (path:string,body?:object)=>{
     setAnomalyBusy(true);setAnomalyError('')
     try {
@@ -643,6 +701,10 @@ export default function MissionBoard({
     const ready = arrived && hits >= 3
     const payout = selectedClaim?.amount ?? (selectedKind === 'comet' ? 100 : 150)
     const scanned = scanHits>=3 || !!selectedClaim
+    if (!scanned && selectedAnomaly) {
+      const target = { ...catalog.targets.find(target => target.type === 'asteroid')!, id: selectedAnomaly.id, name: selectedKind === 'comet' ? 'Comet' : 'Near-Earth asteroid' }
+      return <LocationScan target={target} kind={selectedKind} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onClose={() => setAnomalyId(null)} />
+    }
     const tripMs = selectedKind==='comet' ? 300000 : 600000
     const sentAt = selectedClaim ? (selectedClaim.sent ?? selectedClaim.finish-tripMs) : 0
     const progress = !selectedClaim ? 0 : selectedClaim.collected || arrived ? 1 : Math.min(1,Math.max(0,(anomalyNow-sentAt)/Math.max(1,selectedClaim.finish-sentAt)))
@@ -673,10 +735,7 @@ export default function MissionBoard({
           <span className={styles.laneEnd}>Earth</span>
           <div className={styles.laneTrack}><i style={{width:`${Math.round(progress*100)}%`}} /><em style={{left:`${Math.round(progress*100)}%`}}>▲</em></div>
           <span className={styles.laneEnd}><strong>{selectedKind==='comet'?'☄':'◆'}</strong>{selectedKind==='comet'?'Comet':'Asteroid'}</span>
-        </div> : <div className={styles.anomalyScan} data-testid="timed-mining-scan" data-scanned={scanned}>
-          <span className={styles.scanBody} aria-hidden="true">{selectedKind==='comet'?'☄':'◆'}</span>
-          {SCAN_SITES[selectedKind].map(([x,y],i)=><button key={i} type="button" className={styles.scanSite} data-state={i<scanHits?'done':i===scanHits?'next':'wait'} style={{left:`${x}%`,top:`${y}%`}} disabled={i!==scanHits || !selectedAnomaly} aria-label={i<scanHits?`Site ${i+1} scanned`:`Scan site ${i+1} of 3`} onClick={()=>scanSite(i)}>{i<scanHits?'✓':i+1}</button>)}
-        </div>}
+        </div> : null}
         <dl className={styles.anomalyFacts} data-testid="timed-mining-facts">
           <div><dt>Payout</dt><dd>{payout} francs</dd></div>
           <div><dt>Trip</dt><dd>{selectedKind==='comet'?'5 min':'10 min'}</dd></div>
@@ -696,6 +755,10 @@ export default function MissionBoard({
     </section>
   }
 
+  const scanAnomaly = anomalies.find(target => target.id === scanTarget)
+  const scanningTarget = catalog.targets.find(target => target.id === scanTarget) ?? (scanAnomaly ? { ...catalog.targets.find(target => target.type === 'asteroid')!, id: scanAnomaly.id, name: scanAnomaly.type === 'comet' ? 'Comet' : 'Near-Earth asteroid' } : null)
+  if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
+
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
       <ScreenFrame surface="mission-setup" chrome="floating">
@@ -707,8 +770,9 @@ export default function MissionBoard({
           if (id === 'earth') onClose()
           else { setPickedId(id); setRunId(null) }
         }} />
-      {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Mining trips">
-        {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):c.hits>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
+      {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Active trips and scans">
+        {player.activeScan && (catalog.targets.some(target => target.id === player.activeScan!.targetId) || anomalies.some(target => target.id === player.activeScan!.targetId) ? <button type="button" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume satellite scan · {player.activeScan.readings ?? 0}/3</button> : <button type="button" onClick={onCancelScan}>Clear expired target scan</button>)}
+        {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):(c.hits ?? 0)>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
         {anomalyError && !anomalyId && <button onClick={()=>void loadAnomalies().then(()=>setAnomalyError('')).catch(()=>{})}>{anomalyError}</button>}
       </aside>}
       {tab === 'free' ? <article className={locationName ? styles.locationPanel : `${styles.dock} ${styles.freeDock}`} data-testid="mission-board-solar">
@@ -722,22 +786,29 @@ export default function MissionBoard({
         </>}
         {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={() => setSourceMineral(null)}>Show all locations</button></p>}
         {locationName && <div className={styles.locationMissions}>
+          {picked && <section className={styles.locationScanGate} aria-label="Satellite scan">
+            <h3>{locationScanned(player, picked.id) ? 'Satellite survey complete' : 'Scan to unlock missions'}</h3>
+            <p>{locationScanned(player, picked.id) ? 'This location is charted.' : 'Three orbital readings open the mission routes below.'}</p>
+            {locationScanned(player, picked.id) ? null : scanInstrumentLaunched(player) ? <button type="button" onClick={() => setScanTarget(player.activeScan?.targetId ?? picked.id)}>{player.activeScan ? 'Resume satellite scan' : 'Scan location'}</button> : <button type="button" onClick={() => { setPickedId('earth'); setMoonParentId('earth'); setView('moons') }}>Launch a satellite at Earth →</button>}
+          </section>}
+
           <section aria-label="Agency missions" data-testid="location-agency-missions">
             <h3>Agency missions</h3>
             {locationSteps.length === 0 && agencyCards.length === 0 && pickedRuns.length === 0 && <p>No agency missions available here yet.</p>}
             {locationSteps.map(step => { const mission = catalog.missions.find(item => item.id === step.id); return <article className={styles.locationMission} key={step.id} data-testid={`location-step-${step.id}`}>
               {mission ? <><span className={styles.locationIcon} data-kind={contractGroup(mission)}><MissionGlyph mission={mission} /></span><div><strong>{step.title}</strong><small>{STEP_STATE_LABEL[step.state]}</small><MissionAtAGlance mission={mission} /></div></> : <ProgramStepFallback step={step} />}
-              <button type="button" disabled={step.state === 'locked' || step.state === 'done' || tutorialBlocked} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : step.state === 'done' ? 'Done' : 'Select'}</button>
+              <button type="button" disabled={step.state === 'locked' || step.state === 'done' || tutorialBlocked || (!!mission && !!pickedId && missionNeedsScan(player, mission, pickedId))} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : step.state === 'done' ? 'Done' : 'Select'}</button>
               <details><summary>Mission details</summary><p>{step.brief}</p><p>{step.state === 'locked' ? step.lockLine : step.detail}</p></details>
             </article> })}
             {pickedRuns.map(run => <article className={styles.locationMission} key={run.id} data-testid={`location-run-${run.id}`}>
               <span className={styles.locationIcon} data-kind={contractGroup(run)}><MissionGlyph mission={run} /></span><div><strong>{run.title}</strong><MissionAtAGlance mission={run} /></div>
-              <button type="button" disabled={tutorialBlocked} data-testid={`location-accept-${run.id}`} onClick={() => { onAccept(run.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
+              <button type="button" disabled={tutorialBlocked || (!!pickedId && missionNeedsScan(player, run, pickedId))} data-testid={`location-accept-${run.id}`} onClick={() => { onAccept(run.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
               <details><summary>Mission details</summary><p>{run.brief}</p></details>
             </article>)}
             {agencyCards.map(item => <article className={styles.locationMission} key={item.mission.id}>
               <span className={styles.locationIcon} data-kind={contractGroup(item.mission)}><MissionGlyph mission={item.mission} /></span><div><strong>{item.mission.title}</strong><MissionAtAGlance mission={item.mission} /></div>
-              <button type="button" disabled={!item.unlocked || tutorialBlocked} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
+              <button type="button" disabled={!item.unlocked || tutorialBlocked || (!!pickedId && missionNeedsScan(player, item.mission, pickedId))} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
+              {item.mission.deliveryTargetId && !locationScanned(player, item.mission.deliveryTargetId) && <button type="button" onClick={() => setScanTarget(item.mission.deliveryTargetId!)}>Scan delivery location →</button>}
               <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}</details>
             </article>)}
           </section>
@@ -746,7 +817,8 @@ export default function MissionBoard({
             {clientCards.length === 0 && <p>No client missions available here right now.</p>}
             {clientCards.map(item => <article className={styles.locationMission} key={item.mission.id}>
               <span className={styles.locationIcon} data-kind={contractGroup(item.mission)}><MissionGlyph mission={item.mission} /></span><div><strong>{item.mission.title}</strong><small>{item.client?.name} · {formatCurrency(item.displayPayout, { compact: true })}</small><MissionAtAGlance mission={item.mission} /></div>
-              <button type="button" disabled={!item.unlocked || tutorialBlocked} data-testid={`location-accept-${item.mission.id}`} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
+              <button type="button" disabled={!item.unlocked || tutorialBlocked || (!!pickedId && missionNeedsScan(player, item.mission, pickedId))} data-testid={`location-accept-${item.mission.id}`} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
+              {item.mission.deliveryTargetId && !locationScanned(player, item.mission.deliveryTargetId) && <button type="button" onClick={() => setScanTarget(item.mission.deliveryTargetId!)}>Scan delivery location →</button>}
               <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{Object.entries(item.mission.requires.minerals).length > 0 && <p>Requires: {Object.entries(item.mission.requires.minerals).map(([id, amount]) => `${amount} ${catalog.minerals[id]?.name ?? id}`).join(', ')}</p>}</details>
             </article>)}
           </section>

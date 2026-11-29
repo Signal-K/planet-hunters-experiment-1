@@ -1896,6 +1896,16 @@ enum AuthoredSceneDeclarations {
           "parent": "mission-board",
           "layout": "host",
           "note": "One currently live shower at Earth opens a focused objective, participation and reward readout, then its existing activity. Expiry hides the marker and preserves rewards."
+        },
+        {
+          "id": "location-scan",
+          "kind": "instrument",
+          "layout": "host",
+          "mechanics": [
+            "mission-planning",
+            "instruments"
+          ],
+          "note": "Satellite prerequisite: Takeon-generated world with orbital satellite, scanning beam and three manually captured signal sectors. Saved captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. One action and short readout, responsive scrollable portrait and landscape."
         }
       ]
     },

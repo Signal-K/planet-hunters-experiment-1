@@ -545,7 +545,8 @@ function ScreenBody({
       )
 
     case 'mission-planner':
-      return <MissionPlannerScreen player={game.player} catalog={game.catalog} initialPlan={game.mission?.customPlan}
+      return <MissionPlannerScreen
+          onScan={id => { requestMissionBoardSite('free', id); game.go('missions') }} player={game.player} catalog={game.catalog} initialPlan={game.mission?.customPlan}
         onBack={() => game.go('missions')}
         onSave={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
         onReview={id => game.onPickMission(id)} />

@@ -151,6 +151,7 @@ export const DEV_GROUPS: DevGroup[] = [
     color: '#9b8cf0',
     shots: [
       { key: 'ui-free-ops-fab', label: 'Free Ops launch', hint: 'Free Ops with no mission opens the launch route and lands on the Mission Board', stage: 'free-ops' },
+      { key: 'ui-location-scan', label: 'Satellite location scan', hint: 'Three orbital readings unlock the selected location', stage: 'free-ops' },
       { key: 'ui-mission-board', label: 'Mission Board', hint: 'Recent OD layout restyle with client cards — Free Ops unlocked, tutorial off', stage: 'free-ops' },
       { key: 'ui-target-picker', label: 'Launch Review', hint: 'Launch review (the target picker is folded in) with the Transport mission loaded — missionsDone: 1, Free Ops NOT unlocked', stage: 'tutorial' },
       { key: 'ship-customizer', label: 'Ship Customiser', hint: 'Unlocked hangar interior view with Explorer room slots — missionsDone: 1, Free Ops NOT unlocked', stage: 'tutorial' },
@@ -731,9 +732,11 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: null,
         popup: null,
       }
+    case 'ui-location-scan':
+      return { ...fixture('ui-mission-board')!, player: { ...POST_ONBOARDING_PLAYER, transitSatelliteLaunchedAt: 1 } }
     case 'ui-timed-asteroid':
     case 'ui-timed-comet':
-      return fixture('ui-mission-board')
+      return { ...fixture('ui-mission-board')!, player: { ...POST_ONBOARDING_PLAYER, transitSatelliteLaunchedAt: 1 } }
     case 'ui-mission-board':
       return {
         screen: 'missions',

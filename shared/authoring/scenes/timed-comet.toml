@@ -3,7 +3,7 @@ format = 1
 id = "timed-comet"
 type = "menu"
 name = "Timed comet mining"
-summary = "Time three captures on a Takeon-generated target, then deliver the cargo. The isolated preview does not write a treasury."
+summary = "Capture three orbital satellite readings on the Takeon-generated target before Send. After arrival, time three mining captures to unlock the payout. The isolated preview does not write a treasury."
 tickets = ["SSL-911", "SSL-912"]
 qa = ["timed-comet"]
 

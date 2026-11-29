@@ -142,3 +142,5 @@ A mining run, catch or other scene objective should finish in about one minute o
 - Events navigation belongs in Community Research (Liam, 28 Nov), not as a persistent button on the main map. Live event and mining targets remain clickable in-world.
 
 - One shared rover (Liam, 29 Nov): use Takeon's exposed six-wheel exploration model throughout Landnam, including surface deliveries and Base traffic. Keep the stationary field camera on landing feet. See notes/decisions/One shared Takeon rover throughout Landnam (2026-11-29).md.
+
+- Satellite scans precede other location missions (Liam, 29 Nov): three manually captured orbital readings on a Takeon scene unlock the location; enforce it in choices, custom plans and launch. Preserve personal probe evidence and active trips; keep Earth, training and survey deployment available to bootstrap scanning. See notes/decisions/Satellite scans unlock location missions (2026-11-29).md.

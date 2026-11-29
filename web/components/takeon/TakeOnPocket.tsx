@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 
 /** Takeon's seeded surface generator and lit, rotating body renderer. The host
  * supplies the server challenge clock and confirmed captures, never rewards. */
-export default function TakeOnPocket({ kind, seed, start, hits, active, onReady, onError }: {
+export default function TakeOnPocket({ kind, seed, start, hits, active, onReady, onError, survey = false }: {
+  survey?: boolean
   kind: 'asteroid' | 'comet'; seed: number; start: number; hits: number; active: boolean
   onReady: () => void; onError: (message: string) => void
 }) {
@@ -56,13 +57,14 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
         const phase = ((Date.now() - state.start) % 2000) / 2000
         const inPocket = state.active && phase >= .3 && phase <= .7
         const cx = width * .5, cy = height * .48
-        const radius = Math.max(20, Math.min(width * .34, height * .37, 310))
+        const radius = Math.max(20, Math.min(width * (survey ? .23 : .34), height * (survey ? .25 : .37), 310))
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-        ctx.fillStyle = ink; ctx.fillRect(0, 0, width, height)
-        const sky = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(width, height) * .7)
-        sky.addColorStop(0, '#142b3b'); sky.addColorStop(1, '#030911')
+        ctx.clearRect(0, 0, width, height)
+        if (!survey) { ctx.fillStyle = ink; ctx.fillRect(0, 0, width, height) }
+        const sky = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(width, height) * (survey ? .49 : .7))
+        sky.addColorStop(0, '#142b3b'); sky.addColorStop(1, survey ? 'rgba(3,9,17,0)' : '#030911')
         ctx.fillStyle = sky; ctx.fillRect(0, 0, width, height)
-        for (const star of stars) { ctx.globalAlpha = star.alpha; ctx.fillStyle = paper; ctx.beginPath(); ctx.arc(star.x * width, star.y * height, star.size, 0, Math.PI * 2); ctx.fill() }
+        for (const star of survey ? [] : stars) { ctx.globalAlpha = star.alpha; ctx.fillStyle = paper; ctx.beginPath(); ctx.arc(star.x * width, star.y * height, star.size, 0, Math.PI * 2); ctx.fill() }
         ctx.globalAlpha = 1
         if (gas) {
           // A diffuse coma and streamed tail around Takeon's icy nucleus.
@@ -79,7 +81,7 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
         }
         ctx.drawImage(surface, cx + raster.originX * radius / 200, cy + raster.originY * radius / 200, raster.width * radius / 200, raster.height * radius / 200)
         // Pockets sit on the generated surface, not in a separate UI track.
-        for (let pocket = 0; pocket < 3; pocket++) {
+        for (let pocket = 0; !survey && pocket < 3; pocket++) {
           const px = cx + (pocket - 1) * radius * .3
           const py = cy + Math.sin(pocket * 2 + seed) * radius * .25
           const secured = state.hits > pocket
@@ -96,7 +98,7 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
           ctx.setLineDash([5, 7]); ctx.beginPath(); ctx.moveTo(beamX, cy - radius * 1.1); ctx.lineTo(beamX, cy + radius * 1.1); ctx.stroke(); ctx.setLineDash([])
           ctx.beginPath(); ctx.arc(beamX, cy, radius * .12, 0, Math.PI * 2); ctx.stroke(); ctx.restore()
         }
-        if (!reduced) for (const mote of dust) {
+        if (!reduced && !survey) for (const mote of dust) {
           const drift = (mote.x + time / (gas ? 45000 : 160000)) % 1
           ctx.globalAlpha = gas ? .2 : .12; ctx.fillStyle = gas ? paper : accent
           ctx.beginPath(); ctx.arc(drift * width, mote.y * height, mote.size, 0, Math.PI * 2); ctx.fill()
@@ -112,6 +114,6 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
       draw(performance.now()); setReady(true); latest.current.onReady()
     }).catch(() => { if (!cancelled) latest.current.onError('The Takeon renderer could not load. Reopen the target to retry.') })
     return () => { cancelled = true; cancelAnimationFrame(raf); observer?.disconnect() }
-  }, [kind, seed])
+  }, [kind, seed, survey])
   return <canvas ref={canvasRef} data-testid="takeon-pocket" data-ready={ready} aria-hidden="true" style={{ width: '100%', height: '100%', display: 'block' }} />
 }

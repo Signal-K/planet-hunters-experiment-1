@@ -1176,18 +1176,54 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .laneTrack { position:relative; flex:1; height:4px; border-radius:2px; background:var(--ln-board-muted); opacity:.9; }
 .laneTrack i { position:absolute; left:0; top:0; bottom:0; border-radius:2px; background:var(--ln-payout); transition:width 1s linear; }
 .laneTrack em { position:absolute; top:50%; transform:translate(-50%,-50%) rotate(90deg); font-style:normal; font-size:20px; color:var(--ln-payout); transition:left 1s linear; }
-.anomalyScan { position:relative; width:min(100%,360px); height:150px; margin:0 auto; border:1px dashed var(--ln-board-muted); border-radius:16px; }
-.scanBody { position:absolute; inset:0; display:grid; place-items:center; font-size:110px; color:var(--ln-payout); opacity:.25; line-height:1; }
-.scanSite { position:absolute; transform:translate(-50%,-50%); width:44px; height:44px; border-radius:50%; padding:0; display:grid; place-items:center; border:2px solid var(--ln-board-muted); background:var(--ln-board-ink); }
-.scanSite[data-state="next"] { border-color:var(--ln-payout); animation:scanPulse 1.1s ease-in-out infinite; }
-.scanSite[data-state="done"] { background:var(--ln-payout); border-color:var(--ln-payout); color:var(--ln-board-ink); }
-.scanSite[data-state="wait"] { opacity:.5; }
-@keyframes scanPulse { 0%,100% { box-shadow:0 0 0 0 var(--ln-payout); } 50% { box-shadow:0 0 0 10px transparent; } }
-@media (prefers-reduced-motion: reduce) { .scanSite[data-state="next"] { animation:none; } }
-@media (max-height:480px) { .anomalyScan { height:110px; } .scanBody { font-size:80px; } }
 .anomalyFacts { margin:0 auto; width:100%; max-width:640px; display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
 .anomalyFacts > div { display:grid; gap:2px; padding:10px 12px; border:1px solid var(--ln-board-muted); border-radius:12px; min-width:0; }
 .anomalyFacts dt { color:var(--ln-board-muted); font-size:12px; }
 .anomalyFacts dd { margin:0; font-weight:700; font-size:16px; overflow-wrap:anywhere; }
 @media (max-width:480px) { .anomalySteps li { padding:4px 8px; gap:6px; font-size:12px; } .anomalyFacts { grid-template-columns:repeat(2,1fr); } .anomalyBody { gap:16px; } }
 @media (max-height:480px) { .anomalyBody { gap:10px; padding:4px 16px; } .laneEnd strong { font-size:24px; } .anomalyFacts > div { padding:6px 10px; } }
+
+/* Satellite pass: one world, one orbital target, one action. */
+.locationScan { height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(280px, 1fr) auto; color: var(--dusk-ink); background: radial-gradient(ellipse at 45% 42%, var(--ln-world-dusk-top), var(--dusk-deep)); padding: 24px clamp(16px, 5vw, 80px); gap: 16px; }
+.locationScan > header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.locationScan h1 { margin: 0; font: 600 clamp(24px, 3vw, 36px)/1.2 var(--ln-font-display); }
+.locationScan h2 { margin: 0 0 8px; font: 600 22px/1.3 var(--ln-font-display); }
+.locationScan p, .locationScan header span, .locationScan header strong { margin: 0; font: 400 16px/1.5 var(--ln-font-body); }
+.locationScan header > strong { margin-left: auto; color: var(--ln-cyan); }
+.locationScan button, .locationScanGate button { min-height: 48px; min-width: 48px; border: 1px solid var(--ln-text-muted); border-radius: 24px; padding: 12px 24px; color: var(--dusk-ink); background: transparent; font: 600 16px/1.3 var(--ln-font-body); cursor: pointer; }
+.locationScan button:focus-visible, .locationScanGate button:focus-visible { outline: 3px solid var(--ln-cyan); outline-offset: 4px; }
+.locationScan button:disabled { opacity: .5; cursor: default; }
+.locationScan footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding: 16px 0; border-top: 1px solid var(--ln-text-muted); }
+.locationScan footer button { background: var(--ln-cyan); color: var(--dusk-deep); }
+.locationScan footer button[data-aligned='false'] { background: transparent; color: var(--dusk-ink); }
+.scanStage { position: relative; width: min(100%, 620px); aspect-ratio: 1; max-height: 100%; justify-self: center; align-self: center; color: var(--ln-text-muted); }
+.scanWorld { position: absolute; inset: 24%; }
+.scanOrbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.scanLoading { position: absolute; inset: 45% 15% auto; text-align: center; }
+.scanStage[data-ready='true'] { color: var(--ln-cyan); }
+.locationScanGate { padding-bottom: 16px; border-bottom: 1px solid var(--ln-text-muted); }
+.locationScanGate button { justify-self: start; margin-top: 8px; }
+@media (max-width: 650px) {
+  .locationScan { padding: 16px; gap: 12px; grid-template-rows: auto minmax(280px, 1fr) auto; }
+  .locationScan > header { gap: 12px; }
+  .locationScan h1 { font-size: 24px; }
+  .locationScan header span, .locationScan header strong { font-size: 14px; }
+  .locationScan footer { align-items: stretch; flex-direction: column; }
+}
+@media (max-height: 550px) and (min-width: 651px) {
+  .locationScan { grid-template-columns: minmax(260px, 1fr) minmax(240px, .7fr); grid-template-rows: auto 1fr; padding: 12px 24px; }
+  .locationScan > header { grid-column: 1 / -1; }
+  .scanStage { width: min(100%, 320px); min-height: 260px; }
+  .locationScan footer { border: 0; align-content: center; align-self: center; }
+}
+
+/* Shared account status keeps its own space above scene controls. */
+:global(body:has([data-testid='sync-chip'])) .locationScan { padding-top: 72px; }
+@media (min-width: 651px) {
+  :global(body:has([data-testid='sync-chip'])) .locationPanel { padding-top: 72px; }
+}
+.gx[data-mode='pick'] .gxNode[data-selected] > span { color: var(--dusk-ink); background: var(--ln-world-dusk-top); }
+/* The map scrolls beside the location panel; no targets sit underneath it. */
+.gx[data-location-open] { right: 50%; overflow: auto; }
+@media (max-width: 650px) { .gx[data-location-open] { right: 0; bottom: 55%; } }
+.anomalySteps li, .anomalySteps li b, .laneEnd { font-size: 14px; }

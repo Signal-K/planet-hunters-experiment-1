@@ -17,11 +17,12 @@ interface Props {
   realism?: number
   landable?: boolean
   onReady: (ready: boolean) => void
+  onError?: (message: string) => void
   mapIcon?: boolean
 }
 
 /** Renders the same versioned terrain field used for the surface DEM. */
-export default function SolarOrbitGlobe({ targetId, zone, colours, scale, opacity, realism = 0, landable = true, onReady, mapIcon = false }: Props) {
+export default function SolarOrbitGlobe({ targetId, zone, colours, scale, opacity, realism = 0, landable = true, onReady, onError, mapIcon = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [failed, setFailed] = useState(false)
   const palette = colours.join(',')
@@ -116,10 +117,11 @@ export default function SolarOrbitGlobe({ targetId, zone, colours, scale, opacit
       if (!cancelled) {
         console.warn('Takeon orbital terrain unavailable; using the existing view', error)
         setFailed(true)
+        onError?.('Takeon terrain unavailable. Return to the map and retry.')
       }
     })
     return () => { cancelled = true; onReady(false) }
-  }, [targetId, zone, palette, realism, landable, onReady, mapIcon])
+  }, [targetId, zone, palette, realism, landable, onReady, onError, mapIcon])
 
   return <canvas ref={canvasRef} width={mapIcon ? 256 : ['jupiter', 'saturn', 'uranus', 'neptune'].includes(targetId) ? 1024 : 512} height={mapIcon ? 256 : ['jupiter', 'saturn', 'uranus', 'neptune'].includes(targetId) ? 1024 : 512} aria-hidden="true" data-testid="solar-orbit-globe" style={mapIcon ? { position: 'absolute', inset: '-21%', width: '142%', height: '142%', opacity: failed ? 0 : opacity, pointerEvents: 'none' } : { position: 'absolute', width: '60%', height: 'auto', left: '20%', top: '58%', transform: `translateY(-50%) scale(${scale})`, opacity: failed ? 0 : opacity, pointerEvents: 'none' }} />
 }

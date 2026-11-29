@@ -1,3 +1,4 @@
+import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { communityWorlds } from '@/lib/agency/community'
 import type { GameState, Player } from '@/lib/game-types'
 import { agencyTier, hasAgencyUnlock } from '@/lib/agency/construction-translation'
@@ -71,6 +72,7 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   const issues: string[] = []
   if (!player.freeOperations) issues.push('Finish training to plan your own mission.')
   if (!target) issues.push('Choose a reachable destination for this work.')
+  if (target && plan.work !== 'survey' && !locationScanned(player, target.id)) issues.push('Scan this location from the map first.')
   if (plan.zone !== undefined && (plan.work === 'survey' || !supportsSolarField(plan.targetId))) issues.push('This landing site is only available for supported surface destinations.')
   if (plan.zone !== undefined && plan.work === 'deliver' && !LANDNAM_TO_TAKEON_MINERAL[plan.mineral]) issues.push('Choose cargo supported by the surface rover.')
   if (!Number.isInteger(plan.amount) || plan.amount < 1 || plan.amount > (plan.work === 'survey' ? 24 : 999)) issues.push(plan.work === 'survey' ? 'Choose 1–24 sectors.' : 'Choose a whole amount from 1 to 999.')
@@ -89,6 +91,7 @@ export function loadPlannedCargo(state: GameState, mission: Mission): GameState 
   const plan = mission.customPlan
   if (!plan) return state
   if (!state.player.freeOperations || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
+  if (plan.work !== 'survey' && !locationScanned(state.player, plan.targetId)) return null
   if (plan.work === 'survey' && !hasAgencyUnlock(state.player, 'data-hub')) return null
   if (plan.work === 'survey' && state.player.probes?.[plan.targetId]) return null
   const stash = { ...(state.player.stash ?? {}) }

@@ -72,6 +72,15 @@
    ]
   },
   {
+   "id": "location-scan",
+   "name": "Satellite location survey",
+   "flow": "core-loop",
+   "web": "ui-location-scan",
+   "tickets": ["SSL-870"],
+   "aliasOf": "missions",
+   "objective": "Capture three aligned orbital readings, then choose an unlocked mission at that location."
+  },
+  {
    "id": "mission-board",
    "name": "Contract board",
    "flow": "core-loop",

@@ -739,6 +739,14 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   merged.player.showerFragments = mergeShowerLedgers(current.player.showerFragments, remoteState.player?.showerFragments)
   merged.player.orionidsSkyEffect = current.player.orionidsSkyEffect ?? remoteState.player?.orionidsSkyEffect
   merged.player.probeObservations = mergeProbeObservations(current.player.probeObservations, remoteState.player?.probeObservations)
+  // A completed personal scan must not be re-locked by an older cloud save.
+  merged.player.chartedBodies = { ...remoteState.player?.chartedBodies, ...current.player.chartedBodies }
+  merged.player.scanCancelledAt = Math.max(current.player.scanCancelledAt ?? 0, remoteState.player?.scanCancelledAt ?? 0)
+  const localScan = current.player.activeScan
+  const remoteScan = remoteState.player?.activeScan
+  const scans = [localScan, remoteScan].filter((scan): scan is NonNullable<Player['activeScan']> => !!scan && scan.startedAt > (merged.player.scanCancelledAt ?? 0) && !merged.player.chartedBodies?.[scan.targetId])
+  scans.sort((a, b) => b.startedAt - a.startedAt || (b.readings ?? 0) - (a.readings ?? 0))
+  merged.player.activeScan = scans[0] ?? null
   merged.player.probes = mergeProbes(current.player.probes, remoteState.player?.probes)
   merged.player.clientSales = mergeClientSales(current.player.clientSales, remoteState.player?.clientSales)
   merged.player.agencyCommunity = mergeAgencyCommunity(current.player.agencyCommunity, remoteState.player?.agencyCommunity)

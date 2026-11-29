@@ -1,5 +1,7 @@
 'use client'
 
+import { locationScanned } from '@/lib/systems/SurveyScanSystem'
+import { requestMissionBoardSite } from '@/lib/mission-board-nav'
 import type { useGame } from '@/game-context'
 import { ROCKET_MODELS, isFreeHaulEligibleMission, isOwnProgramMission } from '@/lib/data'
 import { formatCurrency } from '@/lib/format'
@@ -29,6 +31,7 @@ export default function LaunchReviewPanel({ game, blockedReason, launched, prima
   const cargo = mission.customPlan?.work === 'survey' ? `Probe mapping ${mission.customPlan.amount} sectors`
     : mission.customPlan?.work === 'deliver' ? `Forward cache at ${target.name}`
     : mission.payload?.name ?? ([haul.join(', '), pay].filter(Boolean).join(' · ') || 'Nothing')
+  const scanTarget = !locationScanned(player, target.id) ? target.id : mission.deliveryTargetId ?? target.id
   const kind = isOwnProgramMission(mission) ? 'Agency mission' : 'Client mission'
 
   return (
@@ -43,6 +46,7 @@ export default function LaunchReviewPanel({ game, blockedReason, launched, prima
         </dl>
         {blockedReason && !launched && <p className={styles.hold} data-testid="review-hold" role="status">{blockedReason}.</p>}
         <div className={styles.actions}>
+          {blockedReason?.startsWith('Scan this location') && <button type="button" onClick={() => { requestMissionBoardSite('free', scanTarget); game.go('missions') }}>Scan location →</button>}
           <button type="button" className={styles.launch} data-testid="review-launch" disabled={primaryDisabled} onClick={primaryAction}>{primaryLabel}</button>
         </div>
       </section>

@@ -433,7 +433,9 @@ export interface Player {
   // owns the economics (what was charged, which beacon staked which claim)
   // and feeds site refinery/factory processing.
   /** SSL-512 survey scan in progress: an owned telescope pointed at a body. */
-  activeScan?: { targetId: string; startedAt: number } | null
+  activeScan?: { targetId: string; startedAt: number; readings?: number; lastReadingAt?: number } | null
+  /** Stops an expired target scan being restored by an older queued save. */
+  scanCancelledAt?: number
   /** A finished scan the player is asked to confirm by hand in an instrument, for bonus research XP and a fragment (SSL-803). */
   scanFollowUp?: { targetId: string; project: 'tess' | 'asteroid' | 'saturn'; at: number } | null
   /** SSL-512 bodies charted by a survey scan, with the research XP each paid. */
@@ -598,7 +600,9 @@ export interface GameActions {
   gainResearchXP: (amount: number) => void
   /** SSL-512: point an owned telescope at a body. */
   startSurveyScan: (targetId: string) => void
-  /** SSL-512: finish a scan whose time is up. */
+  captureSurveyScan: (targetId: string) => void
+  cancelSurveyScan: () => void
+  /** Finish the scan after three manually captured orbital readings. */
   resolveSurveyScan: () => void
   claimFriendGift: (giftId: string) => Promise<void>
   /** SSL-794: gives a friend this ore out of the stash (3 common, 1 rare) and stamps research. */

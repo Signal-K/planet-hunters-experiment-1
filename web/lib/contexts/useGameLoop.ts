@@ -37,7 +37,7 @@ import { resolveSaturnBadgeTier, isSaturnPoolCandidateId, grantBadgesForActivity
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import type { Mission, Target, TessVerdict, TransitRange, AsteroidVerdict, SaturnVerdict } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
-import { applyStartScan, applyResolveScan, applyScanFollowUpBonus } from '@/lib/systems/SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, applyResolveScan, applyScanFollowUpBonus, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam } from '@/lib/pb-landnam'
@@ -388,6 +388,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ?? entryMission
         ?? null
       if (!mission) return s
+      if (mission.targetId && missionNeedsScan(s.player, mission, mission.targetId)) return s
       const exoplanet = catalog.targets.some(target => target.type === 'exoplanet' && target.id === mission.targetId)
       if (exoplanet && !(mission.customPlan?.work === 'survey' && communityWorlds(s.player.agencyCommunity).some(world => world.id === mission.targetId))) return s
       const nextDailyPool = s.player.dailyClientPool
@@ -596,6 +597,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     if (!loadPlannedCargo(current, currentMission)) { addToast('This plan no longer has its cargo or survey equipment available. Return to the planner.', 'warn'); return }
     // SSL-750: never fly a vehicle that cannot do this job (one left on the pad from another contract, say).
     const currentTarget = catalog.targets.find(t => t.id === current.targetId)
+    if (currentTarget && missionNeedsScan(current.player, currentMission, currentTarget.id)) {
+      addToast('Scan this location from the map before launching a mission.', 'warn')
+      return
+    }
     if (currentTarget && !supportsMissionAtTarget(currentMission, currentTarget)) {
       addToast('This destination only supports orbital missions. Choose another destination for surface work.', 'warn')
       return
@@ -618,7 +623,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         : null
       const target = s.targetId ? catalog.targets.find(t => t.id === s.targetId) : null
       if (!mission || !target) return s
-      if (!supportsMissionAtTarget(mission, target)) return s
+      if (!supportsMissionAtTarget(mission, target) || missionNeedsScan(s.player, mission, target.id)) return s
       if (!stagedRocketSupportsMission(vehicle, s, mission, target, catalog)) return s
       if (padNeedsService(s.player)) return s
       const loaded = loadPlannedCargo(s, mission)
@@ -828,6 +833,19 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     setState(s => applyStartScan(s, targetId, Date.now()))
     captureGameEvent('survey_scan_started', { target_id: targetId })
   }, [setState])
+
+  const cancelSurveyScan = useCallback(() => {
+    setState(s => ({ ...s, player: { ...s.player, activeScan: null, scanCancelledAt: Date.now() } }))
+  }, [setState])
+
+  const captureSurveyScan = useCallback((targetId: string) => {
+    const at = Date.now()
+    const current = stateRef.current
+    const captured = applyCaptureScan(current, targetId, at)
+    if (captured === current) return
+    setState(s => applyCaptureScan(s, targetId, at))
+    captureGameEvent('survey_scan_reading', { target_id: targetId, reading: captured.player.activeScan?.readings ?? 0 })
+  }, [setState, stateRef])
 
   // SSL-663: one stamp per research task kind per UTC day, for the calendar in the Control Station.
   const stampResearch = useCallback((kind: StampKind, project?: string) => {
@@ -1623,7 +1641,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     onPickMission, onPickTarget, prepareAgencyRocket, onPurchaseRocket, onMoveStagedRocket, onFabricateRocketPart, onAssembleFabricatedRocket, onTransferToLaunchpad, onDismantleStagedRocket, onLaunch, onRedeemFragments, onCombineFragments, resumeMissionRun,
     onMiningDone, onDeliveryArrived, onDeliveryUnloadComplete, onReturnArrived, onDebriefDone, onHomeDelivery, onSellToClient,
     onLandingTouchdown, onRedockComplete,
-    gainResearchXP, startSurveyScan, resolveSurveyScan, unlockBlueprint, launchTransitSatellite, submitTessClassification, chooseSatelliteTarget,
+    gainResearchXP, startSurveyScan, captureSurveyScan, cancelSurveyScan, resolveSurveyScan, unlockBlueprint, launchTransitSatellite, submitTessClassification, chooseSatelliteTarget,
     submitAsteroidClassification, submitSaturnClassification, submitRadioMeteorClassification, collectProbeData, startProbeScan, logProbeSpectrum,
   }
 }

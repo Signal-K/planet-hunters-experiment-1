@@ -16,8 +16,8 @@ import board from '@/components/game/MissionBoard.module.css'
 import styles from './MissionPlannerScreen.module.css'
 
 const duration = (ms: number) => ms < 60_000 ? `${Math.ceil(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.ceil(ms % 60_000 / 1000)} s`
-export default function MissionPlannerScreen({ player, catalog, initialPlan, onBack, onSave, onReview }: {
-  player: Player; catalog: Catalog; initialPlan?: MissionPlan; onBack: () => void; onSave: (plan: MissionPlan) => void; onReview: (id: string) => void
+export default function MissionPlannerScreen({ player, catalog, initialPlan, onBack, onSave, onReview, onScan }: {
+  player: Player; catalog: Catalog; initialPlan?: MissionPlan; onBack: () => void; onSave: (plan: MissionPlan) => void; onReview: (id: string) => void; onScan?: (id: string) => void
 }) {
   const [mapOpen, setMapOpen] = useState(false)
   useEffect(() => { setMapOpen(window.matchMedia('(min-width: 651px)').matches) }, [])
@@ -62,6 +62,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, onB
       <h1>{sourceWorld.name}</h1>
       <p>One orbital probe · {draft.amount} sectors · first data in {probeHours} h</p>
       <p>{quote.rocket?.name ?? 'No available rocket fits'} · orbit {sourceWorld.orbit}</p>
+      {quote.issues.some(issue => issue.startsWith('Scan this location')) && onScan && <button type="button" onClick={() => onScan(draft.targetId)}>Scan location →</button>}
       {quote.issues.length > 0 && <ul className={styles.issues} role="status">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
       <p>Review your rocket and launch cost next.</p>
       <button className={styles.primary} data-testid={savedId ? 'planner-review' : 'planner-save'} disabled={!!quote.issues.length || (!!savedId && !player.missionPlans?.[savedId])} onClick={() => savedId ? onReview(savedId) : save()}>{savedId ? 'Review & launch →' : 'Save flight'}</button>
@@ -96,7 +97,8 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, onB
           <h2>Flight brief</h2><dl><div><dt>Cargo required</dt><dd>{quote.mission.requires.cargo_min} U</dd></div><div><dt>Range required</dt><dd>Orbit {target?.orbit}</dd></div><div><dt>Laser required</dt><dd>{draft.work === 'mine' ? `T${quote.mission.requires.drill_tier}` : 'None'}</dd></div><div><dt>Outbound flight</dt><dd>{duration(quote.outboundMs)} · boost can shorten it</dd></div><div><dt>Agency rocket</dt><dd>{quote.rocket?.name ?? 'No available rocket fits'}</dd></div></dl>
           <p data-testid="planner-return">{draft.work === 'mine' ? `${draft.amount} ${catalog.minerals[draft.mineral]?.name ?? 'ore'} home, stored in your silo. Free mining pays no francs.` : draft.work === 'survey' ? `One probe stays in orbit and maps ${draft.amount} sectors. First data in ${probeHours} h; coverage in ${probeHours * draft.amount} h. Download it at the Data hub. No franc payout.` : `${draft.amount} ${catalog.minerals[draft.mineral]?.name ?? 'ore'} moves from Earth to your forward cache at ${target?.name}. No franc payout. Cache now: ${Object.entries(cache).map(([id, n]) => `${n} ${catalog.minerals[id]?.name ?? id}`).join(', ') || 'empty'}.`}</p>
         </details>}
-        {quote.issues.length > 0 && <ul className={styles.issues} role="status">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+        {quote.issues.some(issue => issue.startsWith('Scan this location')) && onScan && <button type="button" onClick={() => onScan(draft.targetId)}>Scan location →</button>}
+      {quote.issues.length > 0 && <ul className={styles.issues} role="status">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
         {player.activeMission && <p role="status">Your current flight stays active while you plan. Reviewing this saved plan parks that flight so you can resume it later.</p>}
         <footer className={styles.actions}><button data-testid="planner-save" disabled={!!quote.issues.length} onClick={save}>Save plan</button><button className={styles.primary} data-testid="planner-review" disabled={!savedId || !player.missionPlans?.[savedId] || !!quote.issues.length} onClick={() => savedId && onReview(savedId)}>Review & launch →</button></footer>
         {savedId && <p role="status">Plan saved. Review opens the usual rocket and launch checks.</p>}
