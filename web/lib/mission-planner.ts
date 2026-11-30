@@ -38,7 +38,7 @@ export function sanitizeMissionPlans(raw: unknown): Record<string, MissionPlan> 
 export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Record<string, MineralMeta>): Mission {
   const meta = minerals[plan.mineral]
   const units = plan.amount * (meta?.cargoUnits ?? 1)
-  const verb = plan.work === 'mine' ? 'Mine' : plan.work === 'survey' ? 'Survey' : 'Deliver to'
+  const verb = plan.work === 'mine' ? 'Mine' : plan.work === 'survey' ? 'Detailed scan of' : 'Deliver to'
   const cargo = plan.work === 'survey' ? {} : { [plan.mineral]: plan.amount }
   return {
     id: plan.id, customPlan: plan, title: `${verb} ${target.name}`, brief: plan.work === 'survey'

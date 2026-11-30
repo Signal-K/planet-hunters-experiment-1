@@ -43,6 +43,7 @@ import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
 import MapPlanet3D from './screens/MapPlanet3D'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
+import { requestProbeReadings } from '@/lib/mission-planner-nav'
 import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
 import { locationScanned, missionNeedsScan, scanSignal, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
@@ -66,7 +67,7 @@ interface MissionBoardProps {
   onClose: () => void
   onOpenPlanner?: () => void
   onOpenLog: () => void
-  onOpenEvent: (screen: 'launchpad' | 'asteroid-discovery' | 'saturn-storm-search' | 'radio-meteors' | 'community-research') => void
+  onOpenEvent: (screen: 'launchpad' | 'asteroid-discovery' | 'saturn-storm-search' | 'radio-meteors' | 'community-research' | 'probe-scan') => void
   onPickTarget?: (id: string) => void
   onRedeemFragments?: () => void
   onCombineFragments?: () => void
@@ -482,7 +483,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, 
   const arcStart = point(signal.target - 55), arcEnd = point(signal.target + 55)
   const colours = terrainLookForTarget(target).ground
   return <section className={styles.locationScan} data-screen="location-scan" data-testid="location-scan">
-    <header><button type="button" onClick={onClose}>← Map</button><div><span>Satellite survey</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : `${signal.readings} / 3`}</strong></header>
+    <header><button type="button" onClick={onClose}>← Map</button><div><span>Level 1 · Location scan</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : `${signal.readings} / 3`}</strong></header>
     <div className={styles.scanStage} data-ready={signal.ready} data-complete={done}>
       {kind ? <TakeOnPocket kind={kind} seed={stableSeed(target.id)} start={0} hits={0} active={false} survey onReady={() => setReady(true)} onError={setRenderError} /> : <div className={styles.scanWorld}>
         <SolarOrbitGlobe targetId={target.id} colours={colours} scale={1} opacity={1} mapIcon onReady={setReady} onError={setRenderError} />
@@ -503,7 +504,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, 
     <footer>
       <div aria-live="polite"><h2>{done ? 'Location unlocked' : !active ? 'Map before you fly' : signal.ready ? 'Signal aligned · capture now' : 'Follow the next lit arc'}</h2>
         <p>{done ? 'Choose a mission at this location.' : other ? 'Finish your current satellite scan first.' : !active ? !scanInstrumentLaunched(player) ? 'Launch a satellite from Earth to scan this location.' : 'Capture three orbital readings to unlock missions here.' : signal.ready ? 'Capture now to record the next sector.' : feedback || 'Capture when the satellite reaches the cyan arc.'}</p>
-        <progress className={styles.scanProgress} aria-label="Survey readings" max={3} value={done ? 3 : signal.readings} />
+        <progress className={styles.scanProgress} aria-label="Scan readings" max={3} value={done ? 3 : signal.readings} />
       </div>
       {done ? <button type="button" onClick={onClose}>View missions →</button> : active ? <button type="button" data-testid="scan-capture" data-aligned={signal.ready} disabled={!ready || signal.readings >= 3} onClick={capture}>Capture reading · {Math.min(3, signal.readings + 1)}/3</button> : !scanInstrumentLaunched(player) ? <button type="button" onClick={onClose}>Return to map</button> : <button type="button" disabled={!ready || !!other} onClick={() => { onStart?.(target.id); setFeedback('') }}>Begin scan</button>}
     </footer>
@@ -646,6 +647,8 @@ export default function MissionBoard({
   const picked = pickedId ? catalog.targets.find(t => t.id === pickedId) ?? null : null
   const locationName = pickedId === 'earth' ? 'Earth' : picked ? shortName(picked.name) : null
   const locationSteps = pickedId ? steps.filter(step => agencyStepLocation(step, catalog.missions) === pickedId) : []
+  const probeStep = locationSteps.find(step => step.id === `probe-launch-${pickedId}`)
+  const otherLocationSteps = locationSteps.filter(step => step !== probeStep)
   const locationCards = pickedId ? cards.filter(item => item.targetIds.includes(pickedId)) : []
   const agencyCards = locationCards.filter(item => !item.client && !locationSteps.some(step => step.id === item.mission.id))
   const clientCards = locationCards.filter(item => item.client)
@@ -818,16 +821,22 @@ export default function MissionBoard({
         </>}
         {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={() => setSourceMineral(null)}>Show all locations</button></p>}
         {locationName && <div className={styles.locationMissions}>
-          {picked && <section className={styles.locationScanGate} aria-label="Satellite scan">
-            <h3>{locationScanned(player, picked.id) ? 'Satellite survey complete' : 'Scan to unlock missions'}</h3>
+          {picked && <section className={styles.locationScanGate} aria-label="Location scans">
+            <h3>Level 1 · Location scan</h3>
             <p>{locationScanned(player, picked.id) ? 'This location is charted.' : 'Three orbital readings open the mission routes below.'}</p>
             {locationScanned(player, picked.id) ? null : scanInstrumentLaunched(player) ? <button type="button" onClick={() => setScanTarget(player.activeScan?.targetId ?? picked.id)}>{player.activeScan ? 'Resume satellite scan' : 'Scan location'}</button> : <button type="button" onClick={() => { setPickedId('earth'); setMoonParentId('earth'); setView('moons') }}>Launch a satellite at Earth →</button>}
+            {probeStep && <div data-testid={`location-step-${probeStep.id}`}>
+              <h3>Level 2 · Detailed scan</h3>
+              <p>Deploy a probe to map deposits in detail over time.</p>
+              {player.probes?.[picked.id] ? <button type="button" onClick={() => { requestProbeReadings(picked.id); onOpenEvent('probe-scan') }}>Open detailed scan</button> : <button type="button" disabled={!locationScanned(player, picked.id) || probeStep.state === 'locked' || tutorialBlocked} onClick={() => startStep(probeStep)}>Deploy scanning probe</button>}
+              {!locationScanned(player, picked.id) ? <p>Complete the Level 1 scan first.</p> : probeStep.state === 'locked' ? <p>{probeStep.lockLine}</p> : null}
+            </div>}
           </section>}
 
           <section aria-label="Agency missions" data-testid="location-agency-missions">
             <h3>Agency missions</h3>
-            {locationSteps.length === 0 && agencyCards.length === 0 && pickedRuns.length === 0 && <p>No agency missions available here yet.</p>}
-            {locationSteps.map(step => { const mission = catalog.missions.find(item => item.id === step.id); return <article className={styles.locationMission} key={step.id} data-testid={`location-step-${step.id}`}>
+            {otherLocationSteps.length === 0 && agencyCards.length === 0 && pickedRuns.length === 0 && <p>No agency missions available here yet.</p>}
+            {otherLocationSteps.map(step => { const mission = catalog.missions.find(item => item.id === step.id); return <article className={styles.locationMission} key={step.id} data-testid={`location-step-${step.id}`}>
               {mission ? <><span className={styles.locationIcon} data-kind={contractGroup(mission)}><MissionGlyph mission={mission} /></span><div><strong>{step.title}</strong><small>{STEP_STATE_LABEL[step.state]}</small><MissionAtAGlance mission={mission} /></div></> : <ProgramStepFallback step={step} />}
               <button type="button" disabled={step.state === 'locked' || step.state === 'done' || tutorialBlocked || (!!mission && !!pickedId && missionNeedsScan(player, mission, pickedId))} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : step.state === 'done' ? 'Done' : 'Select'}</button>
               <details><summary>Mission details</summary><p>{step.brief}</p><p>{step.state === 'locked' ? step.lockLine : step.detail}</p></details>

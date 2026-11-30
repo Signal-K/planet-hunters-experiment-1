@@ -59,9 +59,14 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
     expect(element.querySelector('[data-testid="location-step-flyby-mars"]')?.textContent).toContain('Flyby')
-    expect(element.querySelector('[data-testid="location-step-probe-launch-mars"]')?.textContent).toContain('Survey probe')
+    expect(element.querySelector('[data-testid="location-step-probe-launch-mars"]')?.textContent).toContain('Level 2 · Detailed scan')
+    expect((element.querySelector('[data-testid="location-step-probe-launch-mars"] button') as HTMLButtonElement).disabled).toBe(true)
     act(() => (element.querySelector('[data-testid="map-back"]') as HTMLButtonElement).click())
     click('mercury')
+    const detailedScan = element.querySelector('[data-testid="location-step-probe-launch-mercury"] button') as HTMLButtonElement
+    expect(detailedScan.disabled).toBe(false)
+    act(() => detailedScan.click())
+    expect(accept).toHaveBeenCalledWith('probe-launch-mercury')
     const flyby = element.querySelector('[data-testid="location-step-flyby-mercury"] button') as HTMLButtonElement
     expect(flyby.disabled).toBe(false)
     act(() => flyby.click())
