@@ -1,6 +1,8 @@
 import type { FlightBodyLook, FlightCraftLook } from '@takeon/engine'
 import { flightBodySpec, type FlightBodyInput } from '@/lib/flight-body'
 import { customizerPartById, type InstalledCustomizerPartsByKind } from '@/lib/data/shipCustomizer'
+import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
+import type { Target } from '@/lib/data'
 
 const PAD_ROCKET_PROFILE: ReadonlyArray<readonly [rows: number, tail: number, nose: number, paint: 'hull' | 'hullShade' | 'trim' | `#${string}`]> = [
   [24, 18, 22, '#3e3e42'], [24, 29, 29, '#323136'],
@@ -16,8 +18,6 @@ const PAD_ROCKET_PROFILE: ReadonlyArray<readonly [rows: number, tail: number, no
  * SSL-848: what Takeon's flight view draws for a Landnam trip. The destination globe is generated from the same
  * palette the mining scene uses for that body, and the craft is the player's own rocket as hull sections.
  */
-
-const hex = (n: number) => `#${(n & 0xffffff).toString(16).padStart(6, '0')}`
 
 function shade(n: number, k: number): string {
   const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * k))))
@@ -43,6 +43,9 @@ export function flightDestinationLook(target: FlightBodyInput, returning: boolea
   const spec = flightBodySpec(target, returning)
   const seed = seedFromText(spec.seed)
   const p = spec.palette
+  const type = target.type === 'asteroid' || target.type === 'exoplanet' || target.type === 'event-field' ? target.type : 'planet'
+  const terrain = terrainLookForTarget({ ...target, type, archetype: (target.archetype ?? undefined) as Target['archetype'] })
+  const ground = terrain.ground.map(color => parseInt(color.slice(1), 16))
   // Mercury's trace exosphere produces no visible halo, clouds or polar ice caps.
   if (target.id === 'mercury' && !returning) {
     return { kind: 'rocky', seed, colors: ramp([p.groundDeep, p.groundDeep, p.ground, p.nearRidge]), craters: 0.85 }
@@ -52,13 +55,13 @@ export function flightDestinationLook(target: FlightBodyInput, returning: boolea
       // Three sea tones before the land ones, so Earth is mostly ocean.
       return { kind: 'ocean', seed: 7, colors: ['#0b2a5a', '#124382', '#1c5fa0', '#3f8f5a', '#8a9a5c', '#d9d2b8'], atmosphere: '#7cc4ff', clouds: 0.5, caps: 0.2 }
     case 'bands':
-      return { kind: 'gas', seed, colors: [shade(p.ground, 0.7), hex(p.nearRidge), shade(p.ground, 1.25), hex(p.distant), shade(p.nearRidge, 1.3)], atmosphere: hex(p.skyHorizon), rings: { inner: 1.45, outer: 2.15, color: shade(p.nearRidge, 1.2) } }
+      return { kind: 'gas', seed, colors: [terrain.ground[2], terrain.ground[1], terrain.ground[0], terrain.rock[1], terrain.ground[0]], atmosphere: terrain.sky, ...(target.id === 'saturn' ? { rings: { inner: 1.45, outer: 2.15, color: terrain.rock[0] } } : {}) }
     case 'ice':
-      return { kind: 'ice', seed, colors: [shade(p.groundDeep, 1.1), hex(p.ground), shade(p.ground, 1.3), '#ffffff'], craters: 0.2, caps: 0.3 }
+      return { kind: 'ice', seed, colors: [terrain.ground[2], terrain.ground[1], terrain.ground[0], '#ffffff'], craters: 0.2, caps: 0.3 }
     case 'asteroid':
-      return { kind: 'asteroid', seed, colors: ramp([p.groundDeep, p.groundDeep, p.ground, p.nearRidge]), craters: 0.75, lumpiness: 0.22 }
+      return { kind: 'asteroid', seed, colors: ramp([ground[2], ground[2], ground[1], ground[0]]), craters: 0.75, lumpiness: 0.22 }
     default:
-      return { kind: 'rocky', seed, colors: ramp([p.groundDeep, p.groundDeep, p.ground, p.nearRidge]), craters: 0.45, atmosphere: hex(p.skyHorizon), caps: 0.1 }
+      return { kind: 'rocky', seed, colors: ramp([ground[2], ground[2], ground[1], ground[0]]), craters: 0.45, ...(terrain.atmosphere !== 'none' ? { atmosphere: terrain.sky } : {}) }
   }
 }
 

@@ -23,11 +23,10 @@ import type { PlayerBadge } from '@/lib/data/sky-events'
 import type { HomeSettlement } from '@/lib/game-types'
 import type { DebriefExit, DebriefExitId } from '@/lib/debrief-exits'
 import { debriefStatus } from '@/lib/debrief-status'
-import { SkyBadgeRow } from './SkyBadgeRow'
 import { withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { chainInstrument, getShowerChain, ORIONIDS_CHAIN } from '@/lib/orionids/chain'
 
-export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, freeOperations: _freeOperations, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, badges, showerRun, homeSettlement, exits = [] }: {
+export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, freeOperations: _freeOperations, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, showerRun, homeSettlement, exits = [] }: {
   mission: Mission
   target: Target
   cargo: Record<string, number>
@@ -147,7 +146,6 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
       {/* Two tones like Community research: what the flight did on the left, settling up on the right. */}
       <article className={styles.workspace} data-ui-zone={UI_ZONES.screenContent}>
         <section className={styles.story} aria-label="Flight">
-        <SkyBadgeRow badges={badges} className={styles.badges} history />
         {isOrbitalInstrumentDeployment ? (
           <section className={`debrief-result-panel ${styles.card}`} aria-label="Mission result" data-testid="debrief-result-panel" data-surface="cream">
             <p className="debrief-result-panel__status"><span aria-hidden="true" /> Commissioned · instrument online</p>
@@ -210,7 +208,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           </section>
         )}
 
-        {siteCredit && !shipDestroyed && (
+        {siteCredit && !shipDestroyed && (mission.payload?.instrumentId === 'survey-probe' || mission.payload?.type === 'deep-space-survey') && (
           <section className={styles.card} data-surface="cream" data-testid="debrief-community-site">
             <p className={styles.kicker}>Community Site</p>
             <div className={styles.row}>

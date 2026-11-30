@@ -2,7 +2,6 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import type { FlightBodyLook, FlightConfig, FlightCraftLook, FlightEvent, FlightSceneHandle, FlightSnapshot } from '@takeon/flight-engine'
-import { installRocketSprite } from '@/lib/flight/rocketSprite'
 import { DEFAULT_LIVERY, type RocketLivery } from '@/lib/flight/looks'
 
 export interface TakeOnFlightHandle {
@@ -33,7 +32,6 @@ interface Props {
 const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight({ config, destination, craft, livery = DEFAULT_LIVERY, progress, onEvent, onSnapshot, className, testId = 'takeon-flight' }, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<FlightSceneHandle | null>(null)
-  const spriteRef = useRef<ReturnType<typeof installRocketSprite> | null>(null)
   const latest = useRef({ onEvent, onSnapshot, progress, craft, livery })
   latest.current = { onEvent, onSnapshot, progress, craft, livery }
   // A flight is its config and where it is going: a change starts a new flight.
@@ -58,8 +56,6 @@ const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight
       if (cancelled) return
       scene = engine.createFlightScene({ canvas, config, destination, craft: latest.current.craft, onEvent: event => latest.current.onEvent?.(event) })
       sceneRef.current = scene
-      spriteRef.current = installRocketSprite(scene, canvas)
-      spriteRef.current.setCraft(latest.current.craft, latest.current.livery)
       const fit = () => scene?.resize(canvas.clientWidth, canvas.clientHeight, 2)
       fit()
       observer = new ResizeObserver(fit)
@@ -78,8 +74,6 @@ const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight
       cancelled = true
       window.clearInterval(poll)
       observer?.disconnect()
-      spriteRef.current?.destroy()
-      spriteRef.current = null
       scene?.destroy()
       sceneRef.current = null
     }
@@ -87,7 +81,7 @@ const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight
   }, [key])
 
   useEffect(() => { if (progress !== undefined) sceneRef.current?.setProgress(progress) }, [progress])
-  useEffect(() => { spriteRef.current?.setCraft(craft, livery) }, [craft, livery])
+  useEffect(() => { sceneRef.current?.setCraft(craft) }, [craft, livery])
 
   return <canvas ref={canvasRef} className={className} data-testid={testId} style={{ touchAction: 'none' }} />
 })
