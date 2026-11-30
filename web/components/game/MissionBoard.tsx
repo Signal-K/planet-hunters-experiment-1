@@ -260,9 +260,8 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
   const style = (p: { x: number; y: number }, v?: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%`, ...(v ? { '--vx': `${v.x}%`, '--vy': `${v.y}%` } : {}) }) as CSSProperties
   const line = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ')
   const chooseLocation = (id: string) => {
-    // Enter a planet's system first; a second click on the planet or a moon
-    // selects that location. Other map consumers can still select directly.
-    if (view !== 'moons' && onOpenMoons && real.some(body => moonParent(body.id) === id)) {
+    // Earth is selected directly; other planets with moons open their system first.
+    if (id !== 'earth' && view !== 'moons' && onOpenMoons && real.some(body => moonParent(body.id) === id)) {
       onOpenMoons(id)
       return
     }
@@ -317,6 +316,7 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
       {anomalies.map(a => { const p = ANOMALY_SLOTS[a.slot]; return p && <button key={a.id} type="button" className={styles.anomalyNode} data-slot={a.slot} style={style(p, { x: p.vx, y: p.vy })} onClick={()=>onAnomaly?.(a.id)} aria-label={`${a.type}, ${remaining(a.expires-anomalyNow)} left`}><span>{a.type==='comet'?'☄':'◆'}</span><small>{remaining(a.expires-anomalyNow)}</small></button> })}
       {mode !== 'ambient' && <>
         {earth(EARTH_POS, SYSTEM_TALL.earth)}
+        {real.filter(t => moonParent(t.id) === 'earth').map(t => node(t, { x: EARTH_POS.x + 7, y: EARTH_POS.y + 15 }, shortName(t.name), { x: SYSTEM_TALL.earth.x - 15, y: SYSTEM_TALL.earth.y + 14 }))}
         {pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(EARTH_POS, SYSTEM_TALL.earth)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
         {shownPlanets.map(t => node(t, planetPos(t), t.name, SYSTEM_TALL[t.id]))}
         <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" onClick={() => onView('belt')}>
@@ -526,12 +526,20 @@ export default function MissionBoard({
   useEffect(()=>{ setSampled(readSamples()) },[])
   const addSample = useCallback((id:string)=>setSampled(old=>{ const next={...old,[id]:Math.min(SAMPLE_MAX,(old[id]??0)+1)}; try{window.localStorage.setItem(SAMPLES_KEY,JSON.stringify(next))}catch{} return next }),[])
   const [pocketFixture,setPocketFixture] = useState<'asteroid'|'comet'|null>(null)
+  const anomalyRequest = useRef(0)
   const loadAnomalies = async () => {
-    const [targets,trips] = await Promise.all([
-      pbLandnam.collection('anomalies').getFullList<Anomaly>({filter:`expires > ${Date.now()} && left > 0`,requestKey:null}),
-      pbLandnam.collection('claims').getFullList<AnomalyClaim>({requestKey:null}),
-    ])
-    setAnomalies(targets); setClaims(trips)
+    const request = ++anomalyRequest.current
+    const owner = pbLandnam.authStore.record?.id
+    try {
+      const [targets,trips] = await Promise.all([
+        pbLandnam.collection('anomalies').getFullList<Anomaly>({filter:`expires > ${Date.now()} && left > 0`,requestKey:null}),
+        pbLandnam.collection('claims').getFullList<AnomalyClaim>({requestKey:null}),
+      ])
+      if (request !== anomalyRequest.current || !owner || pbLandnam.authStore.record?.id !== owner || !pbLandnam.authStore.isValid) return
+      setAnomalies(targets); setClaims(trips); setAnomalyError('')
+    } catch (error) {
+      if (request === anomalyRequest.current && owner === pbLandnam.authStore.record?.id && pbLandnam.authStore.isValid) throw error
+    }
   }
   useEffect(()=>{
     // Disposable authored fixtures never read claims or write a real treasury.
@@ -544,16 +552,24 @@ export default function MissionBoard({
       setAnomalies([{id,type:kind,slot:0,expires:Date.now()+3600000,left:2}])
       setAnomalyNow(Date.now())
       setAnomalyId(id)
-      const fixtureClock=setInterval(()=>setAnomalyNow(Date.now()),1000)
-      return ()=>clearInterval(fixtureClock)
+      return
     }
     let active=true
-    const load=()=>{ if(active) void loadAnomalies().catch(()=>{if(active)setAnomalyError('Targets unavailable · Retry')}) }
+    const load=()=>{ if(active && pbLandnam.authStore.isValid && document.visibilityState === 'visible') void loadAnomalies().catch(()=>{if(active && pbLandnam.authStore.isValid)setAnomalyError('Targets unavailable · Retry')}) }
+    const unsubscribe = pbLandnam.authStore.onChange(() => { if (pbLandnam.authStore.isValid) load(); else { anomalyRequest.current++; setAnomalies([]); setClaims([]); setAnomalyError('') } })
+    document.addEventListener('visibilitychange', load)
     load()
-    const clock=setInterval(()=>setAnomalyNow(Date.now()),1000)
-    const poll=setInterval(load,5000)
-    return ()=>{active=false;clearInterval(clock);clearInterval(poll)}
+    const poll=setInterval(load,30000)
+    return ()=>{active=false;anomalyRequest.current++;unsubscribe();document.removeEventListener('visibilitychange', load);clearInterval(poll)}
   },[])
+  useEffect(() => {
+    if (!anomalies.length && !claims.some(claim => !claim.collected)) return
+    const tick = () => { if (document.visibilityState === 'visible') setAnomalyNow(Date.now()) }
+    tick()
+    document.addEventListener('visibilitychange', tick)
+    const clock = setInterval(tick, 1000)
+    return () => { document.removeEventListener('visibilitychange', tick); clearInterval(clock) }
+  }, [anomalies.length, claims])
   const liveAnomalies=anomalies.filter(a=>a.left>0 && a.expires>anomalyNow)
   const selectedAnomaly=liveAnomalies.find(a=>a.id===anomalyId)
   const selectedClaim=claims.find(c=>c.anomaly===anomalyId)
