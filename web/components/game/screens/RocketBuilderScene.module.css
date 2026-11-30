@@ -378,6 +378,9 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  color: #f4efe4 !important;
+  background: #142840 !important;
+  border-radius: 8px;
 }
 
 .stats li {
@@ -619,7 +622,8 @@
 .root[data-launching='true'] .weld { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .root[data-launching='true'] .serviceMotion { animation: none; }
 .root[data-launching='true'] .rocketSlot { z-index: 3; animation: builder-liftoff 3.7s linear 0.9s forwards; }
-.rocketFlame { display: none; position: absolute; left: 50%; top: 96%; width: 56%; height: 62%; margin-left: -28%; pointer-events: none; }
+.rocketFlame { display: none; position: absolute; top: 98%; width: 24%; height: 50%; transform: translateX(-50%); pointer-events: none; }
+.nozzleFlame { display: block; width: 100%; height: 100%; }
 .root[data-launching='true'] .rocketFlame { display: block; opacity: 0; animation: builder-flame-on 0.25s linear 0.9s forwards; }
 
 @keyframes builder-liftoff {
@@ -642,4 +646,4 @@
 }
 
 .detailStats { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.stats > summary { cursor: pointer; min-height: 44px; padding: 12px; }
+.stats > summary { cursor: pointer; min-height: 44px; padding: 12px; color: #f4efe4; }

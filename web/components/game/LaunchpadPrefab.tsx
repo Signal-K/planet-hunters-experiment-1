@@ -29,7 +29,7 @@ export default function LaunchpadPrefab({ towerLabel, onChooseMission, rocketId 
       <img className={styles.complexArt} style={frame('apron')} src={source('apron')} alt="" data-engine-object="apron" />
       {showRocket && <div className={styles.rocketSlot} style={frame('staged-rocket')} data-engine-object="staged-rocket" data-rocket-id={rocketId}>
         <img className={styles.rocket} src={LAUNCH_ROCKET_SPRITE} alt="" data-testid="launch-rocket" />
-        <FlameCanvas className={styles.rocketFlame} widthRatio={0.55} power={1.5} seed={2.2} testId="launch-flame" />
+        {[12, 42, 73].map((center, i) => <span key={center} className={styles.rocketFlame} style={{ left: `${center}%` }}><FlameCanvas className={styles.nozzleFlame} widthRatio={0.65} power={1.5} seed={2.2 + i} testId={i === 1 ? 'launch-flame' : undefined} /></span>)}
       </div>}
       <img className={styles.serviceMotion} style={frame('service-motion')} src={source('service-motion')} alt="" data-testid="pad-activity" data-engine-object="service-motion" />
       <img className={styles.scaffold} style={frame('assembly-scaffold')} src={source('assembly-scaffold')} alt="" data-testid="pad-scaffold" data-engine-object="assembly-scaffold" />

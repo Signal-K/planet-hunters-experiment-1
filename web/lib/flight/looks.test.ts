@@ -34,6 +34,9 @@ describe('flight looks', () => {
     expect(flightDestinationLook(body('eros', 'asteroid', 'S'), false)).toEqual(eros)
     expect(flightDestinationLook(body('bennu', 'asteroid', 'C'), false).seed).not.toBe(eros.seed)
     expect(seedFromText('eros')).toBe(seedFromText('eros'))
+    expect(flightDestinationLook(body('mars', 'planet'), false).colors).not.toEqual(flightDestinationLook(body('venus', 'planet'), false).colors)
+    expect(flightDestinationLook(body('jupiter', 'planet', 'gas-giant'), false).colors).not.toEqual(flightDestinationLook(body('neptune', 'planet', 'gas-giant'), false).colors)
+    expect(flightDestinationLook(body('jupiter', 'planet', 'gas-giant'), false).rings).toBeUndefined()
   })
 
   it('lifts a dark asteroid so its sunlit side reads against space', () => {

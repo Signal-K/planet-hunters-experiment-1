@@ -1177,6 +1177,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .locationScan footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding: 16px 0; border-top: 1px solid var(--ln-text-muted); }
 .locationScan footer button { background: var(--ln-cyan); color: var(--dusk-deep); }
 .locationScan footer button[data-aligned='false'] { background: transparent; color: var(--dusk-ink); }
+.scanProgress { display: block; width: min(100%, 320px); height: 12px; margin-top: 12px; accent-color: var(--ln-cyan); }
 .scanStage { position: relative; width: min(100%, 620px); aspect-ratio: 1; max-height: 100%; justify-self: center; align-self: center; color: var(--ln-text-muted); }
 .scanWorld { position: absolute; inset: 24%; }
 .scanOrbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
