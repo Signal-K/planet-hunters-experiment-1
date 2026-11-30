@@ -95,11 +95,15 @@ describe('a flight in progress survives a reload', () => {
   })
 })
 
-it('keeps a selected Mars flyby at launch review across save repair', () => {
-  const saved = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId: 'flyby-mars', targetId: 'mars', destinationChosen: true, player: { ...player, placed: ['launchpad', 'control-station'] } }
+it.each([
+  ['flyby-mars', 'mars'], ['flyby-jupiter', 'jupiter'],
+  ['self-directed-probe-eros', 'eros'], ['probe-contract-eros-iron', 'eros'],
+  ['self-directed-special-orionids-2026-bonus', 'eros'],
+])('keeps generated mission %s at launch review across save repair', (missionId, targetId) => {
+  const saved = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId, targetId, destinationChosen: true, player: { ...player, placed: ['launchpad', 'control-station'] } }
   const loaded = normalizeAndRepair(JSON.parse(JSON.stringify(saved)))
   expect(loaded.screen).toBe('fab')
-  expect(loaded.missionId).toBe('flyby-mars')
-  expect(loaded.targetId).toBe('mars')
+  expect(loaded.missionId).toBe(missionId)
+  expect(loaded.targetId).toBe(targetId)
   expect(loaded.destinationChosen).toBe(true)
 })

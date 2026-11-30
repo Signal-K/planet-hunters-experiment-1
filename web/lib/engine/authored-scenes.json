@@ -1883,7 +1883,7 @@
           "mechanics": [
             "mission-planning"
           ],
-          "note": "Destination selection for the selected mission."
+          "note": "Destination selection for the selected mission. Opening a planet with moons selects the planet and shows its missions immediately while keeping its moons selectable. Earth opens the Base directly, with the Moon available on the main map."
         },
         {
           "id": "accept-action",
