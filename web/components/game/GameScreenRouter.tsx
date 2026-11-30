@@ -1,9 +1,11 @@
 'use client'
 
+import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
+
+import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import { scienceAccessPlayer } from '@/lib/agency/community'
 
-import { applyGroundTelescopeUpgrade } from '@/lib/ground-telescope-upgrades'
-import { buildingLevel } from '@/lib/data/building-levels'
+import { rocketPadLevel } from '@/lib/data/rockets'
 import { addStamp } from '@/lib/research/stamps'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
@@ -11,27 +13,21 @@ import { requestConsensus } from '@/lib/community/client'
 import type { ConsensusProject, ConsensusQueueItem, ConsensusReadout } from '@/lib/community/consensus'
 import type { PendingConsensusReview } from '@/components/game/screens/CommunityConsensus'
 import { useGame } from '@/game-context'
-import { canAffordStructure, ROCKET_MODELS, rocketDisplayForConfig, rocketModelForConfig, structureAffordabilityGaps, structureUnlocked, SUBSURFACE_EXCAVATE_COST } from '@/lib/data'
-import { rocketCompatibleWithMission, rocketJobRoles } from '@/lib/rockets'
-import { freeOperationsUnlocked } from '@/lib/systems/AgencyOnboardingSystem'
+import { ROCKET_MODELS, rocketDisplayForConfig, rocketModelForConfig, } from '@/lib/data'
+import { agencyRocket } from '@/lib/rockets'
 import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import type { Screen } from '@/lib/game-types'
-import { formatCurrency } from '@/lib/format'
-import { ORIONIDS_DEBRIS_PRESET, isDebrisEventActive } from '@/lib/data/sky-events'
-import { ORIONIDS_NIGHT_RUN_ID } from '@/lib/data/missions'
 // IntroScreen and HubScreen are the two most likely first paints (cold start
 // and post-onboarding default), so they stay in the main bundle. Every other
 // screen below is code-split with next/dynamic — the switch below only ever
 // renders one of them at a time, so there's no reason to ship all ~20
 // screens' JS on the very first load.
 import IntroScreen from '@/components/game/screens/IntroScreen'
-import PageSurface from '@/components/ui/PageSurface'
 import { FLIGHT_ASSET_URLS } from '@/lib/offline/flight-assets'
 import { SurfaceSiloPanel } from '@/components/game/hub/SurfaceSiloPanel'
-import { buyBlocker, exchangeBuilt } from '@/lib/systems/MarketplaceSystem'
 import BaseNextFlight from '@/components/game/hub/BaseNextFlight'
-import HubScreen, { type HubBuildOption } from '@/components/game/screens/HubScreen'
-import { loadPixiGalaxyMap } from '@/components/TargetPicker/loadPixiGalaxyMap'
+import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
+import HubScreen from '@/components/game/screens/HubScreen'
 
 const ScreenLoading = () => (
   <div className="game-screen-loading" role="status" aria-label="Loading screen">
@@ -41,11 +37,7 @@ const ScreenLoading = () => (
 
 const loadMissionSetupRoutes = () => import('@/components/game/MissionSetupRoutes')
 const loadMissionOperationRoutes = () => import('@/components/game/MissionOperationRoutes')
-const loadRefineryScreen = () => import('@/components/game/screens/RefineryScreen')
-const loadMarketScreen = () => import('@/components/game/screens/MarketScreen')
-const loadHangarScreen = () => import('@/components/game/screens/HangarScreen')
 const loadMissionPlannerScreen = () => import('@/components/game/screens/MissionPlannerScreen')
-const loadRocketWorkshopScreen = () => import('@/components/game/screens/RocketWorkshopScreen')
 const loadLaunchpadScreen = () => import('@/components/game/screens/LaunchpadScreen')
 const loadInstrumentHubScreen = () => import('@/components/game/screens/InstrumentHubScreen')
 const loadTessDiscoveryScreen = () => import('@/components/game/screens/TessDiscoveryScreen')
@@ -61,21 +53,15 @@ const loadNarrativeLedgerScreen = () => import('@/components/game/screens/Narrat
 // the service worker can keep them; otherwise a screen first opened offline
 // has no script to load and renders blank.
 const ALL_SCREEN_LOADERS = [
-  loadMissionSetupRoutes, loadMissionOperationRoutes, loadRefineryScreen, loadMarketScreen,
-  loadHangarScreen, loadMissionPlannerScreen, loadRocketWorkshopScreen, loadLaunchpadScreen, loadInstrumentHubScreen, loadTessDiscoveryScreen,
+  loadMissionSetupRoutes, loadMissionOperationRoutes,
+  loadMissionPlannerScreen, loadLaunchpadScreen, loadInstrumentHubScreen, loadTessDiscoveryScreen,
   loadRadioMeteorScreen, loadProbeScanScreen, loadSaturnStormSearchScreen, loadAsteroidDiscoveryScreen,
   loadMissionHistoryScreen, loadCommunityResearchScreen, loadNarrativeLedgerScreen,
-  // Nested inside the mission plan's destination sheet (construction and contract runs).
-  loadPixiGalaxyMap,
 ]
 
 const MissionSetupRoutes = dynamic(loadMissionSetupRoutes, { loading: ScreenLoading })
 const MissionOperationRoutes = dynamic(loadMissionOperationRoutes, { loading: ScreenLoading })
-const RefineryScreen = dynamic(loadRefineryScreen, { loading: ScreenLoading })
-const MarketScreen = dynamic(loadMarketScreen, { loading: ScreenLoading })
-const HangarScreen = dynamic(loadHangarScreen, { loading: ScreenLoading })
 const MissionPlannerScreen = dynamic(loadMissionPlannerScreen, { loading: ScreenLoading })
-const RocketWorkshopScreen = dynamic(loadRocketWorkshopScreen, { loading: ScreenLoading })
 const LaunchpadScreen = dynamic(loadLaunchpadScreen, { loading: ScreenLoading })
 const InstrumentHubScreen = dynamic(loadInstrumentHubScreen, { loading: ScreenLoading })
 const TessDiscoveryScreen = dynamic(loadTessDiscoveryScreen, { loading: ScreenLoading })
@@ -88,10 +74,10 @@ const MissionHistoryScreen = dynamic(loadMissionHistoryScreen, { loading: Screen
 const CommunityResearchScreen = dynamic(loadCommunityResearchScreen, { loading: ScreenLoading })
 const NarrativeLedgerScreen = dynamic(loadNarrativeLedgerScreen, { loading: ScreenLoading })
 import { enqueueSurvey } from '@/lib/surveys'
-import { requestMissionBoardEvent, requestMissionBoardMineral, requestMissionBoardSite, requestMissionBoardTab } from '@/lib/mission-board-nav'
-import { requestMiningPlan } from '@/lib/mission-planner-nav'
+import { requestMissionBoardEvent, requestMissionBoardSite, requestMissionBoardTab } from '@/lib/mission-board-nav'
+import { requestMiningPlan, requestSurveyPlan } from '@/lib/mission-planner-nav'
 import { TRAINING_TESS_CANDIDATE, VISUAL_ASTEROID_CANDIDATE, VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
-import { captureFreeOpsUnlocked, captureGameEvent } from '@/lib/posthog'
+import { captureGameEvent } from '@/lib/posthog'
 import { dismissHubPrompt } from '@/lib/hub-prompts'
 import type { InstrumentSignal } from '@/lib/systems/InstrumentFeedSystem'
 import {
@@ -111,7 +97,6 @@ import { useResearchPassport } from '@/lib/research/useResearchPassport'
 import { withPassportRewards } from '@/lib/research/passport'
 import { useCommunityResearch } from '@/lib/research/useCommunityResearch'
 import { withCommunityBonus } from '@/lib/research/marketplace'
-import { buyResearchItem, convertResearchFragments } from '@/lib/research/marketplace'
 import { SkyPointingScreen } from '@/components/game/screens/SkyPointing'
 import { chainNextScreen, liveShowerChain, receiverEventId } from '@/lib/orionids/chain'
 import { skyEventNow } from '@/lib/data'
@@ -188,7 +173,7 @@ function ScreenBody({
   }
   const passport = useResearchPassport(['hub', 'community-research', 'rocket-workshop'].includes(screen), game.player.researchStamps, game.authUserId)
   useEffect(() => { if (passport.data) game.setPlayer(current => withPassportRewards(current, passport.data)) }, [passport.data]) // eslint-disable-line react-hooks/exhaustive-deps
-  const communityResearch = useCommunityResearch(screen === 'hub' || screen === 'instrument-hub' || screen === 'market' || screen === 'community-research')
+  const communityResearch = useCommunityResearch(screen === 'hub' || screen === 'instrument-hub' || screen === 'community-research')
 
   // SSL-685: when the server says the month's goal is reached, the Exchange and fuel reward lives on the player until the month ends.
   useEffect(() => {
@@ -288,10 +273,6 @@ function ScreenBody({
   const trainingMiningTry = currentTrainingTry(game.player.flightPlan) === 'mining'
 
   useEffect(() => {
-    // Refining is commissioned at an approved off-world site. An old save
-    // that contains a Base refinery remains readable, but no unbuilt player
-    // can enter the retired Earth-refinery screen.
-    if (screen === 'refinery' && !game.player.refineryBuilt) game.go('hub')
     // The Build tab is a Free Ops entry point. Keep the onboarding assembly
     // flow reachable only when it has a real mission context; a bare/deep
     // linked fab route must never show a prefilled rocket.
@@ -305,26 +286,21 @@ function ScreenBody({
     // newly unlocked structure.
   }, [screen, game.hydrated, game.player.placed.length, game.player.missionsDone, game.player.freeOperations, game.player.hasLanded, game.mission, game.target, game.go])
 
-  // HubScreen's surface/subsurface slide is driven by ephemeral UI state
-  // (game.subsurfaceView), not the route, so a real navigation into
-  // 'hub-subsurface' (e.g. Launchpad's "Open Subsurface") or plain 'hub'
-  // needs to seed/reset that state the same way the old per-mount
-  // `initialSubsurface` prop used to.
-  useEffect(() => {
-    if (screen === 'hub-subsurface') game.setSubsurfaceView(true)
-    // Any other screen clears it, so a stale flag from a visit to
-    // Subsurface can't leak into /game/launchpad (SSL-476).
-    else game.setSubsurfaceView(false)
-  }, [screen, game.setSubsurfaceView])
 
   switch (screen) {
     case 'intro':
       return (
         <IntroScreen
-          onBegin={biome => {
-            if (biome) game.setPlayer(current => ({ ...current, earthBiome: biome }))
-            // Resume operations returns to the Base; only a new player places a launchpad.
-            game.go(game.player.missionsDone > 0 || game.player.placed.length > 0 ? 'hub' : 'build')
+          onBegin={(biome, accent) => {
+            // A game with no base yet (an old empty save) gets the starter Base now. Nobody places buildings.
+            game.setPlayer(current => ({
+              ...current,
+              ...(biome ? { earthBiome: biome, earthBiomeChosenAt: Date.now() } : {}),
+              ...(accent ? { agencyAccent: { id: accent, updatedAt: Date.now() } } : {}),
+              ...(current.placed.length === 0 ? { freeOperations: true, agencyUnlocks: mergeAgencyUnlocks(current.agencyUnlocks, constructionUnlocks({ ...current, placed: [...STARTER_BASE_PLACED] })), placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } } : {}),
+            }))
+            // The solar system is the agency's home; Earth opens the Base.
+            game.go('missions')
           }}
           returning={game.player.missionsDone > 0 || game.player.placed.length > 0}
           missionsDone={game.player.missionsDone}
@@ -334,56 +310,13 @@ function ScreenBody({
         />
       )
 
-    case 'build':
-    case 'hub':
-    case 'hub-subsurface': {
-      const unlockOpts = {
-        refineryUnlocked: !!game.player.refineryUnlocked,
-        placed: game.player.placed,
-        freeOperations: game.player.freeOperations,
-        missionsDone: game.player.missionsDone,
-      }
-      const eventSiloFree = (game.missionId === ORIONIDS_NIGHT_RUN_ID || game.player.activeMission?.id === ORIONIDS_NIGHT_RUN_ID)
-        && isDebrisEventActive(ORIONIDS_DEBRIS_PRESET, Date.now())
-      // Only unlocked structures that are not already on the base are offered.
-      const buildOptions: HubBuildOption[] = game.catalog.structures
-        .filter(structure => structure.id !== 'garage' && structure.id !== 'astronaut-academy'
-          && !game.player.placed.includes(structure.id)
-          && (structureUnlocked(structure, unlockOpts) || (eventSiloFree && structure.id === 'surface-silo')))
-        .map(structure => {
-          const pricedStructure = eventSiloFree && structure.id === 'surface-silo' ? { ...structure, cost: 0 } : structure
-          const gaps = structureAffordabilityGaps(pricedStructure, { francs: game.player.francs, stash: game.player.stash })
-          const mineralCost = Object.entries(structure.costMaterials ?? {}).map(([mineral, amount]) => `${amount} ${mineral}`).join(' · ')
-          const francs = pricedStructure.cost === 0 ? 'Free' : formatCurrency(pricedStructure.cost, { compact: true })
-          return {
-            id: structure.id,
-            name: structure.name,
-            cost: mineralCost ? `${francs} · ${mineralCost}` : francs,
-            affordable: canAffordStructure(pricedStructure, { francs: game.player.francs, stash: game.player.stash }),
-            reason: gaps.length ? `Need ${gaps.join(', ')}` : undefined,
-          }
-        })
-      const placeStructureFromBase = (kind: string, plot: number): boolean => {
-        const structure = game.catalog.structures.find(s => s.id === kind)
-        const enteringFreeOps = !game.player.freeOperations
-          && freeOperationsUnlocked({ missionsDone: game.player.missionsDone, placed: [...game.player.placed, kind] })
-        const placed = game.placeStructure(structure, kind, plot)
-        if (!placed) return false
-        game.completeStep(0)
-        captureGameEvent('structure_placed', { structure_kind: kind })
-        if (enteringFreeOps) captureFreeOpsUnlocked(game.player.missionsDone, 'silo')
-        enqueueSurvey('lnm_base_building', 1200)
-        if (screen === 'build') game.go('hub')
-        return true
-      }
+    case 'hub': {
       const hub = (
         <HubScreen
           nextFlight={onService => <BaseNextFlight game={game} onService={onService} />}
           player={game.player}
-          placementMode={screen === 'build'}
-          buildOptions={buildOptions}
-          onPlaceStructure={placeStructureFromBase}
-          onPlaceAnnex={(kind, plot) => game.placeAnnex(kind, plot)}
+          onUpdatePlayer={game.setPlayer}
+          targets={game.catalog.targets}
           rocketVariant={rocketModelForConfig(game.rocket).tier >= 2 ? 'prospector' : 'explorer'}
           onboardingActive={onboardingActive}
           coachVisible={coachVisible}
@@ -394,12 +327,7 @@ function ScreenBody({
           }}
           onPointTelescope={instrument => { setPointingTarget(instrument); game.go('sky-pointing') }}
           onDismissHubPrompt={key => game.setPlayer(current => dismissHubPrompt(current, key))}
-          onUpgradeGroundTelescope={id => game.setPlayer(current => applyGroundTelescopeUpgrade(current, id))}
-          onArrange={order => game.setPlayer(current => ({ ...current, baseArrangement: order }))}
           onFocusBuilding={building => {
-            if (building === 'build') return game.go('build')
-            if (building === 'refinery') return game.go('refinery')
-            if (building === 'market') return game.go('market')
             if (building === 'control-station') return game.go('instrument-hub')
             // Mission first: the hangar opens on its rocket choice only once a mission and
             // destination are set up. Otherwise it starts at the contract board.
@@ -426,41 +354,14 @@ function ScreenBody({
               return game.openLaunchpad()
             }
           }}
-          onUpgradeBuilding={id => game.upgradeBuilding(id)}
           onServiceLaunchpad={game.serviceLaunchpad}
-          onExcavateSubsurface={() => game.excavateSubsurface()}
-          onExcavateSubsurfaceUnavailable={() => {
-            const cost = SUBSURFACE_EXCAVATE_COST
-            const missing = [
-              ...(game.player.francs < cost.cost ? [`${formatCurrency(cost.cost - game.player.francs)} more`] : []),
-              ...Object.entries(cost.costMaterials)
-                .map(([mineral, amount]) => ({ mineral, amount: amount - (game.player.stash?.[mineral] ?? 0) }))
-                .filter(({ amount }) => amount > 0)
-                .map(({ mineral, amount }) => `${amount} more ${mineral}`),
-            ]
-            game.addToast(`Cannot excavate: need ${missing.join(' and ')}`, 'warn')
-          }}
-          onBuildSubsurfaceRoom={roomId => game.buildSubsurfaceRoom(roomId)}
-          onOpenMarket={() => game.go('market')}
           communityResearch={communityResearch}
           onOpenCommunity={() => game.go('community-research')}
-          onOpenEvents={() => {
-            // Completing the sky reading should reveal the event brief first.
-            // Accepting the focused event is the explicit step that starts
-            // mission setup and lets the player choose a ship.
-            requestMissionBoardEvent(liveShowerChain(Date.now())?.eventId ?? 'orionids-2026')
+          onOpenEvents={eventId => {
+            // Open the named event directly; its primary action starts or continues the mission.
+            requestMissionBoardEvent(eventId ?? liveShowerChain(Date.now())?.eventId ?? 'orionids-2026')
             game.goToMissions()
           }}
-          onFocusResources={(label, minerals) => {
-            game.setPlayer(player => ({ ...player, resourceFocus: { label, minerals } }))
-            // Open the map on the places that hold the first missing mineral, not the whole board (Liam, 31.10).
-            const short = Object.entries(minerals).find(([id, amount]) => (game.player.stash?.[id] ?? 0) < amount)?.[0]
-            if (short && game.player.freeOperations) requestMissionBoardMineral(short)
-            else requestMissionBoardTab('program')
-            game.goToMissions()
-          }}
-          subsurface={game.subsurfaceView}
-          onSubsurfaceChange={open => game.go(open ? 'hub-subsurface' : 'hub')}
         />
       )
       return hub
@@ -469,25 +370,23 @@ function ScreenBody({
     case 'surface-silo':
       return <SurfaceSiloPanel
         stash={game.player.stash}
-        buildingLevels={game.player.buildingLevels}
-        subsurfaceBuilt={game.player.subsurfaceBuilt}
+        agencyLevels={game.player.agencyLevels}
         onClose={() => game.go('hub')}
-        onSell={game.player.placed.includes('market') ? () => game.go('market') : undefined}
       />
 
     case 'mission-history':
       // Mission Log is its own page with its own panel, not a tray over the Base.
       return (
-        <PageSurface testId="mission-history-page" ariaLabel="Mission Log">
           <MissionHistoryScreen
             records={game.player.completedMissions ?? []}
             clients={game.catalog.clients}
             targets={game.catalog.targets}
             missions={game.catalog.missions}
             player={game.player}
+            onNewMission={() => { requestMissionBoardTab('contracts'); game.goToMissions() }}
+            onResumeMission={game.player.activeMission ? () => game.go(missionResumeScreen(game.player)) : undefined}
             onBack={() => game.goBack('hub')}
           />
-        </PageSurface>
       )
 
     case 'instrument-hub':
@@ -496,6 +395,8 @@ function ScreenBody({
           player={game.player}
           communityResearch={communityResearch}
           targets={game.catalog.targets}
+          catalog={game.catalog}
+          onFollowUp={targetId => { requestSurveyPlan(targetId); game.go('mission-planner') }}
           onStartScan={game.startSurveyScan}
           onResolveScan={game.resolveSurveyScan}
           onBack={() => game.goBack()}
@@ -533,7 +434,8 @@ function ScreenBody({
             ? TRAINING_TESS_CANDIDATE
             : game.visualFixture === 'tess' ? VISUAL_TESS_CANDIDATE : undefined}
           onBack={() => leaveInstrument('tess')}
-          onBuildStation={() => game.go('build')}
+          onAgency={() => game.go('hub')}
+          onBuildStation={() => game.go('hub')}
           onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
           onSubmit={game.submitTessClassification}
           reviewing={reviewTarget?.project === 'tess'}
@@ -578,6 +480,8 @@ function ScreenBody({
           eventId={receiverEventId(game.player, skyEventNow(isDevLauncherEnabled()))}
           onBack={() => game.goBack()}
           onSubmit={game.submitRadioMeteorClassification}
+          onAgency={() => game.go('hub')}
+          onResearch={() => game.go('community-research')}
         />
       )
 
@@ -592,6 +496,8 @@ function ScreenBody({
           targets={game.catalog.targets}
           onBack={() => game.goBack()}
           onCollect={game.collectProbeData}
+          onStartScan={game.startProbeScan}
+          onLogSpectrum={game.logProbeSpectrum}
           onHub={() => game.go('hub')}
           onPlanRun={(targetId, runId) => { requestMissionBoardSite('free', targetId, runId); game.goToMissions() }}
           onPlanMineral={(targetId, mineral) => { requestMiningPlan(targetId, mineral); game.go('mission-planner') }}
@@ -643,94 +549,28 @@ function ScreenBody({
         />
       )
 
-    case 'refinery':
-      return (
-        <RefineryScreen
-          player={{
-            francs: game.player.francs,
-            stash: game.player.stash,
-            refineryQueue: game.player.refineryQueue,
-            refinedGoods: game.player.refinedGoods,
-            refineryLastStartedAt: game.player.refineryLastStartedAt,
-            researchPermanentBonuses: game.player.researchPermanentBonuses,
-            communityBonus: game.player.communityBonus,
-          }}
-          onBack={() => game.goBack()}
-          onStartRefine={game.onStartRefine}
-          onCollect={game.onCollectRefined}
-        />
-      )
-
-    case 'market':
-      return (
-        <MarketScreen
-          stash={game.player.stash ?? {}}
-          marketSupply={game.player.marketSupply ?? {}}
-          marketSupplyUpdatedAt={game.player.marketSupplyUpdatedAt ?? {}}
-          dailyEconomySnapshot={game.player.dailyEconomySnapshot}
-          researchFragments={game.player.researchFragments ?? 0}
-          researchUniversalFragments={game.player.researchUniversalFragments ?? 0}
-          researchPurchases={game.player.researchPurchases}
-          researchPermanentBonuses={game.player.researchPermanentBonuses}
-          communityBonus={game.player.communityBonus}
-          francs={game.player.francs}
-          exchangeBuilt={exchangeBuilt(game.player)}
-          priceAlerts={game.player.priceAlerts}
-          buyBlocker={(id, amount) => buyBlocker(game.player, id, amount)}
-          onSell={game.sellMinerals}
-          onBuy={game.buyMinerals}
-          onSetAlert={game.setPriceAlert}
-          onRemoveAlert={game.removePriceAlert}
-          refinedGoods={game.player.refinedGoods}
-          onSellRefined={game.sellRefinedGoods}
-          onBack={() => game.goBack()}
-          onBuild={() => game.go('build')}
-          onHub={() => game.go('instrument-hub')}
-          onNext={() => game.go(game.player.activeMission ? 'launchpad' : 'missions')}
-          onConvertResearchFragments={() => game.setPlayer(current => convertResearchFragments(current))}
-          onBuyResearchItem={itemId => game.setPlayer(current => buyResearchItem(current, itemId))}
-          clientId={game.player.lastClient}
-        />
-      )
-
     case 'mission-planner':
-      return <MissionPlannerScreen player={game.player} catalog={game.catalog} initialPlan={game.mission?.customPlan}
+      return <MissionPlannerScreen
+          onScan={id => { requestMissionBoardSite('free', id); game.go('missions') }} player={game.player} catalog={game.catalog} initialPlan={game.mission?.customPlan}
         onBack={() => game.go('missions')}
         onSave={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
         onReview={id => game.onPickMission(id)} />
     case 'rocket-workshop':
-      return <RocketWorkshopScreen player={game.player} rocket={game.player.stagedRockets?.find(vehicle => vehicle.id === game.player.selectedStagedRocketId)?.rocket ?? game.rocket}
-        mission={game.mission} target={game.target} deliveryTarget={game.catalog.targets.find(target => target.id === game.mission?.deliveryTargetId)}
-        onBack={() => game.go(game.mission && game.target ? 'fab' : 'launchpad')}
-        onInstall={game.confirmShipCustomizerBuild}
-        onLivery={rocketLivery => game.setPlayer(player => ({ ...player, rocketLivery }))}
-        onResearch={() => game.go('community-research')} />
-    case 'hangar':
-      return (
-        <HangarScreen
-          francs={game.player.francs}
-          missionsDone={game.player.missionsDone}
-          launchpadLevel={buildingLevel(game.player, 'launchpad')}
-          flightPlan={game.player.flightPlan}
-          shipCustomizerParts={game.player.shipCustomizerParts}
-          landingResearched={game.player.landingResearched}
-          pendingLaunch={game.player.pendingLaunch}
-          pendingRocketName={rocketDisplay.name}
-          onConfirmShipCustomizerBuild={game.confirmShipCustomizerBuild}
-          missionTitle={game.mission?.title ?? null}
-          rocketRoles={game.mission && game.target
-            ? Object.fromEntries(rocketJobRoles(ROCKET_MODELS.filter(model => !model.locked), game.mission, model => rocketCompatibleWithMission(model, game.mission!)))
-            : null}
-          stagedTier={(() => {
-            const vehicle = game.player.stagedRockets?.find(candidate => candidate.id === game.player.selectedStagedRocketId && candidate.location === 'hangar')
-            return vehicle ? (ROCKET_MODELS.find(model => model.id === vehicle.rocketId)?.tier ?? 1) : null
-          })()}
-          selectedRocketId={game.player.stagedRockets?.find(candidate => candidate.id === game.player.selectedStagedRocketId)?.rocketId ?? null}
-          onChooseMission={() => game.goToMissions()}
-          onBuildRocket={game.onPurchaseRocket}
-          onBack={onBackFromHangar ?? game.returnFromHangar}
-        />
-      )
+    case 'hangar': {
+      const rocket = agencyRocket(game.player)
+      const next = ROCKET_MODELS.find(model => !model.locked && model.tier > rocket.tier)
+      return <section className="game-screen theme-blueprint agency-hangar">
+        <div>
+          <h1>Agency rocket</h1>
+          <img src={rocket.img} alt="" />
+          <h2>{rocket.name}</h2>
+          <p>Capacity {rocket.stats.cargo} · Range {rocket.stats.maxOrbit}</p>
+          {next && <p>{next.name} unlocks after {next.missionsRequired} completed missions with launchpad level {rocketPadLevel(next)}. Completed: {game.player.missionsDone}.</p>}
+          <button onClick={() => { game.reviewAgencyRocket(); return game.mission && game.target && !game.player.activeMission ? game.go('fab') : game.goToMissions() }}> {game.mission && game.target && !game.player.activeMission ? 'Review mission' : 'Mission Board'}</button>
+          <button onClick={onBackFromHangar ?? game.returnFromHangar}>Back</button>
+        </div>
+      </section>
+    }
 
     case 'sky-pointing':
       return (
@@ -764,6 +604,7 @@ function ScreenBody({
     case 'community-research':
       return (
         <CommunityResearchScreen
+          onOpenEvents={() => { requestMissionBoardTab('events'); game.goToMissions() }}
           passportStatus={passport.status}
           onWorkshop={() => game.go('rocket-workshop')}
           player={game.player}
@@ -801,18 +642,17 @@ function ScreenBody({
             else if (kind === 'probe-observation') return game.go('probe-scan')
             // SSL-852: a craft is launched from the Program tab; a ground telescope is built in the Data hub.
             else if (kind === 'launch') {
-              if (!agencySummary(game.player).needsService && agencySummary(game.player).next?.how === 'build' && (game.player.placed.includes('control-station') || !!game.player.transitSatelliteLaunchedAt)) return game.go('instrument-hub')
+              if (!agencySummary(game.player).needsService && agencySummary(game.player).next?.how === 'build' && (hasAgencyUnlock(game.player, 'data-hub') || !!game.player.transitSatelliteLaunchedAt)) return game.go('instrument-hub')
               requestMissionBoardTab('program')
             }
             else if (kind === 'discovery-mission') requestMissionBoardTab('free')
-            else if (kind === 'exchange-sale' || kind === 'price-alert') return game.go('market')
             else if (kind === 'contract-run') requestMissionBoardTab('contracts')
             else if (kind === 'survey') {
               if (Object.keys(game.player.probes ?? {}).length || Object.keys(game.player.agencyCommunity?.surveys ?? {}).length) return game.go('probe-scan')
               requestMissionBoardTab('program')
             }
             else if (kind === 'classification') {
-              const hasInstruments = game.player.placed.includes('control-station') || !!game.player.transitSatelliteLaunchedAt
+              const hasInstruments = hasAgencyUnlock(game.player, 'data-hub') || !!game.player.transitSatelliteLaunchedAt
               if (hasInstruments) return game.go('instrument-hub')
               requestMissionBoardTab('program')
             }
@@ -857,9 +697,7 @@ function ScreenBody({
       return (
         <LaunchpadScreen
           onBack={() => game.goBack()}
-          onPick={(id, freeHaulDisposition) => {
-            game.onPickMission(id, freeHaulDisposition)
-          }}
+          onPick={id => { game.onPickMission(id) }}
           onViewContracts={() => game.goToMissions()}
           onLaunchpadAction={() => {
             if (game.player.pendingLaunch) return game.go('fab')
@@ -880,7 +718,7 @@ function ScreenBody({
             }
             game.resumeMissionRun(key)
           }}
-          onOpenSiloBuild={() => game.go('build')}
+          onOpenSiloBuild={() => game.go('hub')}
           onOpenControlStation={() => game.go('instrument-hub')}
           onAbandonMission={game.player.activeMission && !activeSettled ? () => game.abandonMission({ confirmed: true }) : undefined}
           missionsDone={game.player.missionsDone}
@@ -894,10 +732,6 @@ function ScreenBody({
           target={game.target}
           rocket={game.rocket}
           hasStagedRocket={game.player.stagedRockets?.some(vehicle => vehicle.id === game.player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false}
-          onDismantle={() => game.onDismantleStagedRocket()}
-          guided={onboardingActive}
-          onOpenWorkshop={() => game.go('rocket-workshop')}
-          onInstallLoadout={(next, prev) => game.confirmShipCustomizerBuild(next, prev)}
           onRequestLaunch={() => {
             const vehicle = game.player.stagedRockets?.find(candidate => candidate.id === game.player.selectedStagedRocketId)
             if (!vehicle || vehicle.location !== 'launchpad') {

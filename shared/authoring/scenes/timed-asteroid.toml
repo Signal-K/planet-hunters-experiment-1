@@ -1,0 +1,23 @@
+#:schema ../schema/scene.schema.json
+format = 1
+id = "timed-asteroid"
+type = "menu"
+name = "Timed asteroid mining"
+summary = "Capture three orbital satellite readings on the Takeon-generated target before Send. After arrival, time three mining captures to unlock the payout. The isolated preview does not write a treasury."
+tickets = ["SSL-911", "SSL-912"]
+qa = ["timed-asteroid"]
+
+[runtime]
+surface = "canvas"
+web = ["web/components/game/MissionBoard.tsx", "web/components/takeon/TakeOnPocket.tsx"]
+
+[preview]
+route = "missions"
+state = "ui-timed-asteroid"
+
+[[objects]]
+id = "timed-target"
+kind = "world"
+layout = "host"
+mechanics = ["mission-planning", "instruments", "laser-mining"]
+note = "Mission map target opens the orbital scan and timed mining captures in the existing Takeon pocket scene."

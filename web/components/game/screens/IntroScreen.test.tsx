@@ -7,16 +7,6 @@ vi.mock('@/components/game/hub/BaseWorldCanvas', () => ({
 }))
 
 describe('IntroScreen', () => {
-  it('says what to do, explains every landscape and never addresses the player as Commander', () => {
-    const markup = renderToStaticMarkup(<IntroScreen onBegin={() => {}} />)
-    expect(markup).toContain('Choose where to build')
-    expect(markup).not.toMatch(/commander/i)
-    expect(markup.match(/class="base-biome-option"/g)).toHaveLength(4)
-    expect(markup.match(/class="base-biome-trait"/g)).toHaveLength(4)
-    for (const label of ['Steppe', 'Desert', 'Tundra', 'Coast']) expect(markup).toContain(label)
-    expect(markup).toContain('ESTABLISH BASE')
-  })
-
   it('restoring: shows the saved landscape behind a restoring message and no controls', () => {
     const markup = renderToStaticMarkup(<IntroScreen onBegin={() => {}} awaitingRemoteState savedBiome="coast" />)
     expect(markup).toContain('Restoring your mission data')

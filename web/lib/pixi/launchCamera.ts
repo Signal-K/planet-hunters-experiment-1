@@ -23,9 +23,6 @@ export interface LaunchPadLayout {
   towerHeight: number
 }
 
-/** Authored stack height in local pixels (engine exit at y=0, nose at -H). */
-export const LAUNCH_ROCKET_AUTHOR_HEIGHT = 248
-
 const ACCEL_DUR = 3.2
 const VMAX = 220
 
@@ -88,13 +85,6 @@ export function launchRocketScreenY(altitude: number, cameraY: number, rocketPad
   return rocketPadY - altitude + cameraY
 }
 
-export function launchPadOffsetY(cameraY: number): number {
-  // Positive Y is down in Pixi. The pad must recede toward the BOTTOM as the
-  // vehicle climbs, otherwise the Earth scene is shoved up and the rocket
-  // appears to fall into a pit (SSL-295).
-  return cameraY
-}
-
 export interface LaunchAscentFrame {
   altitude: number
   cameraY: number
@@ -119,16 +109,12 @@ export function launchAscentFrame(elapsed: number, W: number, H: number): Launch
   }
 }
 
-export function lerpColor(a: number, b: number, t: number): number {
-  const u = Math.max(0, Math.min(1, t))
-  const ar = (a >> 16) & 0xff
-  const ag = (a >> 8) & 0xff
-  const ab = a & 0xff
-  const br = (b >> 16) & 0xff
-  const bg = (b >> 8) & 0xff
-  const bb = b & 0xff
-  const r = Math.round(ar + (br - ar) * u)
-  const g = Math.round(ag + (bg - ag) * u)
-  const bl = Math.round(ab + (bb - ab) * u)
-  return (r << 16) | (g << 8) | bl
+/** Authored stack height in local pixels (engine exit at y=0, nose at -H). */
+const LAUNCH_ROCKET_AUTHOR_HEIGHT = 248
+
+function launchPadOffsetY(cameraY: number): number {
+  // Positive Y is down in Pixi. The pad must recede toward the BOTTOM as the
+  // vehicle climbs, otherwise the Earth scene is shoved up and the rocket
+  // appears to fall into a pit (SSL-295).
+  return cameraY
 }

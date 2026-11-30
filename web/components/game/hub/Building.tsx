@@ -2,8 +2,6 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { structureBuildMs, hubConstructionProgress } from '@/lib/systems/HubConstructionSystem'
-import { useSharedSecond } from '@/lib/hooks/useSharedSecond'
 import { holdSurveys } from '@/lib/survey-gating'
 
 /**
@@ -33,11 +31,7 @@ export interface BuildingProps {
   kind: string
   label: string
   sub: string
-  status: 'ok' | 'warn' | 'info' | 'building'
-  /** When `status` is 'building', the timestamp construction started — drives the countdown label. */
-  buildStartedAt?: number
-  /** Launchpad level, which sets how fast structures build (SSL-693). */
-  padLevel?: number
+  status: 'ok' | 'warn' | 'info'
   hot?: boolean
   w: number
   /**
@@ -94,7 +88,6 @@ const STATUS_COLOR: Record<BuildingProps['status'], string> = {
   ok:   'var(--dusk-cta)',
   warn: 'var(--dusk-warn)',
   info: 'var(--dusk-info)',
-  building: 'var(--dusk-info)',
 }
 
 function BellGlyph() {
@@ -114,15 +107,11 @@ function ArrowGlyph() {
   )
 }
 
-export function Building({ kind, label, sub, status, buildStartedAt, padLevel, w, hitH, style, onClick, badge, callout, calloutAlign = 'center', dimmed, onActiveChange, active = false, disableHover = false, quiet = false, hitAspect }: BuildingProps) {
+export function Building({ kind, label, sub, status, w, hitH, style, onClick, badge, callout, calloutAlign = 'center', dimmed, onActiveChange, active = false, disableHover = false, quiet = false, hitAspect }: BuildingProps) {
   const color = STATUS_COLOR[status]
   const [calloutOpen, setCalloutOpen] = useState(false)
   const [seen, setSeen] = useState(false)
-  const now = useSharedSecond()
-  const buildRemainingS = status === 'building'
-    ? Math.max(0, Math.ceil(structureBuildMs(kind, padLevel) * (1 - hubConstructionProgress(buildStartedAt, kind, now || undefined, padLevel)) / 1000))
-    : 0
-  const displaySub = status === 'building' ? `BUILDING · ${buildRemainingS}S` : sub
+  const displaySub = sub
   // Hover (desktop) and press (mobile — there's no real :hover on touch) both
   // drive the same lift + glow, via one piece of state instead of two
   // separate code paths (KES-231/KES-263). The glow lands on the spacer,
@@ -318,7 +307,7 @@ export function Building({ kind, label, sub, status, buildStartedAt, padLevel, w
               background: 'var(--hub-panel)',
               border: '1.5px solid var(--hub-outline)',
               borderRadius: 12, padding: 'var(--ln-s-3)',
-              boxShadow: '0 2px 0 var(--hub-outline) inset, 0 24px 48px var(--ln-overlay)',
+              boxShadow: 'none',
               opacity: calloutOpen ? 1 : 0,
               pointerEvents: calloutOpen ? 'auto' : 'none',
               visibility: calloutOpen ? 'visible' : 'hidden',
@@ -397,40 +386,5 @@ export function Building({ kind, label, sub, status, buildStartedAt, padLevel, w
         </>
       )}
     </div>
-  )
-}
-
-export function EmptyPlot({ w = 90, style, onClick, plot }: { w?: number; style?: React.CSSProperties; onClick: () => void; plot?: number }) {
-  return (
-    <button
-      data-testid={plot != null ? `build-plot-${plot}` : 'build-plot'}
-      onClick={onClick}
-      style={{
-        position: 'absolute', background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
-        pointerEvents: 'auto',
-        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, ...style,
-      }}
-    >
-      <div style={{ width: w, height: w * 0.5, position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{
-          width: '88%', height: 26, borderRadius: '50% / 60%',
-          // 0.04 trailing gradient stop has no matching --ln-* token (nothing
-          // that faint exists); left as a literal fade-out, not swapped.
-          background: 'radial-gradient(ellipse at 50% 35%, var(--ln-cyan-soft), rgba(112,217,234,0.04) 70%)',
-          border: '2px dashed var(--ln-cyan-border)',
-          display: 'grid', placeItems: 'center',
-          animation: 'hub-pad-pulse 2s ease-in-out infinite',
-        }}>
-          <span style={{ fontFamily: 'var(--ln-font-mono)', fontSize: 15, fontWeight: 800, color: 'var(--ln-cyan-bright)' }}>+</span>
-        </div>
-      </div>
-      <div style={{
-        background: 'var(--hub-panel-deep)', border: '1px solid var(--hub-outline)', borderRadius: 999,
-        padding: 'var(--ln-s-1) var(--ln-s-2)', fontFamily: 'var(--ln-font-display)', fontWeight: 800, fontSize: 14,
-        letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--hub-cyan)', whiteSpace: 'nowrap',
-      }}>
-        Build
-      </div>
-    </button>
   )
 }

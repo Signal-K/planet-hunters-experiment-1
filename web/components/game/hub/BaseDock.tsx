@@ -9,10 +9,8 @@ type BaseDockProps = {
 
   onPrev: () => void
   onNext: () => void
-  onBuild: (event?: MouseEvent<HTMLButtonElement>) => void
+  onBuild?: (event?: MouseEvent<HTMLButtonElement>) => void
   onHub: () => void
-  onSubsurface?: () => void
-  subsurface?: boolean
   /** Flight reuses this dock with Boost in the Build slot. Mining uses Fire. */
   buildLabel?: string
   buildTestId?: string
@@ -87,46 +85,6 @@ function dockClass(base: string, className?: string): string {
   return [base, className].filter(Boolean).join(' ')
 }
 
-/** Same arrow button the base dock uses. */
-export function DockArrowButton({
-  direction,
-  className,
-  ...rest
-}: { direction: 'left' | 'right' } & ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button {...rest} type="button" className={dockClass('scene-dock-arrow', className)}>
-      <DockArrow direction={direction} />
-    </button>
-  )
-}
-
-/** Light dock word button (Build, Hub, order readout). */
-export function DockWordButton({
-  className,
-  children,
-  ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { children?: ReactNode }) {
-  return (
-    <button {...rest} type="button" className={dockClass('scene-dock-word', className)}>
-      {children}
-    </button>
-  )
-}
-
-/** Coloured primary dock button. Icon plus label, at least 48px tall. */
-export function DockPrimaryButton({
-  className,
-  children,
-  ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { children?: ReactNode }) {
-  return (
-    <button {...rest} type="button" className={dockClass('scene-dock-primary', className)}>
-      <DockLaserIcon />
-      <span>{children}</span>
-    </button>
-  )
-}
-
 function MissionIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -160,41 +118,12 @@ function MenuIcon() {
   )
 }
 
-function SubsurfaceIcon() {
-  return (
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 7h16M7 7v13h10V7M9 11h6M9 15h6" />
-      <path d="M12 3v4" />
-    </svg>
-  )
-}
-
-/** SSL-834: Subsurface is a round arrow in the bottom-left corner, not a dock word. Down goes below the base, up comes back. */
-export function SubsurfaceArrow({ subsurface, onClick }: { subsurface: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="hub-subsurface-arrow"
-      data-testid="hub-subsurface-btn"
-      data-subsurface={subsurface || undefined}
-      aria-label={subsurface ? 'Back to the surface' : 'Go below the base'}
-      onClick={onClick}
-    >
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={subsurface ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6'} />
-      </svg>
-    </button>
-  )
-}
-
 /** Floating dock: previous at the far left, Build and Hub in the middle, next at the far right. */
 export function BaseDock({
   onPrev,
   onNext,
   onBuild,
   onHub,
-  onSubsurface,
-  subsurface = false,
   buildLabel = 'Build',
   buildTestId = 'hub-build-btn',
   buildIcon,
@@ -217,7 +146,7 @@ export function BaseDock({
 }: BaseDockProps) {
   const flight = variant === 'flight'
   const label = buildLabel
-  const locationActionCount = Number(showLocationBuild) + Number(Boolean(onMission)) + Number(Boolean(onSubsurface)) + 1
+  const locationActionCount = Number(showLocationBuild) + Number(Boolean(onMission)) + 1
   if (locationLabel) {
     return (
       <nav aria-label="Location and scene actions" className="scene-location-dock" data-ui-zone={UI_ZONES.bottomNav} data-testid="base-dock">
@@ -231,10 +160,7 @@ export function BaseDock({
             {buildIcon ?? <BuildSiteIcon />}<span>{buildLabel}</span>
           </DockWordButton>}
           {onMission && <DockWordButton className="scene-location-action--mission" data-testid="hub-new-mission-btn" onClick={onMission}>
-            <MissionIcon /><span>Missions</span>
-          </DockWordButton>}
-          {onSubsurface && <DockWordButton className="scene-location-action--subsurface" data-testid="hub-subsurface-btn" onClick={onSubsurface}>
-            <SubsurfaceIcon /><span>{subsurface ? 'Surface' : 'Subsurface'}</span>
+            <MissionIcon /><span>Map</span>
           </DockWordButton>}
           <DockWordButton className="scene-location-action--menu" data-testid={hubTestId} onClick={onHub}>
             {hubIcon ?? <MenuIcon />}<span>{hubLabel === 'Hub' ? 'Menu' : hubLabel}</span>
@@ -286,5 +212,31 @@ export function BaseDock({
       </div>
       <DockArrowButton direction="right" data-testid="hub-dock-next" onClick={onNext} aria-label="Next" />
     </nav>
+  )
+}
+
+/** Same arrow button the base dock uses. */
+function DockArrowButton({
+  direction,
+  className,
+  ...rest
+}: { direction: 'left' | 'right' } & ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button {...rest} type="button" className={dockClass('scene-dock-arrow', className)}>
+      <DockArrow direction={direction} />
+    </button>
+  )
+}
+
+/** Light dock word button (Build, Hub, order readout). */
+function DockWordButton({
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { children?: ReactNode }) {
+  return (
+    <button {...rest} type="button" className={dockClass('scene-dock-word', className)}>
+      {children}
+    </button>
   )
 }

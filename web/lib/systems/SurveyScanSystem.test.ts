@@ -1,8 +1,48 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_STATE, normalizeAndRepair, mergeRemoteState } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
-import { applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS } from './SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, missionNeedsScan, locationScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS } from './SurveyScanSystem'
 
 const state = (player: object) => ({ player } as unknown as GameState)
+
+it('requires three aligned manual captures; waiting alone never charts a location', () => {
+  const start = 1000
+  let scanning = applyStartScan(state({ freeOperations: true, transitSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
+  expect(SURVEY_SCAN_DURATION_MS).toBe(16_000)
+  expect(applyResolveScan(scanning, start + 240_000)).toBe(scanning)
+  expect(applyCaptureScan(scanning, 'mars', start + 2000)).toBe(scanning)
+  expect(applyCaptureScan(scanning, 'mercury', start)).toBe(scanning)
+  for (const offset of [2667, 8000, 13333]) {
+    expect(scanSignal(scanning.player, start + offset).ready).toBe(true)
+    scanning = applyCaptureScan(scanning, 'mercury', start + offset)
+  }
+  expect(scanProgress(scanning.player, start)).toBe(1)
+  const done = applyResolveScan(scanning, start + 14000)
+  expect(done.player.activeScan).toBeNull()
+  expect(done.player.chartedBodies?.mercury).toBeDefined()
+  expect(done.player.chartedBodies?.mars).toBeUndefined()
+  expect(applyResolveScan(done, start + 240_000)).toBe(done)
+  expect(applyStartScan(done, 'mercury', start + 240_000)).toBe(done)
+})
+
+it('gates every mission family on the chosen body, with a deployment bootstrap', () => {
+  const player = { freeOperations: true, chartedBodies: {}, probes: {} }
+  const missions = [
+    {}, { payload: { type: 'rover' as const, name: 'Rover', cargoCost: 0 } },
+    { payload: { type: 'satellite' as const, name: 'Imager', cargoCost: 0 } },
+    { payload: { type: 'deep-space-survey' as const, name: 'Scope', cargoCost: 0 } },
+    { customPlan: { id: 'self-plan-test', targetId: 'mars', work: 'deliver' as const, mineral: 'iron', amount: 1, createdAt: 1 } },
+  ]
+  for (const mission of missions) {
+    expect(missionNeedsScan(player, mission, 'mars')).toBe(true)
+    expect(missionNeedsScan({ ...player, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } }, mission, 'mars')).toBe(false)
+    expect(missionNeedsScan(player, mission, 'earth')).toBe(false)
+    expect(missionNeedsScan(player, mission, 'leonids-shower-field')).toBe(false)
+  }
+  expect(missionNeedsScan(player, { payload: { type: 'satellite', name: 'Probe', cargoCost: 0, instrumentId: 'survey-probe' } }, 'mars')).toBe(false)
+  expect(missionNeedsScan({ ...player, freeOperations: false }, {}, 'mars')).toBe(false)
+  expect(locationScanned({ probes: { mars: { launchedAt: 1, readings: { '0,0': { readAt: 2 } } } } } as never, 'mars')).toBe(true)
+})
 
 describe('scan follow-up', () => {
   it('routes bodies to the instrument that analyses them', () => {
@@ -21,4 +61,27 @@ describe('scan follow-up', () => {
     expect(paid.player.researchFragments).toBe(2 + FOLLOW_UP_BONUS_FRAGMENTS)
     expect(applyScanFollowUpBonus(paid, 'tess')).toBe(paid)
   })
+})
+
+it('preserves captured readings and completed location unlocks across save reload and stale cloud state', () => {
+  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), freeOperations: true, transitSatelliteLaunchedAt: 1 } }
+  const scanning = applyCaptureScan(applyStartScan(base, 'mars', 1000), 'mars', 3667)
+  const reloaded = normalizeAndRepair(JSON.parse(JSON.stringify(scanning)))
+  expect(reloaded.player.activeScan?.readings).toBe(1)
+  const stale = { ...base, player: { ...base.player, activeScan: { targetId: 'mars', startedAt: 1000, readings: 0 } } }
+  expect(mergeRemoteState(reloaded, stale).player.activeScan?.readings).toBe(1)
+  const complete = applyResolveScan({ ...reloaded, player: { ...reloaded.player, activeScan: { targetId: 'mars', startedAt: 1000, readings: 3 } } }, 15000)
+  const merged = mergeRemoteState(complete, stale)
+  expect(locationScanned(merged.player, 'mars')).toBe(true)
+  expect(merged.player.activeScan).toBeNull()
+  expect(missionNeedsScan({ ...base.player, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } }, { deliveryTargetId: 'vesta' }, 'mars')).toBe(true)
+})
+
+it('does not revive a cleared expired scan from the cloud, while allowing a later new scan', () => {
+  const base = structuredClone(DEFAULT_STATE)
+  const old = { ...base, player: { ...base.player, activeScan: { targetId: 'expired-target', startedAt: 1000, readings: 1 } } }
+  const cleared = { ...base, player: { ...base.player, activeScan: null, scanCancelledAt: 2000 } }
+  expect(mergeRemoteState(cleared, old).player.activeScan).toBeNull()
+  const later = { ...old, player: { ...old.player, activeScan: { targetId: 'mars', startedAt: 3000, readings: 1 } } }
+  expect(mergeRemoteState(cleared, later).player.activeScan?.targetId).toBe('mars')
 })

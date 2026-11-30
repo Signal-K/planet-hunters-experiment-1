@@ -3,7 +3,7 @@ import type { GameState } from '@/lib/game-types'
 import { applyTutorialSkip } from '@/lib/tutorial-skip'
 
 const baseState: GameState = {
-  screen: 'build',
+  screen: 'hub',
   player: {
     francs: 10_000_000_000,
     activeMission: null,
@@ -18,12 +18,6 @@ const baseState: GameState = {
     clientStreaks: {},
     clientCooldowns: {},
     researchAnnotations: 0,
-    refineryBuilt: false,
-    refineryUnlocked: false,
-    refineryUnlockNotified: false,
-    refineryQueue: [],
-    refinedGoods: {},
-    launchpadUpgraded: false,
     loanDebt: 0,
     loanOffered: false,
     seen_planets: [],

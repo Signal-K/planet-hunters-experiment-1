@@ -1,19 +1,24 @@
 'use client'
+import { accentColour } from '@/lib/launchpad/workshop'
+
+import { LAUNCH_ROCKET_SPRITE } from '@/lib/rocket-assets'
 
 import { useEffect, useRef, useState } from 'react'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
 import type { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
 import type { Target } from '@/lib/data'
-import { isFreeHaulMission, isOwnProgramMission, laserCapacitorBonus, rocketDisplayForConfig } from '@/lib/data'
+import { isFreeHaulMission, isOwnProgramMission, rocketDisplayForConfig } from '@/lib/data'
 import { ORIONIDS_NIGHT_RUN_ID, RESOURCE_FOCUS_MISSION_ID } from '@/lib/data/missions'
 import TransitScreen from '@/components/game/screens/TransitScreen'
 import LandingScreen from '@/components/game/screens/LandingScreen'
 import MiningScreen from '@/components/game/screens/MiningScreen'
+import { supportsSolarField } from '@/lib/takeon/solarField'
+import SolarMiningPreview from '@/components/game/screens/SolarMiningPreview'
 import HomecomingScreen from '@/components/game/screens/HomecomingScreen'
 import DeliveryScreen from '@/components/game/screens/DeliveryScreen'
 import DebriefScreen from '@/components/game/screens/DebriefScreen'
-import { earthStorageBuilt, storageCapacity, storedUnits, sellQuote } from '@/lib/systems/EconomySystem'
+import { storageCapacity, storedUnits } from '@/lib/systems/EconomySystem'
 import { TRANSPORT_LESSON_MISSIONS_DONE } from '@/lib/systems/AgencyOnboardingSystem'
 import { isFreeHaulEligibleMission } from '@/lib/data'
 import { DEBRIS_PRESETS, applyDebrisMined, getSkyEvent } from '@/lib/data/sky-events'
@@ -34,7 +39,6 @@ const reportedDebrisBadges = new Set<string>()
 
 function flightStops(player: Game['player']): Screen[] {
   const stops: Screen[] = ['hub', 'missions']
-  if (player.freeOperations) stops.push('market')
   const resume = missionResumeScreen(player)
   if (!stops.includes(resume)) stops.push(resume)
   return stops
@@ -196,6 +200,7 @@ export default function MissionOperationRoutes({
           fragmentCount={Math.max(0, Math.floor(game.player.stash?.orionid_debris ?? 0))}
           parts={game.player.shipCustomizerParts}
           livery={game.player.rocketLivery}
+          agencyAccent={game.player.agencyAccent ? accentColour(game.player, game.catalog.targets) : undefined}
           onBack={() => game.go('hub')}
           onPrev={() => stepFlightDock(game, -1)}
           onNext={() => stepFlightDock(game, 1)}
@@ -256,10 +261,12 @@ export default function MissionOperationRoutes({
 
     case 'landing': {
       if (!game.mission || !game.target) return <MissionRunUnavailable game={game} />
-      const mode = game.player.landingReturnStartedAt ? 'ascend' : 'descend'
+      const mode = game.player.landingReturnStartedAt != null ? 'ascend' : 'descend'
       return (
         <LandingScreen
+          key={JSON.stringify([game.player.missionRunId, game.mission.id, game.target.id, mode, game.player.landingStartedAt, game.player.landingReturnStartedAt])}
           target={game.target}
+          zone={game.mission.customPlan?.zone}
           mode={mode}
           startedAt={mode === 'ascend' ? game.player.landingReturnStartedAt : game.player.landingStartedAt}
           onBack={() => game.go('hub')}
@@ -276,6 +283,30 @@ export default function MissionOperationRoutes({
 
     case 'mining': {
       if (!game.mission || !game.target) return <MissionRunUnavailable game={game} />
+      if (game.visualFixture === 'solar-mining' && game.mission.customPlan?.zone) {
+        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} onComplete={typeof window !== 'undefined' && window.location.pathname === '/game/stage' ? cargo => {
+          game.completeStep(6)
+          if (game.player.shipCustomizerParts?.lander) {
+            game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo }))
+            game.go('landing')
+          } else game.onMiningDone(cargo)
+        } : undefined} />
+      }
+      // Only explicitly selected solar sites use persistent rover fields.
+      if (process.env.NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW === '1'
+        && supportsSolarField(game.target.id)
+        // Finish an older laser haul in its original screen; never replace its hold.
+        && !Object.values(game.player.miningCargoInProgress ?? {}).some(amount => amount > 0)
+        && game.mission.customPlan?.work === 'mine' && game.mission.customPlan.zone) {
+        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent runId={game.player.missionRunId} onComplete={cargo => {
+          game.completeStep(6)
+          game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo }))
+          game.go('landing')
+        }} onPause={() => {
+          game.setPlayer(player => ({ ...player, missionPhase: 'mining' }))
+          game.go('hub')
+        }} />
+      }
       const miningTargetId = game.target.id
       const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)
       const limitedHold = (showerForRunMission(game.mission.id) || game.mission.id === RESOURCE_FOCUS_MISSION_ID) && chassis
@@ -286,7 +317,7 @@ export default function MissionOperationRoutes({
           mission={game.mission}
           target={game.target}
           probeEvidence={game.player}
-          rocketImageSrc={rocketDisplay.img}
+          rocketImageSrc={LAUNCH_ROCKET_SPRITE}
           initialCargo={game.player.miningCargoInProgress}
           initialCharges={game.player.miningLaserCharges}
           francs={game.player.francs}
@@ -317,7 +348,7 @@ export default function MissionOperationRoutes({
             }))
             game.go('missions')
           }}
-          onComplete={(cargo, earthDisposition) => {
+          onComplete={cargo => {
             game.completeStep(6)
             if (game.player.shipCustomizerParts?.lander) {
               game.setPlayer(player => ({
@@ -325,17 +356,14 @@ export default function MissionOperationRoutes({
                 missionPhase: 'landing',
                 landingReturnStartedAt: Date.now(),
                 miningCargoInProgress: cargo,
-                freeHaulDisposition: earthDisposition ?? player.freeHaulDisposition,
               }))
               game.go('landing')
               return
             }
-            if (earthDisposition) game.setPlayer(player => ({ ...player, freeHaulDisposition: earthDisposition }))
             game.onMiningDone(cargo)
           }}
           minerals={game.catalog.minerals}
           laserChargeCap={game.laserChargeCap}
-          laserBonusCharges={laserCapacitorBonus(game.player.laserCapacitorLevel)}
           laserTier={Math.max(game.catalog.parts.drill.find(p => p.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).laserTier ?? 0)}
           trainingMiningTry={trainingMiningTry}
           deliveryTargetName={deliveryTargetName}
@@ -345,13 +373,8 @@ export default function MissionOperationRoutes({
             Object.keys(game.player.clientMissions ?? {}).length > 0
             || (game.player.dailyClientPool?.completedIds.length ?? 0) > 0
           }
-          // KES-283: gate a self-directed run on a storage destination before
-          // mining starts, unless one was already chosen before a prior
-          // back-to-hub pause on this same mission.
           isFreeHaulEligible={isFreeHaulEligibleMission(game.mission)}
-          hasEarthStorage={earthStorageBuilt(game.player)}
           storageFree={Math.max(0, storageCapacity(game.player) - storedUnits(game.player.stash))}
-          initialEarthDisposition={game.player.freeHaulDisposition}
           orionidsBadgeTier={game.player.badges?.['orionids-2026']?.tier ?? null}
           fragmentCatches={showerRunCatches(game.player, showerForRunMission(game.mission.id)?.id)}
           cargoCapacity={limitedHold}
@@ -412,11 +435,12 @@ export default function MissionOperationRoutes({
       )
     }
 
-    case 'delivery':
-      if (!game.mission || !game.deliveryTargetId) return <MissionRunUnavailable game={game} />
+    case 'delivery': {
+      const berth = game.catalog.targets.find(body => body.id === game.deliveryTargetId)
+      if (!game.mission || !berth) return <MissionRunUnavailable game={game} />
       return (
         <DeliveryScreen
-          target={transitTarget}
+          target={berth}
           mission={game.mission}
           cargo={game.lastCargo ?? {}}
           minerals={game.catalog.minerals}
@@ -424,10 +448,12 @@ export default function MissionOperationRoutes({
           onBack={() => game.go('hub')}
           onComplete={game.onDeliveryUnloadComplete}
           clientName={game.mission.client ? game.catalog.clients[game.mission.client]?.name : undefined}
-          useTakeonDropoff={game.player.missionsDone === TRANSPORT_LESSON_MISSIONS_DONE}
+          useTakeonDropoff={game.player.missionsDone === TRANSPORT_LESSON_MISSIONS_DONE || (game.mission.customPlan?.work === 'deliver' && game.mission.customPlan.zone !== undefined && game.mission.customPlan.targetId === berth.id)}
           rocketImageSrc={rocketDisplay.img}
         />
       )
+
+    }
 
     case 'debrief':
       if (!game.mission || !game.target) return <MissionRunUnavailable game={game} />
@@ -451,8 +477,6 @@ export default function MissionOperationRoutes({
           cargo={debriefCargo}
           onDone={game.onDebriefDone}
           homeSettlement={game.player.homeSettlement}
-          onBuyLaserCapacitor={game.onBuyLaserCapacitor}
-          laserCapacitorLevel={game.player.laserCapacitorLevel ?? 0}
           stashUnits={storedUnits(game.player.stash)}
           badges={game.player.badges}
           minerals={game.catalog.minerals}
@@ -465,13 +489,11 @@ export default function MissionOperationRoutes({
           rocket={game.rocket}
           rocketSource={game.player.missionRocketSource}
           deliveryTargetName={deliveryTargetName}
-          hasEarthStorage={earthStorageBuilt(game.player)}
           storageCapacity={storageCapacity(game.player)}
           storageUsed={storedUnits(game.player.stash)}
-          haulMarketValue={sellQuote(showerRun && runShower ? withoutShowerFragments(debriefCargo, runShower.id) : debriefCargo, game.player, debriefIsFreeHaul ? undefined : game.player.lastClient)}
           showerRun={showerRun}
-          initialDisposition={game.player.freeHaulDisposition}
           exits={debriefExits({
+            probeDeployment: game.mission.payload?.instrumentId === 'survey-probe',
             showerRun: !!showerRun,
             programOperation: isOwnProgramMission(game.mission),
             hasInstrument: onlineTelescopes(game.player).length > 0,

@@ -1,6 +1,7 @@
+import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import { communityWorlds } from '@/lib/agency/community'
 import { missionFromPlan, sanitizeMissionPlans } from '@/lib/mission-planner'
-import { downloadedSurvey, probeMission, probeOffers, probeTargetForMission } from '@/lib/probes/survey-probe'
+import { downloadedSurvey, probeMission, probeableTargets, probeTargetForMission } from '@/lib/probes/survey-probe'
 import { probeContracts, probeRunMission } from '@/lib/probes/probe-offers'
 import { MINERAL_META } from '@/lib/data/minerals'
 import type { Catalog } from './catalog'
@@ -10,23 +11,13 @@ import type { Player } from './game-types'
 import { tagMissionCategories } from './data/mission-generator'
 import { orionidsRunAvailable } from './orionids/access'
 import { specialMissions } from './orionids/special-missions'
-import { ORIONIDS_NIGHT_RUN_ID, ORIONIDS_SHOWER_TARGET_ID, orionidsNightRun, showerRunMission } from './data/missions'
+import { ORIONIDS_NIGHT_RUN_ID, orionidsNightRun, showerRunMission } from './data/missions'
 import { SHOWERS, ORIONIDS_SHOWER_ID, showerForRunMission } from './data/showers'
 import { DEBRIS_PRESETS, isDebrisEventActive } from './data/sky-events'
 import { fleetCondition, SERVICED_CRAFT, type ServicedCraftId } from './agency/condition'
 
 export const TRANSIT_TELESCOPE_TARGET_ID = 'earth-orbit-transit-telescope'
 export const TRANSIT_TELESCOPE_MISSION_ID = 'story-transit-telescope-launch'
-
-export const TRANSIT_TELESCOPE_TARGET: Target = {
-  id: TRANSIT_TELESCOPE_TARGET_ID,
-  name: 'Earth Orbit',
-  type: 'planet',
-  orbit: 1,
-  difficulty: 'L1',
-  brief: 'Low Earth orbit deployment lane for a space telescope monitored from Base operations.',
-  minerals: [],
-}
 
 // KES-128: the Space Telescope's on-ramp, matching the Transit
 // Telescope's story-mission pattern above rather than the bare numeric
@@ -35,80 +26,16 @@ export const TRANSIT_TELESCOPE_TARGET: Target = {
 export const DEEP_SPACE_TELESCOPE_TARGET_ID = 'earth-orbit-deep-space-telescope'
 export const DEEP_SPACE_TELESCOPE_MISSION_ID = 'story-deep-space-telescope-survey'
 
-export const DEEP_SPACE_TELESCOPE_TARGET: Target = {
-  id: DEEP_SPACE_TELESCOPE_TARGET_ID,
-  name: 'Earth Orbit',
-  type: 'planet',
-  orbit: 1,
-  difficulty: 'L1',
-  brief: 'High-orbit survey lane for calibrating a long-baseline instrument against the Minor Planet Center feed.',
-  minerals: [],
-}
-
 // SSL-492: the Saturn satellite reuses the same launch -> flight -> debrief ->
 // Instrument Hub path as the telescopes. No payout; real Cassini frames.
 export const SATURN_IMAGER_TARGET_ID = 'earth-orbit-saturn-imager'
 export const SATURN_IMAGER_MISSION_ID = 'story-saturn-imager-launch'
 
-export const SATURN_IMAGER_TARGET: Target = {
-  id: SATURN_IMAGER_TARGET_ID,
-  name: 'Saturn observation lane',
-  type: 'planet',
-  orbit: 1,
-  difficulty: 'L1',
-  brief: 'Orbital lane for a Saturn satellite that downlinks archived Cassini frames for storm-cloud review.',
-  minerals: [],
-}
-
 export const ORIONIDS_SHOWER_TARGET: Target = showerTarget(ORIONIDS_SHOWER_ID)
-
-/** SSL-852: servicing missions fly to the craft's orbit and put it back to full condition. */
-export const SERVICE_MISSION_ID: Record<ServicedCraftId, string> = {
-  'space-telescope': 'service-space-telescope',
-  'saturn-satellite': 'service-saturn-satellite',
-}
 
 const SERVICE_TARGET: Record<ServicedCraftId, string> = {
   'space-telescope': TRANSIT_TELESCOPE_TARGET_ID,
   'saturn-satellite': SATURN_IMAGER_TARGET_ID,
-}
-
-export function serviceMission(craft: ServicedCraftId, percent: number | null, sequence: number): Mission {
-  const name = craft === 'space-telescope' ? 'Space telescope' : 'Saturn satellite'
-  const named = craft === 'space-telescope' ? 'space telescope' : 'Saturn satellite'
-  const feed = craft === 'space-telescope' ? 'light curves and asteroid candidates' : 'Cassini frames'
-  const state = percent === null ? '' : percent < 15 ? ' It has failed and sends nothing.' : percent < 50 ? ` It is at ${percent}% and sends half its ${feed}.` : ` It is at ${percent}%.`
-  return {
-    id: SERVICE_MISSION_ID[craft],
-    title: `Service the ${named}`,
-    brief: `Fly a servicing crew up to your ${named} and put it right.${state} Use and solar storms wear it down.`,
-    tag: 'PROGRAM',
-    difficulty: 'L1',
-    locked: false,
-    sequence,
-    unlockAt: 'Own the craft',
-    targetId: SERVICE_TARGET[craft],
-    payload: { type: 'satellite', name: `${name} servicing`, cargoCost: 0, service: craft },
-    requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 },
-    programReward: { researchXP: 10, outcome: `${name} serviced · back to 100%, full data restored` },
-    payout: { francs: 0, affinity: 0 },
-  }
-}
-
-/** The field a shower run flies to (SSL-658, SSL-774). */
-export function showerTarget(showerId: string): Target {
-  const shower = SHOWERS.find(item => item.id === showerId)!
-  return {
-    id: shower.targetId,
-    name: `${shower.name} shower field`,
-    type: 'event-field',
-    orbit: 2,
-    difficulty: 'L1',
-    brief: showerId === ORIONIDS_SHOWER_ID
-      ? "A moving meteor field arranged along Orion's pattern. These are anonymous shower points, not named asteroids."
-      : `A moving meteor field for the ${shower.name}. These are anonymous shower points, not named asteroids.`,
-    minerals: Object.keys(catalogMineralIds()),
-  }
 }
 
 function catalogMineralIds(): Record<string, true> {
@@ -140,9 +67,16 @@ export function buildRuntimeCatalog({
   missionsDone,
   player,
 }: RuntimeCatalogOpts): Catalog {
-  const discoveredTargetList = [...Object.values(discoveredTargets), ...communityWorlds(player?.agencyCommunity).filter(target => !discoveredTargets[target.id])]
+  // Only confirmed shared worlds with a saved orbital survey become new flight destinations.
+  const confirmedWorlds = communityWorlds(player?.agencyCommunity)
+  const discoveredTargetList = [
+    ...Object.values(discoveredTargets).filter(target => !confirmedWorlds.some(world => world.id === target.id)),
+    ...confirmedWorlds,
+  ].filter(target => target.id === targetId || (target.type === 'exoplanet'
+    && confirmedWorlds.some(world => world.id === target.id)
+    && (!!player?.probes?.[target.id] || Object.values(player?.missionPlans ?? {}).some(plan => plan.targetId === target.id && plan.work === 'survey'))))
   // A satellite or telescope is run from the control station, so none is offered until one is built.
-  const hasControlStation = !!player?.placed?.includes('control-station')
+  const hasControlStation = !!player && hasAgencyUnlock(player, 'data-hub')
   const shouldOfferTransitTelescopeMission = freeOperations && hasControlStation
   const hasActiveTransitTelescopeMission = missionId === TRANSIT_TELESCOPE_MISSION_ID || targetId === TRANSIT_TELESCOPE_TARGET_ID
   const shouldIncludeTransitTelescopeMission = shouldOfferTransitTelescopeMission || hasActiveTransitTelescopeMission
@@ -281,23 +215,36 @@ export function buildRuntimeCatalog({
   const serviceMissions: Mission[] = [...servicing].sort((a, b) => (a.percent ?? 100) - (b.percent ?? 100))
     .map(item => serviceMission(item.craft, item.percent, missionsDone + 1))
     .filter(mission => !existingMissionIds.has(mission.id))
-  // SSL-773: survey probes, from the control station like the satellites. The nearest bodies without a probe are
-  // offered; a probe already in flight keeps its mission so the run can finish.
+  // Keep a stable probe mission for each supported body so its location can
+  // show the orbit operation, its unlock state and any completed probe.
   const probeFlightTarget = probeTargetForMission(missionId)
   const probeTargets = [
-    ...(freeOperations && hasControlStation ? probeOffers(mergedTargets, player ?? {}) : []),
+    ...probeableTargets(mergedTargets).filter(target => !target.id.startsWith('earth-orbit-')),
     ...(probeFlightTarget ? mergedTargets.filter(target => target.id === probeFlightTarget) : []),
   ]
   const probeMissions: Mission[] = [...new Map(probeTargets.map(target => [target.id, target])).values()]
     .map(target => probeMission(target, missionsDone + 1))
     .filter(mission => !existingMissionIds.has(mission.id))
+  // A simple non-landing flight through the existing survey transit/debrief
+  // path. Stable ids let the normal completed-mission sync retain progress.
+  const flybyMissions: Mission[] = mergedTargets
+    .filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-'))
+    .map(target => ({
+      id: `flyby-${target.id}`, title: `${target.name} flyby`,
+      brief: `Fly to ${target.name} for a close pass. This flight does not land or collect ore.`,
+      tag: 'PROGRAM', difficulty: target.difficulty, locked: false, sequence: missionsDone + 1,
+      targetId: target.id, payload: { type: 'deep-space-survey' as const, name: 'Flyby instruments', cargoCost: 0 },
+      requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: target.orbit },
+      programReward: { researchXP: 0, outcome: `Flyby of ${target.name} completed` },
+      payout: { francs: 0, affinity: 0 },
+    })).filter(mission => !existingMissionIds.has(mission.id))
   // What each probe's downloaded survey opens: a free targeted run to the body and client contracts for its deposits.
   // A contract already flown is not offered again; the one in flight stays so the run can finish.
   const flown = new Set((player?.completedMissions ?? []).map(record => record.id).filter(id => id !== missionId))
   const probeFollowUps: Mission[] = freeOperations
     ? Object.entries(player?.probes ?? {}).flatMap(([id, record]) => {
         const target = mergedTargets.find(item => item.id === id)
-        if (!target) return []
+        if (!target || target.type === 'exoplanet') return []
         const survey = downloadedSurvey(target, record, mineral => MINERAL_META[mineral]?.rarity)
         const run = probeRunMission(target, survey)
         return [...(run ? [run] : []), ...probeContracts(target, survey, flown)]
@@ -308,6 +255,7 @@ export function buildRuntimeCatalog({
     ? specialMissions(mergedTargets, player ?? {}, flown).filter(mission => !existingMissionIds.has(mission.id))
     : []
   const surveyMissions: Mission[] = discoveredTargetList
+    .filter(target => missionId === `exo-survey-${target.id}`)
     .map(target => ({
       id: `exo-survey-${target.id}`,
       title: `${target.name} survey flight`,
@@ -374,6 +322,70 @@ export function buildRuntimeCatalog({
   return {
     ...catalog,
     targets: mergedTargets,
-    missions: tagMissionCategories([...relationshipMissions, ...transitTelescopeMission, ...saturnImagerMission, ...serviceMissions, ...siteMission, ...probeMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions]),
+    missions: tagMissionCategories([...relationshipMissions, ...transitTelescopeMission, ...saturnImagerMission, ...serviceMissions, ...siteMission, ...probeMissions, ...flybyMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions]),
+  }
+}
+
+const TRANSIT_TELESCOPE_TARGET: Target = {
+  id: TRANSIT_TELESCOPE_TARGET_ID,
+  name: 'Earth Orbit',
+  type: 'planet',
+  orbit: 1,
+  difficulty: 'L1',
+  brief: 'Low Earth orbit deployment lane for a space telescope monitored from Base operations.',
+  minerals: [],
+}
+
+const SATURN_IMAGER_TARGET: Target = {
+  id: SATURN_IMAGER_TARGET_ID,
+  name: 'Saturn observation lane',
+  type: 'planet',
+  orbit: 1,
+  difficulty: 'L1',
+  brief: 'Orbital lane for a Saturn satellite that downlinks archived Cassini frames for storm-cloud review.',
+  minerals: [],
+}
+
+/** SSL-852: servicing missions fly to the craft's orbit and put it back to full condition. */
+const SERVICE_MISSION_ID: Record<ServicedCraftId, string> = {
+  'space-telescope': 'service-space-telescope',
+  'saturn-satellite': 'service-saturn-satellite',
+}
+
+function serviceMission(craft: ServicedCraftId, percent: number | null, sequence: number): Mission {
+  const name = craft === 'space-telescope' ? 'Space telescope' : 'Saturn satellite'
+  const named = craft === 'space-telescope' ? 'space telescope' : 'Saturn satellite'
+  const feed = craft === 'space-telescope' ? 'light curves and asteroid candidates' : 'Cassini frames'
+  const state = percent === null ? '' : percent < 15 ? ' It has failed and sends nothing.' : percent < 50 ? ` It is at ${percent}% and sends half its ${feed}.` : ` It is at ${percent}%.`
+  return {
+    id: SERVICE_MISSION_ID[craft],
+    title: `Service the ${named}`,
+    brief: `Fly a servicing crew up to your ${named} and put it right.${state} Use and solar storms wear it down.`,
+    tag: 'PROGRAM',
+    difficulty: 'L1',
+    locked: false,
+    sequence,
+    unlockAt: 'Own the craft',
+    targetId: SERVICE_TARGET[craft],
+    payload: { type: 'satellite', name: `${name} servicing`, cargoCost: 0, service: craft },
+    requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 },
+    programReward: { researchXP: 10, outcome: `${name} serviced · back to 100%, full data restored` },
+    payout: { francs: 0, affinity: 0 },
+  }
+}
+
+/** The field a shower run flies to (SSL-658, SSL-774). */
+function showerTarget(showerId: string): Target {
+  const shower = SHOWERS.find(item => item.id === showerId)!
+  return {
+    id: shower.targetId,
+    name: `${shower.name} shower field`,
+    type: 'event-field',
+    orbit: 2,
+    difficulty: 'L1',
+    brief: showerId === ORIONIDS_SHOWER_ID
+      ? "A moving meteor field arranged along Orion's pattern. These are anonymous shower points, not named asteroids."
+      : `A moving meteor field for the ${shower.name}. These are anonymous shower points, not named asteroids.`,
+    minerals: Object.keys(catalogMineralIds()),
   }
 }

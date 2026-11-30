@@ -1,9 +1,13 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import {
   HUB_PROMPT_POINT_TELESCOPE,
   HUB_PROMPT_TRANSIT_TELESCOPE,
   dismissHubPrompt,
+  browserPromptKey,
+  readBrowserHubPrompts,
+  dismissBrowserHubPrompt,
   isHubPromptDismissed,
   signalPromptKey,
 } from './hub-prompts'
@@ -38,4 +42,19 @@ describe('hub prompt dismissal', () => {
     const dismissed = dismissHubPrompt(ready, HUB_PROMPT_TRANSIT_TELESCOPE)
     expect(isHubPromptDismissed(dismissed, HUB_PROMPT_TRANSIT_TELESCOPE)).toBe(true)
   })
+})
+
+it('keeps browser dismissals across remounts and new candidates without needing account sync', () => {
+  localStorage.clear()
+  dismissBrowserHubPrompt(signalPromptKey({ kind: 'transit', id: 'old' }))
+  expect(readBrowserHubPrompts()).toContain(browserPromptKey(signalPromptKey({ kind: 'deep-space', id: 'new' })))
+  dismissBrowserHubPrompt(HUB_PROMPT_POINT_TELESCOPE)
+  expect(readBrowserHubPrompts()).toEqual(['signals-ready', HUB_PROMPT_POINT_TELESCOPE])
+  localStorage.clear()
+})
+
+it('ignores malformed browser dismissal data', () => {
+  localStorage.setItem('landnam:dismissed-base-prompts:v1', '{bad')
+  expect(readBrowserHubPrompts()).toEqual([])
+  localStorage.clear()
 })

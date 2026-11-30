@@ -17,12 +17,24 @@ function player(patch: Partial<Player> = {}): Player {
     ...DEFAULT_STATE.player,
     freeOperations: true,
     missionsDone: 3,
-    placed: ['launchpad', 'surface-silo', 'control-station'],
+    placed: ['launchpad', 'surface-silo', 'control-station'], agencyUnlocks: ['launch', 'ore-storage', 'data-hub'],
     ...patch,
   }
 }
 
 describe('mission board view', () => {
+  it('offers flybys and orbital probes at their destinations, preserving completed progress', () => {
+    const current = player({ completedMissions: [{ id: 'flyby-mars' }] as Player['completedMissions'] })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current })
+    const steps = programChain(catalog, current, NOW)
+    expect(catalog.missions.find(mission => mission.id === 'flyby-mars')?.targetId).toBe('mars')
+    expect(catalog.missions.find(mission => mission.id === 'flyby-jupiter')?.payload?.type).toBe('deep-space-survey')
+    expect(catalog.missions.find(mission => mission.id === 'probe-launch-jupiter')?.payload?.instrumentId).toBe('survey-probe')
+    expect(steps.find(step => step.id === 'flyby-mars')?.state).toBe('done')
+    expect(steps.find(step => step.id === 'flyby-jupiter')).toBeDefined()
+    expect(steps.find(step => step.id === 'probe-launch-jupiter')).toBeDefined()
+    expect(['available', 'current']).toContain(steps.find(step => step.id === 'flyby-mercury')?.state)
+  })
   it('keeps launches available after a craft is already up', () => {
     const current = player({ transitSatelliteLaunchedAt: 1 })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current })
@@ -100,7 +112,7 @@ describe('mission board view', () => {
     const after = Date.parse('2026-11-09T12:00:00Z')
     const locked = eventsBoard(after, {}, after, {}, 0, 0, false)
     expect(locked.orionids.status).toBe('ended')
-    expect(locked.orionids.actionLabel).toBe('OPEN ARCHIVE')
+    expect(locked.orionids.actionLabel).toBe('ARCHIVE UNAVAILABLE')
     const open = eventsBoard(after, {}, after, {}, 0, 0, true)
     expect(open.orionids.actionLabel).toBe('PLAY FOR SILVER')
   })

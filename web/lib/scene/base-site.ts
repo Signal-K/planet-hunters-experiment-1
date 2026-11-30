@@ -1,12 +1,5 @@
 import site from './base-site.json'
 import type { EarthBiomeId, WorldTimeGrade } from './base-world'
-
-/**
- * Base site map (shared/layout/base-site.json, copied here by scripts/sync-base-site.mjs; native reads the
- * same file). The base is a paved launch complex on flat land. Every structure has one home site on a
- * 520-unit strip; a fresh base is the empty paved site with one marked pad site.
- */
-export const BASE_SITE = site
 export const STRIP_W = site.strip.width
 export const ASSET_ROOT = '/game/assets/'
 
@@ -80,26 +73,10 @@ export function homeCenter(kinds: readonly string[], viewUnits: number, order?: 
   return Math.min(Math.max((l + r) / 2, pad.x + pad.half - viewUnits / 2), pad.x - pad.half + viewUnits / 2)
 }
 
-/** Width in kit units of the stretch of the Base the given kinds stand on (at least the pad site), for fitting a fixed phone view. */
-export function builtSpan(kinds: readonly string[], order?: readonly string[] | null): number {
-  const sites = [...kinds.map(k => homeSite(k, order)), homeSite('launchpad', order) ?? siteById('pad')].filter((s): s is BaseSite => !!s && s.id !== 'shaft').map(displaySite)
-  return Math.max(...sites.map(s => s.x + s.half)) - Math.min(...sites.map(s => s.x - s.half))
-}
-
 export function structureSprite(kind: string, level = 1): StructureSprite | null {
   const base = STRUCTURES[kind === 'garage' ? 'hangar' : kind] ?? null
   const over = base?.levels?.[String(level)]
   return base && over ? { ...base, ...over } : base
-}
-
-/** Structures the player may reorder along the strip. The silo stays on its shaft. */
-export const MOVABLE_KINDS = ['hangar', 'launchpad', 'control-station', 'market'] as const
-
-/** A saved left-to-right order, or undefined when it is not a permutation of the movable kinds (then the authored order stands). */
-export function sanitizeArrangement(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw) || raw.length !== MOVABLE_KINDS.length) return undefined
-  const ok = MOVABLE_KINDS.every(kind => raw.includes(kind)) && new Set(raw).size === raw.length
-  return ok ? (raw as string[]) : undefined
 }
 
 const isAuthoredOrder = (order: readonly string[]) => MOVABLE_KINDS.every((kind, i) => order[i] === kind)
@@ -151,11 +128,11 @@ export interface AnnexKind { label: string; /** Name on the Base's ground label,
 export const ANNEX_SLOTS = site.annexSlots.slots as AnnexSlot[]
 export const ANNEX_KINDS = site.annexSlots.kinds as Record<string, AnnexKind>
 
-export function isAnnexKind(kind: string): boolean {
+function isAnnexKind(kind: string): boolean {
   return Object.prototype.hasOwnProperty.call(ANNEX_KINDS, kind)
 }
 
-export function annexSlotForPlot(plot: number | null | undefined): AnnexSlot | null {
+function annexSlotForPlot(plot: number | null | undefined): AnnexSlot | null {
   return plot == null ? null : ANNEX_SLOTS.find(s => s.plot === plot) ?? null
 }
 
@@ -222,3 +199,6 @@ export function validateBaseSite(): string[] {
   }
   return problems
 }
+
+/** Structures the player may reorder along the strip. The silo stays on its shaft. */
+const MOVABLE_KINDS = ['hangar', 'launchpad', 'control-station', 'market'] as const

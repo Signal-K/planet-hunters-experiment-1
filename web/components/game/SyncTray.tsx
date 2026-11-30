@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Outbox, OutboxSnapshot } from '@/lib/offline/outbox'
-import { ageLabel, describeChange, syncTrayCopy, type SyncState } from '@/lib/offline/syncTray'
+import { ageLabel, describeChange, syncTrayCopy, uploadProblemCopy, type SyncState } from '@/lib/offline/syncTray'
 import styles from './SyncTray.module.css'
 
 const SHOWN = 6
@@ -13,10 +13,11 @@ const SHOWN = 6
  * right now (this device or the account), lists every change still waiting in
  * plain words, and offers an upload when there is a connection.
  */
-export default function SyncTray({ state, outbox, box, lastUpload, online, anchor, onClose }: {
+export default function SyncTray({ state, outbox, box, solarBox, lastUpload, online, anchor, onClose }: {
   state: SyncState
   outbox: OutboxSnapshot
   box: Outbox
+  solarBox?: Outbox
   lastUpload: number | null
   online: boolean
   /** The chip's box: the tray opens just under it. */
@@ -24,8 +25,8 @@ export default function SyncTray({ state, outbox, box, lastUpload, online, ancho
   onClose: () => void
 }) {
   const [now, setNow] = useState(() => Date.now())
-  // A tap on Upload now that could not reach the server says so, instead of doing nothing visible.
-  const [unreachable, setUnreachable] = useState(false)
+  // A tap on Upload now that leaves changes queued says why, instead of doing nothing visible.
+  const [problem, setProblem] = useState<string | null>(null)
   const [trying, setTrying] = useState(false)
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(t) }, [])
   // Not a modal: the scene stays live, and a tap anywhere outside (or Escape) folds the tray away.
@@ -40,7 +41,7 @@ export default function SyncTray({ state, outbox, box, lastUpload, online, ancho
     window.addEventListener('pointerdown', onPointer)
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('pointerdown', onPointer) }
   }, [onClose])
-  const items = box.pending()
+  const items = [...box.pending(), ...(solarBox?.pending() ?? [])].sort((a, b) => a.createdAt - b.createdAt)
   const copy = syncTrayCopy(state, outbox.waiting)
   const canUpload = online && outbox.waiting > 0
 
@@ -65,15 +66,18 @@ export default function SyncTray({ state, outbox, box, lastUpload, online, ancho
           </ul>
         )}
         {lastUpload !== null && <p className={styles.meta}>Last upload {ageLabel(lastUpload, now)}</p>}
-        {unreachable && outbox.waiting > 0 && <p className={styles.meta} data-testid="sync-tray-unreachable">Could not reach the server. Your changes stay on this device and upload by themselves when you reconnect.</p>}
+        {problem && outbox.waiting > 0 && <p className={styles.meta} data-testid="sync-tray-unreachable">{problem}</p>}
         {canUpload && (
           <button type="button" className={styles.upload} data-testid="sync-tray-upload" disabled={trying} onClick={async () => {
-            setUnreachable(false)
+            setProblem(null)
             setTrying(true)
             // A request to an unreachable server can hang; give it a few seconds, then say so.
-            await Promise.race([box.flush().catch(() => {}), new Promise(resolve => window.setTimeout(resolve, 5_000))])
+            const timedOut = await Promise.race([
+              Promise.all([box.flush(), solarBox?.flush()]).catch(() => {}).then(() => false),
+              new Promise<boolean>(resolve => window.setTimeout(() => resolve(true), 5_000)),
+            ])
             setTrying(false)
-            setUnreachable(box.snapshot().waiting > 0)
+            setProblem(uploadProblemCopy([...box.pending(), ...(solarBox?.pending() ?? [])], { online: navigator.onLine !== false, timedOut }))
           }}>{trying ? 'Trying…' : 'Upload now'}</button>
         )}
       </section>,

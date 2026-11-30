@@ -9,7 +9,7 @@ import {
   type BadgeTier,
   type PlayerBadge,
 } from '@/lib/data/sky-events'
-import { ORIONIDS_EVENT_ID, ORIONIDS_SOURCE } from './finds'
+import { ORIONIDS_EVENT_ID, } from './finds'
 
 export const FIREBALL_FRAGMENT_ID = 'fireball_fragment'
 export { FIREBALL_FRAGMENT_PRICE } from '@/lib/data/economy'
@@ -74,11 +74,6 @@ export const FIREBALL_QUIZ: readonly FireballQuestion[] = [
 /** Local 22 Oct 02:00, the same instant as the real-sky reminder. */
 export function fireballMomentMs(): number {
   return orionidsPeakReminderMs()
-}
-
-/** Peak night ends at local 22 Oct 06:00. */
-export function fireballWindowEndMs(): number {
-  return new Date(2026, 9, 22, 6, 0, 0, 0).getTime()
 }
 
 /** One fragment is due from 02:00 until 06:00 if this player has not caught it. */
@@ -167,4 +162,7 @@ export function sanitizeFireballSpotter(raw: unknown): FireballSpotterProgress {
   }
 }
 
-export const FIREBALL_BADGE_SOURCE = ORIONIDS_SOURCE
+/** Peak night ends at local 22 Oct 06:00. */
+function fireballWindowEndMs(): number {
+  return new Date(2026, 9, 22, 6, 0, 0, 0).getTime()
+}

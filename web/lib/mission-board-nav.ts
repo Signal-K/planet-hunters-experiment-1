@@ -1,4 +1,4 @@
-export type MissionBoardTab = 'contracts' | 'program' | 'clients' | 'events' | 'free'
+export type MissionBoardTab = 'contracts' | 'program' | 'events' | 'free'
 
 let pending: MissionBoardTab | null = null
 let pendingEvent: string | null = null
@@ -13,13 +13,6 @@ export function rememberMissionBoardTab(tab: MissionBoardTab): void {
 
 export function lastMissionBoardTab(): MissionBoardTab | null {
   return lastTab
-}
-
-/** Open the Free run map showing only the places that hold this mineral (e.g. "Find aluminium"). */
-export function requestMissionBoardMineral(mineralId: string): void {
-  pending = 'free'
-  pendingEvent = null
-  pendingMineral = mineralId
 }
 
 export function pendingMissionBoardMineral(): string | null {

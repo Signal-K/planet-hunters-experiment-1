@@ -39,6 +39,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - uses: actions/checkout@v4
+        with:
+          repository: Signal-K/takeon
+          ref: d079e94350fc47e877008389355b0f585a9687b0
+          path: takeon-source
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: takeon-source/go/go.mod
+          cache: false
+      - name: Build Takeon terrain runtime
+        run: bash scripts/package-takeon-go-wasm.sh "$GITHUB_WORKSPACE/takeon-source"
+
       # KES-193: every push to main deploys straight to the landnam-web Worker,
       # which wrangler.jsonc binds to playlandnam.space as a custom domain.
       # NEXT_PUBLIC_* vars are inlined at build time (Next.js convention).
@@ -46,7 +58,6 @@ jobs:
         run: |
           node -e "console.log('PB urls', process.env.NEXT_PUBLIC_SHARED_PB_URL, process.env.NEXT_PUBLIC_LANDNAM_PB_URL, process.env.NEXT_PUBLIC_LANDNAM_ENV)"
           node scripts/martians-config.mjs
-          npm run build:minimal
           npm run build:cf
           node scripts/verify-deployed-pb-urls.mjs .open-next
         env:
@@ -94,11 +105,21 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - uses: actions/checkout@v4
+        with:
+          repository: Signal-K/takeon
+          ref: d079e94350fc47e877008389355b0f585a9687b0
+          path: takeon-source
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: takeon-source/go/go.mod
+          cache: false
+      - name: Build Takeon terrain runtime
+        run: bash scripts/package-takeon-go-wasm.sh "$GITHUB_WORKSPACE/takeon-source"
       - name: Build (OpenNext/Cloudflare staging)
         run: |
           node -e "console.log('PB urls', process.env.NEXT_PUBLIC_SHARED_PB_URL, process.env.NEXT_PUBLIC_LANDNAM_PB_URL, process.env.NEXT_PUBLIC_LANDNAM_ENV)"
           node scripts/martians-config.mjs
-          npm run build:minimal
           npm run build:cf
           node scripts/verify-deployed-pb-urls.mjs .open-next
         env:
@@ -106,6 +127,8 @@ jobs:
           NEXT_PUBLIC_SHARED_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_ENV: staging
+          NEXT_PUBLIC_SOLAR_FIELD_MISSIONS: '1'
+          NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW: '1'
           # Same Clerk production instance as playlandnam.space; staging is
           # served at staging.playlandnam.space so the instance accepts it.
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}

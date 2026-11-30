@@ -1,6 +1,7 @@
 import type { Mission, Target } from './data'
 import type { Player, Screen } from './game-types'
 import { padNeedsService } from './data/building-levels'
+import { scanInstrumentLaunched, missionNeedsScan } from './systems/SurveyScanSystem'
 import { missionResumeScreen } from './mission-resume'
 
 interface ContractOption {
@@ -50,7 +51,7 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
     screen: missionResumeScreen(player, now),
   }
   if (!player.placed.includes('launchpad')) return {
-    title: 'Your first launchpad', detail: 'Place the pad to start flying.', cta: 'Build launchpad', screen: 'build',
+    title: 'Your first launchpad', detail: 'Place the pad to start flying.', cta: 'Open base', screen: 'hub',
   }
   if (padNeedsService(player)) return {
     title: 'Get the pad ready', detail: 'Service the launchpad before your next flight.', cta: 'Service pad', screen: 'hub',
@@ -60,6 +61,12 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
   }
   if (player.pendingLaunch || player.stagedRockets?.some(r => r.id === player.selectedStagedRocketId)) return {
     title: 'Your prepared rocket', detail: 'Check the rocket before choosing another job.', cta: 'Open launchpad', screen: 'launchpad',
+  }
+  if (!scanInstrumentLaunched(player)) return {
+    title: 'Launch your scanning satellite', detail: 'Launch a space telescope, then scan a destination to unlock its missions.', cta: 'Launch satellite', screen: 'missions',
+  }
+  if (next && missionNeedsScan(player, next.mission, next.target.id)) return {
+    title: 'Scan your next destination', detail: 'Choose a location on the map and capture three orbital readings before planning its missions.', cta: 'Open map', screen: 'missions',
   }
   if (next) return {
     title: next.mission.title, detail: objective(next.mission, next.target),

@@ -1,3 +1,4 @@
+import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import { agencyProgramme } from '@/lib/agency/programme'
 import type { Catalog } from '@/lib/catalog'
 import type { Mission } from '@/lib/data/types'
@@ -24,6 +25,7 @@ import { SPACETOBER_PEAK_BADGE, SPACETOBER_WEEK_BADGE, type OrionidsFind } from 
 import { chainInstrument, chainRecordings, chainStage, getShowerChain, type TwoStepChain } from '@/lib/orionids/chain'
 import { showerPreset } from '@/lib/data/showers'
 import { probeTargetForMission } from '@/lib/probes/survey-probe'
+import { agencyTargets } from '@/lib/rockets'
 import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, wswChipsForMission } from '@/lib/wsw'
 
 export type ProgramStepState = 'done' | 'current' | 'available' | 'locked'
@@ -163,14 +165,28 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
 
   // SSL-773: survey probes to the nearest bodies without one, after the telescopes.
   for (const mission of catalog.missions.filter(item => probeTargetForMission(item.id))) {
+    const targetId = probeTargetForMission(mission.id)!
+    const alreadyOrbiting = !!player.probes?.[targetId]
+    const hasStation = hasAgencyUnlock(player, 'data-hub')
+    const reachable = agencyTargets(mission, catalog, player).length > 0
     steps.push({
       id: mission.id,
       title: mission.title,
       detail: mission.programReward?.outcome ?? mission.brief,
       brief: mission.brief,
-      lockLine: free ? null : (mission.unlockAt ?? 'Reach Free Operations'),
-      state: free ? 'available' : 'locked',
+      lockLine: alreadyOrbiting ? null : !free ? 'Complete the early missions first' : !hasStation ? 'Requires the control station' : !reachable ? 'Requires a rocket that can reach this location' : null,
+      state: alreadyOrbiting ? 'done' : free && hasStation && reachable ? 'available' : 'locked',
       kind: 'instrument',
+    })
+  }
+
+  for (const mission of catalog.missions.filter(item => item.id.startsWith('flyby-'))) {
+    const completed = player.completedMissions?.some(record => record.id === mission.id) ?? false
+    const reachable = agencyTargets(mission, catalog, player).length > 0
+    steps.push({
+      id: mission.id, title: mission.title, detail: mission.programReward?.outcome ?? mission.brief,
+      brief: mission.brief, lockLine: completed || reachable ? null : 'Requires a rocket that can reach this location',
+      state: completed ? 'done' : reachable ? 'available' : 'locked', kind: 'instrument',
     })
   }
 
@@ -246,41 +262,6 @@ function peakStepStatus(now: number): string {
   return 'passed'
 }
 
-export function spacetoberStrip(
-  now: number,
-  badges: Record<string, PlayerBadge> | undefined,
-  finds: Record<string, OrionidsFind> | undefined,
-  mastery = 0,
-): SpacetoberStrip {
-  const week = badges?.[SPACETOBER_WEEK_BADGE]
-  const peak = badges?.[SPACETOBER_PEAK_BADGE]
-  const weekTier = week?.tier === 'gold' || week?.tier === 'silver' ? week.tier : null
-  const peakTier = peak?.tier === 'gold' || peak?.tier === 'silver' ? peak.tier : null
-  return {
-    title: 'Spacetober',
-    detail: 'World Space Week, then the Orionids peak.',
-    steps: [
-      {
-        id: 'world-space-week',
-        name: 'World Space Week',
-        when: WSW_RANGE_LABEL,
-        status: wswBanner(badges, now).live ? 'live' : isWorldSpaceWeekUpcoming(now) ? 'upcoming' : 'ended',
-        tier: weekTier,
-      },
-      {
-        id: 'orionids-peak',
-        name: 'Orionids peak',
-        when: '21 Oct 18:00 – 22 Oct 06:00',
-        status: peakStepStatus(now),
-        tier: peakTier,
-      },
-    ],
-    links: [...WORLD_SPACE_WEEK_PLAYER_LINKS, ATLAS_ORIONIDS_CHECKIN],
-    vouchers: Object.values(finds ?? {}).map(find => ({ subjectId: find.subjectId, name: find.name, tier: find.tier })),
-    mastery,
-  }
-}
-
 function peakLabel(eventId: string): string {
   const peak = showerPreset(eventId)?.peakUtc
   if (!peak) return 'on now'
@@ -336,8 +317,8 @@ export function eventsBoard(
     earnedTier: earned === 'gold' || earned === 'silver' ? earned : null,
     blurb: "Fly into Orion's meteor pattern, catch fragments, and mine any minerals you want while you are there.",
     // The event is the shower run. After it, ORI-1 is open for listening.
-    actionLabel: orionidsEventStage >= 1 ? 'Listen on ORI-1' : archiveLocked ? 'OPEN ARCHIVE' : eventActionLabel(status),
-    rewardLabel: archiveLocked ? 'Archive · unlock it with research currency'
+    actionLabel: orionidsEventStage >= 1 ? 'Listen on ORI-1' : archiveLocked ? 'ARCHIVE UNAVAILABLE' : eventActionLabel(status),
+    rewardLabel: archiveLocked ? 'Archive access is not available yet'
       : orionidsEventStage >= 1 ? eventRewardLabel(status, earned)
       : status === 'live' ? 'Shower run · catch and contribute fragments' : eventRewardLabel(status, earned),
   }
@@ -403,5 +384,40 @@ export function contractWswMark(
   return {
     label: `WSW ${banner.earned}/${banner.total}`,
     title: chips.map(chip => chip.label).join(' · '),
+  }
+}
+
+function spacetoberStrip(
+  now: number,
+  badges: Record<string, PlayerBadge> | undefined,
+  finds: Record<string, OrionidsFind> | undefined,
+  mastery = 0,
+): SpacetoberStrip {
+  const week = badges?.[SPACETOBER_WEEK_BADGE]
+  const peak = badges?.[SPACETOBER_PEAK_BADGE]
+  const weekTier = week?.tier === 'gold' || week?.tier === 'silver' ? week.tier : null
+  const peakTier = peak?.tier === 'gold' || peak?.tier === 'silver' ? peak.tier : null
+  return {
+    title: 'Spacetober',
+    detail: 'World Space Week, then the Orionids peak.',
+    steps: [
+      {
+        id: 'world-space-week',
+        name: 'World Space Week',
+        when: WSW_RANGE_LABEL,
+        status: wswBanner(badges, now).live ? 'live' : isWorldSpaceWeekUpcoming(now) ? 'upcoming' : 'ended',
+        tier: weekTier,
+      },
+      {
+        id: 'orionids-peak',
+        name: 'Orionids peak',
+        when: '21 Oct 18:00 – 22 Oct 06:00',
+        status: peakStepStatus(now),
+        tier: peakTier,
+      },
+    ],
+    links: [...WORLD_SPACE_WEEK_PLAYER_LINKS, ATLAS_ORIONIDS_CHECKIN],
+    vouchers: Object.values(finds ?? {}).map(find => ({ subjectId: find.subjectId, name: find.name, tier: find.tier })),
+    mastery,
   }
 }

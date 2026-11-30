@@ -9,7 +9,6 @@ describe('core loop analytics', () => {
     ['flight', 'launch'],
     ['mining', 'mine'],
     ['debrief', 'debrief'],
-    ['build', 'build'],
   ] as const)('maps %s to the %s funnel step', (screen, step) => {
     expect(coreLoopStepForScreen(screen)).toBe(step)
   })
@@ -17,7 +16,6 @@ describe('core loop analytics', () => {
   it('does not treat screens outside the six-step loop as funnel steps', () => {
     expect(coreLoopStepForScreen('tess-discovery')).toBeNull()
     expect(coreLoopStepForScreen('hangar')).toBeNull()
-    expect(coreLoopStepForScreen('market')).toBeNull()
   })
 
   it('reports only newly completed training tries', () => {

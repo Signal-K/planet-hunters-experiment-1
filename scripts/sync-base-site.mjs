@@ -12,6 +12,7 @@ const pairs = [
   ["shared/scenes/base-world.json", "web/lib/world/base-world.json"],
   ["shared/scenes/sky-events.json", "web/lib/world/sky-events.json"],
   ["shared/scenes/biome-pitch.json", "web/lib/scene/biome-pitch.json"],
+  ["shared/tokens/tokens.json", "web/lib/scene/tokens.json"],
 ];
 let drift = false;
 for (const [from, to] of pairs) {

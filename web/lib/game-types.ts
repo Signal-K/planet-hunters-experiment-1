@@ -2,7 +2,6 @@
 // Extracted from game-context.tsx so they can be imported without pulling in React context.
 
 import type { RocketConfig, Mission, Target, TessClassification, TessVerdict, TransitRange, AsteroidClassification, AsteroidVerdict, SaturnClassification, SaturnVerdict, MoonSurveyChart } from '@/lib/data'
-import type { BuildingLevels } from '@/lib/data/building-levels'
 import type { EarthBiomeId } from '@/lib/scene/base-world'
 import type { RoverTerrainClass } from '@/lib/data/rover-scouting'
 import type { SceneScope } from './scene-scope'
@@ -10,16 +9,16 @@ import type { ClientBuildCompletionEvent, DailyEconomySnapshot } from './systems
 import type { FlightPlanProgress } from './systems/FlightPlanSystem'
 import type { FlightPlanEvent, TrainingTryId } from './systems/FlightPlanSystem'
 
-/** SSL-751: the Homecoming split, as the debrief ledger reads it. Market and silo shares are already settled. */
+/** SSL-751: the Homecoming split, as the debrief ledger reads it. The silo share is already settled. */
 export interface HomeSettlement {
   /** Francs the client pays (0 when the client share does not fill the contract). */
   payout: number
   affinity: number
   /** Client units the debrief ledger takes out of the stash. */
   consumed: Record<string, number>
-  sold: Record<string, number>
-  soldFrancs: number
   siloed: Record<string, number>
+  /** Units that fit neither the contract nor the silo. They stay behind. */
+  left: Record<string, number>
 }
 
 export interface DailyClientPool {
@@ -68,6 +67,8 @@ export interface MissionRunSnapshot {
   missionRunId?: string
   missionStartedAt?: number | null
   missionPhase?: MissionPhase
+  /** Durable field return; shared with the atomic server transfer. */
+  solarCargoReturn?: { runId: string; site: string; cargo: Record<string, number>; startedAt: number }
   miningCargoInProgress?: Record<string, number>
   miningLaserCharges?: number
   deliveryUnloadStartedAt?: number
@@ -78,8 +79,6 @@ export interface MissionRunSnapshot {
   missionRocketSource?: 'company' | 'fabricated'
   debriefPending?: boolean
   cargoSettledOffworld?: boolean
-  pendingRemoteDisposition?: 'store' | 'sell'
-  freeHaulDisposition?: 'store' | 'sell'
   returningToEarth?: boolean
   headingToDelivery?: boolean
   shipDestroyed?: boolean
@@ -87,9 +86,7 @@ export interface MissionRunSnapshot {
 
 export type Screen =
   | 'intro'
-  | 'build'
   | 'hub'
-  | 'hub-subsurface'
   | 'surface-silo'
   | 'missions'
   | 'tess-discovery'
@@ -100,8 +97,6 @@ export type Screen =
   | 'mining'
   | 'delivery'
   | 'debrief'
-  | 'refinery'
-  | 'market'
   | 'hangar'
   | 'rocket-buy'
   | 'launchpad'
@@ -131,7 +126,6 @@ export type Screen =
 // See `.portrait-canvas--full-page` in globals.css.
 export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   'hub',
-  'hub-subsurface',
   'surface-silo',
   'launchpad',
   'rocket-workshop',
@@ -141,13 +135,11 @@ export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   'mining',
   'delivery',
   'probe-watch',
-  'refinery',
   'hangar',
   'tess-discovery',
   'asteroid-discovery',
   'saturn-storm-search',
   'instrument-hub',
-  'market',
   // Mission Log is a tray over the still-mounted Base (SSL-347), so the Base
   // must keep its full-viewport frame while the tray is open.
   'mission-history',
@@ -184,6 +176,8 @@ export interface Player {
   // already-collected cargo (that cargo only lived in MiningScreen's local
   // state before this, and was lost on remount). Cleared once the mission
   // completes or is abandoned.
+  /** Durable field return; shared with the atomic server transfer. */
+  solarCargoReturn?: { runId: string; site: string; cargo: Record<string, number>; startedAt: number }
   miningCargoInProgress?: Record<string, number>
   // Laser charges left in the paused mining run (SSL-512). Without it, leaving
   // and resuming refilled the magazine, a free recharge.
@@ -230,14 +224,8 @@ export interface Player {
   groundTelescopeGrandfathered?: boolean
   /** Ground telescope levels 1–3, independently upgraded with stored iron. */
   groundTelescopeLevels?: Record<string, number>
-  /** Left-to-right order of the movable structures along the Base (hangar, launchpad, control-station, market). Absent: authored order. */
-  baseArrangement?: string[]
-  /** kind -> startedAt ms. Absence means the structure is fully built. */
-  underConstruction?: Record<string, number>
   controlBuilt: boolean
   missionsDone: number
-    /** Installed Laser Capacitor level (SSL-462), bought with hauled ore at Debrief. */
-  laserCapacitorLevel?: number
   freeOperations: boolean
   /** Durable three-try onboarding state, persisted and synced with the save. */
   flightPlan?: FlightPlanProgress
@@ -253,12 +241,10 @@ export interface Player {
   homeSettlement?: HomeSettlement
   /** The haul was settled into an off-world silo or sold before Earth return. */
   cargoSettledOffworld?: boolean
-  pendingRemoteDisposition?: 'store' | 'sell'
   /** Earth-side keep/sell choice made at the pre-mining storage gate (KES-283),
    *  before the haul exists. Debrief's store-vs-sell panel seeds its default
    *  from this so the pre-mining choice reads as a confirmation, not a second
    *  ask from scratch. */
-  freeHaulDisposition?: 'store' | 'sell'
   returningToEarth?: boolean
   shipDestroyed?: boolean
   // True while in transit toward a two-leg mission's deliveryTargetId, after
@@ -274,8 +260,6 @@ export interface Player {
   // capping out permanently once enough of a mineral has ever been sold.
   marketSupply?: Record<string, number>
   marketSupplyUpdatedAt?: Record<string, number>
-  /** Sell alerts set at a built Exchange; see MarketplaceSystem. */
-  priceAlerts?: import('@/lib/systems/MarketplaceSystem').PriceAlert[]
   /** Last published shared AEST price and client-demand snapshot. */
   dailyEconomySnapshot?: DailyEconomySnapshot
   /** Immutable evidence that a player-built client structure completed. */
@@ -285,22 +269,14 @@ export interface Player {
   clientStreaks?: Record<string, number>
   clientCooldowns: Record<string, number>
   researchAnnotations: number
-  refineryBuilt: boolean
-  refineryUnlocked?: boolean
-  refineryUnlockNotified?: boolean
-  refineryQueue: { recipeId: string; startedAt: number; durationMs?: number }[]
-  /** Level 1 refinery can accept one shipment per UTC day. */
-  refineryLastStartedAt?: number
-  refinedGoods: Record<string, number>
   /** Raw ore stored at operational player-owned off-world silos, by target. */
   remoteStorage?: Record<string, Record<string, number>>
-  /** Mirrors buildingLevels.launchpad >= 2; kept so older saves and clients keep working. */
-  launchpadUpgraded: boolean
   /** Launches since the pad was last serviced (SSL-693). Absent means 0. */
   padLaunches?: number
-  /** Levels 2-3 of upgradable buildings; absent means level 1. Same JSON key as native. */
-  buildingLevels?: BuildingLevels
   /** Earth Base landscape. Missing saves read as mountains. */
+  agencyAccent?: import('@/lib/launchpad/workshop').AgencyAccent
+  locationColourMissions?: Record<string, number>
+  earthBiomeChosenAt?: number
   earthBiome?: EarthBiomeId
   /** Set after an existing player uses their one-time base relocation. */
   earthBiomeMoveUsed?: boolean
@@ -317,6 +293,10 @@ export interface Player {
   missionStartedAt?: number | null
   /** SSL-781: receipt synced with the imported ledger credits. */
   legacyProgressImported?: boolean
+  /** SSL-889: capabilities the Base earned, kept as agency unlocks. Only grows; see lib/agency/construction-translation.ts. */
+  agencyUnlocks?: string[]
+  /** SSL-892: upgrade level (1-3) of each level-bearing agency capability, recorded from the Base so its benefits outlive the buildings. Only grows. */
+  agencyLevels?: Partial<Record<'launch' | 'ore-storage' | 'refining' | 'exchange' | 'rocket-discounts' | 'data-hub', number>>
   legacyDiscoveredBodies?: Record<string, import('./legacy-progress').LegacyBody>
   seen_planets?: string[]
   roverDeployments?: Array<{
@@ -327,11 +307,10 @@ export interface Player {
   }>
   clientTerritories?: Record<string, string[]>
   dailyClientPool?: DailyClientPool
-  // Subsurface deck (STS-633): the below-soil area starts unexcavated, and
-  // each room must be built into it individually before it holds live
-  // inventory — mirrors the surface Build·Place cost shape.
-  subsurfaceExcavated?: boolean
-  subsurfaceBuilt?: string[]
+  /** Extra ore capacity carried over from the retired underground vaults (see save-migrations). */
+  storageBonus?: number
+  /** Save migrations already applied, so each pays out once. */
+  saveMigrations?: string[]
   // Purchased/earned integer levels, not XP tracks (STS-606 decision): each
   // is set/incremented directly by a build or mission event (EconomySystem,
   // useGameLoop), never accumulated as XP against a curve. Do not route these
@@ -457,7 +436,9 @@ export interface Player {
   // owns the economics (what was charged, which beacon staked which claim)
   // and feeds site refinery/factory processing.
   /** SSL-512 survey scan in progress: an owned telescope pointed at a body. */
-  activeScan?: { targetId: string; startedAt: number } | null
+  activeScan?: { targetId: string; startedAt: number; readings?: number; lastReadingAt?: number } | null
+  /** Stops an expired target scan being restored by an older queued save. */
+  scanCancelledAt?: number
   /** A finished scan the player is asked to confirm by hand in an instrument, for bonus research XP and a fragment (SSL-803). */
   scanFollowUp?: { targetId: string; project: 'tess' | 'asteroid' | 'saturn'; at: number } | null
   /** SSL-512 bodies charted by a survey scan, with the research XP each paid. */
@@ -524,7 +505,7 @@ export interface GameState {
   /** SSL-559 conflict-free progress ledger (see lib/sync/ledger.ts). */
   syncLedger?: import('./sync/ledger').SyncLedger | null
   /** Dev-preset-only data switch. Never set by normal gameplay or persistence. */
-  visualFixture?: 'tess' | 'asteroid'
+  visualFixture?: 'tess' | 'asteroid' | 'solar-mining'
 }
 
 import type React from 'react'
@@ -569,8 +550,9 @@ export interface GameActions {
   setMenuOpen: (v: boolean) => void
   subsurfaceView: boolean
   setSubsurfaceView: (v: boolean) => void
-  onPickMission: (id: string, freeHaulDisposition?: 'store' | 'sell') => void
+  onPickMission: (id: string) => void
   onPickTarget: (id: string) => void
+  prepareAgencyRocket: () => void
   onPurchaseRocket: (rocketId: string) => void
   onMoveStagedRocket: (stagedRocketId: string) => void
   onFabricateRocketPart: (rocketId: string, componentId: string) => void
@@ -581,16 +563,15 @@ export interface GameActions {
   onRedeemFragments: () => void
   onCombineFragments: () => void
   resumeMissionRun: (key: string) => void
-  onMiningDone: (cargo: Record<string, number>, remoteDisposition?: 'store' | 'sell') => void
+  onMiningDone: (cargo: Record<string, number>) => void
   onDeliveryArrived: () => void
   onDeliveryUnloadComplete: () => void
   onReturnArrived: () => void
   /** Spend hauled ore on the next Laser Capacitor level; no-ops unless the player is still at `expectedLevel` and has the ore spare beyond `reservedUnits`. */
-  onBuyLaserCapacitor: (expectedLevel: number, reservedUnits: number) => void
   onSellToClient: (clientId: string, level: number, mineral: string, amount: number) => void
-  onDebriefDone: (total: number, affinity: number, consumed?: Record<string, number>, disposition?: 'store' | 'sell', next?: import('@/lib/debrief-exits').DebriefExitId) => void
+  onDebriefDone: (total: number, affinity: number, consumed?: Record<string, number>, next?: import('@/lib/debrief-exits').DebriefExitId) => void
   /** SSL-553: settle the return delivery sheet (client / silo / sell per mineral). */
-  onHomeDelivery: (split: Record<string, Record<'client' | 'silo' | 'sell', number>>) => void
+  onHomeDelivery: (split: Record<string, Record<'client' | 'silo', number>>) => void
   startFlightPlan: () => void
   completeFlightPlan: (event: FlightPlanEvent) => void
   showFlightPlanHint: () => void
@@ -600,24 +581,10 @@ export interface GameActions {
   completeStep: (id: number) => void
   resetGame: () => void
   signOut: () => void
-  upgradeLaunchpad: () => void
-  upgradeBuilding: (id: string) => void
   serviceLaunchpad: () => void
-  placeStructure: (structure: import('@/lib/data').StructureBlueprint | undefined, kind: string, plot: number) => boolean
-  excavateSubsurface: () => void
-  /** Builds the ground telescope from the control station; false when it cannot (owned, no station, short of francs). */
   buildGroundTelescope: () => boolean
+  /** Builds the ground telescope from the control station; false when it cannot (owned, no station, short of francs). */
   /** SSL-843: stands an owned annex structure on a free annex slot; false when the slot is taken or the kind is not owned. */
-  placeAnnex: (kind: string, plot: number) => boolean
-  buildSubsurfaceRoom: (roomId: import('@/lib/data').SubsurfaceRoomId) => void
-  sellMinerals: (mineralId: string, amount: number) => void
-  buyMinerals: (mineralId: string, amount: number) => void
-  setPriceAlert: (mineralId: string, target: number) => void
-  removePriceAlert: (alertId: string) => void
-  checkPriceAlerts: () => void
-  sellRefinedGoods: (recipeId: string, amount: number) => void
-  onStartRefine: (recipeId: string) => void
-  onCollectRefined: (recipeId: string) => void
   abandonMission: (opts?: { confirmed?: boolean; waivePenalty?: boolean }) => void
   launchTransitSatellite: () => void
   submitTessClassification: (subjectId: string, verdict: TessVerdict, ranges: TransitRange[], discoveredTarget?: Target) => void
@@ -627,13 +594,18 @@ export interface GameActions {
   submitRadioMeteorClassification: (classification: import('@/lib/radio-meteors').RadioMeteorClassification) => void
   /** SSL-773: download the sectors the survey probes mapped since the last visit. */
   collectProbeData: () => void
+  startProbeScan: (targetId: string, level?: 1 | 2 | 3) => void
+  logProbeSpectrum: (targetId: string, sector: string, wavelengths: number[]) => void
   onLandingTouchdown: () => void
-  onRedockComplete: (cargo: Record<string, number>, remoteDisposition?: 'store' | 'sell') => void
+  onRedockComplete: (cargo: Record<string, number>) => void
+  reviewAgencyRocket: () => void
   confirmShipCustomizerBuild: (installed: Partial<Record<import('@/lib/data').ShipRoomKind, string>>, prevInstalled: Partial<Record<import('@/lib/data').ShipRoomKind, string>>) => boolean
   gainResearchXP: (amount: number) => void
   /** SSL-512: point an owned telescope at a body. */
   startSurveyScan: (targetId: string) => void
-  /** SSL-512: finish a scan whose time is up. */
+  captureSurveyScan: (targetId: string) => void
+  cancelSurveyScan: () => void
+  /** Finish the scan after three manually captured orbital readings. */
   resolveSurveyScan: () => void
   claimFriendGift: (giftId: string) => Promise<void>
   /** SSL-794: gives a friend this ore out of the stash (3 common, 1 rare) and stamps research. */

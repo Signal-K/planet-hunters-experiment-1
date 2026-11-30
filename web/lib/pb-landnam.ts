@@ -1,7 +1,7 @@
+import { refreshSharedSession } from '@/lib/clerk-auth'
 import PocketBase, { LocalAuthStore, type RecordModel } from 'pocketbase'
 import { pbShared } from '@/lib/pb'
-import { landnamPbUrl } from '@/lib/pb-config'
-import { isStagingPlaytestAccount } from '@/lib/staging-account'
+import { landnamPbUrl, sharedPbUrl } from '@/lib/pb-config'
 
 // Explicit, distinct storage key — PocketBase's SDK defaults every client to
 // the same localStorage key ('pocketbase_auth') when none is given, so
@@ -22,71 +22,21 @@ let exchangeInFlight: Promise<{ token: string; record: RecordModel }> | null = n
 let exchangeInFlightFor: string | null = null
 let refreshInFlight: Promise<boolean> | null = null
 
-/**
- * Exchanges a verified shared-backend session token for a real, native
- * PocketBase auth token scoped to Landnam's own "users" auth collection.
- *
- * Landnam's own PocketBase never sees the shared backend's session (players
- * authenticate against `pbShared`, not `pbLandnam`), so without this
- * exchange `@request.auth` is always empty here and ownership rules on
- * game_states/mission_log (`user = @request.auth.id`) can't be enforced.
- * Call this once the shared backend session is confirmed valid, then feed
- * the result into `pbLandnam.authStore.save(token, record)`.
- *
- * Throws on failure (network error, 401 from an invalid/expired shared
- * token, etc.) — callers should treat this the same as any other
- * offline-tolerant backend call.
- */
-export async function purgeStagingPlaytestAccount(): Promise<void> {
-  const email = pbShared.authStore.record?.email
-  if (typeof email !== 'string' || !isStagingPlaytestAccount(email)) {
-    throw new Error('Only @landnam.test playtest accounts can be purged')
-  }
-  const base = landnamPbUrl().replace(/\/$/, '')
-  const res = await fetch(`${base}/api/landnam-auth/purge-playtest`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${pbLandnam.authStore.token}` },
-  })
-  if (!res.ok) throw new Error(`purge-playtest failed: ${res.status}`)
-  const userId = pbShared.authStore.record?.id
-  if (userId) {
-    try {
-      await pbShared.collection('users').delete(userId)
-    } catch {
-      // Shared-backend delete may be denied by collection rules; Landnam data is already gone.
-    }
-  }
-  pbShared.authStore.clear()
-  pbLandnam.authStore.clear()
-}
-
-/**
- * The PocketBase machine on Fly stops when idle and takes a few seconds to
- * wake. A request during the wake can fail at the network level or return
- * 502/503/504, which is not a rejected login. Retry those with backoff so a
- * cold start never looks like an auth failure. 4xx answers are returned as-is.
- */
-export async function fetchWithWakeRetry(url: string, init: RequestInit, attempts = 5): Promise<Response> {
-  let lastError: unknown
-  for (let i = 0; i < attempts; i++) {
-    try {
-      const res = await fetch(url, init)
-      if (![502, 503, 504].includes(res.status)) return res
-      lastError = new Error(`HTTP ${res.status}`)
-    } catch (err) {
-      lastError = err
-    }
-    await new Promise(resolve => setTimeout(resolve, 600 * 2 ** i))
-  }
-  throw lastError instanceof Error ? lastError : new Error('server did not wake')
-}
-
 export async function exchangeLandnamAuth(sharedToken: string): Promise<{
   token: string
   record: RecordModel
 }> {
   if (exchangeInFlight && exchangeInFlightFor === sharedToken) return exchangeInFlight
   const base = landnamPbUrl().replace(/\/$/, '')
+  // SSL-877 merged both backends into one instance (signal-k-pocketbase), whose
+  // build has no exchange route (404). There the shared session already is a
+  // session on the same `users` record the exchange would mint, so reuse it.
+  if (base === sharedPbUrl().replace(/\/$/, '')) {
+    const record = pbShared.authStore.record
+    if (pbShared.authStore.token === sharedToken && record) return { token: sharedToken, record }
+    const auth = await pbShared.collection('users').authRefresh()
+    return { token: auth.token, record: auth.record }
+  }
   exchangeInFlightFor = sharedToken
   exchangeInFlight = fetchWithWakeRetry(`${base}/api/landnam-auth/exchange`, {
     method: 'POST',
@@ -114,7 +64,7 @@ export function refreshLandnamAuthOnce(): Promise<boolean> {
   if (refreshInFlight) return refreshInFlight
   refreshInFlight = (async () => {
     if (!pbShared.authStore.token) return false
-    await pbShared.collection('users').authRefresh()
+    await refreshSharedSession()
     const sharedToken = pbShared.authStore.token
     if (!sharedToken) return false
     const { token, record } = await exchangeLandnamAuth(sharedToken)
@@ -124,4 +74,25 @@ export function refreshLandnamAuthOnce(): Promise<boolean> {
     refreshInFlight = null
   })
   return refreshInFlight
+}
+
+/**
+ * The PocketBase machine on Fly stops when idle and takes a few seconds to
+ * wake. A request during the wake can fail at the network level or return
+ * 502/503/504, which is not a rejected login. Retry those with backoff so a
+ * cold start never looks like an auth failure. 4xx answers are returned as-is.
+ */
+async function fetchWithWakeRetry(url: string, init: RequestInit, attempts = 5): Promise<Response> {
+  let lastError: unknown
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url, init)
+      if (![502, 503, 504].includes(res.status)) return res
+      lastError = new Error(`HTTP ${res.status}`)
+    } catch (err) {
+      lastError = err
+    }
+    await new Promise(resolve => setTimeout(resolve, 600 * 2 ** i))
+  }
+  throw lastError instanceof Error ? lastError : new Error('server did not wake')
 }

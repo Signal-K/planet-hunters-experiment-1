@@ -18,6 +18,7 @@ import LandnamSyncStatus from '@/components/game/LandnamSyncStatus'
 import { OPEN_FRIENDS_EVENT, OPEN_SETTINGS_EVENT } from '@/lib/mining/openChrome'
 import { SANDBOX_NOW, isSandboxName } from '@/lib/sandbox'
 import { HUB_PROMPT_TRANSIT_TELESCOPE } from '@/lib/hub-prompts'
+import SolarVisualFixture from './solar-visual/SolarVisualFixture'
 import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
 
 // In the sandbox the base shows the scene, not the player's situation: no clock, no balance, no cargo count.
@@ -56,6 +57,10 @@ function Stage() {
       Storage.prototype.getItem = function (this: Storage, key: string): string | null {
         return key.startsWith('ln-help-seen:') ? '1' : read.call(this, key)
       }
+    }
+    const preset = params.get('preset')
+    if (preset === 'ui-map-live-event' || preset === 'ui-map-event-expired') {
+      w.__LANDNAM_DEV_NOW = Date.parse(preset === 'ui-map-live-event' ? '2026-11-17T12:00:00Z' : '2026-12-01T12:00:00Z')
     }
     if (sandbox && shower) w.__LANDNAM_FORCE_ORIONIDS = true
     setMode({ sandbox, shower, hud: params.get('hud') === '1' })
@@ -184,5 +189,9 @@ function Stage() {
 }
 
 export default function StageClient() {
+  const [solarReview, setSolarReview] = useState<boolean | null>(null)
+  useEffect(() => { setSolarReview(new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'solar-visual') }, [])
+  if (solarReview === null) return null
+  if (solarReview) return <SolarVisualFixture />
   return <GameProvider urlSync={false}><Stage /></GameProvider>
 }

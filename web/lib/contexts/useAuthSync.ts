@@ -5,7 +5,7 @@ import { importLegacyProgress, readLegacyProgress } from '@/lib/legacy-progress'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam, exchangeLandnamAuth } from '@/lib/pb-landnam'
 import {
-  clerkErrorMessage, clerkFinishPasswordReset, clerkFinishSignUp, clerkSignIn, clerkStartPasswordReset,
+  refreshSharedSession, clerkErrorMessage, clerkFinishPasswordReset, clerkFinishSignUp, clerkSignIn, clerkStartPasswordReset,
   clerkStartSignUp, ensureClerkAccount, signOutOfClerk, usesClerk,
 } from '@/lib/clerk-auth'
 import { casUpdateGameState } from '@/lib/sync/casSave'
@@ -35,15 +35,9 @@ import {
   WARMING_STATUS,
 } from '@/lib/auth-resilience'
 
-// How often to proactively renew the shared-backend session while the tab is
-// open. authStore.isValid is a pure client-side JWT exp check with no server
-// round trip and nothing else in this file ever calls authRefresh(), so a
-// session that's actively being played can still silently expire mid-session
-// and bounce the player back to the sign-in gate even though their stored
-// token is "right there". Refreshing well inside the token's lifetime (not
-// only once it's already stale) keeps a genuinely active session alive
-// indefinitely; a token that fails to refresh has actually lapsed (device
-// offline for real, or truly abandoned) and the gate is the correct outcome.
+// Refresh while active and on wake. If the downstream token expired during
+// sleep, refreshSharedSession can exchange the still-live Clerk session.
+// Offline failure preserves the identity; confirmed rejection may sign out.
 const SESSION_REFRESH_INTERVAL_MS = 4 * 60 * 1000
 
 /** The one game_states row per account; also the outbox coalescing key. */
@@ -217,9 +211,8 @@ export function useAuthSync({
     }
     const record = pbShared.authStore.record ?? stored?.record
     if (!record?.id) {
-      pbLandnam.authStore.clear()
-      setSharedAuthRestoreSettled(true)
-      return
+      void refreshSharedSession().catch(() => {}).finally(() => { if (active) setSharedAuthRestoreSettled(true) })
+      return () => { active = false }
     }
     // Seed the identity before authRefresh(). That call saves the store and
     // fires onChange. If this ref is still null, onChange treats the refresh
@@ -236,12 +229,13 @@ export function useAuthSync({
     // before letting the gate-open effect decide whether this is a returning,
     // signed-in player. Only settle (and thus only risk opening the gate)
     // once this has resolved either way.
-    pbShared.collection('users').authRefresh()
+    const refreshingToken = pbShared.authStore.token
+    refreshSharedSession()
       .catch((err: unknown) => {
         // A revoked or otherwise server-invalid shared token cannot exchange
         // into Landnam auth. Keeping the stale record around made the Hub look
         // signed in while its background requests repeatedly emitted 401s.
-        if (responseStatus(err) === 401) {
+        if (active && responseStatus(err) === 401 && pbShared.authStore.token === refreshingToken) {
           pbShared.authStore.clear()
           pbLandnam.authStore.clear()
           setAuthUserId(null)
@@ -264,11 +258,18 @@ export function useAuthSync({
     let active = true
     async function refresh() {
       if (!active || !pbShared.authStore.token) return
+      const refreshingToken = pbShared.authStore.token
       try {
-        await pbShared.collection('users').authRefresh()
-      } catch {
-        // Token has genuinely lapsed (or we're offline) — the gate-open
-        // effect (driven by authStore.isValid) is the correct fallback here.
+        await refreshSharedSession()
+      } catch (error) {
+        // Only a confirmed rejection of this same session can sign it out.
+        // Network failure leaves local play and the stored identity intact.
+        if (active && responseStatus(error) === 401 && pbShared.authStore.token === refreshingToken) {
+          pbShared.authStore.clear()
+          pbLandnam.authStore.clear()
+          setAuthUserId(null)
+          setAuthGateOpen(true)
+        }
       }
     }
 
@@ -540,7 +541,7 @@ export function useAuthSync({
   useEffect(() => {
     if (!hydrated || isPreview || !sharedAuthRestoreSettled) return
     if (authGateDismissed.current) return
-    if (pbShared.authStore.isValid) return
+    if (pbShared.authStore.isValid || pbShared.authStore.record?.id) return
     setAuthGateOpen(true)
   }, [hydrated, isPreview, sharedAuthRestoreSettled])
 
@@ -803,7 +804,7 @@ export function useAuthSync({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [authUserId, backendReady, isPreview, persistRemoteState, stateRef])
 
-  // Signing in must always land the player on Earth Base, never wherever the
+  // Signing in lands the player on the solar system, never wherever the
   // auth gate happened to be sitting on top of (e.g. a deep-linked or
   // bookmarked /game/missions). The one exception is a genuinely resumable
   // in-flight mission, matching returningScreen's rule for the root /game
@@ -838,13 +839,13 @@ export function useAuthSync({
     // Base would show the "Tap the Launchpad" coach over an empty scene. Keep
     // them on the intro/build flow instead (SSL-365).
     if (current.player.placed.length === 0 && !current.player.freeOperations) {
-      const firstTimeScreen = current.screen === 'intro' ? 'intro' : 'build'
+      const firstTimeScreen = 'intro'
       if (current.screen !== firstTimeScreen) setState(s => ({ ...s, screen: firstTimeScreen }))
       router.replace(`/game/${firstTimeScreen}`)
       return
     }
-    if (current.screen !== 'hub') setState(s => ({ ...s, screen: 'hub' }))
-    router.replace('/game/hub')
+    if (current.screen !== 'missions') setState(s => ({ ...s, screen: 'missions' }))
+    router.replace('/game/missions')
   }, [authUserId, router, setState, stateRef])
   routeLoadedState.current = landOnHubUnlessResumable
 

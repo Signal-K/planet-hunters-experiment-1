@@ -35,6 +35,7 @@ interface Props {
   isDelivery?: boolean
   francs?: number
   parts?: InstalledCustomizerPartsByKind | null
+  agencyAccent?: string
   livery?: RocketLivery
   fragmentCount?: number
 }
@@ -57,16 +58,17 @@ export default function TransitScreen({
   isDelivery = false,
   parts,
   livery,
+  agencyAccent,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [paint, setPaint] = useState<FlightLivery>(DEFAULT_LIVERY)
   useEffect(() => {
-    if (!rootRef.current || !livery) return
+    if (!rootRef.current) return
     const saved = sanitizeLivery(livery)
     const style = getComputedStyle(rootRef.current)
     const color = (id: keyof typeof LIVERY_COLORS, fallback: string) => style.getPropertyValue(LIVERY_COLORS[id].slice(4, -1)).trim() || fallback
-    setPaint({ hull: color(saved.hull, DEFAULT_LIVERY.hull), trim: color(saved.trim, DEFAULT_LIVERY.trim) })
-  }, [livery?.hull, livery?.trim])
+    setPaint({ hull: color(saved.hull, DEFAULT_LIVERY.hull), trim: agencyAccent ?? color(saved.trim, DEFAULT_LIVERY.trim) })
+  }, [livery?.hull, livery?.trim, agencyAccent])
   const isTimed = typeof arrivalAt === 'number'
   const fakeDurationMs = isDelivery ? DELIVERY_FAKE_PROGRESS_DURATION_MS : FAKE_PROGRESS_DURATION_MS
   const [now, setNow] = useState(() => Date.now())
@@ -195,6 +197,7 @@ export default function TransitScreen({
         config={config}
         destination={destination}
         craft={craft}
+        livery={paint}
         progress={exact / 100}
         onEvent={onFlightEvent}
         onSnapshot={setSnapshot}
@@ -203,7 +206,7 @@ export default function TransitScreen({
       <div className={styles.top}>
         <button type="button" className={styles.exit} data-testid="transit-base-btn" onClick={onBack}>View Base</button>
         <div className={styles.route}>
-          <span className={styles.routeName} data-testid="transit-destination">{returning ? 'Returning to Earth' : `To ${target.name}`}</span>
+          <span className={styles.routeName} data-testid="transit-destination">{returning ? 'Returning to Earth' : target.type === 'event-field' ? `${target.name} · near Earth` : `To ${target.name}`}</span>
           <div
             className={styles.progress}
             role="progressbar"
@@ -215,7 +218,7 @@ export default function TransitScreen({
           >
             <span style={{ width: `${progress}%` }} />
           </div>
-          <span className={styles.routeEta}>{arrived ? 'In orbit' : remainingLabel ?? `${progress}%`}</span>
+          <span className={styles.routeEta}>{arrived ? target.type === 'event-field' && !returning ? 'Meteor stream reached' : 'In orbit' : remainingLabel ?? `${progress}%`}</span>
         </div>
       </div>
 

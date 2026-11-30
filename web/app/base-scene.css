@@ -100,7 +100,7 @@
   border: 1px solid color-mix(in srgb, var(--ln-cyan) 52%, var(--ln-world-outline));
   border-radius: 18px;
   background: linear-gradient(145deg, color-mix(in srgb, var(--ln-world-outline) 96%, var(--ln-world-trim-blue)), color-mix(in srgb, var(--ln-void) 88%, var(--ln-world-outline)));
-  box-shadow: 0 12px 30px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 12%);
+  box-shadow: none;
   pointer-events: none;
 }
 .scene-location-selector,
@@ -166,7 +166,6 @@
 .scene-location-actions .scene-dock-word span { overflow: visible; text-overflow: clip; white-space: nowrap; text-align: center; }
 .scene-location-action--build svg { color: var(--ln-world-trim-teal); }
 .scene-location-action--mission svg { color: var(--ln-cyan); }
-.scene-location-action--subsurface svg { color: var(--ln-world-hull-shade); }
 .scene-location-action--menu svg { color: var(--ln-world-glass); }
 .scene-location-action--mission {
   border-right-color: var(--ln-world-trim-blue) !important;
@@ -274,7 +273,7 @@ body[data-hub-building] .sync-chip { display: none; }
   border: 1px solid color-mix(in srgb, var(--ln-cyan) 52%, var(--ln-world-outline));
   border-radius: 50%;
   background: linear-gradient(145deg, color-mix(in srgb, var(--ln-world-outline) 96%, var(--ln-world-trim-blue)), color-mix(in srgb, var(--ln-void) 88%, var(--ln-world-outline)));
-  box-shadow: 0 12px 30px rgb(0 0 0 / 28%), inset 0 1px 0 rgb(255 255 255 / 12%);
+  box-shadow: none;
   color: var(--ln-world-hull-lit);
   cursor: pointer;
   pointer-events: auto;

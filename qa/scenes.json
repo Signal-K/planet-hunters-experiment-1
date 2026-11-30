@@ -24,6 +24,9 @@
   ]
  },
  "scenes": [
+  {"id":"agency-gradient","name":"Earned agency gradient","flow":"onboarding","web":"ui-agency-gradient","tickets":["SSL-895"],"objective":"Preview and save the earned Mars gradient on the shared Takeon rover."},
+  {"id":"timed-asteroid","name":"Timed asteroid mining","flow":"core-loop","web":"ui-timed-asteroid","tickets":["SSL-911","SSL-912"],"objective":"Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."},
+  {"id":"timed-comet","name":"Timed comet gas capture","flow":"core-loop","web":"ui-timed-comet","tickets":["SSL-911","SSL-912"],"objective":"Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."},
   {
    "id": "intro",
    "name": "Intro",
@@ -31,7 +34,7 @@
    "web": "m1-intro",
    "native": "intro-phone",
    "tickets": [
-    "SSL-451"
+    "SSL-451", "SSL-895"
    ]
   },
   {
@@ -70,12 +73,13 @@
    ]
   },
   {
-   "id": "hub-structures",
-   "name": "Base with structures",
+   "id": "location-scan",
+   "name": "Satellite location survey",
    "flow": "core-loop",
-   "web": "storage-hub",
-   "native": "hub-structures-phone",
-   "tickets": []
+   "web": "ui-location-scan",
+   "tickets": ["SSL-870"],
+   "aliasOf": "missions",
+   "objective": "Capture three aligned orbital readings, then choose an unlocked mission at that location."
   },
   {
    "id": "mission-board",
@@ -92,7 +96,7 @@
    "id": "launch-review",
    "name": "Launch review",
    "flow": "core-loop",
-   "web": "ui-target-picker",
+   "web": "ui-launch-review",
    "native": "launch-review-phone",
    "tickets": [
     "SSL-426",
@@ -118,7 +122,9 @@
    "flow": "core-loop",
    "web": "ui-mining-survey",
    "nativeDeferred": "Probe readings are not yet in the native companion model (SSL-773/851 scope); ordinary native mining remains supported.",
-   "tickets": ["SSL-879"]
+   "tickets": [
+    "SSL-879"
+   ]
   },
   {
    "id": "mining-actions",
@@ -131,11 +137,21 @@
    ]
   },
   {
+   "id": "play-loop",
+   "name": "Core loop start",
+   "flow": "core-loop",
+   "web": "loop-base",
+   "nativeDeferred": "Web only.",
+   "tickets": [
+    "SSL-892"
+   ]
+  },
+  {
    "id": "free-mining-silo-full",
    "name": "Free mining run, silo full",
    "flow": "core-loop",
    "web": "ui-free-mining-silo-full",
-   "nativeDeferred": "iOS settles with the same rule (Market, HomeDelivery); not built in the cloud session.",
+   "nativeDeferred": "Web only.",
    "tickets": [
     "SSL-845"
    ]
@@ -170,7 +186,8 @@
    "native": "radio-meteors",
    "tickets": [
     "SSL-714"
-   ]
+   ],
+   "nativeDeferred": "The native catalog entry is a companion fixture; radio meteor gameplay and receipt confirmation have no supported iOS adapter."
   },
   {
    "id": "leonids-shower-mining",
@@ -208,27 +225,6 @@
    "tickets": [
     "SSL-462",
     "SSL-874"
-   ]
-  },
-  {
-   "id": "debrief-capacitor",
-   "name": "Debrief laser capacitor",
-   "flow": "core-loop",
-   "web": "m1-debrief",
-   "native": "debrief-capacitor-phone",
-   "tickets": [
-    "SSL-462"
-   ],
-   "note": "Web has no preset; needs 3 missions done"
-  },
-  {
-   "id": "build",
-   "name": "Build",
-   "flow": "core-loop",
-   "web": "ui-build",
-   "native": "build-phone",
-   "tickets": [
-    "SSL-424"
    ]
   },
   {
@@ -317,14 +313,6 @@
     "SSL-492"
    ],
    "aliasOf": "saturn-storm-search"
-  },
-  {
-   "id": "refinery",
-   "name": "Refinery",
-   "flow": "progression",
-   "web": "ui-refinery",
-   "native": "exchange-phone",
-   "tickets": []
   },
   {
    "id": "mission-log",
@@ -433,14 +421,6 @@
    ]
   },
   {
-   "id": "market",
-   "name": "Market",
-   "flow": "progression",
-   "web": "ui-market",
-   "native": "exchange-phone",
-   "tickets": []
-  },
-  {
    "id": "mission-planner",
    "name": "Mission planner",
    "flow": "core-loop",
@@ -475,7 +455,7 @@
    "name": "Rocket workshop",
    "flow": "core-loop",
    "web": "ui-rocket-workshop",
-   "nativeDeferred": "iOS comes in cycle 13 \u2014 Liam, SSL-850 comment, 19 Nov 2026",
+   "nativeDeferred": "iOS comes in cycle 13 — Liam, SSL-850 comment, 19 Nov 2026",
    "tickets": [
     "SSL-850"
    ]
@@ -513,14 +493,6 @@
    "tickets": []
   },
   {
-   "id": "storage-build",
-   "name": "Build: place silo",
-   "flow": "core-loop",
-   "web": "storage-build",
-   "native": "storage-build-live",
-   "tickets": []
-  },
-  {
    "id": "transport-hub",
    "name": "Transport hub",
    "flow": "core-loop",
@@ -543,6 +515,52 @@
    "web": "transport-mining",
    "native": "transport-mining-live",
    "tickets": []
+  },
+  {
+   "id": "solar-visual",
+   "name": "Solar body and surface coverage",
+   "flow": "field",
+   "web": "solar-visual",
+   "tickets": ["SSL-898"],
+   "objective": "Review the supported bodies through shared Takeon orbit and surface samples; compare observed imagery only where available."
+  },
+  {
+   "id": "solar-site-mining",
+   "name": "Solar site mining",
+   "flow": "core-loop",
+   "web": "solar-site-mining",
+   "tickets": [
+    "SSL-891"
+   ]
+  },
+  {
+   "id": "solar-field-mining",
+   "name": "Solar field mining preview",
+   "flow": "core-loop",
+   "web": "solar-field-mining",
+   "tickets": [
+    "SSL-891",
+    "SSL-897"
+   ]
+  },
+  {
+   "id": "solar-playtest",
+   "name": "Solar mission playtest",
+   "flow": "core-loop",
+   "web": "solar-playtest",
+   "tickets": [
+    "SSL-891",
+    "SSL-897"
+   ]
+  },
+  {
+   "id": "solar-site-delivery",
+   "name": "Solar site delivery",
+   "flow": "core-loop",
+   "web": "solar-site-delivery",
+   "tickets": [
+    "SSL-891"
+   ]
   },
   {
    "id": "transport-delivery",
@@ -619,14 +637,6 @@
    ]
   },
   {
-   "id": "subsurface",
-   "name": "Subsurface",
-   "flow": "core-loop",
-   "web": "ui-subsurface",
-   "native": "hub-ug-built-phone",
-   "tickets": []
-  },
-  {
    "id": "cp-early",
    "name": "Checkpoint early (~15 min)",
    "flow": "core-loop",
@@ -688,14 +698,6 @@
    "flow": "ship",
    "web": "ui-hangar-assembly",
    "native": "hangar-workshop-phone",
-   "tickets": []
-  },
-  {
-   "id": "hub-subsurface",
-   "name": "Base Subsurface",
-   "flow": "core-loop",
-   "web": "ui-subsurface",
-   "native": "hub-silo-surface-phone",
    "tickets": []
   },
   {
@@ -857,7 +859,8 @@
    "tickets": [
     "SSL-831"
    ],
-   "native": "radio-meteors"
+   "native": "radio-meteors",
+   "nativeDeferred": "The native catalog entry is a companion fixture; radio meteor gameplay and receipt confirmation have no supported iOS adapter."
   },
   {
    "id": "community-research-leonids-leo1",
@@ -895,9 +898,10 @@
    "flow": "instruments",
    "web": "ui-probe-scan",
    "tickets": [
-    "SSL-773"
+    "SSL-773",
+    "SSL-832"
    ],
-   "native": "radio-meteors"
+   "nativeDeferred": "Survey probes and radio meteor work have no supported native adapter; companion/planner scope remains deferred."
   },
   {
    "id": "second-ground-telescope",
@@ -950,37 +954,6 @@
     "SSL-873",
     "SSL-875"
    ]
-  },
-  {
-   "id": "hub-unplaced",
-   "name": "Base: unplaced structures tray",
-   "flow": "core-loop",
-   "web": "hub-unplaced",
-   "native": "hub-unplaced-phone",
-   "tickets": [
-    "SSL-843",
-    "SSL-844"
-   ]
-  },
-  {
-   "id": "hub-buildings-l2",
-   "name": "Base: buildings at level 2",
-   "flow": "core-loop",
-   "web": "hub-buildings-l2",
-   "tickets": [
-    "SSL-792"
-   ],
-   "native": "hub-structures-phone"
-  },
-  {
-   "id": "hub-buildings-l3",
-   "name": "Base: buildings at level 3",
-   "flow": "core-loop",
-   "web": "hub-buildings-l3",
-   "tickets": [
-    "SSL-792"
-   ],
-   "native": "hub-structures-phone"
   },
   {
    "id": "probe-watch",
@@ -1036,6 +1009,94 @@
     "SSL-848",
     "SSL-861"
    ]
+  },
+  {
+   "id": "probe-subsurface",
+   "name": "Survey probe: shallow and deep subsurface",
+   "flow": "instruments",
+   "web": "ui-probe-subsurface",
+   "tickets": [
+    "SSL-832"
+   ],
+   "aliasOf": "probe-scan",
+   "nativeDeferred": "Survey probes and radio meteor work have no supported native adapter; companion/planner scope remains deferred."
+  },
+  {
+   "id": "probe-science",
+   "name": "Survey probe: level 4 citizen science",
+   "flow": "instruments",
+   "web": "ui-probe-science",
+   "tickets": [
+    "SSL-832"
+   ],
+   "aliasOf": "probe-scan",
+   "nativeDeferred": "Survey probes and radio meteor work have no supported native adapter; companion/planner scope remains deferred."
+  },
+  {
+   "id": "probe-receipt",
+   "name": "Survey probe: confirmed contribution",
+   "flow": "instruments",
+   "web": "ui-probe-receipt",
+   "tickets": [
+    "SSL-883"
+   ],
+   "aliasOf": "probe-scan",
+   "nativeDeferred": "Survey probe gameplay remains outside the supported iOS companion scope."
+  },
+  {
+   "id": "tess-receipt",
+   "name": "TESS: contribution receipt",
+   "flow": "instruments",
+   "web": "ui-tess-receipt",
+   "tickets": [
+    "SSL-883"
+   ],
+   "aliasOf": "galaxy",
+   "native": "tess-discovery-phone"
+  },
+  {
+   "id": "radio-receipt",
+   "name": "LEO-1: event contribution receipt",
+   "flow": "events",
+   "web": "ui-radio-receipt",
+   "tickets": [
+    "SSL-883"
+   ],
+   "aliasOf": "radio-meteors",
+   "nativeDeferred": "Radio meteor gameplay has no supported iOS adapter; companion scope remains deferred."
+  },
+  {
+   "id": "radio-receipt-pending",
+   "name": "LEO-1: pending event contribution",
+   "flow": "events",
+   "web": "ui-radio-receipt-pending",
+   "tickets": [
+    "SSL-883"
+   ],
+   "aliasOf": "radio-meteors",
+   "nativeDeferred": "Radio meteor gameplay has no supported iOS adapter; companion scope remains deferred."
+  },
+  {"id":"map-live-event","name":"Live shower at Earth","flow":"core-loop","web":"ui-map-live-event","tickets":["SSL-890"],"objective":"At 2026-11-17T12:00:00Z, select the live Leonids marker at Earth, inspect the objective and start the existing shower run."},
+  {"id":"map-event-expired","name":"Expired shower keeps its reward","flow":"core-loop","web":"ui-map-event-expired","tickets":["SSL-890"],"objective":"At 2026-12-01T12:00:00Z, no live Leonids marker remains; its completed chain and gold badge remain in Events."},
+  {
+   "id": "discovery-follow-up",
+   "name": "Confirmed discovery follow-up",
+   "flow": "core-loop",
+   "web": "ui-discovery-follow-up",
+   "tickets": [
+    "SSL-880"
+   ],
+   "objective": "Select the community-verified world on the instrument sky; prepare a six-sector orbital survey through normal flight checks."
+  },
+  {
+   "id": "discovery-follow-up-readings",
+   "name": "Discovery follow-up readings",
+   "flow": "core-loop",
+   "web": "ui-discovery-follow-up-readings",
+   "tickets": [
+    "SSL-880"
+   ],
+   "objective": "Select the verified world again; open its existing probe readings without granting another reward."
   }
  ],
  "missions": [

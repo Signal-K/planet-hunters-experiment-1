@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import { structureTier } from '@/lib/scene/base-world'
 import { KitRocket } from '@/components/game/hub/KitRocket'
+import FlameCanvas from '@/components/fx/FlameCanvas'
+import { FLAME_PALETTES } from '@/lib/fx/flame'
 import type { InstalledCustomizerPartsByKind } from '@/lib/data'
 import { ASSET_ROOT, structureSprite, units } from '@/lib/scene/base-site'
 import styles from './BaseLayerScene.module.css'
 
 const KIT = '/game/assets/base/kit'
-const EXHAUST_FRAMES = [0, 1, 2, 3].map(frame => `${KIT}/pad-exhaust-${frame}.png`)
 const SMOKE_FRAMES = [0, 1, 2, 3].map(frame => `${KIT}/pad-smoke-${frame}.png`)
 
 function useSpriteFrame(frameCount: number, intervalMs: number, hold: boolean, active = true) {
@@ -59,9 +60,24 @@ function LaunchpadKit({ tier, parts, phase = 'idle', rocket = true }: { tier: nu
       {rocket && (
         <span className={styles.padFlight} style={{ left: units(pad.mount!.x - 22), bottom: units(pad.mount!.z + 2) }}>
           <KitRocket parts={parts} space={rocket === 'core'} className={styles.padRocket} testId="pad-rocket" />
-          {launching && <SpriteLoop frames={EXHAUST_FRAMES} intervalMs={90} className={styles.padExhaust} testId="pad-exhaust" />}
+          {launching && <FlameCanvas palette={FLAME_PALETTES.fire} pixel={3} widthRatio={0.42} power={1.6} seed={1.3} className={styles.padExhaust} testId="pad-exhaust" />}
+          <FlameCanvas palette={FLAME_PALETTES.fire} pixel={3} widthRatio={0.42} power={1.4} seed={4.1} ground className={styles.padLandFlame} testId="pad-landing-flame" />
         </span>
       )}
+      {rocket === 'core' && <>
+        <span className={styles.recoveryCapsule} style={{ left: units(pad.mount!.x + 25), bottom: units(pad.mount!.z) }} data-testid="recovery-parachutes" aria-hidden="true">
+          <svg viewBox="0 0 100 150" fill="none">
+            <path d="M5 45C8-8 92-8 95 45Q80 32 65 45Q50 32 35 45Q20 32 5 45Z" fill="var(--ln-text)" stroke="var(--ln-cyan)" strokeWidth="3" />
+            <path d="M35 45Q35 5 50 5Q65 5 65 45M5 45 40 115M35 45 44 115M65 45 56 115M95 45 60 115" stroke="var(--ln-cyan)" strokeWidth="2" />
+            <path d="M40 115 32 139Q50 150 68 139L60 115Z" fill="var(--ln-text)" stroke="var(--ln-panel)" strokeWidth="3" />
+            <path d="M33 137H67" stroke="var(--ln-cyan)" strokeWidth="4" />
+          </svg>
+        </span>
+        <svg className={styles.catchArms} viewBox="0 0 112 99" data-testid="recovery-catch-arms" aria-hidden="true" fill="none" stroke="var(--ln-text)" strokeWidth="3">
+          <path className={styles.catchArmLeft} d="M28 65V34H49V42" />
+          <path className={styles.catchArmRight} d="M94 65V34H71V42" />
+        </svg>
+      </>}
       {launching && <SpriteLoop frames={SMOKE_FRAMES} intervalMs={140} className={styles.padSmoke} testId="pad-smoke" />}
     </span>
   )

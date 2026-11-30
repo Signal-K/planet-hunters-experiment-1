@@ -18,9 +18,6 @@ const CONTRACTS_PER_BODY = 3
 /** A client pays a quarter more for the first claim on a deposit a probe found. */
 const FIRST_CLAIM_PREMIUM = 1.25
 
-export const PROBE_RUN_PREFIX = 'self-directed-probe-'
-export const PROBE_CONTRACT_PREFIX = 'probe-contract-'
-
 export function probeRunId(targetId: string): string {
   return `${PROBE_RUN_PREFIX}${targetId}`
 }
@@ -54,12 +51,6 @@ export function probeRunMission(target: Target, survey: readonly SurveyTotal[]):
     },
     payout: { francs: normalizeMissionPayout(value * CARGO_BONUS_RATE, FREE_OPS_MISSION_SEQUENCE), affinity: 0 },
   }
-}
-
-/** The mineral a contract is for, read back from its id. */
-export function probeContractMineral(missionId: string, targetId: string): string | null {
-  const prefix = `${PROBE_CONTRACT_PREFIX}${targetId}-`
-  return missionId.startsWith(prefix) ? missionId.slice(prefix.length) : null
 }
 
 /**
@@ -102,3 +93,7 @@ export function probeContracts(target: Target, survey: readonly SurveyTotal[], f
   }
   return contracts
 }
+
+const PROBE_RUN_PREFIX = 'self-directed-probe-'
+
+const PROBE_CONTRACT_PREFIX = 'probe-contract-'

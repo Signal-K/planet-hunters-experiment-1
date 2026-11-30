@@ -1,5 +1,6 @@
 'use client'
 
+import { requestMissionBoardTab } from '@/lib/mission-board-nav'
 import type { useGame } from '@/game-context'
 import { baseNextFlight, nextMiningContract } from '@/lib/base-next-flight'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
@@ -13,7 +14,7 @@ export default function BaseNextFlight({ game, onService }: { game: ReturnType<t
     {next.prepare && <p className={styles.nextFlightSuggestion}>Suggested flight</p>}
     <button type="button" className={styles.nextFlight} data-testid="base-next-flight" data-coach-id="base-next-flight" onClick={() => {
       if (next.screen === 'hub') return onService()
-      if (!next.prepare) return game.go(next.screen)
+      if (!next.prepare) { if (next.cta === 'Launch satellite') requestMissionBoardTab('program'); return game.go(next.screen) }
       // Normal acceptance and target selection; purchases and launch remain explicit.
       game.goToMissions()
       game.onPickMission(next.prepare.missionId)
@@ -23,7 +24,7 @@ export default function BaseNextFlight({ game, onService }: { game: ReturnType<t
       <span className={styles.nextFlightCta}>{next.cta} →</span>
     </button>
     {next.prepare && <nav className={styles.nextFlightChoices} aria-label="Choose your own work">
-      <button type="button" data-testid="base-choose-flight" onClick={() => game.goToMissions()}>Choose another flight</button>
+      <button type="button" data-testid="base-choose-flight" onClick={() => game.go('missions')}>Choose another flight</button>
       {game.player.freeOperations && <button type="button" data-testid="base-plan-flight" onClick={() => game.go('mission-planner')}>Plan my own flight</button>}
     </nav>}
   </section>

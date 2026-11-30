@@ -10,8 +10,6 @@ import { groundTelescopeLevel } from '@/lib/ground-telescope-upgrades'
 export const TRANSIT_TELESCOPE_INSTRUMENT_ID = 'transit-telescope'
 export const DEEP_SPACE_TELESCOPE_INSTRUMENT_ID = 'deep-space-telescope'
 
-export const NEW_MOON_EXTRA_ASTEROID_CANDIDATES = 1
-
 /** Research XP the first classification of a transit subject pays. */
 export const RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION = 15
 
@@ -37,10 +35,6 @@ type GroundTelescopePlayer = {
 
 export function ownedGroundTelescopes(player: { placed?: readonly string[] }): string[] {
   return GROUND_TELESCOPE_IDS.filter(id => player.placed?.includes(id))
-}
-
-export function groundTelescopeBuilt(player: { placed?: readonly string[] }): boolean {
-  return ownedGroundTelescopes(player).length > 0
 }
 
 /** The next telescope id to build, or null when every annex slot already has one. */
@@ -315,3 +309,5 @@ export function collectInstrumentSignals(opts: {
   }
   return signals
 }
+
+const NEW_MOON_EXTRA_ASTEROID_CANDIDATES = 1

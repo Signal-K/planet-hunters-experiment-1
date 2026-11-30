@@ -9,27 +9,10 @@ import { pbShared } from '@/lib/pb'
 import { deleteCaptureBlobs, readCaptureBlob } from '@/lib/capture/blobStore'
 import { casUpdateGameState } from '@/lib/sync/casSave'
 import type { GameState } from '@/lib/game-types'
-import { createOutbox, browserStore, memoryStore, newRecordId, type Outbox, type OutboxFailure, type OutboxOp } from './outbox'
+import { createOutbox, createCoordinatedOutbox, browserStore, memoryStore, newRecordId, type Outbox, type OutboxFailure, type OutboxOp } from './outbox'
 
 interface PbErrorBody {
   data?: Record<string, { code?: string } | undefined>
-}
-
-/** Turn a PocketBase error into the outbox's retry vocabulary. */
-export function classifyPbError(op: OutboxOp, error: unknown): OutboxFailure {
-  if (!(error instanceof ClientResponseError)) return { kind: 'offline' }
-  // status 0 is fetch failing outright: offline, aborted, or backgrounded.
-  if (error.status === 0) return { kind: 'offline' }
-  // The Landnam session is not ready (exchange pending): wait, do not burn attempts.
-  if (error.status === 401 || error.status === 403) return { kind: 'offline' }
-  if (op.type === 'create' && (error.status === 400 || error.status === 409)) {
-    const body = error.response as PbErrorBody
-    if (body?.data?.id?.code === 'validation_not_unique') return { kind: 'already-applied' }
-  }
-  const message = `${error.status} ${error.message} ${JSON.stringify(error.response?.data ?? {})}`
-  // A validation failure is deterministic: replaying the same payload cannot succeed.
-  if (error.status === 400) return { kind: 'invalid', message }
-  return { kind: 'rejected', message }
 }
 
 function landnamBaseUrl(): string {
@@ -39,7 +22,7 @@ function landnamBaseUrl(): string {
 async function executeHttp(op: Extract<OutboxOp, { type: 'http' }>, retried = false): Promise<OutboxFailure | null> {
   const token = pbLandnam.authStore.token
   // No session yet (exchange pending): wait rather than burn an attempt on a guaranteed 401.
-  if (!token) return { kind: 'offline' }
+  if (!token) return { kind: 'signed-out' }
   let res: Response
   try {
     res = await fetch(`${landnamBaseUrl()}${op.path}`, {
@@ -58,13 +41,57 @@ async function executeHttp(op: Extract<OutboxOp, { type: 'http' }>, retried = fa
 
 export function classifyHttpStatus(status: number): OutboxFailure | null {
   if (status >= 200 && status < 300) return null
-  if (status === 401 || status === 403 || status === 408 || status === 429 || status >= 502) return { kind: 'offline' }
+  if (status === 401 || status === 403) return { kind: 'signed-out' }
+  if (status === 408 || status === 429 || status >= 502) return { kind: 'offline' }
   if (status === 400) return { kind: 'invalid', message: `${status}` }
   return { kind: 'rejected', message: `${status}` }
 }
 
+type FieldSave = Extract<OutboxOp, { type: 'field-save' }>
+interface FieldCollection {
+  getFirstListItem(filter: string): Promise<{ id: string }>
+  getFullList(options: { filter: string }): Promise<Array<{ id: string; structure_id: unknown }>>
+  create(data: Record<string, unknown>): Promise<unknown>
+  update(id: string, data: Record<string, unknown>): Promise<unknown>
+  delete(id: string): Promise<unknown>
+}
+
+/** Replay until both world and the full structure set match the queued save. */
+export async function replayFieldSave(op: FieldSave, worlds: FieldCollection, collection: FieldCollection): Promise<void> {
+  const existing = await worlds.getFirstListItem(op.filter).catch((error: unknown) => {
+    if (error instanceof ClientResponseError && error.status === 404) return null
+    throw error
+  })
+  if (existing) await worlds.update(existing.id, op.data)
+  else await worlds.create({ id: op.id, ...op.data })
+  const records = await collection.getFullList({ filter: op.filter })
+  const remaining = new Map(records.map(record => [record.structure_id, record]))
+  for (const data of op.structures) {
+    const record = remaining.get(data.structure_id)
+    if (record) {
+      await collection.update(record.id, data)
+      remaining.delete(data.structure_id)
+    } else await collection.create(data)
+  }
+  for (const record of remaining.values()) await collection.delete(record.id)
+}
+
 async function executePocketBaseOp(op: OutboxOp): Promise<OutboxFailure | null> {
   if (op.type === 'http') return executeHttp(op)
+  if (op.type === 'solar-field') {
+    if (pbLandnam.authStore.record?.id !== op.user) return { kind: 'signed-out' }
+    const result = await pbLandnam.send<{ revision: number }>('/api/solar-fields', {
+      method: 'POST', body: { site: op.site, revision: op.revision, operationId: op.id, state: op.state },
+    })
+    if (result.revision !== op.revision + 1) return { kind: 'rejected', message: 'Unexpected solar field revision' }
+    return null
+  }
+  if (op.type === 'field-save') {
+    // Never replay one account's field using another account's session.
+    if (pbLandnam.authStore.record?.id !== op.user) return { kind: 'signed-out' }
+    await replayFieldSave(op, pbLandnam.collection('voxel_worlds'), pbLandnam.collection('structures'))
+    return null
+  }
   if (op.type === 'upsert') {
     const collection = pbLandnam.collection(op.collection)
     const existing = await collection.getFirstListItem(op.filter).catch((error: unknown) => {
@@ -86,7 +113,7 @@ async function executePocketBaseOp(op: OutboxOp): Promise<OutboxFailure | null> 
 
 async function executeSharedCreate(op: Extract<OutboxOp, { type: 'shared-create' }>): Promise<OutboxFailure | null> {
   // Not signed in to the shared backend yet: wait rather than lose it.
-  if (!pbShared.authStore.token) return { kind: 'offline' }
+  if (!pbShared.authStore.token) return { kind: 'signed-out' }
   const body: Record<string, unknown> = { id: op.id, ...op.data }
   const keys = Object.values(op.files ?? {})
   for (const [field, key] of Object.entries(op.files ?? {})) {
@@ -110,7 +137,7 @@ export async function executeOnPocketBase(op: OutboxOp): Promise<OutboxFailure |
   // No Landnam session yet (shared-to-Landnam exchange pending). PocketBase
   // answers an unauthenticated create with 400 "create rule failure", which
   // would be classed as invalid and dropped, losing the write. Wait instead.
-  if (!pbLandnam.authStore.token) return { kind: 'offline' }
+  if (!pbLandnam.authStore.token) return { kind: 'signed-out' }
   try {
     return await executePocketBaseOp(op)
   } catch (error) {
@@ -138,8 +165,29 @@ export function getOutbox(): Outbox {
       execute: executeOnPocketBase,
       isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
     })
+    if (typeof window !== 'undefined') getSolarFieldOutbox()
   }
   return instance
+}
+
+let solarInstance: Outbox | null = null
+
+/** Field writes are isolated from older app versions and coordinated per origin. */
+export function getSolarFieldOutbox(): Outbox {
+  if (!solarInstance) {
+    solarInstance = createCoordinatedOutbox({
+      store: typeof window === 'undefined' ? memoryStore() : browserStore({ isolatedSolar: true }),
+      execute: executeOnPocketBase,
+      isOnline: () => typeof navigator === 'undefined' || navigator.onLine !== false,
+      exclusive: async work => {
+        if (typeof window === 'undefined') return work()
+        if (!navigator.locks) throw new Error('This browser cannot safely save a shared field across tabs.')
+        return navigator.locks.request('landnam-solar-outbox-v1', work)
+      },
+    })
+    solarInstance.start()
+  }
+  return solarInstance
 }
 
 export function queueCreate(collection: string, data: Record<string, unknown>, id: string = newRecordId()): string {
@@ -168,4 +216,24 @@ export function queueCommunityPost(path: string, body: Record<string, unknown>):
 
 export function queueUpdate(collection: string, id: string, data: Record<string, unknown>): void {
   void getOutbox().enqueue({ type: 'update', collection, id, data })
+}
+
+/** Turn a PocketBase error into the outbox's retry vocabulary. */
+function classifyPbError(op: OutboxOp, error: unknown): OutboxFailure {
+  // Not a request failure (the SDK wraps those, status 0 included): a save that
+  // could not be verified or a client bug. Back off and surface it; reporting it
+  // as offline would stall the queue silently and blame the connection.
+  if (!(error instanceof ClientResponseError)) return { kind: 'rejected', message: error instanceof Error ? error.message : String(error) }
+  // status 0 is fetch failing outright: offline, aborted, or backgrounded.
+  if (error.status === 0) return { kind: 'offline' }
+  // No usable Landnam session (exchange pending or expired): wait, do not burn attempts.
+  if (error.status === 401 || error.status === 403) return { kind: 'signed-out' }
+  if (op.type === 'create' && (error.status === 400 || error.status === 409)) {
+    const body = error.response as PbErrorBody
+    if (body?.data?.id?.code === 'validation_not_unique') return { kind: 'already-applied' }
+  }
+  const message = `${error.status} ${error.message} ${JSON.stringify(error.response?.data ?? {})}`
+  // A validation failure is deterministic: replaying the same payload cannot succeed.
+  if (error.status === 400 && op.type !== 'field-save' && op.type !== 'solar-field') return { kind: 'invalid', message }
+  return { kind: 'rejected', message }
 }

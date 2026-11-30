@@ -5,8 +5,8 @@ format = 1
 id = "intro"
 type = "menu"
 name = "Intro"
-summary = "Choose the base biome and begin placement after authentication. Sign-in is a host gate, not this scene."
-tickets = ["SSL-451"]
+summary = "Choose one of 16 starter agency colours with the shared Takeon rover preview, choose the base biome, then open the map with a ready starter base. Sign-in is a host gate, not this scene."
+tickets = ["SSL-451", "SSL-895"]
 qa = ["intro"]
 
 [runtime]
@@ -34,7 +34,7 @@ kind = "panel"
 parent = "biome-preview"
 layout = "host"
 mechanics = ["construction"]
-note = "Choose the base biome before the first placement."
+note = "Choose the base biome after the agency accent. The starter base is placed automatically; Earth launches the satellite before other locations can be scanned."
 
 [[objects]]
 id = "begin-action"
@@ -43,3 +43,10 @@ parent = "biome-preview"
 layout = "host"
 mechanics = ["training"]
 note = "Continue through the canonical intro transition."
+
+[[objects]]
+id = "agency-colours"
+kind = "panel"
+layout = "host"
+mechanics = ["construction"]
+note = "16 starter colours, live Takeon six-wheel rover preview. Agency choice persists. First step, then landscape; no forced replay for returning players."

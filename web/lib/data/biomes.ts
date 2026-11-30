@@ -21,6 +21,8 @@
 import type { Target } from './types'
 import type { TargetArchetype } from './target-archetypes'
 
+
+
 export type BiomeId =
   // takeon built-ins
   | 'dust-basin'
@@ -129,11 +131,12 @@ export const BIOME_META: Record<BiomeId, BiomeMeta> = {
   'crimson-bloom': { id: 'crimson-bloom', label: 'Crimson bloom', color: '#e0405a', shade: '#8a1f33', help: 'Red-pigmented alien vegetation adapted to a dim host star.', lifeCapacity: 3 },
 }
 
-export const BIOME_IDS = Object.keys(BIOME_META) as BiomeId[]
-export const TAKEON_BUILTIN_BIOME_IDS: readonly BiomeId[] = [
+const BIOME_IDS = Object.keys(BIOME_META) as BiomeId[]
+const TAKEON_BUILTIN_BIOME_IDS: readonly BiomeId[] = [
   'dust-basin', 'redrock-desert', 'crater-highlands', 'frozen-tundra', 'grassland-plains', 'temperate-forest',
   'icefield', 'cryovolcanic', 'carbonaceous-rubble', 'metallic-regolith', 'cloud-platform',
 ]
+
 export const LANDNAM_BIOME_IDS: readonly BiomeId[] = BIOME_IDS.filter(id => !TAKEON_BUILTIN_BIOME_IDS.includes(id))
 
 /** takeon body kind ids (world/kinds.js). */
@@ -355,6 +358,26 @@ const PROFILE_BY_TARGET: Record<string, BiomeProfile> = {
   mars: MARS,
   moon: ROCKY_MOON,
   europa: ICE_MOON,
+  titan: TITAN_LIKE,
+  phobos: ROCKY_MOON,
+  deimos: ROCKY_MOON,
+  // These destinations share biome families, but their climates and relief
+  // should follow the same broad body profiles as the Takeon solar generator.
+  // Keep the family ids and bands: older saved terrain still uses those ids.
+  ganymede: { ...ICE_MOON, temperature: -160, roughness: 0.4 },
+  callisto: { ...ICE_MOON, temperature: -140, roughness: 0.55 },
+  enceladus: { ...ICE_MOON, temperature: -200, roughness: 0.3 },
+  mimas: { ...ICE_MOON, temperature: -200, roughness: 0.55 },
+  tethys: { ...ICE_MOON, temperature: -187, roughness: 0.42 },
+  dione: { ...ICE_MOON, temperature: -186, roughness: 0.45 },
+  rhea: { ...ICE_MOON, temperature: -174, roughness: 0.48 },
+  iapetus: { ...C_TYPE, temperature: -143, roughness: 0.58 },
+  miranda: { ...ICE_MOON, temperature: -187, roughness: 0.65 },
+  ariel: { ...ICE_MOON, temperature: -203, roughness: 0.45 },
+  umbriel: { ...C_TYPE, temperature: -198, roughness: 0.48 },
+  titania: { ...ICE_MOON, temperature: -203, roughness: 0.45 },
+  oberon: { ...ICE_MOON, temperature: -203, roughness: 0.5 },
+  triton: { ...ICE_MOON, temperature: -235, roughness: 0.4 },
   ceres: { ...C_TYPE, id: 'ceres', label: 'Dwarf planet', roughness: 0.45, bands: [
     { maxTemp: 0.4, low: 'icefield', high: 'carbonaceous-rubble' },
     { maxTemp: 1, low: 'carbonaceous-rubble', high: 'salt-flats' },
@@ -389,13 +412,6 @@ export interface HabitabilityReport {
   constraints: string[]
 }
 
-export const HABITABILITY_LABELS: Record<Habitability, string> = {
-  sterile: 'Sterile',
-  subsurface: 'Subsurface habitable',
-  candidate: 'Habitable candidate',
-  living: 'Living world',
-}
-
 /** Sun-normalised equilibrium temperature from period + host Teff. A heuristic, not astrophysics. */
 export function estimateEquilibriumTempK(periodDays: number, starTeffK: number): number {
   const teffRatio = starTeffK / 5772
@@ -405,10 +421,6 @@ export function estimateEquilibriumTempK(periodDays: number, starTeffK: number):
   const aAu = Math.pow(periodDays / 365.25, 2 / 3) * Math.cbrt(starMass)
   return 278 * Math.pow(luminosity, 0.25) / Math.sqrt(Math.max(0.01, aAu))
 }
-
-/** Radius in Earth radii and equilibrium temperature bounds for a rocky, temperate candidate. */
-export const HABITABLE_RADIUS_EARTH = { min: 0.5, max: 1.8 }
-export const HABITABLE_TEMP_K = { min: 195, max: 335 }
 
 const SUBSURFACE_HABITABLE_TARGETS = new Set(['mars', 'europa', 'ceres'])
 
@@ -490,13 +502,6 @@ export function biomeProfileForTarget(target: Pick<Target, 'id' | 'type' | 'arch
 
 export type LifeStage = 'sterile' | 'dormant' | 'blooming' | 'thriving'
 
-export const LIFE_STAGE_LABELS: Record<LifeStage, string> = {
-  sterile: 'Sterile',
-  dormant: 'Dormant',
-  blooming: 'Blooming',
-  thriving: 'Thriving',
-}
-
 /** Time after seeding before a body moves from blooming to thriving. */
 export const LIFE_THRIVE_AFTER_MS = 45 * 60 * 1000
 
@@ -571,18 +576,6 @@ function valueNoise3(x: number, y: number, z: number, seed: number): number {
   return lerp(y0, y1, zf)
 }
 
-/** Fractal Brownian motion over the unit sphere, 0..1. */
-export function fbmOnSphere(px: number, py: number, pz: number, seed: number, roughness: number, octaves = 4): number {
-  let amp = 1, freq = 2.2, sum = 0, norm = 0
-  for (let i = 0; i < octaves; i++) {
-    sum += amp * valueNoise3(px * freq + 17.3, py * freq + 9.1, pz * freq + 4.7, seed + i * 101)
-    norm += amp
-    amp *= roughness
-    freq *= 2.1
-  }
-  return sum / norm
-}
-
 // ── Sampling ───────────────────────────────────────────────────────────────
 
 export interface SurfaceSample {
@@ -629,11 +622,6 @@ export function biomeIdsForTarget(target: SurfaceTarget, lifeStage: LifeStage = 
   return [...ids]
 }
 
-// ── Divisions ──────────────────────────────────────────────────────────────
-
-export const DIVISION_LAT_BANDS = 2
-export const DIVISION_LON_SECTORS = 4
-
 export interface TargetDivision {
   id: string
   targetId: string
@@ -652,15 +640,6 @@ export interface TargetDivision {
   biomeMix: Array<{ biome: BiomeId; share: number }>
   /** Highest life capacity of any biome in the division. */
   lifeCapacity: LifeCapacity
-}
-
-export function divisionId(targetId: string, band: number, sector: number): string {
-  return `${targetId}:${band}-${sector}`
-}
-
-export function divisionLabel(band: number, sector: number): string {
-  const hemi = band < DIVISION_LAT_BANDS / 2 ? 'S' : 'N'
-  return `${hemi}-${sector + 1}`
 }
 
 /** Fixed division grid for a target with a sampled dominant biome per cell. */
@@ -713,15 +692,35 @@ export function divisionAt(targetId: string, lat: number, lon: number): string {
   return divisionId(targetId, band, sector)
 }
 
-/**
- * Map a takeon field tile to a division. The field is a small patch of the
- * body's surface; we treat the field origin as sitting in the division the
- * player chose (or N-1 by default) so claims made on the field register
- * against a real division.
- */
-export function divisionForFieldTile(targetId: string, tileX: number, tileY: number, homeDivision?: string): string {
-  if (homeDivision) return homeDivision
-  const sector = ((Math.floor(tileX / 64) % DIVISION_LON_SECTORS) + DIVISION_LON_SECTORS) % DIVISION_LON_SECTORS
-  const band = tileY < 0 ? 0 : DIVISION_LAT_BANDS - 1
-  return divisionId(targetId, band, sector)
+
+/** Radius in Earth radii and equilibrium temperature bounds for a rocky, temperate candidate. */
+const HABITABLE_RADIUS_EARTH = { min: 0.5, max: 1.8 }
+
+const HABITABLE_TEMP_K = { min: 195, max: 335 }
+
+/** Fractal Brownian motion over the unit sphere, 0..1. */
+function fbmOnSphere(px: number, py: number, pz: number, seed: number, roughness: number, octaves = 4): number {
+  let amp = 1, freq = 2.2, sum = 0, norm = 0
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * valueNoise3(px * freq + 17.3, py * freq + 9.1, pz * freq + 4.7, seed + i * 101)
+    norm += amp
+    amp *= roughness
+    freq *= 2.1
+  }
+  return sum / norm
+}
+
+// ── Divisions ──────────────────────────────────────────────────────────────
+
+const DIVISION_LAT_BANDS = 2
+
+const DIVISION_LON_SECTORS = 4
+
+function divisionId(targetId: string, band: number, sector: number): string {
+  return `${targetId}:${band}-${sector}`
+}
+
+function divisionLabel(band: number, sector: number): string {
+  const hemi = band < DIVISION_LAT_BANDS / 2 ? 'S' : 'N'
+  return `${hemi}-${sector + 1}`
 }

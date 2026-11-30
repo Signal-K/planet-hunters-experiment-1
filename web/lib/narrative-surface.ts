@@ -14,9 +14,7 @@ export type NarrativeRole =
 
 export const NARRATIVE_ROLE: Record<Screen, NarrativeRole> = {
   intro: 'base',
-  build: 'base',
   hub: 'base',
-  'hub-subsurface': 'service',
   'surface-silo': 'service',
   missions: 'plan',
   targets: 'plan',
@@ -30,8 +28,6 @@ export const NARRATIVE_ROLE: Record<Screen, NarrativeRole> = {
   mining: 'work',
   delivery: 'work',
   debrief: 'result',
-  market: 'service',
-  refinery: 'service',
   hangar: 'service',
   'mission-history': 'service',
   'narrative-ledger': 'service',

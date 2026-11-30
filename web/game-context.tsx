@@ -1,4 +1,5 @@
 'use client'
+import { accentColour, accentGradient } from '@/lib/launchpad/workshop'
 
 import { rocketBuilderStats, asLoadout } from '@/lib/launchpad/rocketBuilder'
 
@@ -7,7 +8,7 @@ import { deviceId } from '@/lib/sync/deviceId'
 import { cacheSave, dropCachedSave, readCachedSave } from '@/lib/offline/stateCache'
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import type { Screen, GameState, GameActions } from '@/lib/game-types'
-import { MISSIONS, TARGETS, BASE_LASER_CHARGES } from '@/lib/data'
+import { MISSIONS, TARGETS, } from '@/lib/data'
 import { DEFAULT_STATE, loadState, mergeRemoteState, normalizeAndRepair } from '@/lib/game-state'
 import { REMOTE_MERGED_EVENT, sameContent } from '@/lib/sync/casSave'
 import { useRuntimeCatalog } from '@/lib/contexts/useRuntimeCatalog'
@@ -101,15 +102,12 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       const player = {
         ...DEFAULT_STATE.player,
         missionsDone: 1,
-        refineryBuilt: true,
         placed: ['launchpad', 'refinery'] as string[],
         placementPlots: { launchpad: 0, refinery: 1 } as Record<string, number>,
-        ...(art === 'empty' ? { placed: [] as string[], placementPlots: {}, buildingLevels: {} } : {}),
+        ...(art === 'empty' ? { placed: [] as string[], placementPlots: {} } : {}),
         ...(art === 'starter' ? {
           placed: ['hangar', 'launchpad', 'command', 'refinery'],
           placementPlots: { hangar: 0, launchpad: 1, command: 2, refinery: 3 },
-          buildingLevels: { hangar: 1, launchpad: 1, command: 1, refinery: 1 },
-          launchpadUpgraded: false,
         } : {}),
         ...(biomeParam ? { earthBiome: sanitizeEarthBiome(biomeParam) } : {}),
       }
@@ -138,18 +136,15 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
           player: {
             ...presetPlayer,
             ...(biomeParam ? { earthBiome: sanitizeEarthBiome(biomeParam) } : {}),
-            ...(art === 'empty' ? { placed: [], placementPlots: {}, buildingLevels: {} } : {}),
+            ...(art === 'empty' ? { placed: [], placementPlots: {} } : {}),
             ...(art === 'starter' ? {
               placed: ['hangar', 'launchpad', 'command', 'refinery'],
               placementPlots: { hangar: 0, launchpad: 1, command: 2, refinery: 3 },
-              buildingLevels: { hangar: 1, launchpad: 1, command: 1, refinery: 1 },
-              launchpadUpgraded: false,
             } : {}),
             ...(art === 'built' ? {
               placed: ['command', 'refinery', 'launchpad', 'surface-silo'],
               placementPlots: { command: 0, refinery: 1, launchpad: 3 },
-              buildingLevels: { launchpad: 3, refinery: 3, 'surface-silo': 3 },
-              launchpadUpgraded: true,
+              agencyLevels: { launch: 3, refining: 3, 'ore-storage': 3 },
             } : {}),
           },
         } : {}
@@ -207,7 +202,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     if (!hydrated || isPreview.current) return
     if (state.player.missionsDone > 0) enqueueSurvey('lnm_return_visit', 3000)
   }, [hydrated]) // eslint-disable-line react-hooks/exhaustive-deps
-
 
   // ── Domain hooks ───────────────────────────────────────────────────────────
   const ui      = useUIActions(setState)
@@ -288,6 +282,12 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   useAgencySync(setState, hydrated, isPreview.current)
   useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.freeOperations, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
+  useEffect(() => {
+    document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
+    document.documentElement.style.setProperty('--agency-accent', accentColour(state.player, runtimeCatalog.targets))
+    return () => { document.documentElement.style.removeProperty('--agency-accent'); delete document.documentElement.dataset.agencyGradient }
+  }, [state.player.agencyAccent, state.player.chartedBodies, state.player.locationColourMissions, runtimeCatalog.targets])
+
   const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast })
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
@@ -480,6 +480,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       setLastCargo: loop.setLastCargo,
       onPickMission: loop.onPickMission,
       onPickTarget: loop.onPickTarget,
+      prepareAgencyRocket: loop.prepareAgencyRocket,
       onPurchaseRocket: loop.onPurchaseRocket,
       onMoveStagedRocket: loop.onMoveStagedRocket,
       onFabricateRocketPart: loop.onFabricateRocketPart,
@@ -498,10 +499,11 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       onRedockComplete: loop.onRedockComplete,
       onDebriefDone: loop.onDebriefDone,
       onHomeDelivery: loop.onHomeDelivery,
-      onBuyLaserCapacitor: loop.onBuyLaserCapacitor,
       onSellToClient: loop.onSellToClient,
       gainResearchXP: loop.gainResearchXP,
       startSurveyScan: loop.startSurveyScan,
+      captureSurveyScan: loop.captureSurveyScan,
+      cancelSurveyScan: loop.cancelSurveyScan,
       resolveSurveyScan: loop.resolveSurveyScan,
       unlockBlueprint: loop.unlockBlueprint,
       researchLanding,
@@ -514,6 +516,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       submitSaturnClassification: loop.submitSaturnClassification,
       submitRadioMeteorClassification: loop.submitRadioMeteorClassification,
       collectProbeData: loop.collectProbeData,
+      startProbeScan: loop.startProbeScan,
+      logProbeSpectrum: loop.logProbeSpectrum,
       // Tutorial
       setTutorial: tutorial.setTutorial,
       skipTutorial: tutorial.skipTutorial,
@@ -526,33 +530,15 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       openTrainingTry: tutorial.openTrainingTry,
       skipFlightPlan: tutorial.skipFlightPlan,
       // Economy
-      sellMinerals: economy.sellMinerals,
-      buyMinerals: economy.buyMinerals,
-      setPriceAlert: economy.setPriceAlert,
-      removePriceAlert: economy.removePriceAlert,
-      checkPriceAlerts: economy.checkPriceAlerts,
-      sellRefinedGoods: economy.sellRefinedGoods,
-      onStartRefine: economy.onStartRefine,
-      onCollectRefined: economy.onCollectRefined,
-      placeStructure: economy.placeStructure,
-      upgradeLaunchpad: economy.upgradeLaunchpad,
-      upgradeBuilding: economy.upgradeBuilding,
       serviceLaunchpad: economy.serviceLaunchpad,
-      excavateSubsurface: economy.excavateSubsurface,
       buildGroundTelescope: economy.buildGroundTelescope,
-      placeAnnex: economy.placeAnnex,
-      buildSubsurfaceRoom: economy.buildSubsurfaceRoom,
       abandonMission: economy.abandonMission,
+      reviewAgencyRocket: economy.reviewAgencyRocket,
       confirmShipCustomizerBuild: economy.confirmShipCustomizerBuild,
     }}>
       {children}
     </GameContext.Provider>
   )
-}
-
-/** Like useGame, but null outside a GameProvider (screens rendered alone in tests or stories). */
-export function useOptionalGame() {
-  return useContext(GameContext)
 }
 
 export function useGame() {

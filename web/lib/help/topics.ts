@@ -212,28 +212,12 @@ export const HELP_TOPICS: Partial<Record<Screen, HelpTopic>> = {
       { title: 'Next is the ground', body: 'Collect, then you are back on the ground. Spend the francs and ore on a build, or launch again. A new contract is optional.' },
     ],
   },
-  build: {
-    id: 'build',
-    title: 'Place a structure',
-    cards: [
-      { title: 'Spend what you hauled', body: 'Pick a structure and a plot. The card shows the francs and minerals it needs.' },
-      { title: 'Where a mineral comes from', body: 'If you are short, the card names the Free Ops bodies that carry that mineral. Mine it, return, then build.' },
-    ],
-  },
   hangar: {
     id: 'hangar',
     title: 'Hangar',
     cards: [
       { title: 'Parts and builds', body: 'Pick a part to see what it changes. Stat changes show next to the part. Build cost is the francs it takes to fit it.' },
       { title: 'Staged vehicles', body: 'Assemble a staged vehicle here, then transfer it to the pad. Parts you have not unlocked stay greyed.' },
-    ],
-  },
-  market: {
-    id: 'market',
-    title: 'Sell the haul',
-    cards: [
-      { title: 'Sell the haul', body: 'Ore you brought home sells here for francs. The price on the card is the price you are paid.' },
-      { title: 'Build from a recipe', body: 'Road Segment and Surface Silo show BUILD when you can afford them. Short cards name where to mine the missing material in Free Ops.' },
     ],
   },
   flight: {
@@ -258,14 +242,6 @@ export const HELP_TOPICS: Partial<Record<Screen, HelpTopic>> = {
     cards: [
       { title: 'Hand over the cargo', body: 'The cargo goes to the client at this body. Start the unload and wait for the timer. Pay arrives when the whole order is delivered.' },
       { title: 'What the client wants', body: 'The order says how much of which ore the client needs. Bring all of it so the full payout lands.' },
-    ],
-  },
-  refinery: {
-    id: 'refinery',
-    title: 'Refinery',
-    cards: [
-      { title: 'Turn ore into goods', body: 'Pick a recipe. It takes the ore from your Surface Silo and runs for a set time. Check the inputs and the output value before you start.' },
-      { title: 'Collect when done', body: 'Finished goods wait for you. Collect them to add them to your Surface Silo. Nothing is lost while you are away.' },
     ],
   },
 }

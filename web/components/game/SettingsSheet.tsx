@@ -234,7 +234,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                   <div className="ops-settings__copy"><div className="ops-settings__name">Move base</div><div className="ops-settings__sub">Available once</div></div>
                   <button type="button" className="ops-settings__btn" onClick={() => {
                     if (!confirmMoveBase) { setConfirmMoveBase(true); return }
-                    game.setPlayer(current => ({ ...current, earthBiome: moveBiome, earthBiomeMoveUsed: true }))
+                    game.setPlayer(current => ({ ...current, earthBiome: moveBiome, earthBiomeChosenAt: Date.now(), earthBiomeMoveUsed: true }))
                     setConfirmMoveBase(false)
                   }}>{confirmMoveBase ? 'Confirm move' : 'Move'}</button>
                 </Row>

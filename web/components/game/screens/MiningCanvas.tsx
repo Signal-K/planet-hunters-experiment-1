@@ -5,8 +5,11 @@ import { capDpr } from '@/lib/engine/pixiDisplay'
 import { Application, Container, Sprite } from 'pixi.js'
 import { Scene, GameLoop, InputManager, RuntimeContext, screenToWorld } from '@/lib/engine'
 import { wireShapeRenderers } from '@/lib/engine/components/ShapeRenderer'
-import { MiningController, SHIP_X, SCROLL_SPEED, SCROLL_SPEED_MIN, SCROLL_SPEED_MAX } from '@/lib/engine/scripts/MiningController'
-import type { MineralMeta } from '@/lib/data'
+import { MiningController, SCROLL_SPEED, SCROLL_SPEED_MIN, SCROLL_SPEED_MAX } from '@/lib/engine/scripts/MiningController'
+import type { MineralMeta, Target } from '@/lib/data'
+import type { MissionZone } from '@/lib/data/mission-zone'
+import { loadLandingPreview } from '@/lib/takeon/solarLandingPreview'
+import { solarMiningPalette } from '@/lib/mining/solarMiningPalette'
 import type { PlayerLocation } from '@/lib/game-types'
 import { prefersReducedMotion } from '@/lib/pixi/launchSpriteAnim'
 import { recoilOffset } from '@/lib/engine/miningJuice'
@@ -26,6 +29,7 @@ interface MiningCanvasProps {
   palette: LaserPalette
   /** Target id; varies the landscape arrangement (SSL-536). */
   landscapeKey?: string
+  solarSite?: { target: Target; zone: MissionZone }
   rocketImageSrc?: string
   minerals: string[]
   leadMinerals?: string[]
@@ -74,8 +78,7 @@ interface MiningCanvasProps {
   skyEventLocation?: PlayerLocation | null
 }
 
-export default function MiningCanvas({ palette, landscapeKey, rocketImageSrc, minerals, leadMinerals, scrollScreens = 0, pinScroll = false, requiredMinerals, mineralMeta, laserTier, onCollect, onEventProof, onReady, onFailure, fireRef, onFireRequest, scrollRef, steerRef, altitudeRef, onBump, oreNearRef, onTargetCueRef, onObstacleAheadRef, neededMineralsRef, chargingRef, trainingMiningTry = false, catchRain = false, catchRef, onCatchCueRef, debrisPreset = null, fireballCaughtAt = null, skyEventLocation = null }: MiningCanvasProps) {
-  void rocketImageSrc
+export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketImageSrc, minerals, leadMinerals, scrollScreens = 0, pinScroll = false, requiredMinerals, mineralMeta, laserTier, onCollect, onEventProof, onReady, onFailure, fireRef, onFireRequest, scrollRef, steerRef, altitudeRef, onBump, oreNearRef, onTargetCueRef, onObstacleAheadRef, neededMineralsRef, chargingRef, trainingMiningTry = false, catchRain = false, catchRef, onCatchCueRef, debrisPreset = null, fireballCaughtAt = null, skyEventLocation = null }: MiningCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const debrisPresetRef = useRef(debrisPreset)
   debrisPresetRef.current = debrisPreset
@@ -172,6 +175,8 @@ export default function MiningCanvas({ palette, landscapeKey, rocketImageSrc, mi
           : Math.min(worldH * 0.72, surfaceFromBottom + Math.min(210, worldH * 0.28))
         const shipY = Math.round(worldH - shipFromBottom)
 
+        const sitePalette = solarSite ? solarMiningPalette(palette, solarSite.target, await loadLandingPreview(solarSite.target.id, solarSite.zone)) : palette
+        if (destroyed) return
         const [sceneData] = await Promise.all([
           Scene.load('/game/scenes/mining.scene.json'),
           app.init({
@@ -188,7 +193,7 @@ export default function MiningCanvas({ palette, landscapeKey, rocketImageSrc, mi
 
         // SSL-708: the ship starts about a quarter of the way in, not hugging the left edge.
         const startX = Math.round(Math.max(110, Math.min(320, worldW * 0.24)))
-        const field = await buildLaserField({ worldW, worldH, surfaceY, shipX: startX, shipY, palette, landscapeKey })
+        const field = await buildLaserField({ worldW, worldH, surfaceY, shipX: startX, shipY, palette: sitePalette, landscapeKey: solarSite ? `${landscapeKey}:${solarSite.zone}` : landscapeKey, rocketImageSrc })
         if (destroyed) {
           field.backdrop.destroy({ children: true })
           field.beam.destroy({ children: true })
@@ -308,9 +313,8 @@ export default function MiningCanvas({ palette, landscapeKey, rocketImageSrc, mi
         app.ticker.add(ticker => {
           sceneTime += ticker.deltaMS / 1000
           const firing = lastFireAt > 0 && performance.now() - lastFireAt < 180
-          field.step(sceneTime, prefersReducedMotion(), firing)
           const kick = prefersReducedMotion() || lastFireAt < 0 ? 0 : recoilOffset((performance.now() - lastFireAt) / 1000)
-          // The ship stays level; altitude moves it between the sky ceiling and just above the ground.
+          // Altitude moves between the sky ceiling and just above the ground.
           const dt = ticker.deltaMS / 1000
           shipX = Math.max(40, Math.min(worldW - 40, shipX + steering * STEER_SPEED * dt))
           field.ship.x = shipX
@@ -318,7 +322,10 @@ export default function MiningCanvas({ palette, landscapeKey, rocketImageSrc, mi
           field.beam.x = shipX
           field.spark.x = shipX
           field.dig.x = shipX
+          const previousAltitude = altitude
           altitude = Math.max(minAlt, Math.min(maxAlt, altitude + climb * CLIMB_SPEED * dt))
+          field.climb = altitude === previousAltitude ? 0 : climb
+          field.step(sceneTime, prefersReducedMotion(), firing)
           // Liam, 01.11: the hills behind the grey ridge are scenery, not solid. They scroll at a third of
           // the ground's speed and read as distant, so flying "into" them bumped the hull for no visible
           // reason. The flight floor (maxAlt) keeps the hull above the grey foreground ridge.
@@ -455,7 +462,7 @@ export default function MiningCanvas({ palette, landscapeKey, rocketImageSrc, mi
       // else: async init returns early (destroyed=true), canvas stays briefly then is GC'd with parent
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette.id, landscapeKey, rocketImageSrc, fitKey, leadMinerals?.join(','), scrollScreens, pinScroll])
+  }, [palette.id, landscapeKey, solarSite?.zone, solarSite?.target.id, rocketImageSrc, fitKey, leadMinerals?.join(','), scrollScreens, pinScroll])
 
   return (
     <div ref={containerRef} className="mining-canvas" data-testid="mining-canvas" data-palette={palette.id} data-training-mining={trainingMiningTry || undefined}>

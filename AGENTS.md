@@ -1,6 +1,6 @@
 # Landnam agent guide
 
-Landnam ships only a Next.js web build and an iOS SwiftUI build. `AGENTS.md` is
+Landnam ships only a Next.js web build. `AGENTS.md` is
 canonical; area files point here. Keep work small, scene-first, and fast.
 
 ## Fast loop
@@ -9,9 +9,9 @@ canonical; area files point here. Keep work small, scene-first, and fast.
    Linear cycle, the highest `cycle/*` on origin. Never assume a number.
    Inspect `git status --short`, and read the active Linear `SSL-*` issue plus
    its latest comment.
-2. Find the authored scene or mission in `shared/authoring/`, then its web and
-   iOS implementation from the map below.
-3. Implement web, then the matching iOS behavior before starting another slice.
+2. Find the authored scene or mission in `shared/authoring/`, then its web
+   implementation from the map below.
+3. Implement web before starting another slice.
 4. Run the smallest relevant type/build or colocated test. Do not run broad
    suites by default.
 5. Open the affected scene in the VS Code/Cursor Simple Browser and inspect it.
@@ -63,6 +63,13 @@ to be visible to him as it happens.
   commit, and mirror the note into Craft (folder Landnam decisions).
 - Work in the account-free stage fixture (`/game/stage?preset=`). Use a local
   account only to check the signed-in path before a commit that touches it.
+- Cloud sessions have no Docker stack and no running backend. Before driving a
+  scene or checking a backend change, start the local one:
+  `LANDNAM_MINING_DEV=1 nohup bash scripts/dev-local.sh > /tmp/dev-local.log 2>&1 &`
+  (shared PB :8090, Landnam PB :8096 with `LANDNAM_DEV_ANOMALIES=1`, web :4320),
+  then check `/api/health` on both. `pocketbase/` here mirrors
+  `tickets-please/backend/landnam`; port any backend change to both copies.
+  `ERR_CONNECTION_REFUSED` in `scene-drive` means the stack is not running.
 - Never write an e2e test or scripted flow to prove a change works. Driving
   the real scene with `scene-drive.mjs` is using the site; a spec file, test
   runner or long automated playthrough is not.
@@ -72,14 +79,16 @@ to be visible to him as it happens.
 - Work directly on the current cycle branch (`cycle/<N>`, matching the active
   Linear cycle); never push to `main`. One coherent ticket outcome
   is one commit. Use Linear for the task record and handoff.
-- Web and iOS are the only supported targets. Do not add macOS, iPadOS,
+- Web is the only supported target. Do not add iOS, macOS, iPadOS,
   Android, desktop, Electron, Godot, or e2e test suites (Playwright/Cypress
   specs, scripted playthroughs). `scripts/scene-drive.mjs` drives the real
   scene by hand and is allowed.
-  Two Cypress specs exist at Liam's request and are the only exceptions:
-  `web/cypress/e2e/ssl-695-marketplace.cy.ts` and the Orionids badge chain,
+  One Cypress spec exists at Liam's request: the Orionids badge chain,
   `web/cypress/e2e/orionids-chain.cy.ts` (`npm run test:cypress:orionids`,
-  local stack only). Do not add others.
+  local stack only). `scripts/loop-play.mjs` is a third exception, also at Liam's
+  request (27 Nov): it plays the core loop (Base, Map, launch, mine, debrief, silo)
+  through `scene-drive.mjs` and writes a contact sheet to `.scene-shots/loop/index.html`.
+  Do not add others.
 - Every gameplay surface is an in-world scene, not a card grid. Every scene and
   mission must have an authored fixture and a deep link. Register it in
   `qa/scenes.json` and `scripts/preview-target.mjs` so it can be launched alone.
@@ -90,18 +99,38 @@ to be visible to him as it happens.
   Keep the shared HUD (except inside mining scenes, which show only the Menu
   button; see docs/agents/product.md), offline outbox, sign-in requirement, and real-scene
   interaction model intact.
-- Do not use a user’s device or desktop. The editor Simple Browser and iOS
-  Simulator are the supported interactive surfaces.
+- Do not use a user’s device or desktop. The editor Simple Browser is the
+  supported interactive surface.
 - Keep discovery bounded: `rg -n`, then read a small window. Do not open
   `web/package-lock.json`, generated theme files, assets, or build output.
 
 ## Verification
 
 Web: `cd web && npm run typecheck`, then a focused `npm run test:file -- <path>`
-when logic changed, and a checked Simple Browser scene. iOS: build the simulator
-target and launch the matching `SceneCatalog` id when native code changed. State
+when logic changed, and a checked Simple Browser scene. State
 exactly what ran and what was skipped; source checks never substitute for a
 rendered scene.
+
+## Saved-feature verification (Liam, 29 Nov 2026)
+
+- For a feature that saves player choices or progression, prepare the existing
+  local stack and one reusable seeded account at the start of the slice. Verify
+  all three endpoints (shared :8090, Landnam :8096, web :4320) before opening
+  the scene. Use `scripts/dev-local.sh` and the existing seed command; do not
+  invent another runner or auth system.
+- Keep the stack in a live execution session and retain its session ID. A
+  background PID or successful web render does not prove both backends are up.
+  Reuse a healthy stack and the account; do not rebuild/reseed every turn.
+- Verify only the changed saved value: change it through the normal signed-in
+  UI, observe sync, reload the normal route without `preset`/`preview`, and
+  confirm the value. Do this within the feature slice, not as a separate
+  recurring task or an excuse to replay every mission.
+- If infrastructure fails, diagnose the actual endpoint/process once and make
+  one targeted recovery attempt. Then record the exact failure and continue
+  independent authorised work. Never keep handing back the same vague
+  "signed-in persistence remains" caveat. Never claim proof not observed.
+- No new e2e suite, verification tooling, permission request or mandatory
+  repeated full-loop run is implied. See docs/agents/testing.md for commands.
 
 ## Commit
 
@@ -116,8 +145,8 @@ the current `cycle/<N>` branch, then close the loop in Linear for every SSL key
 in the commit:
 
 1. Comment with the commit hash, the proof and the remaining caveats.
-2. Set the status: **Done** when the ticket's outcome is shipped (caveats such
-   as deferred iOS parity go in the comment, not in the status); **In Progress**
+2. Set the status: **Done** when the ticket's outcome is shipped (caveats go in the
+   comment, not in the status); **In Progress**
    only when part of the ticket is still unbuilt, and say what in the comment.
 3. Make sure the ticket is in the current cycle; add it if it is not.
 
@@ -125,14 +154,14 @@ A pushed commit whose ticket still reads Todo or Backlog is unfinished work.
 
 ## Map
 
-| Area | Web | iOS |
-| --- | --- | --- |
-| Routing | `web/components/game/GameScreenRouter.tsx` | `native/App/RootView.swift` |
-| Independent scene | `web/app/game/stage/` + `web/lib/devPresets.ts` | `native/App/SceneCatalog.swift` |
-| Missions | `web/components/game/Mission*`, `web/lib/mission-flow.ts` | `native/App/Screens/FlightScreens.swift`, `native/LandnamCore/.../Mission*` |
-| Mining | `web/components/game/screens/MiningScreen.tsx` | `native/App/Scenes/MiningScene.swift` |
-| Scene contracts | `shared/authoring/` + `web/lib/engine/` | `shared/authoring/` + `LandnamCore/Scene/` |
-| State and sync | `web/lib/game-state*.ts`, `web/lib/offline/` | `native/LandnamCore/Sync/`, `native/App/Store/` |
+| Area | Web |
+| --- | --- |
+| Routing | `web/components/game/GameScreenRouter.tsx` |
+| Independent scene | `web/app/game/stage/` + `web/lib/devPresets.ts` |
+| Missions | `web/components/game/Mission*`, `web/lib/mission-flow.ts` |
+| Mining | `web/components/game/screens/MiningScreen.tsx` |
+| Scene contracts | `shared/authoring/` + `web/lib/engine/` |
+| State and sync | `web/lib/game-state*.ts`, `web/lib/offline/` |
 
 Read `notes/decisions/` (Liam's decisions, a ZenNotes vault; newest wins) and
 `docs/agents/product.md` for product rules, `docs/agents/studio.md` for

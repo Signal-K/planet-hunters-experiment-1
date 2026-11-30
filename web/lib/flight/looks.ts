@@ -2,6 +2,16 @@ import type { FlightBodyLook, FlightCraftLook } from '@takeon/engine'
 import { flightBodySpec, type FlightBodyInput } from '@/lib/flight-body'
 import { customizerPartById, type InstalledCustomizerPartsByKind } from '@/lib/data/shipCustomizer'
 
+const PAD_ROCKET_PROFILE: ReadonlyArray<readonly [rows: number, tail: number, nose: number, paint: 'hull' | 'hullShade' | 'trim' | `#${string}`]> = [
+  [24, 18, 22, '#3e3e42'], [24, 29, 29, '#323136'],
+  [20, 29, 29, 'hull'], [10, 29, 29, 'trim'], [84, 29, 29, 'hull'], [4, 29, 29, 'hullShade'], [98, 29, 29, 'hull'],
+  [8, 29, 26, 'hull'], [8, 25, 22, 'hull'], [24, 22, 22, 'hull'],
+  [16, 22, 26, '#958e8f'],
+  [32, 26, 26, 'hull'], [8, 26, 23, 'hull'], [8, 23, 21, 'hull'], [8, 21, 19, 'hull'], [8, 19, 15, 'hull'], [8, 15, 13, 'hull'],
+  [8, 13, 9, 'hullShade'], [16, 8, 8, '#48454b'], [16, 9, 8, 'hullShade'], [4, 8, 3, '#8d9ab0'],
+]
+
+
 /**
  * SSL-848: what Takeon's flight view draws for a Landnam trip. The destination globe is generated from the same
  * palette the mining scene uses for that body, and the craft is the player's own rocket as hull sections.
@@ -33,6 +43,10 @@ export function flightDestinationLook(target: FlightBodyInput, returning: boolea
   const spec = flightBodySpec(target, returning)
   const seed = seedFromText(spec.seed)
   const p = spec.palette
+  // Mercury's trace exosphere produces no visible halo, clouds or polar ice caps.
+  if (target.id === 'mercury' && !returning) {
+    return { kind: 'rocky', seed, colors: ramp([p.groundDeep, p.groundDeep, p.ground, p.nearRidge]), craters: 0.85 }
+  }
   switch (spec.kind) {
     case 'earth':
       // Three sea tones before the land ones, so Earth is mostly ocean.
@@ -50,37 +64,23 @@ export function flightDestinationLook(target: FlightBodyInput, returning: boolea
 
 /** Hull paint. The kit rocket is white panels with blue trim; the workshop (SSL-850) lets the player change it. */
 export interface RocketLivery { hull: string; trim: string }
-
-/**
- * The core stage of the rocket the player builds on the launchpad (art/scenes/launchpad/launchpad-rocket-multistage.png),
- * measured from that drawing tail first: [rows, half-width at the tail end, half-width at the nose end, paint]. The
- * flight view revolves this profile, so the rocket in space is the one that left the pad, seen from behind, and not a
- * second design. 'hull' and 'trim' take the livery; other paints are fixed. Re-measure if the launchpad rocket is redrawn.
- */
-export const PAD_ROCKET_PROFILE: ReadonlyArray<readonly [rows: number, tail: number, nose: number, paint: 'hull' | 'hullShade' | 'trim' | `#${string}`]> = [
-  [24, 18, 22, '#3e3e42'], [24, 29, 29, '#323136'],
-  [20, 29, 29, 'hull'], [10, 29, 29, 'trim'], [84, 29, 29, 'hull'], [4, 29, 29, 'hullShade'], [98, 29, 29, 'hull'],
-  [8, 29, 26, 'hull'], [8, 25, 22, 'hull'], [24, 22, 22, 'hull'],
-  [16, 22, 26, '#958e8f'],
-  [32, 26, 26, 'hull'], [8, 26, 23, 'hull'], [8, 23, 21, 'hull'], [8, 21, 19, 'hull'], [8, 19, 15, 'hull'], [8, 15, 13, 'hull'],
-  [8, 13, 9, 'hullShade'], [16, 8, 8, '#48454b'], [16, 9, 8, 'hullShade'], [4, 8, 3, '#8d9ab0'],
-]
 /** The launchpad rocket's own paint: warm white hull, blue trim. */
 export const DEFAULT_LIVERY: RocketLivery = { hull: '#dfd3cc', trim: '#2f6fd0' }
 
-/** One row of the drawing in craft units: the core stage is a little over two units long. */
-const PAD_UNIT = 2.1 / PAD_ROCKET_PROFILE.reduce((n, r) => n + r[0], 0)
+/** The surviving upper stage keeps the profile of the launch artwork. */
+export const ORBIT_ROCKET_PROFILE: typeof PAD_ROCKET_PROFILE = [[4, 26, 26, 'trim'], ...PAD_ROCKET_PROFILE.slice(11)]
+const PAD_UNIT = 1.5 / ORBIT_ROCKET_PROFILE.reduce((n, r) => n + r[0], 0)
 
 /**
- * The rocket in space is the core stage of the launchpad rocket (side boosters are gone, SSL-553), in the player's
- * livery. Fitted parts only change the exhaust: the silhouette stays the one rocket the player built.
+ * Only the upper stage continues beyond ascent. Keep its launchpad paint and profile,
+ * without the discarded core and side boosters. Fitted parts change the exhaust.
  */
 export function flightCraftLook(parts: InstalledCustomizerPartsByKind | null | undefined, livery: RocketLivery = DEFAULT_LIVERY): FlightCraftLook {
   const engineId = parts?.engine
   const enginePower = Math.min(1, ((engineId ? customizerPartById(engineId) : undefined)?.power ?? 0) / 40)
   const paint: Record<string, string> = { hull: livery.hull, hullShade: shade(parseInt(livery.hull.slice(1), 16), 0.82), trim: livery.trim }
   return {
-    sections: PAD_ROCKET_PROFILE.map(([rows, tail, nose, color], i) => ({
+    sections: ORBIT_ROCKET_PROFILE.map(([rows, tail, nose, color], i) => ({
       id: `core-${i}`, length: rows * PAD_UNIT, r0: tail * PAD_UNIT, r1: nose * PAD_UNIT, color: paint[color] ?? color,
     })),
     plume: enginePower > 0.6 ? '#b9a8ff' : '#ffb23e',

@@ -12,7 +12,6 @@ import { sanitizeEarthBiome, type EarthBiomeId } from '@/lib/scene/base-world'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import styles from './RocketBuilderScene.module.css'
 import {
-  BLUEPRINT_MODULES,
   BUILDER_SLOTS,
   allPartsForSlot,
   asLoadout,
@@ -48,6 +47,8 @@ interface RocketBuilderSceneProps {
   onOpenWorkshop?: () => void
   onInstall?: (next: BuilderLoadout, prev: BuilderLoadout) => boolean
   onDismantle?: () => void
+  /** Single-rocket review: no mission, customize or dismantle controls, and the review panel owns Launch. */
+  review?: boolean
   launching?: boolean
   launchRocketName?: string
   launchRocketSrc?: string
@@ -85,6 +86,7 @@ export default function RocketBuilderScene({
   onInstall,
   onOpenWorkshop,
   onDismantle,
+  review = false,
   launching = false,
   launchRocketName = 'Explorer',
   launchRocketSrc = '',
@@ -167,12 +169,12 @@ export default function RocketBuilderScene({
       <div className={styles.stage}>
         <div className={styles.actions}>
           {onBack && <button type="button" className={styles.back} data-testid="top-bar-back" aria-label="back" onClick={onBack}>&lsaquo; Back</button>}
-          <button type="button" className={styles.target} data-testid="rocket-builder-target" data-sync-anchor="" onClick={onChooseMission}>
+          {phase !== 'idle' && !review && <button type="button" className={styles.target} data-testid="rocket-builder-target" data-sync-anchor="" onClick={onChooseMission}>
             <span>{hasLaunchPlan ? 'Change mission' : 'Select mission'}</span>
             <strong>{hasLaunchPlan ? `${missionTitle} · ${targetLabel}` : targetLabel}</strong>
-          </button>
-          {!guided && <button type="button" className={`${styles.back} ${styles.customize}`} data-testid="builder-customize" aria-expanded={customizing} onClick={() => onOpenWorkshop ? onOpenWorkshop() : setCustomizing(open => !open)}>{customizing ? 'Done' : 'Customize'}</button>}
-          {hasStagedRocket && onDismantle && <button type="button" className={styles.dismantle} data-testid="builder-dismantle" onClick={() => setConfirmingDismantle(true)}>Dismantle</button>}
+          </button>}
+          {!guided && !review && (onInstall || onOpenWorkshop) && <button type="button" className={`${styles.back} ${styles.customize}`} data-testid="builder-customize" aria-expanded={customizing} onClick={() => onOpenWorkshop ? onOpenWorkshop() : setCustomizing(open => !open)}>{customizing ? 'Done' : 'Customize'}</button>}
+          {hasStagedRocket && onDismantle && !review && <button type="button" className={styles.dismantle} data-testid="builder-dismantle" onClick={() => setConfirmingDismantle(true)}>Dismantle</button>}
         </div>
 
         {guided && (
@@ -200,11 +202,11 @@ export default function RocketBuilderScene({
               </button>
             )}
             {(phase === 'building' || phase === 'ready') && (
-              <ul className={styles.stats} data-testid="rocket-builder-stats" data-capacity={stats.capacity} data-range={stats.range} data-laser={stats.laser}>
+              <details className={styles.stats}><summary>Rocket details</summary><ul className={styles.detailStats} data-testid="rocket-builder-stats" data-capacity={stats.capacity} data-range={stats.range} data-laser={stats.laser}>
                 <li data-stat="capacity"><span className={styles.statIcon} aria-hidden="true" /><span className={styles.statCopy}>Capacity</span><strong>{stats.capacity}</strong><i aria-hidden="true" /></li>
                 <li data-stat="range"><span className={styles.statIcon} aria-hidden="true" /><span className={styles.statCopy}>Range</span><strong>{stats.range}</strong><i aria-hidden="true" /></li>
                 <li data-stat="laser"><span className={styles.statIcon} aria-hidden="true" /><span className={styles.statCopy}>Laser</span><strong>{stats.laser}</strong><i aria-hidden="true" /></li>
-              </ul>
+              </ul></details>
             )}
             {confirmingDismantle && (
               <div className={styles.dismantleConfirm} role="alert">
@@ -215,7 +217,7 @@ export default function RocketBuilderScene({
             )}
           </section>
 
-          {hasLaunchPlan && (
+          {hasLaunchPlan && !review && (
             <div className={styles.launchDock}>
               <button type="button" className={styles.launch} data-testid={launchTestId} data-assembly={phase} disabled={launchDisabled || phase === 'building'} onClick={onLaunch}>{launchLabel}</button>
             </div>

@@ -24,7 +24,7 @@ export const AGENCY_TRAINING_STAGES: readonly AgencyTrainingStage[] = ['mining',
 const AGENCY_TRAINING_LABELS: Record<AgencyTrainingStage, string> = {
   mining: 'Mining try',
   scan: 'Planet scan try',
-  part: 'Part tweak try',
+  part: 'Agency rocket',
   launchpad: 'Place Launchpad',
   extraction: 'Extraction',
   transport: 'Transport',
@@ -65,7 +65,7 @@ export function freeOperationsUnlocked(player: AgencyTrainingPlayer): boolean {
 }
 
 /** The optional training track is done (or the save predates it). */
-export function trainingFinished(player: AgencyTrainingPlayer): boolean {
+function trainingFinished(player: AgencyTrainingPlayer): boolean {
   if (isTrainingComplete(player.flightPlan)) return true
   if (flightPlanStarted(player.flightPlan)) return false
   return finiteMissionsDone(player) >= LEGACY_FREE_OPS_MISSIONS_DONE
@@ -107,7 +107,7 @@ export function agencyTrainingTrack(player: AgencyTrainingPlayer): AgencyTrainin
  *  from the menu (the replayable review of training). */
 export const AGENCY_TRAINING_POPUP = 'agency-training'
 
-export type FreeOpsActivityId = 'client-work' | 'space-telescope' | 'transport' | 'storage-silo'
+export type FreeOpsActivityId = 'client-work' | 'space-telescope' | 'transport'
 
 export interface FreeOpsActivity {
   id: FreeOpsActivityId
@@ -116,7 +116,7 @@ export interface FreeOpsActivity {
   cta: string
   /** Where the activity opens. The telescope starts at the Launchpad (where
    *  its launch lives) until one is in orbit. */
-  screen: 'missions' | 'launchpad' | 'instrument-hub' | 'build'
+  screen: 'missions' | 'launchpad' | 'instrument-hub'
 }
 
 export interface FreeOpsActivityPlayer {
@@ -150,13 +150,6 @@ export function freeOpsActivities(player: FreeOpsActivityPlayer): FreeOpsActivit
       body: 'Take a two-stop client haul when your program needs a change of pace.',
       cta: 'Open contracts',
       screen: 'missions',
-    },
-    {
-      id: 'storage-silo',
-      label: 'Storage Silo',
-      body: 'Build Earth-side storage before expanding your material operations.',
-      cta: 'Open build',
-      screen: 'build',
     },
   ]
 }

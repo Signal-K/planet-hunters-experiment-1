@@ -32,19 +32,24 @@ describe('Base next flight', () => {
     expect(arrived.prepare).toBeUndefined()
   })
 
+  it('starts with a scanning instrument and then the location scan before preparing a mining job', () => {
+    expect(baseNextFlight({ ...player, freeOperations: true, transitSatelliteLaunchedAt: null, probes: {} }, null, null, next).cta).toBe('Launch satellite')
+    expect(baseNextFlight({ ...player, freeOperations: true, transitSatelliteLaunchedAt: 1, chartedBodies: {}, probes: {} }, null, null, next).cta).toBe('Open map')
+  })
+
   it('preserves an unfinished setup or prepared rocket instead of replacing it', () => {
     expect(baseNextFlight(player, mission, target, next).screen).toBe('fab')
     expect(baseNextFlight({ ...player, pendingLaunch: true }, null, null, next).screen).toBe('launchpad')
   })
 
   it('directs missing and worn pads to the required work before setup', () => {
-    expect(baseNextFlight({ ...player, placed: [] }, null, null, next).screen).toBe('build')
+    expect(baseNextFlight({ ...player, placed: [] }, null, null, next).screen).toBe('hub')
     expect(baseNextFlight({ ...player, padLaunches: 10 }, mission, target, next).cta).toBe('Service pad')
   })
 
   it('prepares the eligible job without changing player resources, with a board fallback', () => {
     const before = structuredClone(player)
-    expect(baseNextFlight(player, null, null, next).prepare).toEqual({ missionId: mission.id, targetId: target.id })
+    expect(baseNextFlight({ ...player, transitSatelliteLaunchedAt: 1, chartedBodies: { [target.id]: { chartedAt:1, researchXpAwarded:12 } } }, null, null, next).prepare).toEqual({ missionId: mission.id, targetId: target.id })
     expect(baseNextFlight(player, null, null, null).prepare).toBeUndefined()
     expect(player).toEqual(before)
   })

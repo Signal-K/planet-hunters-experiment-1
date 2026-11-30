@@ -1,5 +1,7 @@
+import { RETIRED_SCREENS } from '@/lib/game-screens'
 import { communityWorlds, mergeAgencyCommunity } from '@/lib/agency/community'
 import { fleetLaunchTimes, mergeAgencyLaunches } from '@/lib/agency/fleet'
+import { mergeAgencyLevels, mergeAgencyUnlocks, translateConstruction } from '@/lib/agency/construction-translation'
 import { sanitizeMissionPlans, sanitizeDeliveryReceipts } from '@/lib/mission-planner'
 import { mergePassportWeeks, mergeFirstStamps, sanitizeFirstStamps } from '@/lib/research/passport'
 import { earnedRocketParts, sanitizeLivery } from '@/lib/launchpad/workshop'
@@ -7,11 +9,9 @@ import { mergeProbeObservations } from './probes/field-probe'
 import { sanitizeGroundTelescopeLevels } from './ground-telescope-upgrades'
 import { mergeCraftServicedAt, mergeStormDays } from '@/lib/agency/condition'
 import { mergeClientSales } from './client-sales'
-import { sanitizeArrangement } from '@/lib/scene/base-site'
 import { mergeStamps, sanitizeStamps } from '@/lib/research/stamps'
 import { applyMergedLedger } from './sync/ledger'
 import { STARTING_FRANCS } from '@/lib/data/economy'
-import { buildingLevel, mergeBuildingLevels, sanitizeBuildingLevels } from '@/lib/data/building-levels'
 import { canonicalSaturnLabel } from '@/lib/saturn-label'
 import { sanitizeBadges } from '@/lib/data/sky-events'
 import { reconcileOrionidsFinds, sanitizeMeteoriteMastery, sanitizeOrionidsFinds } from '@/lib/orionids/finds'
@@ -26,15 +26,16 @@ import { SHOWERS } from '@/lib/data/showers'
 import type { CompletedMissionRecord, GameState, Player, Screen } from '@/lib/game-types'
 import { MISSIONS, ORIONIDS_NIGHT_RUN_ID, ORIONIDS_SHOWER_TARGET_ID, OWN_PROGRAM_CLIENT_ID, RESOURCE_FOCUS_MISSION_ID, TARGETS } from '@/lib/data'
 import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
+import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import { freeOperationsUnlocked } from '@/lib/systems/AgencyOnboardingSystem'
 import { findTargetStructure } from '@/lib/data/target-structures'
 import { resolveConstructionState } from '@/lib/systems/ConstructionSystem'
-import { isUnderConstruction } from '@/lib/systems/HubConstructionSystem'
 import { EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { aestDateKey, type ClientBuildCompletionEvent } from '@/lib/systems/DailyEconomySystem'
 import { EMPTY_FLIGHT_PLAN } from '@/lib/systems/FlightPlanSystem'
 import { dropScrubbedRuns, dropSettledMissionRuns } from '@/lib/systems/MissionRunLifecycle'
 import { GAME_SCREENS, migrateScreenId } from '@/lib/game-screens'
+import { migrateSimplifiedSave } from '@/lib/save-migrations'
 import { sanitizeEarthBiome } from '@/lib/scene/base-world'
 import { sanitizePlayerLocation } from '@/lib/data/sky-event-window'
 import { mergeSkyMaps } from '@/lib/research/sky-map'
@@ -43,8 +44,8 @@ import { mergeSkyMaps } from '@/lib/research/sky-map'
 // where player fields are optional since older saves may be missing new fields.
 export type PartialSave = Omit<Partial<GameState>, 'player'> & { player?: Partial<Player> }
 
-const MISSION_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'targets', 'rocket-buy', 'fab', 'flight', 'mining', 'delivery', 'debrief'])
-const TARGET_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'rocket-buy', 'fab', 'flight', 'mining', 'delivery', 'debrief'])
+const MISSION_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'targets', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
+const TARGET_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
 // Runs built at runtime by buildRuntimeCatalog, so a saved flight to one is not a lost mission on reload.
 const RUNTIME_MISSION_IDS = new Set(['community-science-launch', 'service-space-telescope', 'service-saturn-satellite', 'story-transit-telescope-launch', 'story-deep-space-telescope-survey', 'story-saturn-imager-launch', ORIONIDS_NIGHT_RUN_ID, ...SHOWERS.map(shower => shower.runMissionId), RESOURCE_FOCUS_MISSION_ID])
 const RUNTIME_TARGET_IDS = new Set(['earth-orbit-transit-telescope', 'earth-orbit-deep-space-telescope', 'earth-orbit-saturn-imager', ORIONIDS_SHOWER_TARGET_ID, ...SHOWERS.map(shower => shower.targetId)])
@@ -60,8 +61,8 @@ export const DEFAULT_STATE: GameState = {
     selectedStagedRocketId: undefined,
     pendingRocketId: undefined,
     pendingRocketLocation: undefined,
-    placed: [],
-    placementPlots: {},
+    placed: [...STARTER_BASE_PLACED],
+    placementPlots: { ...STARTER_BASE_PLOTS },
     groundTelescopeGrandfathered: false,
     controlBuilt: false,
     missionsDone: 0,
@@ -72,15 +73,7 @@ export const DEFAULT_STATE: GameState = {
     clientStreaks: {},
     clientCooldowns: {},
     researchAnnotations: 0,
-    refineryBuilt: false,
-    refineryUnlocked: false,
-    refineryUnlockNotified: false,
-    refineryQueue: [],
-    refineryLastStartedAt: undefined,
-    refinedGoods: {},
     remoteStorage: {},
-    launchpadUpgraded: false,
-    buildingLevels: {},
     earthBiome: 'mountains',
     earthBiomeMoveUsed: false,
     skyEventLocation: null,
@@ -115,8 +108,6 @@ export const DEFAULT_STATE: GameState = {
     communityBonus: undefined,
     dismissedHubPrompts: {},
     discoveredExoplanetTargets: {},
-    subsurfaceExcavated: false,
-    subsurfaceBuilt: [],
     transitSatelliteLevel: 1,
     transitSatelliteLaunchedAt: null,
     deepSpaceTelescopeBuilt: false,
@@ -194,7 +185,7 @@ export function normalizeState(input: PartialSave): GameState {
   const missionBoardScope = savedScope?.kind === 'body' && typeof savedScope.id === 'string' && savedScope.id.length > 0
     ? { kind: 'body' as const, id: savedScope.id, label: savedScope.label || savedScope.id }
     : EARTH_BASE_SCOPE
-  const player: Partial<Player> = migrateLegacyContractorFields(input.player ?? {})
+  const player: Partial<Player> = migrateSimplifiedSave(migrateLegacyContractorFields(input.player ?? {}) as Record<string, unknown>) as Partial<Player>
   const completedMissions = normalizeCompletedMissions(player.completedMissions)
   const orionidsProgress = detectOrionidsProgress({ ...player, completedMissions })
   // Raises only: a save that already finished the radio mission (stage 3) keeps it. Stage 1 is retired
@@ -302,29 +293,17 @@ export function normalizeState(input: PartialSave): GameState {
   // "Build a Space Telescope" they had already built. Derive the
   // flags from `placed` so the two can never drift again — and OR rather than
   // overwrite, so a flag set by any other route still counts.
-  const savedPlaced = Array.isArray(player.placed) ? player.placed : DEFAULT_STATE.player.placed
+  const savedPlaced = Array.isArray(player.placed) ? player.placed : []
   // Scanning Station is retired (KES-333); strip it from any older save so it
   // can never resurface as a placed structure.
   const placedList = savedPlaced.filter(kind => kind !== 'scan-station')
   const placementPlots = Object.fromEntries(
     Object.entries(player.placementPlots ?? {}).filter(([kind]) => kind !== 'scan-station')
   )
-  // Drop completed construction entries at the same choke point everything
-  // else gets normalized, so `underConstruction` never grows unbounded with
-  // stale finished records.
-  const underConstruction = Object.fromEntries(
-    Object.entries(player.underConstruction ?? {}).filter(([kind, startedAt]) => isUnderConstruction(startedAt, kind, undefined, buildingLevel(player, 'launchpad')))
-  )
-  // Levels 2-3 of upgradable buildings. Old saves have none (level 1); the legacy
-  // launchpad flag is level 2. Only the level map is touched, never `placed`, so a
-  // malformed value can never drop a building.
-  const buildingLevels = sanitizeBuildingLevels(player.buildingLevels, !!player.launchpadUpgraded)
-  const launchpadUpgraded = !!player.launchpadUpgraded || (buildingLevels.launchpad ?? 1) >= 2
   const builtFrom = (kind: string, flag: boolean | undefined) => !!flag || placedList.includes(kind)
   // The transit and deep space telescopes are one instrument: either flag marks it launched.
   const telescopeLaunchedAt = player.transitSatelliteLaunchedAt ?? player.deepSpaceTelescopeLaunchedAt ?? null
   const deepSpaceTelescopeBuilt = builtFrom('deep-space-telescope', player.deepSpaceTelescopeBuilt) || !!telescopeLaunchedAt
-  const refineryBuilt = builtFrom('refinery', player.refineryBuilt)
   // KES-177: Free Operations is a progression boundary, not a freely
   // persisted toggle. Older/incorrect remote saves can have the flag set
   // early; derive it (SSL-332: guided missions flown plus a storage silo, or a
@@ -354,7 +333,7 @@ export function normalizeState(input: PartialSave): GameState {
     targetId,
     missionBoardScope,
     rocket: { ...DEFAULT_STATE.rocket, ...input.rocket },
-    player: { ...DEFAULT_STATE.player, ...player, agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), baseArrangement: sanitizeArrangement(player.baseArrangement), missionsDone, freeOperations, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), buildingLevels, launchpadUpgraded, padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, underConstruction, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
+    player: { ...DEFAULT_STATE.player, ...player, agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), missionsDone, freeOperations, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
       orionidsEventStage,
       // A run has crossed the launch boundary. If an older/stale save carries
       // both flags, the active run wins so the Hub cannot render "Ready" or
@@ -384,7 +363,7 @@ export function normalizeState(input: PartialSave): GameState {
       selectedStagedRocketId: player.activeMission ? undefined : (player.selectedStagedRocketId ?? (player.pendingLaunch && player.pendingRocketId && missionId && targetId
         ? `legacy-${player.pendingRocketId}-${missionId}-${targetId}`
         : undefined)),
-      deepSpaceTelescopeBuilt, refineryBuilt,
+      deepSpaceTelescopeBuilt,
       transitSatelliteLaunchedAt: telescopeLaunchedAt ?? (player.deepSpaceTelescopeBuilt ? Date.now() : null),
       deepSpaceTelescopeLaunchedAt: telescopeLaunchedAt ?? (player.deepSpaceTelescopeBuilt ? Date.now() : null),
       earthBiome: sanitizeEarthBiome(player.earthBiome),
@@ -491,13 +470,6 @@ function repairStateRoute(rawInput: GameState): GameState {
   if (input.screen === 'fab' && !input.player.freeOperations && (!mission || !target)) {
     return { ...input, screen: 'hub', missionId: null, targetId: null }
   }
-  // Build placement is an intentional, short-lived action from the Hub — it
-  // is not a useful resume destination. Persisting it left returning Free Ops
-  // players on a dimmed plot picker with no context, even when their base was
-  // already operational. New players (no structures yet) still begin here.
-  if (input.screen === 'build' && input.player.freeOperations && input.player.placed.length > 0) {
-    return { ...input, screen: 'hub' }
-  }
   if (input.screen === 'targets' && mission?.targetId) {
     return { ...input, screen: 'rocket-buy', targetId: mission.targetId }
   }
@@ -507,9 +479,8 @@ function repairStateRoute(rawInput: GameState): GameState {
   if (input.screen === 'instrument-hub' && !input.player.freeOperations) {
     return { ...input, screen: 'hub' }
   }
-  if (input.screen === 'refinery' && !input.player.refineryBuilt) {
-    return { ...input, screen: 'hub' }
-  }
+  // Screens retired from the game (SSL-892, cycle 11): a save that rests on one lands on the Base. Saved fields stay.
+  if ((RETIRED_SCREENS as readonly string[]).includes(input.screen)) return { ...input, screen: 'hub' }
   // Repair the tutorial flag: during agency training (before Free Ops),
   // tutorial must always be active. It can become false if the catalog had no next-sequence
   // mission at the moment onDebriefDone ran, leaving the Transport or Storage coach permanently dark.
@@ -523,7 +494,7 @@ function repairStateRoute(rawInput: GameState): GameState {
 
 
 export function normalizeAndRepair(partial: PartialSave): GameState {
-  return repairStateRoute(normalizeState(partial))
+  return translateConstruction(repairStateRoute(normalizeState(partial)))
 }
 
 /**
@@ -569,7 +540,7 @@ function maxMergeRecord(a: Record<string, number> | undefined, b: Record<string,
 // verified monotonic-only-increment accumulators of the same shape
 // (clientMissions).
 const RESOURCE_NUMBER_FIELDS = ['francs', 'researchXP', 'researchAnnotations'] as const
-const RESOURCE_RECORD_FIELDS = ['stash', 'refinedGoods', 'clientMissions'] as const
+const RESOURCE_RECORD_FIELDS = ['stash', 'clientMissions'] as const
 
 // Exoplanet discoveries are append-only: once a target has been confirmed it
 // must survive a stale remote save just like placed structures and plots.
@@ -715,6 +686,8 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
     merged.doneSteps = remoteState.doneSteps ?? {}
   }
 
+  merged.player.agencyUnlocks = mergeAgencyUnlocks(current.player.agencyUnlocks, remoteState.player?.agencyUnlocks)
+  merged.player.agencyLevels = mergeAgencyLevels(current.player.agencyLevels, remoteState.player?.agencyLevels)
   merged.player.legacyProgressImported = !!(current.player.legacyProgressImported || remoteState.player?.legacyProgressImported)
   const legacyBodies = { ...current.player.legacyDiscoveredBodies }
   for (const [id, body] of Object.entries(remoteState.player?.legacyDiscoveredBodies ?? {})) {
@@ -744,6 +717,11 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   merged.player.deliveryReceipts = sanitizeDeliveryReceipts({ ...remoteState.player?.deliveryReceipts, ...current.player.deliveryReceipts })
   merged.player.researchStamps = mergeStamps(current.player.researchStamps, remoteState.player?.researchStamps)
   merged.player.researchRocketParts = [...new Set([...earnedRocketParts(current.player), ...earnedRocketParts(remoteState.player ?? {})])]
+  const localAccent = current.player.agencyAccent
+  const remoteAccent = remoteState.player?.agencyAccent
+  merged.player.agencyAccent = (remoteAccent?.updatedAt ?? 0) > (localAccent?.updatedAt ?? 0) ? remoteAccent : localAccent
+  merged.player.locationColourMissions = maxMergeRecord(current.player.locationColourMissions, remoteState.player?.locationColourMissions)
+  merged.player.earthBiomeChosenAt = Math.max(current.player.earthBiomeChosenAt ?? 0, remoteState.player?.earthBiomeChosenAt ?? 0)
   const localLivery = sanitizeLivery(current.player.rocketLivery)
   const remoteLivery = sanitizeLivery(remoteState.player?.rocketLivery)
   merged.player.rocketLivery = remoteLivery.updatedAt > localLivery.updatedAt ? remoteLivery : localLivery
@@ -766,6 +744,14 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   merged.player.showerFragments = mergeShowerLedgers(current.player.showerFragments, remoteState.player?.showerFragments)
   merged.player.orionidsSkyEffect = current.player.orionidsSkyEffect ?? remoteState.player?.orionidsSkyEffect
   merged.player.probeObservations = mergeProbeObservations(current.player.probeObservations, remoteState.player?.probeObservations)
+  // A completed personal scan must not be re-locked by an older cloud save.
+  merged.player.chartedBodies = { ...remoteState.player?.chartedBodies, ...current.player.chartedBodies }
+  merged.player.scanCancelledAt = Math.max(current.player.scanCancelledAt ?? 0, remoteState.player?.scanCancelledAt ?? 0)
+  const localScan = current.player.activeScan
+  const remoteScan = remoteState.player?.activeScan
+  const scans = [localScan, remoteScan].filter((scan): scan is NonNullable<Player['activeScan']> => !!scan && scan.startedAt > (merged.player.scanCancelledAt ?? 0) && !merged.player.chartedBodies?.[scan.targetId])
+  scans.sort((a, b) => b.startedAt - a.startedAt || (b.readings ?? 0) - (a.readings ?? 0))
+  merged.player.activeScan = scans[0] ?? null
   merged.player.probes = mergeProbes(current.player.probes, remoteState.player?.probes)
   merged.player.clientSales = mergeClientSales(current.player.clientSales, remoteState.player?.clientSales)
   merged.player.agencyCommunity = mergeAgencyCommunity(current.player.agencyCommunity, remoteState.player?.agencyCommunity)
@@ -798,13 +784,6 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
     merged.player[field] = earliestStamp(current.player[field], remoteState.player?.[field])
   }
   merged.player.deepSpaceTelescopeBuilt = !!(current.player.deepSpaceTelescopeBuilt || remoteState.player?.deepSpaceTelescopeBuilt)
-  // Building levels only ever go up, so take the per-building max: a stale remote
-  // save on either side can never lower an upgrade the player paid for.
-  merged.player.buildingLevels = mergeBuildingLevels(
-    sanitizeBuildingLevels(current.player.buildingLevels, current.player.launchpadUpgraded),
-    sanitizeBuildingLevels(remoteState.player?.buildingLevels, remoteState.player?.launchpadUpgraded),
-  )
-  merged.player.launchpadUpgraded = !!current.player.launchpadUpgraded || !!remoteState.player?.launchpadUpgraded
   // Wear is this device's running count; a service resets it, so a stale remote value must not bring it back.
   merged.player.padLaunches = current.player.padLaunches ?? 0
   // Paused missions are independent runs, not a last-write-wins preference.
@@ -889,6 +868,20 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
       current.player.completedMissions,
       remoteState.player?.completedMissions,
     )
+  }
+
+  // An acknowledged field return wins over a queued save from before transfer.
+  // Preserve explicit Base navigation while keeping the run resumable at ascent.
+  const returned = remoteState.player?.solarCargoReturn
+  if (returned && returned.runId === current.player.missionRunId && returned.runId === remoteState.player?.missionRunId) {
+    merged.player.solarCargoReturn = returned
+    if (current.player.missionPhase === 'mining' || (current.player.missionPhase === 'landing' && current.player.landingReturnStartedAt == null)) {
+      merged.player.miningCargoInProgress = returned.cargo
+      merged.player.missionPhase = 'landing'
+      merged.player.landingReturnStartedAt = returned.startedAt
+      merged.player.landingStartedAt = undefined
+      if (current.screen === 'mining' || current.screen === 'landing') merged.screen = 'landing'
+    }
   }
 
   // SSL-559: additive progress (francs, XP, missions done, stash, refined goods) from the CRDT ledger,

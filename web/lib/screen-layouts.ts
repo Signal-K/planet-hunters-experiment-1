@@ -17,10 +17,6 @@ export const SCREEN_LAYOUT_TYPES = [
   'takeon',
 ] as const
 export type ScreenLayoutType = typeof SCREEN_LAYOUT_TYPES[number]
-
-/** Mission setup and Post-mission summary keep their own screens but sit on
- * the same frame (no boxed card on desktop). */
-export const MISSION_SURFACES = ['mission-setup', 'post-mission'] as const
 export type MissionSurface = typeof MISSION_SURFACES[number]
 
 /** Dev-only tooling (launcher, redirect shortcuts, Forge preview) renders no
@@ -73,10 +69,7 @@ export const GAME_ROUTES = [
 
   // Home
   { path: '/game/hub', screen: 'hub', surface: 'home' },
-  { path: '/game/hub-subsurface', screen: 'hub-subsurface', surface: 'home' },
   { path: '/game/surface-silo', screen: 'surface-silo', surface: 'home' },
-  { path: '/game/build', screen: 'build', surface: 'home' },
-  { path: '/game/market', screen: 'market', surface: 'home' },
 
   // Mission setup
   { path: '/game/mission-planner', screen: 'mission-planner', surface: 'mission-setup' },
@@ -110,7 +103,6 @@ export const GAME_ROUTES = [
   { path: '/game/probe-watch', screen: 'probe-watch', surface: 'takeon' },
   { path: '/game/rocket-workshop', screen: 'rocket-workshop', surface: 'instrument' },
   { path: '/game/hangar', screen: 'hangar', surface: 'instrument' },
-  { path: '/game/refinery', screen: 'refinery', surface: 'instrument' },
   { path: '/game/launchpad', screen: 'launchpad', surface: 'instrument' },
   { path: '/game/mission-history', screen: 'mission-history', surface: 'instrument' },
   { path: '/game/narrative-ledger', screen: 'narrative-ledger', surface: 'instrument' },
@@ -120,6 +112,7 @@ export const GAME_ROUTES = [
   // Dev-only
   { path: '/game/launcher', surface: 'dev', dev: true },
   { path: '/game/stage', surface: 'dev', dev: true },
+  { path: '/game/stage/solar-visual', surface: 'dev', dev: true },
   { path: '/game/studio', surface: 'dev', dev: true },
   { path: '/game/demo', surface: 'dev', dev: true },
   { path: '/game/demo/[preset]', surface: 'dev', dev: true, redirectTo: '/game/<preset screen>' },
@@ -138,3 +131,7 @@ export function surfaceForScreen(screen: Screen): Exclude<ScreenSurface, 'dev'> 
   const surface = SURFACE_BY_SCREEN.get(screen)
   return surface && surface !== 'dev' ? surface : 'home'
 }
+
+/** Mission setup and Post-mission summary keep their own screens but sit on
+ * the same frame (no boxed card on desktop). */
+const MISSION_SURFACES = ['mission-setup', 'post-mission'] as const

@@ -86,7 +86,7 @@ describe('buildRuntimeCatalog', () => {
     const active = { ...DEFAULT_STATE, screen: 'mining' as const, missionId: first.id, targetId: source.id, player }
     const returned = applyReturnArrived(applyMiningDone(active, { aluminium: 6 }, null))
     expect(returned.player.stash?.aluminium).toBe(6)
-    const settled = applyHomeSplit(returned, { aluminium: { client: 0, silo: 6, sell: 0 } }).state
+    const settled = applyHomeSplit(returned, { aluminium: { client: 0, silo: 6 } }, { aluminium: 6 }).state
     expect(settled.player.stash?.aluminium).toBe(6)
     const second = build({ ...player, stash: settled.player.stash ?? {} }).missions.find(m => m.id === first.id)!
     expect(second.requires.minerals).toEqual({ aluminium: 6, copper: 2 })
@@ -100,7 +100,7 @@ describe('buildRuntimeCatalog', () => {
       freeOperations: true,
       transitSatelliteLaunchedAt: null,
       missionsDone: 3,
-      player: { ...DEFAULT_STATE.player, freeOperations: true },
+      player: { ...DEFAULT_STATE.player, placed: [], freeOperations: true },
     })
     expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
   })
@@ -110,7 +110,7 @@ describe('buildRuntimeCatalog', () => {
       freeOperations: true,
       transitSatelliteLaunchedAt: null,
       missionsDone: 3,
-      player: { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'] },
+      player: { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] },
     })
 
     expect(catalog.targets.some(target => target.id === TRANSIT_TELESCOPE_TARGET_ID)).toBe(true)
@@ -140,7 +140,7 @@ describe('buildRuntimeCatalog', () => {
   })
 
   it('has no separate deep space telescope launch: one telescope covers transits and asteroids', () => {
-    const player = { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'] }
+    const player = { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 4, player })
 
     expect(catalog.targets.some(target => target.id === DEEP_SPACE_TELESCOPE_TARGET_ID)).toBe(false)
@@ -185,7 +185,7 @@ describe('buildRuntimeCatalog', () => {
     expect(catalog.missions.some(mission => mission.id === 'story-scan-station-commission')).toBe(false)
   })
 
-  it('turns discovered exoplanets into reachable survey missions and catalog targets', () => {
+  it('keeps telescope findings out of new flight destinations', () => {
     const discovered = tessCandidateToExoplanetTarget(toTessCandidate({
       id: 'subject-42',
       tic_id: '42424242',
@@ -205,18 +205,8 @@ describe('buildRuntimeCatalog', () => {
     })
     const surveyMission = catalog.missions.find(mission => mission.id === `exo-survey-${discovered.id}`)
 
-    expect(catalog.targets.find(target => target.id === discovered.id)).toMatchObject({
-      type: 'exoplanet',
-      minerals: discovered.minerals,
-    })
-    expect(surveyMission).not.toHaveProperty('client')
-    expect(surveyMission).toMatchObject({
-      targetId: discovered.id,
-      tag: 'SCIENCE',
-      payout: { francs: 0, affinity: 0 },
-      programReward: { researchXP: 25, outcome: expect.stringContaining('target intelligence') },
-      requires: expect.objectContaining({ max_orbit: discovered.orbit }),
-    })
+    expect(catalog.targets.some(target => target.id === discovered.id)).toBe(false)
+    expect(surveyMission).toBeUndefined()
   })
 
   it('keeps a self-directed launchpad run when the remote catalog omits owned mining rows', () => {

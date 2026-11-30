@@ -3,12 +3,8 @@ import type { LaserPalette } from './laserPalette'
 /** Terrain and deposit art pieces (generated pixel art in /game/assets/mining). */
 export type TerrainPiece = 'mountain' | 'ridge' | 'strata'
 export type DepositKind = 'iron' | 'nickel' | 'ice' | 'cobalt'
-
-export const TERRAIN_PIECES: TerrainPiece[] = ['mountain', 'ridge', 'strata']
-export const DEPOSIT_KINDS: DepositKind[] = ['iron', 'nickel', 'ice', 'cobalt']
 /** Native pixel size of each piece. */
 export const PIECE_SIZE: Record<TerrainPiece, [number, number]> = { mountain: [128, 112], ridge: [128, 48], strata: [128, 56] }
-export const DEPOSIT_SIZE: [number, number] = [28, 22]
 
 export interface LandscapeSpec {
   tint: string
@@ -91,8 +87,10 @@ export function landscapeLayout(spec: LandscapeSpec | undefined, targetKey: stri
   return { tint: parseInt(s.tint.replace('#', ''), 16), shade: s.shade, period, pieces, deposits }
 }
 
-export const DEPOSIT_NAMES: Record<DepositKind, string> = { iron: 'Iron', nickel: 'Nickel', ice: 'Ice', cobalt: 'Cobalt' }
-
 export function layoutForPalette(palette: Pick<LaserPalette, 'landscape'>, targetKey: string, period?: number): LandscapeLayout {
   return landscapeLayout(palette.landscape, targetKey, period)
 }
+
+const TERRAIN_PIECES: TerrainPiece[] = ['mountain', 'ridge', 'strata']
+
+const DEPOSIT_KINDS: DepositKind[] = ['iron', 'nickel', 'ice', 'cobalt']

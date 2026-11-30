@@ -58,7 +58,7 @@ export function isOwnProgramMission(mission: Mission): boolean {
  * True when a completed run's cargo is a *free haul* the player owns outright:
  * a self-directed mining run (own program, no client, no delivery drop, not a
  * construction haul) that actually came home with ore. This is the only case
- * that gets the Debrief store-vs-sell choice — client contracts and no-mineral
+ * that is stored in the silo on return — client contracts and no-mineral
  * runs (satellite, survey, rover deploy) are deliberately excluded, so for them
  * "nothing changes". Satellite/survey/rover runs also carry no ore and so fail
  * the units check regardless.
@@ -74,8 +74,7 @@ export function isFreeHaulMission(mission: Mission, cargo: Record<string, number
 /**
  * Same shape test as {@link isFreeHaulMission} but usable before any ore has
  * been collected — at mission start, not just at debrief. A self-directed
- * mining run matching this is the only case that gates on a storage
- * destination before mining begins (KES-283): client contracts, deliveries,
+ * mining run matching this is the only case that is store-only, and the haul is limited by silo room: client contracts, deliveries,
  * and construction hauls already have a fixed destination and must not be
  * interrupted with this choice.
  */
@@ -114,13 +113,17 @@ export function partitionByOwner<T>(items: T[], missionOf: (item: T) => Mission)
 export function missionTypePrimer(mission: Mission): MissionTypePrimer {
   const owner: MissionTypePrimer['owner'] = isOwnProgramMission(mission) ? 'self' : 'client'
 
+  if (mission.id.startsWith('flyby-')) {
+    return { label: 'Flyby', summary: 'Fly to the destination for a close pass without landing or collecting ore.', steps: ['Launch', 'Flyby', 'Debrief'], owner }
+  }
+
   // Your own orbital assets first — a satellite/telescope launch is never a
   // client job even when it is filed under Mission Control.
   // SSL-773: a survey probe is left at the body; it sends readings home instead of coming back.
   if (mission.payload?.instrumentId === 'survey-probe') {
     return {
       label: 'Survey probe',
-      summary: 'Carry your probe out and release it into orbit. It stays there and sends surface readings to your data hub. The ship flies home empty.',
+      summary: 'Carry your probe out and release it into orbit. It stays there and sends readings to your data hub.',
       steps: ['Launch', 'Release', 'Return'],
       owner,
     }
@@ -218,8 +221,8 @@ export function missionTypePrimer(mission: Mission): MissionTypePrimer {
   if (owner === 'self') {
     return {
       label: 'Self-directed run',
-      summary: 'No client and no order to fill. Pick any reachable target, mine what looks valuable, and sell the haul yourself.',
-      steps: ['Launch', 'Mine', 'Sell'],
+      summary: 'No client and no order to fill. Pick any reachable target, mine what looks valuable, and store the haul in your silo.',
+      steps: ['Launch', 'Mine', 'Store'],
       owner,
     }
   }

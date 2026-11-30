@@ -18,10 +18,22 @@ const pending = `${out}.${process.pid}.tmp`
 // touched. These fixtures are deliberately representative rather than saved
 // campaign state; use `node scripts/scene.mjs <id>` for an authored scene.
 const SCREENS = [
+  ['agency-gradient', 'ui-agency-gradient'],
+  ['location-scan', 'ui-location-scan'],
+  ['discovery-follow-up-readings', 'ui-discovery-follow-up-readings'],
+  ['discovery-follow-up', 'ui-discovery-follow-up'],
+  ['takeonpocket', 'ui-timed-asteroid'],
+  ['timed-asteroid', 'ui-timed-asteroid'],
+  ['timed-comet', 'ui-timed-comet'],
   ['mining-survey', 'ui-mining-survey'],
   ['mission-planner', 'ui-mission-planner'],
   ['planner-survey', 'ui-mission-planner-survey'],
   ['planner-delivery', 'ui-mission-planner-delivery'],
+  ['solarvisualfixture', 'solar-visual'], ['solar-visual', 'solar-visual'],
+  ['solar-site-delivery', 'solar-site-delivery'],
+  ['solar-site-mining', 'solar-site-mining'],
+  ['solar-field-mining', 'solar-field-mining'],
+  ['solar-playtest', 'solar-playtest'],
   ['research-passport', 'ui-research-passport'],
   ['passport-unconfirmed', 'ui-research-passport-unconfirmed'],
   ['passport-missed', 'ui-research-passport-missed'],
@@ -32,22 +44,28 @@ const SCREENS = [
   ['surfacesilo', 'ui-surface-silo'],
   ['controlstation', 'ui-instrument-hub'], ['basemenu', 'cp-mid'],
   ['agency', 'hub-first-run'], ['hub-first-run', 'hub-first-run'], ['hub', 'cp-mid'], ['basedock', 'cp-mid'], ['baselayer', 'cp-mid'],
-  ['probe-watch', 'ui-probe-watch'], ['mining', 'm1-mining'], ['freemining', 'ui-free-mining'], ['focusrun', 'ui-focus-run'], ['silofull', 'ui-free-mining-silo-full'], ['radiometeors', 'ui-radio-meteors'], ['hangar', 'ui-hangar-assembly'], ['market', 'ui-market'], ['launchpad', 'ui-launchpad'],
+  ['radio-receipt-pending', 'ui-radio-receipt-pending'],
+  ['radio-receipt', 'ui-radio-receipt'],
+  ['tess-receipt', 'ui-tess-receipt'],
+  ['probe-receipt', 'ui-probe-receipt'],
+  ['probespectrum', 'ui-probe-science'], ['probe-science', 'ui-probe-science'], ['probe-subsurface', 'ui-probe-subsurface'], ['probescan', 'ui-probe-scan'],
+  ['probe-watch', 'ui-probe-watch'], ['mining', 'm1-mining'], ['loop', 'loop-base'], ['freemining', 'ui-free-mining'], ['focusrun', 'ui-focus-run'], ['silofull', 'ui-free-mining-silo-full'], ['radiometeors', 'ui-radio-meteors'], ['hangar', 'ui-hangar-assembly'], ['launchpad', 'ui-launchpad'],
   ['transit', 'sandbox-transit'], ['landing', 'ui-landing'], ['landing-ascend', 'ui-landing-ascend'], ['delivery', 'transport-delivery'], ['debrief', 'm1-debrief'],
   ['instrumenthub', 'ui-instrument-hub'], ['instrumentviewport', 'ui-instrument-hub'],
-  ['refinery', 'ui-refinery'], ['missionboard', 'ui-mission-board'], ['missions', 'ui-mission-board'],
-  ['galaxy', 'ui-tess-discovery'], ['tesstraining', 'ui-tess-training'], ['targets', 'ui-target-picker'],
+  ['map-live-event', 'ui-map-live-event'], ['map-event-expired', 'ui-map-event-expired'],
+  ['missionboard', 'ui-mission-board'], ['missions', 'ui-mission-board'],
+  ['galaxy', 'ui-tess-discovery'], ['tesstraining', 'ui-tess-training'], ['targets', 'ui-target-picker'], ['launch-review', 'ui-launch-review'],
   ['shower-run', 'ui-orionids-shower-debrief'], ['orionids', 'ui-orionids-ready'], ['skyevent', 'ui-orionids-ready'],
   ['site', 'ui-community-research-site'], ['event-before', 'ui-community-research-event-before'], ['leonids', 'ui-community-research-leonids'], ['event-after', 'ui-community-research-event-after'], ['leonids-run', 'ui-leonids-shower-mining-fresh'], ['leonids-events', 'ui-leonids-events'], ['clients-surplus', 'ui-clients-surplus'], ['specials-gold', 'ui-events-specials-gold'], ['specials-silver', 'ui-events-specials-silver'], ['leonids-debrief', 'ui-leonids-shower-debrief'], ['leo1', 'ui-radio-meteors-leo1'], ['geminids', 'ui-community-research-geminids'],
-  ['build', 'ui-build'], ['intro', 'm1-intro'], ['buildings-l2', 'hub-buildings-l2'], ['unplaced', 'hub-unplaced'], ['buildings-l3', 'hub-buildings-l3'],
+  ['intro', 'm1-intro'], 
 ]
 
 const ROUTE_PRESETS = {
   'surface-silo': 'ui-surface-silo',
-  hub: 'cp-mid', mining: 'm1-mining', hangar: 'ui-hangar-assembly', market: 'ui-market', launchpad: 'ui-launchpad',
+  hub: 'cp-mid', mining: 'm1-mining', hangar: 'ui-hangar-assembly', launchpad: 'ui-launchpad',
   transit: 'sandbox-transit', landing: 'ui-landing', delivery: 'transport-delivery', debrief: 'm1-debrief',
   'probe-watch': 'ui-probe-watch', 'instrument-hub': 'ui-instrument-hub', 'second-ground-telescope': 'ui-second-ground-telescope', 'flight-return': 'ui-flight-return', 'craft-service': 'ui-craft-service', 'agency-programme': 'ui-agency-programme', 'agency-research': 'ui-agency-research', refinery: 'ui-refinery', missions: 'ui-mission-board', galaxy: 'ui-tess-discovery',
-  targets: 'ui-target-picker', build: 'ui-build', intro: 'm1-intro',
+  targets: 'ui-target-picker', intro: 'm1-intro',
 }
 
 const stage = (preset) => `/game/stage?preset=${encodeURIComponent(`sandbox:${preset}`)}`

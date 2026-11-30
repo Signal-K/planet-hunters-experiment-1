@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, { act } from 'react'
+import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 import { STATIC_CATALOG, type Catalog } from '@/lib/catalog'
@@ -11,7 +11,7 @@ it('reuses the catalog for shots and currency, but invalidates instrument and re
   const root = createRoot(document.createElement('div'))
   let result: Catalog = STATIC_CATALOG
   function Harness({ state }: { state: GameState }) { result = useRuntimeCatalog(STATIC_CATALOG, state); return null }
-  let state = { ...DEFAULT_STATE, player: { ...DEFAULT_STATE.player, freeOperations: true } }
+  let state = { ...DEFAULT_STATE, player: { ...DEFAULT_STATE.player, placed: [], freeOperations: true } }
   const render = () => act(async () => root.render(<Harness state={state} />))
   try {
     await render()
@@ -25,6 +25,10 @@ it('reuses the catalog for shots and currency, but invalidates instrument and re
     await render()
     expect(result).not.toBe(initial)
     expect(result.missions.some(m => m.id === 'story-saturn-imager-launch')).toBe(false)
+    state = { ...state, player: { ...state.player, agencyUnlocks: ['data-hub'] } }
+    await render()
+    expect(result.missions.some(m => m.id === 'story-transit-telescope-launch')).toBe(true)
+    expect(result.missions.some(m => m.id === 'story-saturn-imager-launch')).toBe(true)
     const beforeFocus = result
     state = { ...state, player: { ...state.player, resourceFocus: { label: 'Refinery', minerals: { iron: 5 } } } }
     await render()

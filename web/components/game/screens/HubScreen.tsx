@@ -1,22 +1,20 @@
 'use client'
+import { AgencyColourPicker } from './IntroScreen'
+import { BIOME_PITCH } from '@/lib/scene/biome-pitch'
+import type { Target } from '@/lib/data'
 
-import { firedAlertCount } from '@/lib/systems/MarketplaceSystem'
-import { captureGameEvent } from '@/lib/posthog'
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { agencyTier, hasAgencyUnlock, type AgencyLevelId } from '@/lib/agency/construction-translation'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { Player, Screen } from '@/game-context'
 import ActionConfirmBar from '@/components/game/ActionConfirmBar'
-import GroundTelescopeUpgrade from '@/components/game/hub/GroundTelescopeUpgrade'
-import { groundTelescopeLevel } from '@/lib/ground-telescope-upgrades'
-import { ownedGroundTelescopes } from '@/lib/systems/InstrumentFeedSystem'
-import { awaitingStorageSilo } from '@/lib/systems/AgencyOnboardingSystem'
 import { Scene } from '@/lib/engine/Scene'
 import type { EntityData } from '@/lib/engine/types'
 import { buildPlotEntities } from '@/lib/engine/prefabs'
 import { readComponentNumber } from '@/lib/engine/registry'
 import { BaseLayerScene } from '@/components/game/hub/BaseLayerScene'
 import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
-import { sanitizeEarthBiome } from '@/lib/scene/base-world'
-import { BaseDock, SubsurfaceArrow } from '@/components/game/hub/BaseDock'
+import { EARTH_BIOMES, sanitizeEarthBiome } from '@/lib/scene/base-world'
+import { BaseDock, } from '@/components/game/hub/BaseDock'
 import { liveEventWeek } from '@/lib/research/event-week'
 import { BaseMenuSheet, type BaseMenuItem } from '@/components/game/hub/BaseMenuSheet'
 import { HubClockWidget } from '@/components/game/hub/HubClockWidget'
@@ -26,34 +24,28 @@ import { EarthBaseModules, EARTH_BASE_STRUCTURE_SIZES, structureCenterPercent, s
 import { RocketRollout } from '@/components/game/hub/RocketRollout'
 import { consumeRocketRolloutPending } from '@/lib/rocket-rollout'
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
-import { HubSubsurfaceView } from '@/components/game/hub/HubSubsurfaceView'
 import { surfaceSiloCapacity } from '@/components/game/hub/SurfaceSiloPanel'
 import { Building } from '@/components/game/hub/Building'
 import { isGroundTelescopeId } from '@/lib/systems/InstrumentFeedSystem'
-import { AnnexStructures, UnplacedTray } from '@/components/game/hub/AnnexStructures'
-import { SiteMarker } from '@/components/game/hub/SiteMarker'
-import { ANNEX_SLOTS, GROUND, STRIP_W, builtSpan, displaySite, displayX, homeCenter, placedAnnex, unplacedAnnexKinds, homeSite, MOVABLE_KINDS, kitScale, siteById, structureSprite, units } from '@/lib/scene/base-site'
+import { AnnexStructures } from '@/components/game/hub/AnnexStructures'
+import { GROUND, STRIP_W, displaySite, homeCenter, placedAnnex, homeSite, kitScale, structureSprite, units } from '@/lib/scene/base-site'
 import type { BuildingCallout } from '@/components/game/hub/Building'
-import { FIRST_STORAGE_MISSIONS_DONE } from '@/lib/data/structures'
-import { BUILDING_LEVEL_EFFECTS, BUILDING_NAMES, MAX_BUILDING_LEVEL, type SubsurfaceRoomId, type UpgradableBuildingId, buildingLevel, isUpgradableBuilding, upgradeCost } from '@/lib/data'
 import { PAD_LAUNCHES_BETWEEN_SERVICE, PAD_SERVICE_COST, padNeedsService } from '@/lib/data/building-levels'
 import { formatCurrency } from '@/lib/format'
 import type { HubBuildingDef } from '@/components/game/hub/EarthBaseModules'
 import { SkyCraft, type SkyCraftItem } from '@/components/game/hub/SkyCraft'
 import { onlineTelescopes, pointedThisWeek, telescopesNeedingPointing, type InstrumentPointing } from '@/lib/research/paths'
 import { useInstrumentSignals } from '@/lib/hooks/useInstrumentSignals'
-import { HUB_PROMPT_POINT_TELESCOPE, HUB_PROMPT_TRANSIT_TELESCOPE, isHubPromptDismissed, signalPromptKey, type HubPromptKey } from '@/lib/hub-prompts'
+import { HUB_PROMPT_POINT_TELESCOPE, HUB_PROMPT_TRANSIT_TELESCOPE, isHubPromptDismissed, browserPromptKey, readBrowserHubPrompts, dismissBrowserHubPrompt, signalPromptKey, type HubPromptKey } from '@/lib/hub-prompts'
 import { openFriends, openSettings } from '@/lib/mining/openChrome'
 import layoutStyles from '@/components/game/hub/HubLayout.module.css'
 import { sceneXPercent } from '@/lib/scene/terrain-kit'
-import { isUnderConstruction } from '@/lib/systems/HubConstructionSystem'
 import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import SkyEventChip from '@/components/game/SkyEventChip'
 import DataReadyChip from '../DataReadyChip'
 import PanHint from '../PanHint'
-import RearrangeBar from '../RearrangeBar'
 import CommunityGoalChip from '@/components/game/CommunityGoalChip'
 import type { CommunityResearch } from '@/lib/research/stamps'
 import { orionidsSkyOn } from '@/lib/orionids/access'
@@ -63,7 +55,7 @@ function hubQuery(): URLSearchParams {
   return new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search)
 }
 
-const BASE_SCENE_KINDS = new Set(['launchpad', 'hangar', 'market', 'control-station', 'surface-silo'])
+const BASE_SCENE_KINDS = new Set(['launchpad', 'hangar', 'control-station', 'surface-silo'])
 
 /**
  * How far a building's status pill hangs below the ground line. `Building`
@@ -77,31 +69,13 @@ const BASE_SCENE_KINDS = new Set(['launchpad', 'hangar', 'market', 'control-stat
 // reproduces hub.scene.json exactly.
 const DEFAULT_PLOTS: EntityData[] = buildPlotEntities()
 
-export interface HubBuildOption {
-  id: string
-  name: string
-  cost: string
-  affordable: boolean
-  /** Why it cannot be placed right now, when it cannot. */
-  reason?: string
-}
-
 const TELESCOPE_NAMES: Record<InstrumentPointing, string> = { transit: 'space telescope', 'deep-space': 'ground telescope', saturn: 'Saturn orbiter' }
 
 interface HubScreenProps {
   nextFlight?: (onService: () => void) => React.ReactNode
   player: Player
-  onBuild?: () => void
-  /** Saves a new left-to-right order of the movable structures. */
-  onArrange?: (order: string[]) => void
-  /** Open straight into placement (the Build screen is this scene in placement mode). */
-  placementMode?: boolean
-  /** Unlocked, not yet placed structures offered while placing. */
-  buildOptions?: HubBuildOption[]
-  /** Places a structure on a plot. Returns false when it could not be placed. */
-  onPlaceStructure?: (id: string, plot: number) => boolean
-  /** SSL-843: stands an owned annex structure (from the Unplaced tray) on a free annex slot. */
-  onPlaceAnnex?: (kind: string, plot: number) => boolean
+  onUpdatePlayer?: React.Dispatch<React.SetStateAction<Player>>
+  targets?: Target[]
   rocketVariant?: HubBuildingDef['rocketVariant']
   onboardingActive?: boolean
   coachVisible?: boolean
@@ -110,27 +84,40 @@ interface HubScreenProps {
   /** Opens the whole-sky pointing view on one telescope. */
   onPointTelescope?: (instrument: InstrumentPointing) => void
   onDismissHubPrompt?: (key: HubPromptKey) => void
-  onUpgradeGroundTelescope?: (id: string) => void
-  onUpgradeBuilding?: (id: string) => void
   onServiceLaunchpad?: () => void
-  onExcavateSubsurface?: () => void
-  onExcavateSubsurfaceUnavailable?: () => void
-  onBuildSubsurfaceRoom?: (roomId: SubsurfaceRoomId) => void
-  onFocusResources?: (label: string, minerals: Record<string, number>) => void
-  onOpenMarket?: () => void
-  onOpenEvents?: () => void
+  onOpenEvents?: (eventId?: string) => void
   communityResearch?: CommunityResearch | null
   onOpenCommunity?: () => void
-  subsurface?: boolean
   /** SSL-553: the rocket is touching down on the pad after the trip home. */
   padLanding?: boolean
   /** SSL-553: back from a run: core stage on the pad, no craft chip. */
   homecoming?: boolean
-  onSubsurfaceChange?: (v: boolean) => void
 }
 
-export default function HubScreen({ nextFlight, player, onBuild, onArrange, placementMode = false, buildOptions = [], onPlaceStructure, onPlaceAnnex, rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onUpgradeGroundTelescope, onFocusResources, onOpenMarket, onOpenEvents, communityResearch, onOpenCommunity, onUpgradeBuilding, onServiceLaunchpad, onExcavateSubsurface, onExcavateSubsurfaceUnavailable, onBuildSubsurfaceRoom, subsurface = false, onSubsurfaceChange, padLanding = false, homecoming = false }: HubScreenProps) {
-  const { phase: skyPhase, grade: skyGrade } = useTimeOfDay()
+const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
+  launchpad: 'launch', 'surface-silo': 'ore-storage', hangar: 'rocket-discounts', 'control-station': 'data-hub', market: 'exchange', refinery: 'refining',
+}
+
+export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets = [], rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
+  const [browserPrompts, setBrowserPrompts] = useState<string[] | null>(null)
+  useEffect(() => {
+    // Carry forward dismissals already recorded by the previous player-save implementation.
+    for (const key of Object.keys(player.dismissedHubPrompts ?? {}) as HubPromptKey[]) {
+      if (isHubPromptDismissed(player, key)) dismissBrowserHubPrompt(key)
+    }
+    setBrowserPrompts(readBrowserHubPrompts())
+  }, [player.dismissedHubPrompts])
+  const promptDismissed = (key: HubPromptKey) => (browserPrompts === null || browserPrompts.includes(browserPromptKey(key))) || isHubPromptDismissed(player, key)
+  const dismissPrompt = (key: HubPromptKey) => {
+    setBrowserPrompts(dismissBrowserHubPrompt(key))
+    onDismissHubPrompt?.(key)
+  }
+  const [agencyTray, setAgencyTray] = useState(hubQuery().get('preset') === 'ui-agency-gradient')
+  const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
+  const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
+  const [baseBiome, setBaseBiome] = useState(sanitizeEarthBiome(player.earthBiome))
+  const pendingChoices = Number(!player.agencyAccent) + Number(!player.earthBiomeChosenAt && !player.earthBiomeMoveUsed)
+  const { grade: skyGrade } = useTimeOfDay()
   const skySeason = useBaseSeason()
   // Kit scale and strip width from the shared site map: the world is the 520-unit strip, the camera pans along it
   // and starts centred on the pad site, which is where a fresh base asks for its first structure.
@@ -138,7 +125,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
   // Phones keep the Base still (SSL-787): no pan, pinch or overview slider. Portrait picks the kit scale (1 to 2) that
   // fills the width with everything built; landscape already fits (kitScale caps it at width / 460).
   const phoneView = viewSize.w < 600 || viewSize.h < 500
-  const arrangement = player.baseArrangement ?? null
+  const arrangement = null
   const standingKinds = (player.placed ?? []).includes('launchpad') && !(player.placed ?? []).includes('control-station')
     ? [...(player.placed ?? []), 'control-station']
     : (player.placed ?? [])
@@ -152,17 +139,15 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
   // painted ground line and the DOM structures' --hub-ground rise by the same share so the buildings stay on the apron.
   const BASE_ROW_LIFT = 0.12
   const groundLine = portraitPhone ? 0.46 : GROUND.lineFromBottom + BASE_ROW_LIFT
-  const worldW = STRIP_W * px
-  const camera = useBaseCamera({ worldWidth: worldW, homeX: homeCenter(standingKinds, viewSize.w / px, arrangement, player.placementPlots) * px, locked: phoneView && !portraitPhone, portraitZoom: !portraitPhone })
+  const stripW = STRIP_W * px
+  // The painted world must cover the viewport even when the fixed-width kit
+  // is narrower. Keep the authored sites centred in that extra space.
+  const worldW = Math.max(stripW, viewSize.w)
+  const stripOffset = (worldW - stripW) / 2
+  const camera = useBaseCamera({ worldWidth: worldW, homeX: stripOffset + homeCenter(standingKinds, viewSize.w / px, arrangement, player.placementPlots) * px, locked: phoneView && !portraitPhone, portraitZoom: !portraitPhone })
   const cameraTravel = Math.max(0, worldW * camera.cam.zoom - viewSize.w)
   const overviewPosition = cameraTravel === 0 ? 0 : Math.max(0, Math.min(1, -camera.cam.x / cameraTravel))
   const moveBase = (delta: number) => camera.setPosition(overviewPosition + delta)
-  const [editMode, setEditMode] = useState(placementMode)
-  const [arrangeKind, setArrangeKind] = useState<string | null>(null)
-  const [pickedBuild, setPickedBuild] = useState<string | null>(null)
-  const [placeNote, setPlaceNote] = useState<string | null>(null)
-  // SSL-843: the Unplaced tray item being placed; while set, the free annex slots light up.
-  const [placingAnnex, setPlacingAnnex] = useState<string | null>(null)
   const surfaceRef = useRef<HTMLDivElement | null>(null)
   // Hub-only UI state is addressable by URL (`/game/hub?menu=1`, `?building=hangar`) so tooling can
   // deep-link to it. Client-only screen, so reading location during init is safe.
@@ -183,10 +168,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
   // pulled the launchpad up into the mountain range to make room for UI. The
   // dock is an overlay; the scene keeps its authored `--hub-ground` contact.
   const [plotEntities, setPlotEntities] = useState<EntityData[]>(DEFAULT_PLOTS)
-  const setSubsurface = (v: boolean) => onSubsurfaceChange?.(v)
   const [servicingPad, setServicingPad] = useState(false)
-  const [upgradingBuilding, setUpgradingBuilding] = useState<UpgradableBuildingId | null>(null)
-  const [upgradingGroundScope, setUpgradingGroundScope] = useState<string | null>(null)
   const { signals } = useInstrumentSignals(player)
   const asteroidQueueCount = signals.filter(signal => signal.kind === 'deep-space').length
   const placed = player.placed ?? []
@@ -233,7 +215,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
       const site = authoredSite ? displaySite(authoredSite) : null
       const sprite = kind ? structureSprite(kind) : null
       if (!site) {
-        const widthPct = kind ? structureWidthPct(kind, isUpgradableBuilding(kind) ? buildingLevel(player, kind) : 1) : 0
+        const widthPct = kind ? structureWidthPct(kind, KIND_LEVEL[kind] ? agencyTier(player, KIND_LEVEL[kind]) : 1) : 0
         const center = kind ? structureCenterPercent(kind, e.transform.position.x, widthPct) : sceneXPercent(e.transform.position.x, widthPct)
         return { left: `${center}%`, width: `${widthPct}%`, minWidth: 44, bottom: 'var(--hub-ground)', transform: 'translateX(-50%)' } as React.CSSProperties
       }
@@ -274,24 +256,22 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
     if (kind === 'deep-space-telescope') return !player.deepSpaceTelescopeBuilt
     return false
   }
-  const padLevel = buildingLevel(player, 'launchpad')
+  const padLevel = agencyTier(player, 'launch')
+
   const padWorn = padNeedsService(player)
   const hubBuildings: HubBuildingDef[] = sortedEntities.flatMap((e, plot) => {
     const kind = structureForPlot(plot)
     if (!kind) return []
-    const startedAt = player.underConstruction?.[kind]
     return [{
       kind,
       plotX: e.transform.position.x,
       w: BUILDING_W[kind] ?? 78,
-      level: isUpgradableBuilding(kind) ? buildingLevel(player, kind) : 1,
+      level: KIND_LEVEL[kind] ? agencyTier(player, KIND_LEVEL[kind]) : 1,
       hot: kind === 'launchpad' ? !!player.pendingLaunch : false,
-      status: isUnderConstruction(startedAt, kind, undefined, padLevel) ? ('building' as const) : ('ok' as const),
-      padLevel,
+      status: 'ok' as const,
       dimmed: isDimmedBuildingKind(kind),
       landmark: kind === 'control-station' && agencyLandmark,
       active: activeBuilding === kind,
-      buildStartedAt: startedAt,
     }]
   })
   const sceneBuildings: HubBuildingDef[] = hubBuildings.filter(building => BASE_SCENE_KINDS.has(building.kind))
@@ -301,20 +281,11 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
   // After the first run the launchpad offers the space telescope, the one
   // prompt that used to live on a Home card. It is dismissible and goes away
   // once the satellite has launched.
-  const hasControlStation = placed.includes('control-station')
+  const hasControlStation = hasAgencyUnlock(player, 'data-hub')
   const offersTransitTelescope = !onboardingActive && !coachVisible && !player.activeMission && player.missionsDone > 0
     && !!player.freeOperations && !player.transitSatelliteLaunchedAt
-    && !isHubPromptDismissed(player, HUB_PROMPT_TRANSIT_TELESCOPE)
-  const launchpadCallout: BuildingCallout | undefined = offersTransitTelescope && !hasControlStation
-    ? {
-      title: 'Build a control station',
-      body: 'Satellites and telescopes are run from a control station. Build one before you launch.',
-      cta: 'Build',
-      placement: 'viewport-clear',
-      onCta: () => onBuild?.(),
-      onDismiss: onDismissHubPrompt ? () => onDismissHubPrompt(HUB_PROMPT_TRANSIT_TELESCOPE) : undefined,
-    }
-    : offersTransitTelescope
+    && !promptDismissed(HUB_PROMPT_TRANSIT_TELESCOPE)
+  const launchpadCallout: BuildingCallout | undefined = offersTransitTelescope
     ? {
       title: 'Launch a space telescope',
       body: 'Your program can put a telescope in orbit. It sends back planet candidates to review.',
@@ -322,7 +293,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
       // The pad is tall: a bubble anchored to it ran off the top of the screen. Sit it in open sky instead.
       placement: 'viewport-clear',
       onCta: () => onOpenScene('launchpad'),
-      onDismiss: onDismissHubPrompt ? () => onDismissHubPrompt(HUB_PROMPT_TRANSIT_TELESCOPE) : undefined,
+      onDismiss: () => dismissPrompt(HUB_PROMPT_TRANSIT_TELESCOPE),
     }
     : undefined
 
@@ -333,7 +304,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
   const pointedNames = alreadyPointed.map(id => TELESCOPE_NAMES[id])
   const stationQuiet = !onboardingActive && !coachVisible && !player.activeMission
   const stationCallout: BuildingCallout | undefined = !stationQuiet ? undefined
-    : needsPointing.length > 0 && onPointTelescope && !isHubPromptDismissed(player, HUB_PROMPT_POINT_TELESCOPE)
+    : needsPointing.length > 0 && onPointTelescope && !promptDismissed(HUB_PROMPT_POINT_TELESCOPE)
     ? {
       title: `Point the ${TELESCOPE_NAMES[needsPointing[0]]}`,
       body: pointedNames.length
@@ -342,9 +313,9 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
       cta: 'Point',
       placement: 'viewport-clear',
       onCta: () => onPointTelescope(needsPointing[0]),
-      onDismiss: onDismissHubPrompt ? () => onDismissHubPrompt(HUB_PROMPT_POINT_TELESCOPE) : undefined,
+      onDismiss: () => dismissPrompt(HUB_PROMPT_POINT_TELESCOPE),
     }
-    : signals.some(signal => !isHubPromptDismissed(player, signalPromptKey(signal)))
+    : signals.some(signal => !promptDismissed(signalPromptKey(signal)))
     ? {
       id: signals.map(signalPromptKey).sort().join('|'),
       title: signals.length === 1 ? '1 signal ready' : `${signals.length} signals ready`,
@@ -352,7 +323,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
       cta: 'Classify',
       placement: 'viewport-clear',
       onCta: () => onOpenScene('instrument-hub'),
-      onDismiss: onDismissHubPrompt ? () => signals.forEach(signal => onDismissHubPrompt(signalPromptKey(signal))) : undefined,
+      onDismiss: () => signals.forEach(signal => dismissPrompt(signalPromptKey(signal))),
     }
     : undefined
 
@@ -378,7 +349,6 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
     }
     return null
   })()
-  const showStorageSiloCta = !player.activeMission && awaitingStorageSilo(player) && !subsurface
   const structureProps = (kind: string) => {
     if (kind === 'launchpad') {
       return {
@@ -390,7 +360,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
         // taller hit area below covers the gantry without creating an
         // oversized box that shifts the building label away from the structure.
         w: BUILDING_W.launchpad,
-        callout: menuOpen || editMode ? undefined : launchpadCallout,
+        callout: menuOpen || agencyTray ? undefined : launchpadCallout,
         onClick: () => padWorn && onServiceLaunchpad ? setServicingPad(true) : onFocusBuilding('launchpad'),
       }
     }
@@ -402,34 +372,15 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
         status: 'ok' as const,
         w: 60,
         // Sky prompts share one spot in open sky, so only one speaks at a time: the pad goes first.
-        callout: menuOpen || editMode || agencyLandmark || launchpadCallout ? undefined : stationCallout,
-        // The landmark opens the build list once the station is unlocked and does nothing before.
-        onClick: agencyLandmark ? () => { if ((player.missionsDone ?? 0) >= FIRST_STORAGE_MISSIONS_DONE) onBuild?.() } : () => onOpenScene('mission-history'),
-      }
-    }
-    if (kind === 'market') {
-      return {
-        kind, label: 'Exchange',
-        sub: 'SELL ORE',
-        status: 'ok' as const,
-        w: 150,
-        onClick: () => onFocusBuilding('market'),
-      }
-    }
-    if (kind === 'refinery') {
-      return {
-        kind, label: 'Refinery',
-        sub: 'ORE PROCESSING',
-        status: 'ok' as const,
-        w: 84,
-        onClick: () => onFocusBuilding('refinery'),
+        callout: menuOpen || agencyTray || agencyLandmark || launchpadCallout ? undefined : stationCallout,
+        onClick: () => onOpenScene('mission-history'),
       }
     }
     if (kind === 'surface-silo') {
       const used = Object.values(player.stash ?? {}).reduce((sum, amount) => sum + Math.max(0, amount), 0)
       return {
         kind, label: 'Surface Silo',
-        sub: `${Math.min(used, surfaceSiloCapacity(player.buildingLevels))} / ${surfaceSiloCapacity(player.buildingLevels)} U`,
+        sub: `${Math.min(used, surfaceSiloCapacity(player.agencyLevels))} / ${surfaceSiloCapacity(player.agencyLevels)} U`,
         status: 'ok' as const,
         w: 62,
         // The Surface Silo stands above ground: it opens its own contents
@@ -469,44 +420,6 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
     return () => ro.disconnect()
   }, [])
 
-  // SSL-834: chips drawn by the game layout (sync, backend status) hide too while the player builds.
-  useEffect(() => {
-    if (!editMode) return
-    document.body.setAttribute('data-hub-building', '')
-    return () => document.body.removeAttribute('data-hub-building')
-  }, [editMode])
-
-  useEffect(() => {
-    if (!editMode) return
-    if (!pickedBuild || !buildOptions.some(o => o.id === pickedBuild)) setPickedBuild(buildOptions.find(o => o.affordable)?.id ?? buildOptions[0]?.id ?? null)
-  }, [editMode, buildOptions, pickedBuild])
-
-  // The starter silo stands above ground like every other build: it gets a site marker to place it on.
-  const underground = false
-  // The one site the picked build may stand on, offered only while it is free.
-  const authoredPickedSite = editMode && pickedBuild ? homeSite(pickedBuild, arrangement) : null
-  const pickedSite = authoredPickedSite ? displaySite(authoredPickedSite) : null
-  const pickedOption = buildOptions.find(o => o.id === pickedBuild)
-  const pickedSiteFree = !!pickedSite && pickedSite.plot != null && !placed.includes(pickedBuild ?? '') && !placed.some(kind => homeSite(kind)?.id === pickedSite.id)
-  // Build mode brings the free site into view: on an upright phone the Exchange's site starts off-screen.
-  const focusSiteX = editMode && pickedSiteFree && !underground && pickedSite ? pickedSite.x * px : null
-  const { focusX } = camera
-  useEffect(() => { if (focusSiteX != null) focusX(focusSiteX) }, [focusSiteX, focusX])
-  const placeOnPlot = (plot: number) => {
-    const option = buildOptions.find(o => o.id === pickedBuild)
-    if (!option || !onPlaceStructure) return
-    if (!option.affordable) {
-      setPlaceNote(`${option.name} · ${option.reason ?? 'Not enough resources'}`)
-      captureGameEvent('structure_placement_blocked', { structure_kind: option.id, reason: 'unaffordable', detail: option.reason ?? null })
-      return
-    }
-    if (onPlaceStructure(option.id, plot)) { setPlaceNote(null); setEditMode(placementMode) } else {
-      setPlaceNote('That slot is taken or locked. Try another slot.')
-      captureGameEvent('structure_placement_blocked', { structure_kind: option.id, reason: 'slot_unavailable', plot })
-    }
-  }
-
-
   // The three things a player does from the base come first (build, fly, sell), then the places to look things up.
   const ownsOrbitalInstrument = !!player.transitSatelliteLaunchedAt
     || player.deepSpaceTelescopeBuilt
@@ -514,9 +427,6 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
     || !!player.saturnImagerLaunchedAt
   const liveSkyEvent = liveEventWeek(Date.now())
   const menuItems: BaseMenuItem[] = [
-    { id: 'build', icon: 'build', primary: true, label: 'Build', detail: 'New structures and launch support', onSelect: () => { setPlaceNote(null); setArrangeKind(null); setEditMode(true) } },
-    { id: 'market', icon: 'market', primary: true, label: 'Marketplace', detail: firedAlertCount(player) > 0 ? `${firedAlertCount(player)} price alert${firedAlertCount(player) === 1 ? '' : 's'} hit` : player.placed.includes('market') ? 'Spot prices, sell, buy and alerts' : 'Spot prices and selling', onSelect: () => { if (onOpenMarket) onOpenMarket() } },
-    { id: 'subsurface', icon: 'subsurface', label: 'Subsurface', detail: 'Excavate below the base and build underground rooms', onSelect: () => setSubsurface(true) },
     ...(
       hasControlStation || ownsOrbitalInstrument
         ? [{ id: 'instruments', icon: 'station' as const, label: 'Data hub', detail: 'Satellites, telescopes and their feeds', onSelect: () => onOpenScene('instrument-hub') }]
@@ -529,9 +439,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
   ]
 
   const annexStanding = placedAnnex(player)
-  const unplacedAnnex = unplacedAnnexKinds(player)
-  useEffect(() => { if (placingAnnex && !unplacedAnnex.includes(placingAnnex)) setPlacingAnnex(null) }, [placingAnnex, unplacedAnnex])
-  const dataChipShown = !subsurface && hasControlStation && !agencyLandmark && !onboardingActive && !player.activeMission && signals.length > 0
+  const dataChipShown = hasControlStation && !agencyLandmark && !onboardingActive && !player.activeMission && signals.length > 0
   // SSL-827: the Point prompt, the data-ready chip and the craft in the sky all open the same pointing screen, on the
   // telescope that still needs a target (or the one tapped). Without a pointable telescope they fall back to the Data hub.
   const pointable = onlineTelescopes(player)
@@ -551,34 +459,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
   const skyCraftItems = skyCraftBase.map((item, index) => ({ ...item, ready: readyByCraft(item.id, index) }))
   // With no craft in the sky to carry it, the pill is the only place the data can show.
   const dataPillShown = dataChipShown && skyCraftItems.length === 0
-  // SSL-834: Build carries the Base itself: pick a standing structure, then move it to the next slot or upgrade it.
-  const arrangeOrder = [...(arrangement ?? MOVABLE_KINDS)]
-  const arrangeStanding = arrangeOrder.filter(kind => standingKinds.includes(kind))
-  const arrangeAt = arrangeKind ? arrangeStanding.indexOf(arrangeKind) : -1
-  const moveArranged = (dir: -1 | 1) => {
-    const swapWith = arrangeStanding[arrangeAt + dir]
-    if (!arrangeKind || !swapWith || !onArrange) return
-    const next = [...arrangeOrder]
-    const a = next.indexOf(arrangeKind)
-    const b = next.indexOf(swapWith)
-    ;[next[a], next[b]] = [next[b], next[a]]
-    onArrange(next)
-    const nextSite = homeSite(arrangeKind, next)
-    if (nextSite) camera.focusX(displaySite(nextSite).x * px)
-  }
-  const baseRow = (
-    <RearrangeBar
-      name={arrangeKind ? BUILDING_NAMES[arrangeKind as keyof typeof BUILDING_NAMES] ?? (arrangeKind === 'control-station' ? 'Agency hub' : arrangeKind === 'market' ? 'Exchange' : arrangeKind[0].toUpperCase() + arrangeKind.slice(1)) : null}
-      canMove={!!onArrange && arrangeAt >= 0}
-      canLeft={arrangeAt > 0}
-      canRight={arrangeAt >= 0 && arrangeAt < arrangeStanding.length - 1}
-      onLeft={() => moveArranged(-1)}
-      onRight={() => moveArranged(1)}
-      onUpgrade={arrangeKind && onUpgradeBuilding && isUpgradableBuilding(arrangeKind) ? () => setUpgradingBuilding(arrangeKind) : undefined}
-      onDone={() => { setEditMode(false); setArrangeKind(null); setPlaceNote(null); setUpgradingGroundScope(null) }}
-    />
-  )
-  const orbitalNetwork = !subsurface && !editMode && <SkyCraft craft={skyCraftItems} onPoint={openPointing} onOpenData={() => onOpenScene('instrument-hub')} />
+  const orbitalNetwork = <SkyCraft craft={skyCraftItems} onPoint={openPointing} onOpenData={() => onOpenScene('instrument-hub')} />
 
   return (
     <div className={`${layoutStyles.root} theme-blueprint`} data-screen="hub" data-pad-landing={padLanding ? 'true' : undefined} data-time={skyGrade} data-season={skySeason} data-kit-scale={px} aria-label={SCENE_NAMES.base} style={{ width: '100%', height: '100%', position: 'relative', overflow: 'clip', '--px': `${px}px`, ...(portraitPhone ? { '--hub-ground': '26%' } : { '--hub-ground': `${Math.round((0.2 + BASE_ROW_LIFT) * 100)}%` }) } as React.CSSProperties}>
@@ -586,7 +467,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
       {/* One continuous vertical world: surface above, soil and bedrock below.
           Subsurface moves this canvas down instead of replacing the Hub with
           an overlay, so the player is travelling below the same base. */}
-      <div className={layoutStyles.worldSlide} data-subsurface={subsurface || undefined}>
+      <div className={layoutStyles.worldSlide}>
 
         {/* ─── ABOVE GROUND ─── top half of slider */}
         {/* The scene still runs full-bleed behind the translucent dock — that
@@ -596,8 +477,6 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
             any lift at all. */}
         <div
           className={layoutStyles.surface}
-          inert={subsurface ? true : undefined}
-          aria-hidden={subsurface ? true : undefined}
           ref={node => { camera.ref.current = node; surfaceRef.current = node }}
           data-testid="base-camera"
           data-zoom={camera.cam.zoom.toFixed(2)}
@@ -607,12 +486,13 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
           {/* The world itself: sky, steppe, paved ground, weather and sky events as game objects, behind the camera's DOM layer. */}
           <div data-testid="base-camera-world" data-world-width={worldW} style={{ position: 'absolute', left: 0, top: 0, height: '100%', width: worldW, transformOrigin: '0 0', transform: camera.transform, willChange: 'transform' }}>
           <BaseWorldCanvas px={px} groundLine={groundLine} camera={{ x: 0, y: 0, zoom: 1 }} time={skyGrade} biome={sanitizeEarthBiome(player.earthBiome)} launchTags extraSky={orionidsSkyOn(player) ? ['meteors'] : undefined} />
+          <div style={{ position: 'absolute', top: 0, bottom: 0, left: stripOffset, width: stripW }}>
           <BaseConstellations player={player} visible={skyGrade === 'night' || skyGrade === 'dusk' || skyGrade === 'dawn'} />
           {/* Silo surface pieces on the strip. */}
           <BaseLayerScene
-            siloBuilt={!!player.subsurfaceExcavated || (player.subsurfaceBuilt ?? []).length > 0}
+            siloBuilt
             operationsOnline={(player.placed ?? []).includes('launchpad')}
-            onOpenSilo={() => setSubsurface(true)}
+            onOpenSilo={() => onOpenScene('surface-silo')}
           />
 
           {skyCraft && (
@@ -634,19 +514,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
               in both hardware WebGL and Docker/Electron screenshot runners. */}
           <EarthBaseModules arrangement={arrangement} buildings={sceneBuildings} parts={player.shipCustomizerParts} padRocket={padLanding || homecoming ? 'core' : rocketOnPad} />
           {rollingOut && <RocketRollout onDone={finishRollout} />}
-          <AnnexStructures
-            standing={annexStanding}
-            placing={placingAnnex}
-            quiet={agencyLandmark}
-            onPlace={slot => {
-              if (placingAnnex && onPlaceAnnex?.(placingAnnex, slot.plot)) {
-                captureGameEvent('annex_structure_placed', { structure_kind: placingAnnex, slot: slot.id })
-                setPlacingAnnex(null)
-                camera.focusX(displayX(slot.x) * px)
-              }
-            }}
-            onOpen={kind => { if (isGroundTelescopeId(kind)) { if (editMode) setUpgradingGroundScope(kind); else onOpenScene('instrument-hub') } }}
-          />
+          <AnnexStructures standing={annexStanding} quiet={agencyLandmark} onOpen={kind => { if (isGroundTelescopeId(kind)) onOpenScene('instrument-hub') }} />
 
           {/* Surface buildings — hit areas + labels.
               zIndex 10 is load-bearing: every scene layer below is an
@@ -669,10 +537,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
                 const kind = structureForPlot(plot)
                 if (kind && !BASE_SCENE_KINDS.has(kind)) return null
                 if (!kind) return null
-                const startedAt = player.underConstruction?.[kind]
-                const building = isUnderConstruction(startedAt, kind, undefined, padLevel)
-                  ? { ...structureProps(kind), status: 'building' as const, buildStartedAt: startedAt, padLevel }
-                  : structureProps(kind)
+                const building = structureProps(kind)
                 // Outer plots open their callout inward so a 208px bubble
                 // can't run off the edge of the scene.
                 const authoredSite = homeSite(kind, arrangement)
@@ -680,50 +545,29 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
                 const calloutAlign = xFrac < 0.32 ? 'start' : xFrac > 0.68 ? 'end' : 'center'
                 const silo = kind === 'surface-silo'
                 // SSL-834: in Build, tapping a standing structure selects it for moving or upgrading.
-                const selectable = editMode && ((MOVABLE_KINDS as readonly string[]).includes(kind) || isUpgradableBuilding(kind)) && !isUnderConstruction(startedAt, kind, undefined, padLevel)
-                const editable = selectable ? { ...building, onClick: () => setArrangeKind(kind) } : building
                 const aspect = EARTH_BASE_STRUCTURE_SIZES[kind]
                 const pad = kind === 'launchpad'
-                return <Building key={kind} {...editable} quiet hitAspect={!pad && aspect ? `${aspect.width} / ${aspect.height}` : undefined} hitH={silo ? 72 : pad ? 260 : (HIT_H[kind] ?? 60)} active={editMode ? arrangeKind === kind : activeBuilding === kind} disableHover={pad} onActiveChange={active => setActiveBuilding(active ? kind : null)} style={style} calloutAlign={calloutAlign} />
+                return <Building key={kind} {...building} quiet hitAspect={!pad && aspect ? `${aspect.width} / ${aspect.height}` : undefined} hitH={silo ? 72 : pad ? 260 : (HIT_H[kind] ?? 60)} active={activeBuilding === kind} disableHover={pad} onActiveChange={active => setActiveBuilding(active ? kind : null)} style={style} calloutAlign={calloutAlign} />
               })}
-              {pickedSite && pickedSiteFree && !underground && onPlaceStructure && (
-                <SiteMarker site={pickedSite} label={pickedOption?.name ?? pickedSite.label} onPlace={() => placeOnPlot(pickedSite.plot ?? 0)} />
-              )}
             </div>
+          </div>
           </div>
           </div>
           {/* The craft fly across the view, not the pannable world, so they cross the screen on every layout. */}
           {orbitalNetwork}
-          {portraitPhone && !subsurface && !editMode && cameraTravel > 0 && (
+          {portraitPhone && cameraTravel > 0 && (
             <PanHint canLeft={camera.cam.x < -8} canRight={camera.cam.x > -cameraTravel + 8} onLeft={() => moveBase(-0.4)} onRight={() => moveBase(0.4)} />
           )}
-        </div>
-
-        <div className={layoutStyles.subsurfaceWorld} aria-hidden={!subsurface}>
-          <HubSubsurfaceView
-            stash={player.stash}
-            installedParts={player.shipCustomizerParts}
-            francs={player.francs}
-            placed={player.placed}
-            buildingLevels={player.buildingLevels}
-            subsurfaceExcavated={player.subsurfaceExcavated}
-            subsurfaceBuilt={player.subsurfaceBuilt}
-            onExcavate={onExcavateSubsurface}
-            onExcavateUnavailable={onExcavateSubsurfaceUnavailable}
-            onBuildRoom={onBuildSubsurfaceRoom}
-            onFocusResources={onFocusResources}
-            onOpenMarket={onOpenMarket}
-          />
         </div>
 
       </div>
       {/* ── End persistent Base world ── */}
 
-      {!subsurface && !editMode && <SkyEventChip surface="base" badgeTier={player.badges?.['orionids-2026']?.tier ?? null} orionidsRead={Boolean(player.fireballSpotter?.passedAt)} onParticipate={onOpenEvents} playerLocation={player.skyEventLocation} />}
-      {dataPillShown && !editMode && (
+      {<SkyEventChip surface="base" badgeTier={player.badges?.['orionids-2026']?.tier ?? null} orionidsRead={Boolean(player.fireballSpotter?.passedAt)} onParticipate={onOpenEvents} playerLocation={player.skyEventLocation} />}
+      {dataPillShown && (
         <DataReadyChip count={signals.length} onOpen={() => openPointing()} />
       )}
-      {!subsurface && !editMode && onOpenCommunity && <CommunityGoalChip stamps={player.researchStamps} community={communityResearch} onOpen={onOpenCommunity} />}
+      {onOpenCommunity && <CommunityGoalChip stamps={player.researchStamps} community={communityResearch} onOpen={onOpenCommunity} />}
 
       {/* Top HUD — always fixed above the slide. Rebuilt 2026-08-21 (KES-226)
           back to a dark scrim (the KES-220 light version was scrapped same
@@ -732,20 +576,32 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
           rather than corner-scattered readouts. Surface and subsurface now
           share the same dark treatment; no more light/dark split. */}
       {/* SSL-834: Build hides every piece of HUD. The row stays mounted (the sync chip and inbox bell live in it), only unseen. */}
-      <div className={layoutStyles.topHud} style={editMode ? { visibility: 'hidden' } : undefined} aria-hidden={editMode || undefined}>
+      {agencyTray && onUpdatePlayer && <div className={layoutStyles.choiceBackdrop}>
+        <section className={layoutStyles.choiceTray} role="dialog" aria-modal="true" aria-label="Your agency">
+          <header><h2>Your agency</h2><button onClick={() => setAgencyTray(false)}>Close</button></header>
+          <nav aria-label="Agency choices"><button aria-pressed={choiceTab === 'colour'} onClick={() => setChoiceTab('colour')}>Colours</button><button aria-pressed={choiceTab === 'landscape'} onClick={() => setChoiceTab('landscape')}>Base landscape</button></nav>
+          {choiceTab === 'colour' ? <AgencyColourPicker value={accent} onChange={setAccent} player={player} targets={targets} /> : <div className={layoutStyles.biomeChoices}>{EARTH_BIOMES.map(id => <button key={id} aria-pressed={baseBiome === id} onClick={() => setBaseBiome(id)}>{BIOME_PITCH[id].label}<small>{BIOME_PITCH[id].tagline}</small></button>)}<p>{BIOME_PITCH[baseBiome].trait} · Your first choice is free.</p></div>}
+          {choiceTab === 'landscape' && (player.earthBiomeChosenAt || player.earthBiomeMoveUsed) ? <p>Landscape chosen. Relocation is in Settings.</p> : <button onClick={() => {
+            onUpdatePlayer(current => choiceTab === 'colour' ? { ...current, agencyAccent: { id: accent, updatedAt: Date.now() } } : { ...current, earthBiome: baseBiome, earthBiomeChosenAt: Date.now() })
+            setAgencyTray(false)
+          }}>Save {choiceTab === 'colour' ? 'agency colour' : 'base landscape'}</button>}
+        </section>
+      </div>}
+      <div className={layoutStyles.topHud}>
         <div className={layoutStyles.topRow}>
-          {!subsurface && (
+          {(
             <div className={layoutStyles.leftCluster}>
               <HubClockWidget />
             </div>
           )}
-          {!subsurface && (
+          {(
             <div className={layoutStyles.chips}>
               <span className="scene-chip" data-testid="hub-francs-chip">{formatCurrency(player.francs, { compact: true })}</span>
             </div>
           )}
+          {onUpdatePlayer && <button className={layoutStyles.agencyTrayButton} onClick={() => { setAccent(player.agencyAccent?.id ?? 'blue'); setAgencyTray(true) }}>Your agency{pendingChoices > 0 ? ` · ${pendingChoices} to choose` : ''}</button>}
           {/* The signed-in inbox bell portals here so it shares the row's padding at every breakpoint (SSL-740). */}
-          {!subsurface && <div id="hub-top-right" className={layoutStyles.topRight} />}
+          {<div id="hub-top-right" className={layoutStyles.topRight} />}
         </div>
       </div>
 
@@ -761,77 +617,7 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
         />
       )}
 
-      {upgradingGroundScope && onUpgradeGroundTelescope && <GroundTelescopeUpgrade player={player} id={upgradingGroundScope} onUpgrade={onUpgradeGroundTelescope} onDismiss={() => setUpgradingGroundScope(null)} />}
-
-      {upgradingBuilding && onUpgradeBuilding && (() => {
-        const level = buildingLevel(player, upgradingBuilding)
-        const cost = upgradeCost(upgradingBuilding, level)
-        const name = BUILDING_NAMES[upgradingBuilding]
-        const effects = BUILDING_LEVEL_EFFECTS[upgradingBuilding]
-        const maxed = cost === null
-        return (
-          <ActionConfirmBar
-            eyebrow={maxed ? `Level ${level} of ${MAX_BUILDING_LEVEL}` : `Level ${level} to ${level + 1}`}
-            title={`Upgrade ${name}`}
-            description={maxed
-              ? `${effects[level - 1]}. Fully upgraded.`
-              : `Now: ${effects[level - 1]}. Next: ${effects[level]}. ${player.francs < cost ? `Needs ${formatCurrency(cost - player.francs)} more. ` : ''}Upgrades are permanent.`}
-            confirmLabel={maxed ? 'Max level' : `Upgrade (${formatCurrency(cost, { compact: true })})`}
-            confirmDisabled={maxed || player.francs < cost}
-            onConfirm={() => { onUpgradeBuilding(upgradingBuilding); setUpgradingBuilding(null) }}
-            onDismiss={() => setUpgradingBuilding(null)}
-          />
-        )
-      })()}
-
-      {editMode && !subsurface && (
-        <div className={layoutStyles.buildPicker} data-testid="build-picker">
-          {placeNote && <span data-testid="hub-place-note" style={{ pointerEvents: 'auto', padding: '6px 12px', borderRadius: 999, border: '2px solid var(--ln-world-outline)', background: 'var(--ln-world-hull-lit)', color: 'var(--ln-world-outline)', font: '700 14px/1.2 var(--ln-font-display)' }}>{placeNote}</span>}
-          {underground && pickedSiteFree && (
-            <button type="button" data-testid="build-place-underground" onClick={() => placeOnPlot(siteById('shaft').plot ?? 2)}
-              style={{ pointerEvents: 'auto', minHeight: 44, padding: '0 18px', borderRadius: 999, cursor: 'pointer', border: '2px solid var(--ln-world-outline)', background: 'var(--ln-world-hull-lit)', color: 'var(--ln-world-outline)', font: '700 14px/1 var(--ln-font-display)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              Place silo
-            </button>
-          )}
-          {buildOptions.length === 1 && pickedSiteFree && !underground && !placeNote
-            ? null
-            : buildOptions.length === 0 || !onPlaceStructure
-            ? null
-            : (
-              <div className={layoutStyles.buildOptions}>
-                {buildOptions.map(option => (
-                  <button
-                    key={option.id}
-                    type="button"
-                    data-testid={`build-option-${option.id}`}
-                    aria-pressed={pickedBuild === option.id}
-                    onClick={() => { setPickedBuild(option.id); setPlaceNote(option.affordable ? null : `${option.name} · ${option.reason ?? 'Not enough resources'}`) }}
-                    style={{
-                      minHeight: 48, padding: '8px 12px', borderRadius: 10, cursor: 'pointer', whiteSpace: 'normal', width: '100%',
-                      border: '2px solid var(--ln-world-outline)',
-                      background: pickedBuild === option.id ? 'var(--ln-world-outline)' : 'var(--ln-world-hull-lit)',
-                      color: pickedBuild === option.id ? 'var(--ln-world-hull-lit)' : 'var(--ln-world-outline)',
-                      opacity: option.affordable ? 1 : 0.7,
-                      font: '700 14px/1 var(--ln-font-display)', letterSpacing: '0.08em', textTransform: 'uppercase',
-                    }}
-                  >
-                    {option.name} · {option.cost}
-                  </button>
-                ))}
-              </div>
-            )}
-          {onUpgradeGroundTelescope && ownedGroundTelescopes(player).length > 0 && (
-            <div role="group" aria-label="Owned ground telescopes" style={{ pointerEvents: 'auto', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, maxWidth: 'calc(100vw - 24px)' }}>
-              {ownedGroundTelescopes(player).map((id, index) => <button key={id} type="button" data-testid={`customize-${id}`} onClick={() => { setUpgradingBuilding(null); setUpgradingGroundScope(id) }} style={{ minHeight: 44, padding: '8px 12px', border: '2px solid var(--ln-world-outline)', borderRadius: 8, background: 'var(--ln-world-hull-lit)', color: 'var(--ln-world-outline)', font: '700 14px/1.2 var(--ln-font-display)' }}>
-                Ground telescope{index ? ' 2' : ''} · Level {groundTelescopeLevel(player, id)} · {unplacedAnnex.includes(id) ? 'Unplaced' : 'On annex'} · Upgrade
-              </button>)}
-            </div>
-          )}
-          {baseRow}
-        </div>
-      )}
-
-      {!homecoming && !editMode && !subsurface && !placingAnnex && !menuOpen && !servicingPad && (!coachVisible || currentTrainingTry(player.flightPlan) === 'mining')
+      {!homecoming && !menuOpen && !servicingPad && (!coachVisible || currentTrainingTry(player.flightPlan) === 'mining')
         && !(launchpadCallout || (!agencyLandmark && stationCallout)) && (
         <div className={layoutStyles.nextFlightSlot}>{nextFlight?.(() => setServicingPad(true))}</div>
       )}
@@ -839,37 +625,21 @@ export default function HubScreen({ nextFlight, player, onBuild, onArrange, plac
       {/* The surface dock is reserved for all-scene navigation only. Base-only
           actions remain on their physical buildings or in their own surfaces. */}
       {/* The delivery sheet of a homecoming covers the dock, so it is not drawn under it (it would only be an inert, overlapped control). */}
-      {!homecoming && !editMode && (
+      {!homecoming && (
         <div className="hub-bottom-dock" style={{
-          position: 'absolute', left: 0, right: 0, bottom: 8, zIndex: subsurface ? 40 : 20,
+          position: 'absolute', left: 0, right: 0, bottom: 8, zIndex: 20,
           display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, pointerEvents: 'none',
         }}>
-          <SubsurfaceArrow subsurface={subsurface} onClick={() => setSubsurface(!subsurface)} />
-          {!subsurface && onPlaceAnnex && (
-            <UnplacedTray
-              kinds={unplacedAnnex}
-              placing={placingAnnex}
-              onPick={kind => {
-                setPlacingAnnex(kind)
-                const free = ANNEX_SLOTS.find(slot => !annexStanding.has(slot.plot))
-                if (free) camera.focusX(displayX(free.x) * px)
-              }}
-              onCancel={() => setPlacingAnnex(null)}
-            />
-          )}
           <div style={{ pointerEvents: 'auto' }}>
             <BaseDock
               onPrev={() => moveBase(-0.22)}
               onNext={() => moveBase(0.22)}
-              onBuild={() => { setPlaceNote(null); setArrangeKind(null); setSubsurface(false); setEditMode(true) }}
-              onMission={!subsurface && !player.activeMission && !player.pendingLaunch ? () => onOpenScene('missions') : undefined}
+              onMission={!player.activeMission && !player.pendingLaunch ? () => onOpenScene('missions') : undefined}
               onHub={() => setMenuOpen(true)}
               locationLabel="Earth"
               locationNavigationDisabled={false}
               hideLocationArrows={phoneView}
-              showLocationBuild={buildOptions.length > 0}
-              buildLabel="Build"
-              buildTestId="hub-build-btn"
+              showLocationBuild={false}
             />
           </div>
         </div>

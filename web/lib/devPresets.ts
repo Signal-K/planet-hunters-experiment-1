@@ -1,3 +1,6 @@
+import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
+import { completeChainRadio, getShowerChain } from '@/lib/orionids/chain'
+import { VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
 import { rocketConfigForModel } from '@/lib/data/rockets'
 import { weekKey } from '@/lib/research/paths'
 import { ROCKET_PRICES, STARTING_FRANCS } from '@/lib/data/economy'
@@ -6,6 +9,8 @@ import { MISSIONS, ROCKET_IDS, TARGETS } from '@/lib/data'
 import { sectorDeposits, sectorIds } from '@/lib/probes/survey-probe'
 import { ORIONIDS_NIGHT_RUN_ID, RESOURCE_FOCUS_MISSION_ID, SELF_DIRECTED_MINING_MISSION_ID, showerRunMission } from '@/lib/data/missions'
 import { isSandboxName, resolveSandbox } from '@/lib/sandbox'
+import { missionFromPlan, type MissionPlan } from '@/lib/mission-planner'
+import { MINERAL_META } from '@/lib/data/minerals'
 
 const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1) ?? MISSIONS[0]
 const WORKSHOP_MISSION = { ...(MISSIONS.find(m => m.id === 'lnm_relay_psyche_ceres') ?? FIRST_MISSION), id: 'qa-workshop-relay', title: 'Workshop relay fit check', targetId: 'lutetia', requires: { minerals: { nickel: 2, cobalt: 2 }, cargo_min: 8, drill_tier: 2, max_orbit: 6 } }
@@ -29,12 +34,7 @@ const BASE_PLAYER: Player = {
   clientStreaks: {},
   clientCooldowns: {},
   researchAnnotations: 0,
-  refineryBuilt: false,
-  refineryUnlocked: false,
-  refineryUnlockNotified: false,
-  refineryQueue: [],
-  refinedGoods: {},
-  launchpadUpgraded: false,
+  
   loanDebt: 0,
   loanOffered: false,
 }
@@ -97,10 +97,21 @@ export const DEV_GROUPS: DevGroup[] = [
     label: 'Extraction',
     color: '#50d9bc',
     shots: [
+      { key: 'ui-timed-asteroid', label: 'Timed asteroid', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-timed-comet', label: 'Timed comet', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'solar-visual', label: 'Solar visuals', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-map-live-event', label: 'Live map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-map-event-expired', label: 'Expired map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-discovery-follow-up', label: 'Discovery follow-up', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-discovery-follow-up-readings', label: 'Discovery readings', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-agency-gradient', label: 'Agency gradient', hint: 'Earned Mars finish and base choices', stage: 'free-ops' },
       { key: 'm1-intro',  label: 'Intro',   hint: 'Fresh start, no progress', stage: 'tutorial' },
       { key: 'm1-hub',    label: 'Hub',     hint: 'Launchpad built, Extraction coach active', stage: 'tutorial' },
       { key: 'm1-fab',    label: 'Fab',     hint: 'First generated mission + Eros picked, at fab', stage: 'tutorial' },
       { key: 'm1-mining', label: 'Mining',  hint: 'In mining with iron target', stage: 'tutorial' },
+      { key: 'solar-site-mining', label: 'Solar site mining', hint: 'Selected Mercury site with preserved cargo and charges', stage: 'free-ops' },
+      { key: 'solar-field-mining', label: 'Solar field mining', hint: 'Mine and revisit a generated Mercury field', stage: 'free-ops' },
+      { key: 'solar-playtest', label: 'Solar mission playtest', hint: 'Land, mine and return in an isolated test mission', stage: 'free-ops' },
       { key: 'ui-mining-survey', label: 'Mining mapped finds', hint: 'SSL-879: two Eros sectors, one aluminium haul; mapped mix plus required ore', stage: 'free-ops' },
       { key: 'm1-debrief',label: 'Debrief', hint: 'Post-mine debrief, 6 iron', stage: 'tutorial' },
       { key: 'm1-return', label: 'Return',  hint: 'Flying home with the haul', stage: 'tutorial' },
@@ -115,15 +126,9 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'transport-fab',     label: 'Fab',     hint: 'Belt Courier Run accepted (Bennu -> Vesta), at fab', stage: 'tutorial' },
       { key: 'transport-mining',  label: 'Mining',  hint: 'In mining at Bennu, delivery leg to Vesta pending', stage: 'tutorial' },
       { key: 'transport-delivery', label: 'Delivery', hint: 'Cargo transfer at Vesta with mixed cargo (ordered + leftover minerals)', stage: 'tutorial' },
+      { key: 'solar-site-delivery', label: 'Solar site delivery', hint: 'Experimental Mercury descent and rover cargo delivery', stage: 'free-ops' },
+      { key: 'transport-delivery-timed', label: 'Timed delivery', hint: 'Regular two-leg delivery at Vesta with automated unloading', stage: 'free-ops' },
       { key: 'transport-debrief', label: 'Debrief', hint: 'Two-leg run complete, delivered at Vesta then returned', stage: 'tutorial' },
-    ],
-  },
-  {
-    label: 'Storage Silo',
-    color: '#39d3b4',
-    shots: [
-      { key: 'storage-hub',   label: 'Hub',   hint: 'Both guided missions done (missionsDone: 2), no silo yet — Storage coach active, Free Ops still locked', stage: 'tutorial' },
-      { key: 'storage-build', label: 'Build', hint: 'Build screen with the Surface Silo ready to place — placing it opens Free Ops', stage: 'tutorial' },
     ],
   },
   {
@@ -145,6 +150,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'telescope-transit',  label: 'Transit',  hint: 'Rocket physically en route to Earth orbit to deploy the telescope — dev "Skip ▸" button fast-forwards this. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'telescope-debrief',  label: 'Debrief',  hint: 'Telescope deployed, satellite launched — post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-tess-training', label: 'Telescope training', hint: 'Training try 2 of 3: mark the dip in the training light curve and Submit · Transit to see the result card', stage: 'free-ops' },
+      { key: 'ui-tess-receipt', label: 'TESS contribution receipt', hint: 'Confirmed research and existing fragments after classification', stage: 'free-ops' },
       { key: 'ui-tess-discovery',  label: 'Console',  hint: 'Satellite already in orbit — point it (star map) and review the daily transit-photometry candidate. Stationary, no travel. Use the on-screen dev "+1 DAY" control to preview future days without waiting. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
     ],
   },
@@ -153,8 +159,8 @@ export const DEV_GROUPS: DevGroup[] = [
     color: '#9b8cf0',
     shots: [
       { key: 'ui-free-ops-fab', label: 'Free Ops launch', hint: 'Free Ops with no mission opens the launch route and lands on the Mission Board', stage: 'free-ops' },
+      { key: 'ui-location-scan', label: 'Satellite location scan', hint: 'Three orbital readings unlock the selected location', stage: 'free-ops' },
       { key: 'ui-mission-board', label: 'Mission Board', hint: 'Recent OD layout restyle with client cards — Free Ops unlocked, tutorial off', stage: 'free-ops' },
-      { key: 'ui-build', label: 'Build', hint: 'Free Ops construction state with a silo, mining settlement, and refinery materials', stage: 'free-ops' },
       { key: 'ui-target-picker', label: 'Launch Review', hint: 'Launch review (the target picker is folded in) with the Transport mission loaded — missionsDone: 1, Free Ops NOT unlocked', stage: 'tutorial' },
       { key: 'ship-customizer', label: 'Ship Customiser', hint: 'Unlocked hangar interior view with Explorer room slots — missionsDone: 1, Free Ops NOT unlocked', stage: 'tutorial' },
       { key: 'ui-hangar-assembly', label: 'Hangar Assembly', hint: 'Prospector shipment fitting in the hangar before launchpad transfer — missionsDone: 1', stage: 'tutorial' },
@@ -167,18 +173,18 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-radio-meteors', label: 'Meteor radio', hint: 'Real BRAMS radio spectrograms from Radio Meteor Zoo (live Panoptes queue): box the meteor echoes. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-saturn-storm-search', label: 'Saturn Storm Search', hint: 'Saturn satellite launched — Cassini frame classify screen. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-asteroid-discovery', label: 'Asteroid Discovery', hint: 'Space Telescope built (STS-622) — live NEOCP candidate review, requires seeded asteroid_candidates on the shared backend. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-refinery', label: 'Refinery', hint: 'Refinery built with ore in stash and one batch queued. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-orionids-events-stage2', label: 'Orionids: radio step', hint: 'Mission board at event stage 2: the Orionids card opens mission 2 on ORI-1', stage: 'free-ops' },
       { key: 'ui-radio-meteors-last', label: 'Meteor radio: last check', hint: 'Orionids mission 2 with 2 of 3 recordings checked: the next send completes the chain and grades the badge', stage: 'free-ops' },
       { key: 'ui-orionids-ready', label: 'Orionids: ready', hint: 'Field guide complete, Orionids event focused, ready to choose the shower mission', stage: 'free-ops' },
-      { key: 'ui-free-mining-silo-full', label: 'Free mining run, silo full', hint: 'Free run with the 40-unit Surface Silo already full (iron, cobalt, nickel). Store on Earth stays open: the haul goes in and the cheapest stored ore is sold to make room. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-free-mining', label: 'Free mining run', hint: 'Self-directed Free Ops run at Itokawa: mine anything, then sell or send the haul to the Earth silo (silo built). Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-free-mining-silo-full', label: 'Free mining run, silo full', hint: 'Free run with the 40-unit Surface Silo already full (iron, cobalt, nickel). Free mining only stores, so what does not fit is left behind. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'loop-base', label: 'Core loop start', hint: 'Starter Base (launchpad, hangar, control station, Surface Silo) with Free Ops unlocked: the start of the map → launch → mine → debrief loop', stage: 'free-ops' },
+      { key: 'ui-free-mining', label: 'Free mining run', hint: 'Self-directed Free Ops run at Itokawa: mine anything; the haul goes into the Earth silo (silo built). Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-focus-run', label: 'Materials focus run', hint: 'SSL-840: a Mineral Vault focus (15 aluminium, 8 copper) with 6 aluminium already stored, mining at Itokawa in a 6-unit hull. Return with whatever the hold carries; the next trip asks only for what is still missing', stage: 'free-ops' },
       { key: 'ui-orionids-shower-mining-fresh', label: 'Shower run: mining, fresh', hint: 'Orionids shower run on Eros at 0 of 20. Fragments fall and collect on landing. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-leonids-shower-mining-fresh', label: 'Leonids run: mining, fresh', hint: 'Leonids shower run on Eros at 0 of 20, with 40 Orionid catches in the save. Only Leonid fragments count. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-leonids-shower-mining-fresh', label: 'Leonids run: mining, fresh', hint: 'Leonids shower run near Earth at 0 of 20, with 40 Orionid catches in the save. Only Leonid fragments count. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-orionids-shower-mining', label: 'Shower run: mining', hint: 'Orionids shower run on Eros with the order filled (20 caught since accept, 25 in the ledger). Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-orionids-shower-debrief', label: 'Shower run: debrief', hint: 'Filled shower run back home: run payout card, fragments kept, haul to sell. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-market', label: 'Market', hint: 'Marketplace panel with the Exchange and a silo built and a stocked stash. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-launch-review', label: 'Launch review (single rocket)', hint: 'Single-rocket launch review reached from the solar map: place, work, cargo, rocket, Launch. Starter Base, Free Ops', stage: 'free-ops' },
       { key: 'ui-mission-log', label: 'Mission Log', hint: 'Mission Log tray over Base. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-ledger', label: 'Ledger', hint: 'Narrative ledger. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
       { key: 'ui-community-research-leonids', label: 'Community research: Leonids', hint: 'Explorer path in the Leonids week, pinned to 16 Nov 09:00 UTC (override with &at=). The event panel counts down to the peak and the event step leads the path', stage: 'free-ops' },
@@ -188,12 +194,19 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-leonids-events', label: 'Leonids: events board', hint: 'SSL-831: Leonids live (open with &at=2026-11-17T12:00:00Z for the peak). The Leonids card names mission 1, the shower run, and starts it', stage: 'free-ops' },
       { key: 'ui-leonids-shower-debrief', label: 'Leonids run: debrief', hint: 'SSL-831: filled Leonids run back home: the Leonid fragment sample and LEO-1 is up', stage: 'free-ops' },
       { key: 'ui-leonids-events-leo1', label: 'Leonids: LEO-1 step', hint: 'SSL-831: Leonids run done, 1 of 3 LEO-1 recordings checked. The card opens LEO-1', stage: 'free-ops' },
+      { key: 'ui-radio-receipt-pending', label: 'Event pending receipt', hint: 'Locally saved event work awaiting research confirmation', stage: 'free-ops' },
+      { key: 'ui-radio-receipt', label: 'Event contribution receipt', hint: 'Saved LEO-1 result, confirmed research and preserved fragment ledger', stage: 'free-ops' },
       { key: 'ui-radio-meteors-leo1', label: 'Meteor radio: LEO-1 last check', hint: 'SSL-831: Leonids mission 2 on LEO-1 with 2 of 3 recordings checked since the run (and older ORI-1 checks that do not count). The next send grades the badge', stage: 'free-ops' },
       { key: 'ui-community-research-leonids-leo1', label: 'Community research: Leonids LEO-1', hint: 'SSL-831: Explorer path in the Leonids week, run done, 1 of 3 LEO-1 recordings: the event step names LEO-1 and the history shows the fragment sample', stage: 'free-ops' },
       { key: 'ui-probe-launch', label: 'Survey probe: launch', hint: 'SSL-773: control station built, Free Ops. The Program tab offers survey probes to the two nearest bodies without one', stage: 'free-ops' },
-      { key: 'ui-probe-debrief', label: 'Survey probe: debrief', hint: 'SSL-773: probe released into orbit at Eros; it stays there and maps the surface on its own', stage: 'free-ops' },
+      { key: 'ui-probe-debrief', label: 'Survey probe: debrief', hint: 'SSL-773: probe released into orbit at Eros; it waits for SCAN at the Data hub', stage: 'free-ops' },
       { key: 'ui-probe-watch', label: 'Field probe: watch the shower', hint: 'SSL-772: stationary lunar camera at the Leonids peak; confirm impacts. Observations survive reload in an isolated fixture save.', stage: 'free-ops' },
-      { key: 'ui-probe-scan', label: 'Survey probe: readings', hint: 'SSL-773: the basic scan is automatic. Eros has 13 of 24 sectors mapped (4 new since the last visit); Vesta has just arrived', stage: 'free-ops' },
+      { key: 'ui-probe-mars', label: 'Mars probe readings', hint: 'Survey deposits on Mars', stage: 'free-ops' },
+      { key: 'ui-probe-europa', label: 'Europa probe readings', hint: 'Survey deposits on Europa', stage: 'free-ops' },
+      { key: 'ui-probe-receipt', label: 'Probe confirmed receipt', hint: 'Server-confirmed research after a probe download', stage: 'free-ops' },
+      { key: 'ui-probe-scan', label: 'Survey probe: readings', hint: 'SSL-832: SCAN starts timed mapping. Eros has 13 of 24 sectors mapped (4 new since the last visit); Vesta has just arrived', stage: 'free-ops' },
+      { key: 'ui-probe-subsurface', label: 'Survey probe: subsurface', hint: 'Shallow and deep timed passes open in order after download', stage: 'free-ops' },
+      { key: 'ui-probe-science', label: 'Survey probe: citizen science', hint: 'Level 4 spectrum marking and logged readings', stage: 'free-ops' },
       { key: 'ui-second-ground-telescope', label: 'Control Station: second ground telescope', hint: 'SSL-802: one ground telescope standing on the West annex and ₣6M in hand: Add a telescope buys the second one (₣2M) into the Unplaced tray', stage: 'free-ops' },
       { key: 'ui-probe-hub', label: 'Survey probe: data hub', hint: 'SSL-773: the data hub with the space telescope, the Saturn satellite and a survey probe at Eros with new sectors mapped', stage: 'free-ops' },
       { key: 'ui-community-research-site', label: 'Community research: Community Site', hint: 'SSL-758: a late joiner. The Community Spaceport is at Frame, this player has a small share, and last month\'s Observatory is archived. Open Rewards', stage: 'free-ops' },
@@ -212,10 +225,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'constellation-hub', label: 'Constellation Base', hint: 'Base after a completed mission, with the authored sky constellations visible', stage: 'free-ops' },
       { key: 'hub-pad-l2', label: 'Base: launchpad level 2', hint: 'Launchpad upgraded once: taller tower, five arms, flame trench (SSL-693)', stage: 'free-ops' },
       { key: 'hub-telescope-upgrades', label: 'Ground telescope upgrades', hint: 'SSL-855: owned unplaced telescope, 3 U iron for levels 2 and 3; open Build in Menu', stage: 'free-ops' },
-      { key: 'hub-unplaced', label: 'Base: unplaced structures tray', hint: 'Full Base with a ground telescope built from the Data hub but not yet placed: it waits in the Unplaced tray for an annex slot', stage: 'free-ops' },
-      { key: 'hub-buildings-l2', label: 'Base: buildings at level 2', hint: 'SSL-792: hangar, Exchange and control station at level 2 (gantry crane, second price board, second dish), launchpad level 2. Tap a building in Edit to see its next level', stage: 'free-ops' },
       { key: 'ui-surface-silo', label: 'Surface Silo contents', hint: 'Full contents page with mixed ore, overflow and Exchange access', stage: 'free-ops' },
-      { key: 'hub-buildings-l3', label: 'Base: buildings at level 3', hint: 'SSL-792: every Base building at level 3: beacon tower and solar, trading floor, relay mast, the full launchpad', stage: 'free-ops' },
       { key: 'hub-pad-l3', label: 'Base: launchpad level 3', hint: 'Launchpad fully upgraded: catch arms, landing legs, recovery loop (SSL-693)', stage: 'free-ops' },
       { key: 'hub-pad-worn', label: 'Base: launchpad needs service', hint: 'Level 1 pad after 10 launches: tap it to service for F1M, or launches stay held (SSL-693)', stage: 'free-ops' },
       { key: 'hub-first-run', label: 'Base: first run', hint: 'Only the launchpad is built: the line-art Agency building stands where the Data hub will go (SSL-785)', stage: 'free-ops' },
@@ -239,8 +249,6 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-landing-ascend', label: 'Landing: ascent', hint: 'Lift-off from Eros back to the orbiter, mid-mission', stage: 'tutorial' },
       { key: 'ui-rocket-buy', label: 'Rocket buy', hint: 'Rocket purchase list, post-onboarding with funds', stage: 'free-ops' },
       { key: 'ui-hangar-surveyor', label: 'Hangar: Surveyor', hint: 'Six missions done and funds in hand, so the tier 3 Surveyor is open in the hangar', stage: 'free-ops' },
-      { key: 'ui-subsurface', label: 'Subsurface', hint: 'Base subsurface view before excavation', stage: 'free-ops' },
-      { key: 'ui-subsurface-dug-out', label: 'Subsurface: dug out', hint: 'Excavated subsurface with a built Mineral Vault and stored cargo', stage: 'free-ops' },
       { key: 'cp-early', label: 'Checkpoint: early', hint: 'About 15 min in: 3 missions done, Free Ops unlocked, tier 2 parts', stage: 'free-ops' },
       { key: 'cp-mid', label: 'Checkpoint: mid', hint: 'About 35 min in: 8 missions done, silo and refinery built, tier 2 rocket', stage: 'free-ops' },
       { key: 'cp-late', label: 'Checkpoint: late', hint: 'About 55 min in: 20 missions done, tier 3 rocket, all buildings, rich stash', stage: 'free-ops' },
@@ -304,13 +312,13 @@ function instrumentHubFixture(researchStamps?: Player['researchStamps']): Partia
 }
 
 /** SSL-773: a probe at Eros for 26 hours (13 sectors mapped, 9 downloaded before, so 4 are new) and one just arrived at Vesta. */
-function probeFixture(): NonNullable<Player['probes']> {
-  const eros = TARGETS.find(target => target.id === 'eros')!
+function probeFixture(targetId = 'eros'): NonNullable<Player['probes']> {
+  const body = TARGETS.find(target => target.id === targetId)!
   const launchedAt = Date.now() - 26 * 3_600_000
-  const readings = Object.fromEntries(sectorIds().slice(0, 9).map(id => [id, { at: launchedAt + 20 * 3_600_000, marked: [], deposits: sectorDeposits(eros, id) }]))
+  const readings = Object.fromEntries(sectorIds().slice(0, 9).map(id => [id, { at: launchedAt + 20 * 3_600_000, marked: [], deposits: sectorDeposits(body, id) }]))
   return {
-    eros: { launchedAt, readings },
-    vesta: { launchedAt: Date.now() - 600_000, readings: {} },
+    [targetId]: { launchedAt, readings },
+    ...(targetId === 'eros' ? { vesta: { launchedAt: Date.now() - 600_000, scanStartedAt: null, readings: {} } } : {}),
   }
 }
 
@@ -322,6 +330,10 @@ function leonidRecordings(ids: string[], submittedAt: number): NonNullable<Playe
 function fixture(name: string): Partial<GameState> | null {
   switch (name) {
     // ── Sandbox starting points (SSL-641): no campaign, nothing built, nothing owed ──
+    case 'ui-agency-gradient': {
+      const base = fixture('cp-mid')!
+      return { ...base, screen: 'hub', player: { ...base.player!, agencyAccent: { id: 'mars:gradient', updatedAt: Date.now() }, locationColourMissions: { mars: 10 } } }
+    }
     case 'sandbox-hub':
       return {
         screen: 'hub',
@@ -377,7 +389,7 @@ function fixture(name: string): Partial<GameState> | null {
       const earthBiome = name.replace('hub-biome-', '') as Player['earthBiome']
       return {
         screen: 'hub',
-        player: { ...POST_ONBOARDING_PLAYER, earthBiome, placed: ['launchpad', 'hangar', 'market'], placementPlots: { launchpad: 0, hangar: 1, market: 2 } },
+        player: { ...POST_ONBOARDING_PLAYER, earthBiome, placed: ['launchpad', 'hangar'], placementPlots: { launchpad: 0, hangar: 1, market: 2 } },
         tutorial: false, doneSteps: TRAINING_DONE,
         missionId: null, targetId: null,
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
@@ -388,7 +400,22 @@ function fixture(name: string): Partial<GameState> | null {
     case 'hub-pad-worn':
       return {
         screen: 'hub',
-        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'hangar', 'market'], placementPlots: { launchpad: 0, hangar: 1, market: 2 }, padLaunches: 10 },
+        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'hangar'], placementPlots: { launchpad: 0, hangar: 1, market: 2 }, padLaunches: 10 },
+        tutorial: false, doneSteps: TRAINING_DONE,
+        missionId: null, targetId: null,
+        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
+        lastCargo: null, popup: null,
+      }
+
+    case 'hub-unplaced':
+      return {
+        screen: 'hub',
+        player: {
+          ...POST_ONBOARDING_PLAYER,
+          francs: 11_500_000_000,
+          placed: ['launchpad', 'control-station', 'surface-silo', 'ground-telescope'],
+          placementPlots: { launchpad: 0, market: 1, 'surface-silo': 2, 'control-station': 3 },
+        },
         tutorial: false, doneSteps: TRAINING_DONE,
         missionId: null, targetId: null,
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
@@ -401,21 +428,6 @@ function fixture(name: string): Partial<GameState> | null {
     }
 
     case 'hub-pad-l2':
-    case 'hub-unplaced':
-      return {
-        screen: 'hub',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          francs: 11_500_000_000,
-          placed: ['launchpad', 'market', 'control-station', 'surface-silo', 'ground-telescope'],
-          placementPlots: { launchpad: 0, market: 1, 'surface-silo': 2, 'control-station': 3 },
-        },
-        tutorial: false, doneSteps: TRAINING_DONE,
-        missionId: null, targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null, popup: null,
-      }
-    case 'hub-buildings-l2':
     case 'hub-buildings-l3': {
       const level = name === 'hub-buildings-l3' ? 3 : 2
       return {
@@ -423,17 +435,16 @@ function fixture(name: string): Partial<GameState> | null {
         player: {
           ...POST_ONBOARDING_PLAYER,
           francs: 80_000_000,
-          placed: ['launchpad', 'market', 'hangar', 'control-station'],
+          placed: ['launchpad', 'hangar', 'control-station'],
           placementPlots: { launchpad: 0, market: 1, hangar: 2, 'control-station': 3 },
-          buildingLevels: { launchpad: level, market: level, hangar: level, 'control-station': level },
-          launchpadUpgraded: true,
+          agencyLevels: { launch: level, exchange: level, 'rocket-discounts': level, 'data-hub': level },
         },
       }
     }
     case 'hub-pad-l3':
       return {
         screen: 'hub',
-        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'hangar', 'market'], placementPlots: { launchpad: 0, hangar: 1, market: 2 }, buildingLevels: { launchpad: name === 'hub-pad-l3' ? 3 : 2 }, launchpadUpgraded: true, selectedStagedRocketId: 'pad-demo', stagedRockets: [{ id: 'pad-demo', rocketId: ROCKET_IDS.prospector, rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' }, location: 'launchpad', source: 'company', missionId: FIRST_MISSION.id, targetId: 'eros' }] },
+        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'hangar'], placementPlots: { launchpad: 0, hangar: 1, market: 2 }, agencyLevels: { launch: name === 'hub-pad-l3' ? 3 : 2 }, selectedStagedRocketId: 'pad-demo', stagedRockets: [{ id: 'pad-demo', rocketId: ROCKET_IDS.prospector, rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' }, location: 'launchpad', source: 'company', missionId: FIRST_MISSION.id, targetId: 'eros' }] },
         tutorial: false, doneSteps: TRAINING_DONE,
         missionId: null, targetId: null,
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
@@ -455,7 +466,7 @@ function fixture(name: string): Partial<GameState> | null {
         screen: 'hub',
         player: {
           ...POST_ONBOARDING_PLAYER,
-          placed: ['launchpad', 'hangar', 'market'], placementPlots: { launchpad: 0, hangar: 1, market: 2 },
+          placed: ['launchpad', 'hangar'], placementPlots: { launchpad: 0, hangar: 1, market: 2 },
           badges: { 'orionids-2026': { eventId: 'orionids-2026', tier: 'gold', earnedAt: 1 } },
         },
         tutorial: false, doneSteps: TRAINING_DONE,
@@ -488,6 +499,20 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: null, popup: null,
       }
 
+    case 'solar-playtest': {
+      const field = resolvePresetState('solar-site-mining')!
+      return { ...field, screen: 'landing', visualFixture: 'solar-mining', player: { ...field.player!, missionPhase: 'landing', landingStartedAt: Date.now(), miningCargoInProgress: undefined } }
+    }
+    case 'solar-field-mining':
+      return { ...resolvePresetState('solar-site-mining')!, visualFixture: 'solar-mining' }
+    case 'solar-site-mining': {
+      const plan: MissionPlan = { id: 'self-plan-fixture-mine', work: 'mine', targetId: 'mercury', mineral: 'iron', amount: 3, createdAt: 100, zone: 'east' }
+      const target = TARGETS.find(body => body.id === plan.targetId)!
+      const mission = missionFromPlan(plan, target, MINERAL_META)
+      return { ...resolvePresetState('m1-mining')!, tutorial: false, doneSteps: TRAINING_DONE,
+        missionId: plan.id, targetId: target.id,
+        player: { ...POST_ONBOARDING_PLAYER, missionPlans: { [plan.id]: plan }, miningCargoInProgress: { iron: 1 }, miningLaserCharges: 12, activeMission: { id: plan.id, label: mission.title, mission, target } } }
+    }
     case 'ui-mining-survey': {
       const base = resolvePresetState('m1-mining')!
       const plan = { id: 'self-plan-probe-field', targetId: 'eros', work: 'mine' as const, mineral: 'aluminium', amount: 1, createdAt: Date.now() }
@@ -580,6 +605,24 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: null, popup: null,
       }
 
+    case 'solar-site-delivery': {
+      const plan: MissionPlan = { id: 'self-plan-fixture-solar', work: 'deliver', targetId: 'mercury', mineral: 'iron', amount: 3, createdAt: 100, zone: 'east' }
+      const target = TARGETS.find(body => body.id === plan.targetId)!
+      const mission = missionFromPlan(plan, target, MINERAL_META)
+      return {
+        screen: 'landing', tutorial: false, doneSteps: TRAINING_DONE,
+        missionId: plan.id, targetId: target.id, deliveryTargetId: target.id,
+        rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
+        lastCargo: { iron: 3 }, popup: null,
+        player: { ...POST_ONBOARDING_PLAYER, missionPlans: { [plan.id]: plan }, activeMission: { id: plan.id, label: mission.title, mission, target }, missionRunId: 'solar-site-fixture', missionPhase: 'landing', headingToDelivery: true, landingStartedAt: Date.now() },
+      }
+    }
+
+    case 'transport-delivery-timed': {
+      const delivery = fixture('transport-delivery')!
+      return { ...delivery, tutorial: false, player: { ...POST_ONBOARDING_PLAYER, activeMission: delivery.player!.activeMission, deliveryUnloadStartedAt: Date.now() } }
+    }
+
     case 'transport-delivery':
       return {
         screen: 'delivery',
@@ -601,27 +644,6 @@ function fixture(name: string): Partial<GameState> | null {
       }
 
     // ── Storage Silo (last training step; placing it opens Free Ops) ──
-    case 'storage-hub':
-      return {
-        screen: 'hub',
-        player: { ...BASE_PLAYER, missionsDone: 2 },
-        tutorial: true, doneSteps: TRANSPORT_DONE,
-        missionId: null, targetId: null, deliveryTargetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null, popup: null,
-      }
-
-    case 'storage-build':
-      return {
-        screen: 'build',
-        player: { ...BASE_PLAYER, missionsDone: 2 },
-        tutorial: true, doneSteps: { ...TRANSPORT_DONE, 40: true },
-        missionId: null, targetId: null, deliveryTargetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null, popup: null,
-      }
-
-    // ── First Satellite Launch (post-onboarding story mission) ──
     case 'telescope-hub':
       return {
         screen: 'hub',
@@ -722,6 +744,11 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: null,
         popup: null,
       }
+    case 'ui-location-scan':
+      return { ...fixture('ui-mission-board')!, player: { ...POST_ONBOARDING_PLAYER, transitSatelliteLaunchedAt: 1 } }
+    case 'ui-timed-asteroid':
+    case 'ui-timed-comet':
+      return { ...fixture('ui-mission-board')!, player: { ...POST_ONBOARDING_PLAYER, transitSatelliteLaunchedAt: 1 } }
     case 'ui-mission-board':
       return {
         screen: 'missions',
@@ -733,25 +760,6 @@ function fixture(name: string): Partial<GameState> | null {
           freeOperations: true,
           clientMissions: { 'helios-propulsion-depot': 2, 'lumen-research': 1 },
           lastClient: 'helios-propulsion-depot',
-        },
-        tutorial: false,
-        doneSteps: TRANSPORT_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
-    case 'ui-build':
-      return {
-        screen: 'build',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          francs: 1_000_000_000,
-          placed: ['launchpad', 'surface-silo'],
-          placementPlots: { launchpad: 0, 'surface-silo': 2 },
-          stash: { aluminium: 20, copper: 10 },
         },
         tutorial: false,
         doneSteps: TRANSPORT_DONE,
@@ -776,6 +784,20 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
 
+    case 'ui-launch-review':
+      // Launch review reached from the solar map: one rocket, the place, the work, the cargo. Agency mission (self-directed mining) at Mercury.
+      return {
+        screen: 'fab',
+        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'hangar', 'control-station', 'surface-silo'], placementPlots: { launchpad: 0, market: 1, hangar: 2, 'control-station': 3, 'surface-silo': 4 } },
+        tutorial: false,
+        doneSteps: TRAINING_DONE,
+        missionId: SELF_DIRECTED_MINING_MISSION_ID,
+        targetId: 'mercury',
+        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
+        lastCargo: null,
+        popup: null,
+      }
+
     case 'ui-tess-training':
       return {
         screen: 'tess-discovery',
@@ -791,6 +813,12 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: null,
         popup: null,
       }
+
+    case 'ui-tess-receipt': {
+      const base = fixture('ui-tess-discovery')!
+      const at = Date.now(), day = new Date(at).toISOString().slice(0, 10)
+      return { ...base, player: { ...base.player!, researchFragments: 17, tessClassifications: { [VISUAL_TESS_CANDIDATE.id]: { subjectId: VISUAL_TESS_CANDIDATE.id, verdict: 'not_planet', ranges: [], submittedAt: at } }, researchStamps: { [day]: ['classification'] } } }
+    }
 
     case 'ui-tess-discovery':
       return {
@@ -841,6 +869,8 @@ function fixture(name: string): Partial<GameState> | null {
 
     // SSL-852: craft wear. Serviced 25 and 55 days ago, with a Kp 6.67 storm three days ago: the space telescope is
     // worn (half data) and the Saturn satellite has failed. Both offer a servicing mission.
+    case 'ui-discovery-follow-up':
+    case 'ui-discovery-follow-up-readings':
     case 'ui-agency-programme':
     case 'ui-agency-research': {
       const hub = instrumentHubFixture()
@@ -848,6 +878,8 @@ function fixture(name: string): Partial<GameState> | null {
       const world = { id: 'exo-shared-852', name: 'Community transit candidate', type: 'exoplanet' as const, orbit: 5, difficulty: 'L2' as const, minerals: ['iron', 'silicon'], brief: 'Stage fixture for a community-verified transit world.' }
       return { ...hub, screen: name === 'ui-agency-research' ? 'community-research' : 'instrument-hub', player: {
         ...hub.player!,
+        ...(name.startsWith('ui-discovery-follow-up') ? { francs: 150_000_000, agencyUnlocks: [...new Set([...(hub.player!.agencyUnlocks ?? []), 'data-hub' as const])] } : {}),
+        ...(name === 'ui-discovery-follow-up-readings' ? { probes: { [world.id]: { launchedAt: now - 86400000, goalSectors: 6, readings: Object.fromEntries(['0_0', '1_0'].map(id => [id, { at: now, marked: [], deposits: sectorDeposits(world, id) }])) } } } : {}),
         placed: ['launchpad', 'control-station', 'surface-silo', 'ground-telescope'], placementPlots: { launchpad: 0, 'control-station': 1, 'surface-silo': 6, 'ground-telescope': 10 }, groundTelescopeLevels: { 'ground-telescope': 2 },
         transitSatelliteLaunchedAt: now - 86400000, saturnImagerLaunchedAt: now - 86400000,
         telescopeAim: { transit: { week: weekKey(now) }, 'deep-space': { week: weekKey(now) }, saturn: { week: weekKey(now) } },
@@ -883,10 +915,24 @@ function fixture(name: string): Partial<GameState> | null {
     case 'ui-probe-watch':
       return { screen: 'probe-watch', player: { ...POST_ONBOARDING_PLAYER }, tutorial: false, targetId: null, missionId: null, popup: null }
 
+    case 'ui-probe-subsurface':
+    case 'ui-probe-science': {
+      const base = fixture('ui-probe-scan')!
+      const at = Date.now() - 48 * 3_600_000
+      const target = TARGETS.find(t => t.id === 'eros')!
+      const readings = Object.fromEntries(sectorIds().slice(0, 2).map(id => [id, { at, marked: [], deposits: sectorDeposits(target, id) }]))
+      return { ...base, player: { ...base.player!, probes: { eros: { launchedAt: at, goalSectors: 2, readings, ...(name === 'ui-probe-science' ? { subsurface: { 2: { startedAt: at, readings }, 3: { startedAt: at, readings } } } : {}) } } } }
+    }
+
+    case 'ui-probe-receipt':
+      return fixture('ui-probe-scan')
+
+    case 'ui-probe-mars':
+    case 'ui-probe-europa':
     case 'ui-probe-scan':
       return {
         screen: 'probe-scan',
-        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'control-station'], placementPlots: { launchpad: 0, 'control-station': 1 }, probes: probeFixture() },
+        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'control-station'], placementPlots: { launchpad: 0, 'control-station': 1 }, probes: probeFixture(name === 'ui-probe-scan' ? 'eros' : name.slice(9)) },
         tutorial: false,
         doneSteps: TRAINING_DONE,
         missionId: null,
@@ -918,7 +964,7 @@ function fixture(name: string): Partial<GameState> | null {
           placementPlots: { launchpad: 0, 'control-station': 1 },
           activeMission: { id: 'probe-launch-eros', label: 'Survey probe to Eros' },
           missionPhase: 'debrief',
-          probes: { eros: { launchedAt: Date.now(), readings: {} } },
+          probes: { eros: { launchedAt: Date.now(), scanStartedAt: null, readings: {} } },
         },
         tutorial: false,
         doneSteps: TRAINING_DONE,
@@ -985,19 +1031,6 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
 
-    case 'ui-refinery':
-      return {
-        screen: 'refinery',
-        player: { ...POST_ONBOARDING_PLAYER, refineryBuilt: true, refineryUnlocked: true, stash: { iron: 40, nickel: 20 }, },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
     // SSL-651: the Orionids shower run with its order filled. 25 caught in all, 5 before this run was accepted.
     case 'ui-orionids-shower-mining':
     case 'ui-orionids-shower-mining-fresh':
@@ -1041,7 +1074,7 @@ function fixture(name: string): Partial<GameState> | null {
         tutorial: false,
         doneSteps: TRAINING_DONE,
         missionId: runId,
-        targetId: 'eros',
+        targetId: showerRunMission('leonids-2026').targetId,
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null,
         popup: null,
@@ -1105,16 +1138,20 @@ function fixture(name: string): Partial<GameState> | null {
         },
       }
     }
+    case 'ui-map-live-event':
+    case 'ui-map-event-expired':
     case 'ui-leonids-events':
     case 'ui-leonids-events-leo1': {
       const runAt = Date.now() - 3_600_000
       const leo1 = name === 'ui-leonids-events-leo1'
+      const expiredMap = name === 'ui-map-event-expired'
       return {
         screen: 'missions',
         player: {
           ...POST_ONBOARDING_PLAYER,
           fireballSpotter: { readAt: 1, passedAt: 1 },
           orionidsEventStage: 3,
+          ...(expiredMap ? { badges: { 'leonids-2026': { eventId: 'leonids-2026', tier: 'gold' as const, earnedAt: runAt } }, showerChains: { 'leonids-2026': { stage: 2, at: runAt } } } : {}),
           ...(leo1 ? {
             showerChains: { 'leonids-2026': { stage: 1, at: runAt } },
             showerFragments: { 'leonids-2026': { caught: 20, redeemed: 0 } },
@@ -1130,6 +1167,17 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: null,
         popup: null,
       }
+    }
+
+    case 'ui-radio-receipt-pending':
+      return fixture('ui-radio-receipt')
+
+    case 'ui-radio-receipt': {
+      const base = fixture('ui-radio-meteors-leo1')!
+      const at = Date.now(), day = new Date(at).toISOString().slice(0, 10)
+      const result = { subjectId: 'receipt-radio-883', eventId: 'leonids-2026', workflowId: '33017', imageUrl: '', filename: 'Saved LEO-1 recording', imageWidth: 949, imageHeight: 543, boxes: [], submittedAt: at }
+      const p: Player = { ...base.player!, radioMeteorClassifications: { ...base.player!.radioMeteorClassifications, [result.subjectId]: result }, researchStamps: { [day]: ['classification', 'event'] } }
+      return { ...base, player: completeChainRadio(p, getShowerChain('leonids-2026')!, at).player }
     }
 
     case 'ui-radio-meteors-leo1': {
@@ -1153,6 +1201,16 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
     }
+
+    case 'loop-base':
+      return {
+        screen: 'hub',
+        player: { ...POST_ONBOARDING_PLAYER, placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } },
+        tutorial: false, doneSteps: TRAINING_DONE,
+        missionId: null, targetId: null,
+        rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
+        lastCargo: null, popup: null,
+      }
 
     case 'ui-free-mining-silo-full':
     case 'ui-free-mining':
@@ -1184,7 +1242,6 @@ function fixture(name: string): Partial<GameState> | null {
           resourceFocus: { label: 'Mineral Vault', minerals: { aluminium: 15, copper: 8 } },
           activeMission: { id: RESOURCE_FOCUS_MISSION_ID, label: 'Materials for Mineral Vault' },
           missionPhase: 'mining',
-          freeHaulDisposition: 'store',
         },
         tutorial: false,
         doneSteps: TRAINING_DONE,
@@ -1198,21 +1255,8 @@ function fixture(name: string): Partial<GameState> | null {
     case 'ui-surface-silo':
       return {
         screen: 'surface-silo',
-        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'surface-silo', 'market'], stash: { iron: 18, aluminium: 9, silicon: 8, nickel: 6, carbon: 3, leonid_debris: 1 }, subsurfaceBuilt: ['mineral-vault'] },
+        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'surface-silo'], stash: { iron: 18, aluminium: 9, silicon: 8, nickel: 6, carbon: 3, leonid_debris: 1 } },
         tutorial: false, doneSteps: TRAINING_DONE, missionId: null, targetId: null, lastCargo: null, popup: null,
-      }
-
-    case 'ui-market':
-      return {
-        screen: 'market',
-        player: { ...POST_ONBOARDING_PLAYER, placed: [...POST_ONBOARDING_PLAYER.placed, 'market', 'surface-silo'], stash: { iron: 20, nickel: 10, silicates: 5 }, },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
       }
 
     case 'ui-mission-log':
@@ -1307,7 +1351,7 @@ function fixture(name: string): Partial<GameState> | null {
         screen: 'hub',
         player: {
           ...base.player,
-          placed: ['launchpad', 'market', 'hangar', 'control-station'],
+          placed: ['launchpad', 'hangar', 'control-station'],
           placementPlots: { launchpad: 0, market: 1, hangar: 2, 'control-station': 3 },
           freeOperations: true,
           transitSatelliteLaunchedAt: Date.now() - 86_400_000,
@@ -1463,40 +1507,6 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: null, popup: null,
       }
 
-    case 'ui-subsurface':
-      return {
-        screen: 'hub-subsurface',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          placed: ['launchpad', 'surface-silo'],
-          placementPlots: { launchpad: 0, 'surface-silo': 1 },
-          stash: { iron: 30, nickel: 12, silicates: 8 },
-        },
-        tutorial: false, doneSteps: TRAINING_DONE,
-        missionId: null, targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null, popup: null,
-      }
-
-    case 'ui-subsurface-dug-out':
-      return {
-        screen: 'hub-subsurface',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          francs: 500_000_000,
-          placed: ['launchpad', 'surface-silo'],
-          placementPlots: { launchpad: 0, 'surface-silo': 1 },
-          subsurfaceExcavated: true,
-          subsurfaceBuilt: ['mineral-vault'],
-          stash: { iron: 46, nickel: 28, silicates: 12 },
-        },
-        tutorial: false, doneSteps: TRAINING_DONE,
-        missionId: null, targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null, popup: null,
-      }
-
-    // Progress checkpoints: jump to roughly minute 15 / 35 / 55 of the playable hour without playing it.
     case 'cp-early':
       return {
         screen: 'hub',
@@ -1516,8 +1526,7 @@ function fixture(name: string): Partial<GameState> | null {
           missionsDone: 8, francs: 120_000_000,
           placed: ['launchpad', 'transit-telescope', 'surface-silo'],
           placementPlots: { launchpad: 0, 'transit-telescope': 1, 'surface-silo': 2 },
-          refineryBuilt: true, refineryUnlocked: true,
-          stash: { iron: 40, nickel: 20, silicates: 15, copper: 8 },
+                  stash: { iron: 40, nickel: 20, silicates: 15, copper: 8 },
         },
         tutorial: false, doneSteps: TRAINING_DONE,
         missionId: null, targetId: null,
@@ -1531,10 +1540,9 @@ function fixture(name: string): Partial<GameState> | null {
         player: {
           ...ASTEROID_DISCOVERY_PLAYER,
           missionsDone: 20, francs: 600_000_000,
-          placed: ['launchpad', 'transit-telescope', 'deep-space-telescope', 'surface-silo', 'market'],
+          placed: ['launchpad', 'transit-telescope', 'deep-space-telescope', 'surface-silo'],
           placementPlots: { launchpad: 0, 'transit-telescope': 1, 'deep-space-telescope': 2, 'surface-silo': 3, market: 4 },
-          refineryBuilt: true, refineryUnlocked: true, launchpadUpgraded: true,
-          clientMissions: { 'helios-propulsion-depot': 14, 'arcturus-battery-systems': 12 },
+                  clientMissions: { 'helios-propulsion-depot': 14, 'arcturus-battery-systems': 12 },
           stash: { iron: 120, nickel: 60, silicates: 40, copper: 30, gold: 6 },
         },
         tutorial: false, doneSteps: TRAINING_DONE,

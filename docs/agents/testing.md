@@ -17,8 +17,6 @@ sessions" in AGENTS.md). There is no e2e suite or separate test stack.
    `node scripts/dev-check.mjs --route /game/stage?preset=ui-mining --see "FIRE" --click "FIRE"`.
 4. Inspect the real scene for readable text, usable controls, clipping, and
    whether the gameplay object is the thing being acted on.
-5. When iOS changes, build the iOS Simulator target and launch its matching
-   `SceneCatalog` id with `xcrun simctl launch booted com.atlasskyventures.sslandnam -scene <id>`.
 
 `make test` runs the authoring check, the colocated Vitest suite and shared Go
 core tests. Its output filters preserve failure exit codes. Run it before a
@@ -52,3 +50,34 @@ SSL-872 retired five such test files; Git history is their archive. Route
 behavior remains covered by game-route, game-screens and screen-layouts tests.
 The cycle-validation workflow runs the complete web suite once, including the
 mission subset, and runs the authoring check in that same job.
+
+## Verify a changed saved choice in the same slice
+
+Start or reuse the local stack before implementing a saved feature. In the
+cloud, keep `bash scripts/dev-local.sh` in a live execution session. Check
+`http://localhost:8090/api/health`, `http://localhost:8096/api/health` and
+`http://localhost:4320/api/backend-health`; the web endpoint must report both
+backends healthy. Do not launch duplicates over an existing healthy stack.
+
+Seed a disposable account once using the existing fixture that matches the
+feature (from `web/`):
+
+```sh
+SHARED_PB_SEED_URL=http://localhost:8090 LANDNAM_PB_URL_OVERRIDE=http://localhost:8096 npx --yes tsx scripts/seed-dev-presets.ts ui-agency-gradient
+```
+
+This account is `dev-preset-ui-agency-gradient@example.com` with local-only
+password `DevPreset123!`. Reuse it after setup; reseeding overwrites its saved
+fixture and is not a reload check. Use a different existing preset for other
+features when needed.
+
+On the normal `/game` route, make the changed choice, observe sync, reload
+without a stage/preset query, and confirm that one value. Record the observed
+value/route once. Do not replay unrelated missions or reopen a completed check
+unless the relevant save/auth code changes. Stage fixtures prove rendering;
+unit merge tests prove their tested logic; neither is a signed-in reload.
+
+If a service fails, inspect its actual process/log and the failing health
+endpoint, attempt one targeted restart, then report the specific blocker once.
+Continue other authorised work instead of repeatedly carrying an unspecified
+persistence task between turns. Never label unobserved verification as passed.

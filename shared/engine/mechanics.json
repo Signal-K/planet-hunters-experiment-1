@@ -24,13 +24,13 @@
       "id": "construction",
       "name": "Base construction and upgrades",
       "web": [
-        "web/lib/systems/ConstructionSystem.ts",
-        "web/lib/systems/HubConstructionSystem.ts"
+        "web/lib/systems/ConstructionSystem.ts"
       ],
       "native": [
         "native/LandnamCore/Sources/LandnamCore/Industry/Construction.swift",
         "native/LandnamCore/Sources/LandnamCore/Industry/BuildingLevels.swift",
-        "native/LandnamCore/Sources/LandnamCore/Industry/ConstructionMissions.swift"
+        "native/LandnamCore/Sources/LandnamCore/Industry/ConstructionMissions.swift",
+        "native/LandnamCore/Sources/LandnamCore/Systems/ResourceFocusRun.swift"
       ],
       "note": "Fixed-site placement and underground rooms; compare unlocks and costs before migration.",
       "components": [
@@ -140,11 +140,10 @@
     },
     {
       "id": "economy",
-      "name": "Market, daily economy and refinery jobs",
+      "name": "Ore sales, rocket prices and daily economy",
       "web": [
         "web/lib/systems/EconomySystem.ts",
         "web/lib/systems/DailyEconomySystem.ts",
-        "web/lib/systems/MarketplaceSystem.ts",
         "web/lib/systems/DailyEconomyInput.ts"
       ],
       "native": [

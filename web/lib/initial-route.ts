@@ -2,15 +2,15 @@ import type { Screen } from '@/lib/game-types'
 import { migrateScreenId } from '@/lib/game-screens'
 
 const VALID_SCREENS = new Set<Screen>([
-  'intro', 'build', 'hub', 'missions', 'tess-discovery', 'targets', 'fab',
-  'flight', 'mining', 'delivery', 'debrief', 'refinery', 'market',
+  'intro', 'hub', 'missions', 'tess-discovery', 'targets', 'fab',
+  'flight', 'landing', 'mining', 'delivery', 'debrief',
   'hangar', 'rocket-buy',
   'launchpad',
   'mission-history',
 ])
 
 const RESUMABLE_MISSION_SCREENS = new Set<Screen>([
-  'targets', 'rocket-buy', 'fab', 'flight', 'mining',
+  'targets', 'rocket-buy', 'fab', 'flight', 'landing', 'mining',
   'delivery', 'debrief',
 ])
 
@@ -24,9 +24,9 @@ interface SavedStateShape {
 /**
  * True only for a screen that represents an in-flight mission the player was
  * actually mid-way through (has both a mission and target). Anything else —
- * including 'missions' itself — must land on Hub instead. Shared by
+ * including 'missions' itself — returns to the solar system. Shared by
  * returningScreen (localStorage-driven) and the auth-gate success handlers in
- * useAuthSync (live GameState-driven), so "always land on Earth Base after
+ * useAuthSync (live GameState-driven), so "land on the map after
  * sign-in" stays a single rule instead of two copies that can drift.
  */
 export function isResumableMissionScreen(
@@ -41,29 +41,25 @@ export function isResumableMissionScreen(
 }
 
 /**
- * Returning players should open at the Earth Base. The saved screen is a
+ * Returning players should open at the solar system. The saved screen is a
  * navigation detail, not a home-page preference: in particular, a previous
- * visit to Contracts must not make Contracts the post-login landing screen.
+ * visit to Contracts must not restore a stale location selection.
  * Preserve only a genuinely actionable mission flow or first-time placement.
  */
 export function returningScreen(raw: string | null): Screen {
-  if (!raw) return 'hub'
+  if (!raw) return 'missions'
 
   try {
     const parsed = JSON.parse(raw) as SavedStateShape
     const screen = migrateScreenId(parsed.screen)
-    if (typeof screen !== 'string' || !VALID_SCREENS.has(screen as Screen)) return 'hub'
+    if (typeof screen !== 'string' || !VALID_SCREENS.has(screen as Screen)) return 'missions'
 
     if (isResumableMissionScreen(screen, parsed.missionId as string | undefined, parsed.targetId as string | undefined)) {
       return screen as Screen
     }
 
-    if (screen === 'build' && Array.isArray(parsed.player?.placed) && parsed.player.placed.length === 0) {
-      return 'build'
-    }
-
-    return 'hub'
+    return 'missions'
   } catch {
-    return 'hub'
+    return 'missions'
   }
 }

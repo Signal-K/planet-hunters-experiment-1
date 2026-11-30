@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from 'react'
 import { WorldBackdrop } from '@/components/game/hub/WorldBackdrop'
-import ClerkGate from '@/components/game/ClerkGate'
 import { PRODUCT_DESCRIPTOR, PRODUCT_WORDMARK } from '@/lib/brand'
 import { STAGING_PLAYTEST_EMAIL_SUFFIX } from '@/lib/staging-account'
 
@@ -30,9 +29,7 @@ function revealOnFocus(e: React.FocusEvent<HTMLInputElement>) {
 
 export default function AuthGateSheet(props: AuthGateSheetProps) {
   return (
-    <ClerkGate>
-      <AuthGateSheetPanel {...props} />
-    </ClerkGate>
+    <AuthGateSheetPanel {...props} />
   )
 }
 

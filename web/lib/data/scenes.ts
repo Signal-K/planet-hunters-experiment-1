@@ -45,16 +45,6 @@ export const SCENES: readonly SceneDefinition[] = [
     description: `The player's home surface. Build plots hold the Launchpad, Refinery, and — once built — the Astronaut Academy.`,
   },
   {
-    id: 'build-place',
-    name: 'Build & Place',
-    surface: 'canvas',
-    location: 'earth-base',
-    screen: 'build',
-    sceneFile: '/game/scenes/hub.scene.json',
-    entityTypes: ['BuildPlot'],
-    description: `Structure placement over the same ${SCENE_NAMES.base} plots. Note it loads the hub scene — \`build-place.scene.json\` is orphaned.`,
-  },
-  {
     id: 'subsurface',
     name: `${SCENE_NAMES.base} Subsurface`,
     surface: 'dom',
@@ -114,8 +104,6 @@ export const SCENES: readonly SceneDefinition[] = [
   { id: 'fab', name: 'Assembly', surface: 'dom', location: 'earth-base', screen: 'fab', entityTypes: [], description: 'Relay/launch checklist before a mission flies.' },
   { id: 'transit', name: 'Transit', surface: 'dom', location: 'transit', screen: 'flight', entityTypes: [], description: 'Physical rocket flight, drawn in 3D by Takeon with a steerable rocket (SSL-848). Not TESS transit photometry — see the glossary rule in CLAUDE.md.' },
   { id: 'debrief', name: 'Debrief', surface: 'dom', location: 'earth-base', screen: 'debrief', entityTypes: [], description: 'Payout and cargo settlement after a run.' },
-  { id: 'refinery', name: 'Refinery', surface: 'dom', location: 'earth-base', screen: 'refinery', entityTypes: [], description: 'Refine raw minerals into higher-value goods.' },
-  { id: 'market', name: 'Market', surface: 'dom', location: 'earth-base', screen: 'market', entityTypes: [], description: 'Open-market sales with supply-driven price decay.' },
   { id: 'hangar', name: 'Hangar', surface: 'dom', location: 'earth-base', screen: 'hangar', entityTypes: [], description: 'Owned ships and the ship customiser interior view.' },
   { id: 'launchpad', name: 'Launchpad', surface: 'dom', location: 'earth-base', screen: 'launchpad', entityTypes: [], description: 'The player\'s own program — satellites and self-directed runs they launch on their own initiative. Client contracts live one press away on the Mission Board.' },
   { id: 'galaxy', name: 'Galaxy Map', surface: 'dom', location: 'orbit', screen: 'tess-discovery', entityTypes: [], description: 'Legacy TESS inspector (TessDiscoveryScreen). Full-screen lightcurve plus verdict dock, two-column on desktop (SSL-300). Kept as the Data hub handoff for exoplanet review. Player nav uses instrument-hub.' },
@@ -126,10 +114,6 @@ const BY_ID = new Map(SCENES.map(s => [s.id, s]))
 
 export function getScene(id: string): SceneDefinition | undefined {
   return BY_ID.get(id)
-}
-
-export function scenesAtLocation(location: SceneLocation): SceneDefinition[] {
-  return SCENES.filter(s => s.location === location)
 }
 
 /** Scene files on disk that no SceneDefinition claims. Asserted in tests so orphans get noticed. */

@@ -2,40 +2,87 @@ import type { InstrumentSignal, InstrumentSignalKind } from '@/lib/systems/Instr
 import type { PlayerBadge } from '@/lib/data/sky-events'
 import { WSW_EVENT_IDS, wswChip, wswEventIdsForInstrument, type WswChip } from '@/lib/wsw'
 
-/**
- * Data hub registry (SSL-496).
- *
- * Equipment, locations, and projects are data. A piece of equipment lists the
- * projects it feeds, and a project can be listed on more than one piece.
- * Adding a later citizen-science project is a new project row plus the
- * equipment that feeds it. The station screen does not grow a new layout.
- *
- * Map coordinates live in the 640 by 320 diagram. The screen scales that
- * diagram; it does not hard-code a second layout per body.
- *
- * Name collision: this station is the instrument-hub route. It is not the
- * retired job-board building stored on `player.controlBuilt`.
- *
- * Ground telescopes exist only once the player has built one (their structure id
- * is in `player.placed`). Until then the station shows a build prompt in their
- * place, not a standing row. A built ground telescope reads the same unresolved
- * NEOCP digest the Space Telescope publishes after the player launches it
- * (signal kind `deep-space`). Observing ground scopes, launched orbital craft and donated
- * community capacity feed the same project; programme.ts supplies fleet and contribution summaries.
- */
-
-export const MAP_WIDTH = 640
-export const MAP_HEIGHT = 320
-
 export type StationPlayerFlag = 'transitSatelliteLaunchedAt' | 'deepSpaceTelescopeBuilt' | 'saturnImagerLaunchedAt'
 
 /** Structure id a player places to own ground telescopes. */
 export { GROUND_TELESCOPE_STRUCTURE_ID } from '@/lib/systems/InstrumentFeedSystem'
 import { GROUND_TELESCOPE_STRUCTURE_ID, observingGroundTelescopes } from '@/lib/systems/InstrumentFeedSystem'
 
+const CONTROL_STATION_BODIES: readonly StationBody[] = [
+  { id: 'earth', name: 'Earth', x: 170, y: 150, r: 48, kind: 'planet' },
+  { id: 'saturn', name: 'Saturn', x: 490, y: 142, r: 36, kind: 'ringed' },
+]
+
+const CONTROL_STATION_LOCATIONS: readonly StationLocation[] = [
+  { id: 'earth-surface', bodyId: 'earth', zone: 'Surface', groupLabel: 'Earth · Surface' },
+  { id: 'earth-orbit', bodyId: 'earth', zone: 'Orbit', groupLabel: 'Earth · Orbit' },
+  { id: 'saturn', bodyId: 'saturn', zone: null, groupLabel: 'Saturn' },
+]
+
+const CONTROL_STATION_PROJECTS: readonly StationProject[] = [
+  { id: 'exoplanet-hunters', label: 'Exoplanet Hunters', signalKind: 'transit' },
+  { id: 'asteroid-discovery', label: 'Asteroid discovery', signalKind: 'deep-space' },
+  { id: 'saturn-storms', label: 'Saturn storms', signalKind: 'saturn' },
+]
+
+const CONTROL_STATION_EQUIPMENT: readonly StationEquipment[] = [
+  {
+    id: 'ground-telescopes',
+    name: 'Ground telescopes',
+    locationId: 'earth-surface',
+    projectIds: ['asteroid-discovery'],
+    presence: 'built',
+    structureId: GROUND_TELESCOPE_STRUCTURE_ID,
+    // SSL-802: live once one stands on an annex slot; a new one in the Unplaced tray is standing by.
+    feedFlag: 'ground-observing',
+    observingLabel: 'Observing',
+    readyLabel: 'Observing',
+    standbyLabel: 'Standing by',
+    map: { x: 148, y: 172 },
+  },
+  {
+    id: 'transit-telescope',
+    name: 'Space Telescope',
+    locationId: 'earth-orbit',
+    projectIds: ['exoplanet-hunters'],
+    presence: 'transitSatelliteLaunchedAt',
+    feedFlag: 'transitSatelliteLaunchedAt',
+    observingLabel: 'Observing',
+    readyLabel: 'Observing',
+    standbyLabel: 'Standing by',
+    map: { x: 188, y: 68 },
+  },
+  {
+    id: 'deep-space-telescope',
+    name: 'Space Telescope',
+    locationId: 'earth-orbit',
+    projectIds: ['asteroid-discovery'],
+    presence: 'deepSpaceTelescopeBuilt',
+    feedFlag: 'deepSpaceTelescopeBuilt',
+    observingLabel: 'Observing',
+    readyLabel: 'Observing',
+    standbyLabel: 'Standing by',
+    map: { x: 252, y: 178 },
+  },
+  {
+    id: 'saturn-imager',
+    name: 'Saturn satellite',
+    locationId: 'saturn',
+    projectIds: ['saturn-storms'],
+    presence: 'saturnImagerLaunchedAt',
+    feedFlag: 'saturnImagerLaunchedAt',
+    observingLabel: 'Observing',
+    readyLabel: 'Frame ready',
+    standbyLabel: 'Standing by',
+    map: { x: 540, y: 96 },
+  },
+]
+
+
 export interface StationPlayer {
   freeOperations?: boolean
   placed?: readonly string[]
+  agencyUnlocks?: readonly string[]
   placementPlots?: Record<string, number>
   groundTelescopeGrandfathered?: boolean
   badges?: Record<string, PlayerBadge>
@@ -94,83 +141,6 @@ export interface ControlStationCatalog {
   locations: readonly StationLocation[]
   projects: readonly StationProject[]
   equipment: readonly StationEquipment[]
-}
-
-export const CONTROL_STATION_BODIES: readonly StationBody[] = [
-  { id: 'earth', name: 'Earth', x: 170, y: 150, r: 48, kind: 'planet' },
-  { id: 'saturn', name: 'Saturn', x: 490, y: 142, r: 36, kind: 'ringed' },
-]
-
-export const CONTROL_STATION_LOCATIONS: readonly StationLocation[] = [
-  { id: 'earth-surface', bodyId: 'earth', zone: 'Surface', groupLabel: 'Earth · Surface' },
-  { id: 'earth-orbit', bodyId: 'earth', zone: 'Orbit', groupLabel: 'Earth · Orbit' },
-  { id: 'saturn', bodyId: 'saturn', zone: null, groupLabel: 'Saturn' },
-]
-
-export const CONTROL_STATION_PROJECTS: readonly StationProject[] = [
-  { id: 'exoplanet-hunters', label: 'Exoplanet Hunters', signalKind: 'transit' },
-  { id: 'asteroid-discovery', label: 'Asteroid discovery', signalKind: 'deep-space' },
-  { id: 'saturn-storms', label: 'Saturn storms', signalKind: 'saturn' },
-]
-
-export const CONTROL_STATION_EQUIPMENT: readonly StationEquipment[] = [
-  {
-    id: 'ground-telescopes',
-    name: 'Ground telescopes',
-    locationId: 'earth-surface',
-    projectIds: ['asteroid-discovery'],
-    presence: 'built',
-    structureId: GROUND_TELESCOPE_STRUCTURE_ID,
-    // SSL-802: live once one stands on an annex slot; a new one in the Unplaced tray is standing by.
-    feedFlag: 'ground-observing',
-    observingLabel: 'Observing',
-    readyLabel: 'Observing',
-    standbyLabel: 'Standing by',
-    map: { x: 148, y: 172 },
-  },
-  {
-    id: 'transit-telescope',
-    name: 'Space Telescope',
-    locationId: 'earth-orbit',
-    projectIds: ['exoplanet-hunters'],
-    presence: 'transitSatelliteLaunchedAt',
-    feedFlag: 'transitSatelliteLaunchedAt',
-    observingLabel: 'Observing',
-    readyLabel: 'Observing',
-    standbyLabel: 'Standing by',
-    map: { x: 188, y: 68 },
-  },
-  {
-    id: 'deep-space-telescope',
-    name: 'Space Telescope',
-    locationId: 'earth-orbit',
-    projectIds: ['asteroid-discovery'],
-    presence: 'deepSpaceTelescopeBuilt',
-    feedFlag: 'deepSpaceTelescopeBuilt',
-    observingLabel: 'Observing',
-    readyLabel: 'Observing',
-    standbyLabel: 'Standing by',
-    map: { x: 252, y: 178 },
-  },
-  {
-    id: 'saturn-imager',
-    name: 'Saturn satellite',
-    locationId: 'saturn',
-    projectIds: ['saturn-storms'],
-    presence: 'saturnImagerLaunchedAt',
-    feedFlag: 'saturnImagerLaunchedAt',
-    observingLabel: 'Observing',
-    readyLabel: 'Frame ready',
-    standbyLabel: 'Standing by',
-    map: { x: 540, y: 96 },
-  },
-]
-
-export const CONTROL_STATION_CATALOG: ControlStationCatalog = {
-  bodies: CONTROL_STATION_BODIES,
-  locations: CONTROL_STATION_LOCATIONS,
-  projects: CONTROL_STATION_PROJECTS,
-  equipment: CONTROL_STATION_EQUIPMENT,
 }
 
 export interface ControlStationProjectTag {
@@ -232,7 +202,7 @@ function flagOn(player: StationPlayer, flag: StationEquipment['feedFlag']): bool
 
 function isBuilt(equipment: StationEquipment, player: StationPlayer): boolean {
   if (equipment.presence === 'standing') return true
-  if (equipment.presence === 'built') return !!equipment.structureId && !!player.placed?.includes(equipment.structureId)
+  if (equipment.presence === 'built') return !!equipment.structureId && (!!player.placed?.includes(equipment.structureId) || (equipment.structureId === 'ground-telescope' && !!player.agencyUnlocks?.includes('ground-telescope')))
   return flagOn(player, equipment.presence)
 }
 
@@ -381,4 +351,11 @@ export function buildControlStation(input: {
 
   const skyBadges = WSW_EVENT_IDS.flatMap(id => wswChip(id, input.player.badges, now) ?? [])
   return { filters, activeBodyId, bodies, markers, groups, emptyLabel, skyBadges }
+}
+
+const CONTROL_STATION_CATALOG: ControlStationCatalog = {
+  bodies: CONTROL_STATION_BODIES,
+  locations: CONTROL_STATION_LOCATIONS,
+  projects: CONTROL_STATION_PROJECTS,
+  equipment: CONTROL_STATION_EQUIPMENT,
 }

@@ -41,6 +41,11 @@ interface Composition {
 /** What each biome profile is made of. Real bodies with their own profile come first. */
 const COMPOSITION: Record<string, Composition> = {
   // Solar system bodies (PROFILE_BY_TARGET overrides).
+  earth: { ground: '#719854', rock: '#675b4f', atmosphere: 'thick', sky: '#79acd8' },
+  jupiter: { ground: '#d6b79a', rock: '#b77c60', atmosphere: 'thick', sky: '#d2bb94' },
+  saturn: { ground: '#e1cb9f', rock: '#b59b70', atmosphere: 'thick', sky: '#d2bb94' },
+  uranus: { ground: '#8bd5d6', rock: '#5dabb6', atmosphere: 'thick', sky: '#8bd5d6' },
+  neptune: { ground: '#427cce', rock: '#28529c', atmosphere: 'thick', sky: '#427cce' },
   mars: { ground: '#b0603a', rock: '#7c4632', atmosphere: 'thin', sky: '#c49a72' },
   venus: { ground: '#8c6a44', rock: '#5c4636', atmosphere: 'thick', sky: '#d5ad62' },
   io: { ground: '#cdb84e', rock: '#8a6e36', atmosphere: 'none' },
@@ -145,18 +150,6 @@ function ramp(top: string): Ramp {
   return [top, mixHex(top, '#000000', 0.34), mixHex(top, '#000000', 0.58)]
 }
 
-/** Grid line drawn on every surface chunk: dark and faint, so it reads the same on light and dark ground. */
-export const FIELD_GRID_LINE = 'rgba(8, 6, 16, 0.16)'
-
-/** True for Takeon's pale-cyan blueprint grid stroke (it vanished on light ground and glared on dark). */
-export function isBlueprintGridStroke(value: unknown): boolean {
-  if (typeof value !== 'string') return false
-  const m = /^rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)$/.exec(value)
-  if (!m) return false
-  const [r, g, b, a] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])]
-  return r > 150 && g > 150 && b > 150 && a < 0.5
-}
-
 /** Relief for a Landnam body: rougher than Takeon's stock, and cratered when there is no air to erode them. */
 export function terrainRelief(look: Pick<TerrainLook, 'atmosphere'>, profileRoughness: number, base: { roughness: number; craters: number }): { roughness: number; craters: number } {
   const roughness = Math.min(0.85, Math.max(base.roughness, 0.45 + profileRoughness * 0.5))
@@ -178,7 +171,7 @@ export function scorchAmount(temperature: number): number {
 /** The look of a Landnam target's surface, from its composition and probable conditions. */
 export function terrainLookForTarget(target: SurfaceTarget): TerrainLook {
   const profile = biomeProfileForTarget(target)
-  const comp = COMPOSITION[profile.id] ?? FALLBACK
+  const comp = COMPOSITION[target.id] ?? COMPOSITION[profile.id] ?? FALLBACK
   const frost = frostAmount(profile.temperature, !!comp.volatiles)
   const scorch = scorchAmount(profile.temperature)
   const condition = (hex: string) => mixHex(mixHex(hex, FROST, frost), SCORCH, scorch)
