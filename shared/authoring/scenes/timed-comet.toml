@@ -14,3 +14,10 @@ web = ["web/components/game/MissionBoard.tsx", "web/components/takeon/TakeOnPock
 [preview]
 route = "missions"
 state = "ui-timed-comet"
+
+[[objects]]
+id = "timed-target"
+kind = "world"
+layout = "host"
+mechanics = ["mission-planning", "instruments", "laser-mining"]
+note = "Mission map target opens the orbital scan and timed mining captures in the existing Takeon pocket scene."

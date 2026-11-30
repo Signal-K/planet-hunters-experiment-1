@@ -97,6 +97,13 @@ export const DEV_GROUPS: DevGroup[] = [
     label: 'Extraction',
     color: '#50d9bc',
     shots: [
+      { key: 'ui-timed-asteroid', label: 'Timed asteroid', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-timed-comet', label: 'Timed comet', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'solar-visual', label: 'Solar visuals', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-map-live-event', label: 'Live map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-map-event-expired', label: 'Expired map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-discovery-follow-up', label: 'Discovery follow-up', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'ui-discovery-follow-up-readings', label: 'Discovery readings', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-agency-gradient', label: 'Agency gradient', hint: 'Earned Mars finish and base choices', stage: 'free-ops' },
       { key: 'm1-intro',  label: 'Intro',   hint: 'Fresh start, no progress', stage: 'tutorial' },
       { key: 'm1-hub',    label: 'Hub',     hint: 'Launchpad built, Extraction coach active', stage: 'tutorial' },

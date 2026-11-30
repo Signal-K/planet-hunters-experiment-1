@@ -67,4 +67,5 @@ note = "SSL-852: the Agency path, third on the picker. Its steps come from the a
 id = "research-events"
 kind = "button"
 layout = "host"
+mechanics = ["community-research", "sky-events"]
 note = "Browse existing event activities and rewards from Community Research; the main map has no persistent Events control. Live targets remain selectable in-world. The event browser returns to Research."

@@ -79,6 +79,7 @@ id = "map-live-event"
 kind = "button"
 parent = "mission-board"
 layout = "host"
+mechanics = ["mission-planning"]
 note = "One currently live shower at Earth opens a focused objective, participation and reward readout, then its existing activity. Expiry hides the marker and preserves rewards."
 
 [[objects]]

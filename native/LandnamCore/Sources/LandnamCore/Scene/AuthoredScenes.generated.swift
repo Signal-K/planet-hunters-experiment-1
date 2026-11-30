@@ -529,6 +529,10 @@ enum AuthoredSceneDeclarations {
           "id": "research-events",
           "kind": "button",
           "layout": "host",
+          "mechanics": [
+            "community-research",
+            "sky-events"
+          ],
           "note": "Browse existing event activities and rewards from Community Research; the main map has no persistent Events control. Live targets remain selectable in-world. The event browser returns to Research."
         }
       ]
@@ -1216,6 +1220,9 @@ enum AuthoredSceneDeclarations {
           "kind": "button",
           "parent": "control-station",
           "layout": "host",
+          "mechanics": [
+            "instruments"
+          ],
           "note": "Select a community-verified world to prepare a six-sector orbital probe survey with normal rocket checks; an existing probe opens its readings instead. Viewing grants nothing."
         }
       ]
@@ -1347,6 +1354,9 @@ enum AuthoredSceneDeclarations {
           "id": "solar-body-coverage",
           "kind": "world",
           "layout": "host",
+          "mechanics": [
+            "mission-planning"
+          ],
           "note": "SSL-898: the existing solar visual fixture reviews planets, parented major moons and asteroid locations with shared Takeon radius/biome samples. Orbit and landing keep a common site; gas giants are orbit-only. The observed-imagery control labels absent data and does not claim measured procedural terrain."
         }
       ]
@@ -1913,6 +1923,9 @@ enum AuthoredSceneDeclarations {
           "kind": "button",
           "parent": "mission-board",
           "layout": "host",
+          "mechanics": [
+            "mission-planning"
+          ],
           "note": "One currently live shower at Earth opens a focused objective, participation and reward readout, then its existing activity. Expiry hides the marker and preserves rewards."
         },
         {
@@ -2431,7 +2444,19 @@ enum AuthoredSceneDeclarations {
           "web/components/takeon/TakeOnPocket.tsx"
         ]
       },
-      "objects": []
+      "objects": [
+        {
+          "id": "timed-target",
+          "kind": "world",
+          "layout": "host",
+          "mechanics": [
+            "mission-planning",
+            "instruments",
+            "laser-mining"
+          ],
+          "note": "Mission map target opens the orbital scan and timed mining captures in the existing Takeon pocket scene."
+        }
+      ]
     },
     {
       "id": "timed-comet",
@@ -2445,7 +2470,19 @@ enum AuthoredSceneDeclarations {
           "web/components/takeon/TakeOnPocket.tsx"
         ]
       },
-      "objects": []
+      "objects": [
+        {
+          "id": "timed-target",
+          "kind": "world",
+          "layout": "host",
+          "mechanics": [
+            "mission-planning",
+            "instruments",
+            "laser-mining"
+          ],
+          "note": "Mission map target opens the orbital scan and timed mining captures in the existing Takeon pocket scene."
+        }
+      ]
     },
     {
       "id": "transit",
