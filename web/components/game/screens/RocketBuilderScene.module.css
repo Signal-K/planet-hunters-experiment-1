@@ -244,8 +244,11 @@
   pointer-events: none;
 }
 
+.rocketArtwork { position: absolute; height: 100%; max-width: 100%; aspect-ratio: 169 / 450; bottom: 0; left: 50%; transform: translateX(-50%); }
+
 .rocket {
-  position: static !important;
+  position: relative !important;
+  z-index: 1;
   display: block;
   height: 100%;
   width: 100%;
@@ -622,8 +625,9 @@
 .root[data-launching='true'] .weld { opacity: 0; transition: opacity 0.3s; pointer-events: none; }
 .root[data-launching='true'] .serviceMotion { animation: none; }
 .root[data-launching='true'] .rocketSlot { z-index: 3; animation: builder-liftoff 3.7s linear 0.9s forwards; }
-.rocketFlame { display: none; position: absolute; top: 98%; width: 24%; height: 50%; transform: translateX(-50%); pointer-events: none; }
-.nozzleFlame { display: block; width: 100%; height: 100%; }
+.rocketFlame { display: none; position: absolute; top: 98.7%; width: 19%; aspect-ratio: 1 / 3; transform: translateX(-50%); pointer-events: none; }
+.nozzleFlame { display: block; width: 100%; height: 100%; background: url('/art/rocket/launch-exhaust.png') 0 0 / 800% 100% no-repeat; animation: rocket-exhaust 0.64s steps(8) infinite; }
+@keyframes rocket-exhaust { to { background-position: 114.2857% 0; } }
 .root[data-launching='true'] .rocketFlame { display: block; opacity: 0; animation: builder-flame-on 0.25s linear 0.9s forwards; }
 
 @keyframes builder-liftoff {
@@ -643,6 +647,7 @@
 @media (prefers-reduced-motion: reduce) {
   .root[data-launching='true'] .rocketSlot { animation: none; }
   .root[data-launching='true'] .rocketFlame { animation: none; opacity: 1; }
+  .nozzleFlame { animation: none; }
 }
 
 .detailStats { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
