@@ -27,7 +27,7 @@ const entries = [
 
 if (!name || name === 'list') {
   for (const entry of entries) {
-    console.log(`${entry.kind.padEnd(7)} ${entry.id.padEnd(24)} ${entry.web ?? '-'}${entry.native ? `  iOS:${entry.native}` : ''}`)
+    console.log(`${entry.kind.padEnd(7)} ${entry.id.padEnd(24)} ${entry.web ?? '-'}`)
   }
   process.exit(0)
 }
@@ -45,7 +45,6 @@ const open = spawnSync(process.execPath, [join(root, 'scripts', 'preview-target.
 if (open.status !== 0) process.exit(open.status ?? 1)
 
 console.log(`web: http://localhost:4320${route}${route.includes('?') ? '&' : '?'}follow=1`)
-if (entry.native) console.log(`iOS Simulator: xcrun simctl launch booted com.atlasskyventures.sslandnam -scene ${entry.native}`)
 if (entry.objective) console.log(`objective: ${entry.objective}`)
 if (entry.complete) console.log(`complete: ${entry.complete}`)
 
