@@ -71,7 +71,7 @@ export interface RocketLivery { hull: string; trim: string }
 export const DEFAULT_LIVERY: RocketLivery = { hull: '#dfd3cc', trim: '#2f6fd0' }
 
 /** The surviving upper stage keeps the profile of the launch artwork. */
-export const ORBIT_ROCKET_PROFILE: typeof PAD_ROCKET_PROFILE = [[4, 26, 26, 'trim'], ...PAD_ROCKET_PROFILE.slice(11)]
+export const ORBIT_ROCKET_PROFILE: typeof PAD_ROCKET_PROFILE = [[12, 12, 9, '#323136'], [4, 9, 26, 'trim'], ...PAD_ROCKET_PROFILE.slice(11)]
 const PAD_UNIT = 1.5 / ORBIT_ROCKET_PROFILE.reduce((n, r) => n + r[0], 0)
 
 /**

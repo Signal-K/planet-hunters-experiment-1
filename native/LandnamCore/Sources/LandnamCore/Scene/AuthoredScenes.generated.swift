@@ -1888,7 +1888,7 @@ enum AuthoredSceneDeclarations {
           "mechanics": [
             "mission-planning"
           ],
-          "note": "Destination selection for the selected mission."
+          "note": "Destination selection for the selected mission. Opening a planet with moons selects the planet and shows its missions immediately while keeping its moons selectable. Earth opens the Base directly, with the Moon available on the main map."
         },
         {
           "id": "accept-action",
@@ -1936,7 +1936,7 @@ enum AuthoredSceneDeclarations {
             "mission-planning",
             "instruments"
           ],
-          "note": "Satellite prerequisite: Takeon-generated world with orbital satellite, scanning beam and three manually captured signal sectors. Saved captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. One action and short readout, responsive scrollable portrait and landscape."
+          "note": "Level 1 location scan: Takeon-generated world with orbital satellite, scanning beam and three manually captured signal sectors. Saved captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. The same location panel offers Level 2 detailed scanning by deploying an orbital probe after Level 1; existing probes open their readings there. One action and short readout, responsive scrollable portrait and landscape."
         }
       ]
     },
@@ -2019,7 +2019,7 @@ enum AuthoredSceneDeclarations {
             "community-research",
             "mission-planning"
           ],
-          "note": "Two-tone right half (under the orbit on a phone). Says what is new or when the next sector is done, lists every mineral found with its total tonnes (types new this visit highlighted). Each downloaded find offers Plan flight, carrying that body and mineral to an unsaved custom haul without replacing active work. Targeted run still opens the Free run tab with the probe's run picked; Contracts opens this body's offers; Back to hub leaves. Skip ends playback early. Level 1 starts surface mapping, level 2 a shallow subsurface pass, level 3 a deep subsurface pass; each is manually started and opens after the previous pass is downloaded. Level 4 opens a separate citizen science instrument: pick a downloaded sector, mark its spectrum dips, log the reading, then continue to an unread sector. Map and spectrum never share a page. Passes preserve the original reserve estimates. The map stays visible during download playback, with live time and an immediate scan flash when SCAN starts. Deployment offers a direct scanner handoff, selecting the newest probe. After a download, the player can open the existing readout, which shows the saved sector amount, server-confirmed or pending daily research stamp, passport progress, and eligible targeted run or contracts; Return to Base exits directly. The server receipt reads only the authenticated player save, never a local queued stamp."
+          "note": "Two-tone right half (under the orbit on a phone). Says what is new or when the next sector is done, lists every mineral found with its total tonnes (types new this visit highlighted). Each downloaded find offers Plan flight, carrying that body and mineral to an unsaved custom haul without replacing active work. Targeted run still opens the Free run tab with the probe's run picked; Contracts opens this body's offers; Back to hub leaves. Skip ends playback early. The Level 2 detailed scan maps the surface; earlier subsurface and spectrum data remain saved for later use. The map stays visible during download playback, with live time and an immediate scan flash when SCAN starts. Deployment offers a direct scanner handoff, selecting the newest probe. After a download, the player can open the existing readout, which shows the saved sector amount, server-confirmed or pending daily research stamp, passport progress, and eligible targeted run or contracts; Return to Base exits directly. The server receipt reads only the authenticated player save, never a local queued stamp."
         }
       ]
     },

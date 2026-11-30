@@ -50,7 +50,7 @@ kind = "panel"
 parent = "mission-board"
 layout = "host"
 mechanics = ["mission-planning"]
-note = "Destination selection for the selected mission."
+note = "Destination selection for the selected mission. Opening a planet with moons selects the planet and shows its missions immediately while keeping its moons selectable. Earth opens the Base directly, with the Moon available on the main map."
 
 [[objects]]
 id = "accept-action"
@@ -87,4 +87,4 @@ id = "location-scan"
 kind = "instrument"
 layout = "host"
 mechanics = ["mission-planning", "instruments"]
-note = "Satellite prerequisite: Takeon-generated world with orbital satellite, scanning beam and three manually captured signal sectors. Saved captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. One action and short readout, responsive scrollable portrait and landscape."
+note = "Level 1 location scan: Takeon-generated world with orbital satellite, scanning beam and three manually captured signal sectors. Saved captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. The same location panel offers Level 2 detailed scanning by deploying an orbital probe after Level 1; existing probes open their readings there. One action and short readout, responsive scrollable portrait and landscape."

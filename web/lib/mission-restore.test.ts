@@ -24,6 +24,7 @@ const CASES = [
   aMissionOf('free ops client run', bySeq(m => m.id.startsWith('freeops-') && m.id !== 'freeops-self-directed-mining')),
   aMissionOf('self-directed mining', bySeq(m => m.id === 'freeops-self-directed-mining')),
   aMissionOf('self-directed pool run', bySeq(m => m.id.startsWith('self-directed-') && m.id !== ORIONIDS_NIGHT_RUN_ID)),
+  { label: 'Mars flyby', missionId: 'flyby-mars', targetId: 'mars' },
   { label: 'orionids shower run', missionId: ORIONIDS_NIGHT_RUN_ID, targetId: ORIONIDS_SHOWER_TARGET_ID },
   { label: 'resource focus haul', missionId: RESOURCE_FOCUS_MISSION_ID, targetId: firstTargetId },
   { label: 'transit telescope launch', missionId: 'story-transit-telescope-launch', targetId: 'earth-orbit-transit-telescope' },
@@ -92,4 +93,17 @@ describe('a flight in progress survives a reload', () => {
     expect(loaded.missionId).toBe('pb-only-contract-1')
     expect(loaded.targetId).toBe(target.id)
   })
+})
+
+it.each([
+  ['flyby-mars', 'mars'], ['flyby-jupiter', 'jupiter'],
+  ['self-directed-probe-eros', 'eros'], ['probe-contract-eros-iron', 'eros'],
+  ['self-directed-special-orionids-2026-bonus', 'eros'],
+])('keeps generated mission %s at launch review across save repair', (missionId, targetId) => {
+  const saved = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId, targetId, destinationChosen: true, player: { ...player, placed: ['launchpad', 'control-station'] } }
+  const loaded = normalizeAndRepair(JSON.parse(JSON.stringify(saved)))
+  expect(loaded.screen).toBe('fab')
+  expect(loaded.missionId).toBe(missionId)
+  expect(loaded.targetId).toBe(targetId)
+  expect(loaded.destinationChosen).toBe(true)
 })
