@@ -76,6 +76,8 @@ export interface DevShot {
   key: string
   label: string
   hint: string
+  // Standalone scenes render on the stage and do not represent game state.
+  stageOnly?: boolean
   // Whether this preset's player.freeOperations is true (Free Ops / fully
   // post-tutorial) or false (still mid-onboarding, tutorial coach active) —
   // set explicitly per-shot from the actual resolvePreset() player state so
@@ -99,7 +101,7 @@ export const DEV_GROUPS: DevGroup[] = [
     shots: [
       { key: 'ui-timed-asteroid', label: 'Timed asteroid', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-timed-comet', label: 'Timed comet', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
-      { key: 'solar-visual', label: 'Solar visuals', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
+      { key: 'solar-visual', label: 'Solar visuals', hint: 'Cycle 12 isolated scene', stage: 'free-ops', stageOnly: true },
       { key: 'ui-map-live-event', label: 'Live map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-map-event-expired', label: 'Expired map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-discovery-follow-up', label: 'Discovery follow-up', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },

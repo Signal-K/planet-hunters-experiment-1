@@ -184,28 +184,37 @@ function ScreenBody({
 
   useEffect(() => {
     if (screen !== 'hub') return
-    const warmCommonDestinations = () => {
-      const seen = new Set(performance.getEntriesByType('resource').map(entry => entry.name))
-      void Promise.allSettled(ALL_SCREEN_LOADERS.map(load => load())).then(() => {
-        const controller = navigator.serviceWorker?.controller
-        if (!controller) return
-        const urls = performance.getEntriesByType('resource')
-          .map(entry => entry.name)
-          .filter(url => !seen.has(url))
-          .filter(url => { try { return new URL(url).pathname.startsWith('/_next/static/') } catch { return false } })
-        controller.postMessage({ type: 'CACHE_URLS', urls: [...FLIGHT_ASSET_URLS, ...urls] })
-      })
-    }
+    let cancelled = false
+    let idleId: number | undefined
+    let timer: number | undefined
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number
       cancelIdleCallback?: (id: number) => void
     }
-    if (idleWindow.requestIdleCallback) {
-      const idleId = idleWindow.requestIdleCallback(warmCommonDestinations, { timeout: 1500 })
-      return () => idleWindow.cancelIdleCallback?.(idleId)
+    const seen = new Set(performance.getEntriesByType('resource').map(entry => entry.name))
+    navigator.serviceWorker?.controller?.postMessage({ type: 'CACHE_URLS', urls: FLIGHT_ASSET_URLS })
+    const schedule = (index: number) => {
+      if (cancelled || index >= ALL_SCREEN_LOADERS.length) return
+      // Spread optional downloads and module evaluation across idle periods.
+      timer = window.setTimeout(() => {
+        const warm = () => {
+          if (cancelled) return
+          void ALL_SCREEN_LOADERS[index]().catch(() => {}).then(() => {
+            if (cancelled) return
+            const urls = performance.getEntriesByType('resource').map(entry => entry.name)
+              .filter(url => !seen.has(url))
+              .filter(url => { try { return new URL(url).pathname.startsWith('/_next/static/') } catch { return false } })
+            urls.forEach(url => seen.add(url))
+            navigator.serviceWorker?.controller?.postMessage({ type: 'CACHE_URLS', urls })
+            schedule(index + 1)
+          })
+        }
+        if (idleWindow.requestIdleCallback) idleId = idleWindow.requestIdleCallback(warm, { timeout: 5000 })
+        else warm()
+      }, index === 0 ? 1500 : 300)
     }
-    const timer = globalThis.setTimeout(warmCommonDestinations, 600)
-    return () => globalThis.clearTimeout(timer)
+    schedule(0)
+    return () => { cancelled = true; window.clearTimeout(timer); if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId) }
   }, [screen])
   // A saved run whose mission or target is gone shows as a craft in the sky that can never be
   // resumed. Give the live catalog time to arrive, then clear it (no penalty). A run that can be
