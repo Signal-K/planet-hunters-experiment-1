@@ -36,7 +36,7 @@ import type { HubBuildingDef } from '@/components/game/hub/EarthBaseModules'
 import { SkyCraft, type SkyCraftItem } from '@/components/game/hub/SkyCraft'
 import { onlineTelescopes, pointedThisWeek, telescopesNeedingPointing, type InstrumentPointing } from '@/lib/research/paths'
 import { useInstrumentSignals } from '@/lib/hooks/useInstrumentSignals'
-import { HUB_PROMPT_POINT_TELESCOPE, HUB_PROMPT_TRANSIT_TELESCOPE, isHubPromptDismissed, signalPromptKey, type HubPromptKey } from '@/lib/hub-prompts'
+import { HUB_PROMPT_POINT_TELESCOPE, HUB_PROMPT_TRANSIT_TELESCOPE, isHubPromptDismissed, browserPromptKey, readBrowserHubPrompts, dismissBrowserHubPrompt, signalPromptKey, type HubPromptKey } from '@/lib/hub-prompts'
 import { openFriends, openSettings } from '@/lib/mining/openChrome'
 import layoutStyles from '@/components/game/hub/HubLayout.module.css'
 import { sceneXPercent } from '@/lib/scene/terrain-kit'
@@ -99,6 +99,19 @@ const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
 }
 
 export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets = [], rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
+  const [browserPrompts, setBrowserPrompts] = useState<string[] | null>(null)
+  useEffect(() => {
+    // Carry forward dismissals already recorded by the previous player-save implementation.
+    for (const key of Object.keys(player.dismissedHubPrompts ?? {}) as HubPromptKey[]) {
+      if (isHubPromptDismissed(player, key)) dismissBrowserHubPrompt(key)
+    }
+    setBrowserPrompts(readBrowserHubPrompts())
+  }, [player.dismissedHubPrompts])
+  const promptDismissed = (key: HubPromptKey) => (browserPrompts === null || browserPrompts.includes(browserPromptKey(key))) || isHubPromptDismissed(player, key)
+  const dismissPrompt = (key: HubPromptKey) => {
+    setBrowserPrompts(dismissBrowserHubPrompt(key))
+    onDismissHubPrompt?.(key)
+  }
   const [agencyTray, setAgencyTray] = useState(hubQuery().get('preset') === 'ui-agency-gradient')
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
@@ -271,7 +284,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   const hasControlStation = hasAgencyUnlock(player, 'data-hub')
   const offersTransitTelescope = !onboardingActive && !coachVisible && !player.activeMission && player.missionsDone > 0
     && !!player.freeOperations && !player.transitSatelliteLaunchedAt
-    && !isHubPromptDismissed(player, HUB_PROMPT_TRANSIT_TELESCOPE)
+    && !promptDismissed(HUB_PROMPT_TRANSIT_TELESCOPE)
   const launchpadCallout: BuildingCallout | undefined = offersTransitTelescope
     ? {
       title: 'Launch a space telescope',
@@ -280,7 +293,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
       // The pad is tall: a bubble anchored to it ran off the top of the screen. Sit it in open sky instead.
       placement: 'viewport-clear',
       onCta: () => onOpenScene('launchpad'),
-      onDismiss: onDismissHubPrompt ? () => onDismissHubPrompt(HUB_PROMPT_TRANSIT_TELESCOPE) : undefined,
+      onDismiss: () => dismissPrompt(HUB_PROMPT_TRANSIT_TELESCOPE),
     }
     : undefined
 
@@ -291,7 +304,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   const pointedNames = alreadyPointed.map(id => TELESCOPE_NAMES[id])
   const stationQuiet = !onboardingActive && !coachVisible && !player.activeMission
   const stationCallout: BuildingCallout | undefined = !stationQuiet ? undefined
-    : needsPointing.length > 0 && onPointTelescope && !isHubPromptDismissed(player, HUB_PROMPT_POINT_TELESCOPE)
+    : needsPointing.length > 0 && onPointTelescope && !promptDismissed(HUB_PROMPT_POINT_TELESCOPE)
     ? {
       title: `Point the ${TELESCOPE_NAMES[needsPointing[0]]}`,
       body: pointedNames.length
@@ -300,9 +313,9 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
       cta: 'Point',
       placement: 'viewport-clear',
       onCta: () => onPointTelescope(needsPointing[0]),
-      onDismiss: onDismissHubPrompt ? () => onDismissHubPrompt(HUB_PROMPT_POINT_TELESCOPE) : undefined,
+      onDismiss: () => dismissPrompt(HUB_PROMPT_POINT_TELESCOPE),
     }
-    : signals.some(signal => !isHubPromptDismissed(player, signalPromptKey(signal)))
+    : signals.some(signal => !promptDismissed(signalPromptKey(signal)))
     ? {
       id: signals.map(signalPromptKey).sort().join('|'),
       title: signals.length === 1 ? '1 signal ready' : `${signals.length} signals ready`,
@@ -310,7 +323,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
       cta: 'Classify',
       placement: 'viewport-clear',
       onCta: () => onOpenScene('instrument-hub'),
-      onDismiss: onDismissHubPrompt ? () => signals.forEach(signal => onDismissHubPrompt(signalPromptKey(signal))) : undefined,
+      onDismiss: () => signals.forEach(signal => dismissPrompt(signalPromptKey(signal))),
     }
     : undefined
 
