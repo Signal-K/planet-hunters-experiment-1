@@ -50,6 +50,10 @@ describe('flight looks', () => {
     expect(craft.sections.reduce((n, s) => n + s.length, 0)).toBeCloseTo(1.5)
     expect(Math.max(...craft.sections.map(s => s.r0))).toBeLessThan(0.35)
     expect(craft.sections.filter(s => s.color === DEFAULT_LIVERY.hull).length).toBeGreaterThan(3)
+    // TakeOn starts its plume at the first section and sizes it from r1.
+    // The nozzle must be narrower than the hull so the burn cannot engulf it.
+    expect(craft.sections[0].color).toBe('#323136')
+    expect(craft.sections[0].r1).toBeLessThan(craft.sections[2].r0 / 2)
     expect(craft.boosters).toBeUndefined()
     expect(craft.fins).toBeUndefined()
     const painted = flightCraftLook(null, { hull: '#222222', trim: '#ff0000' })
