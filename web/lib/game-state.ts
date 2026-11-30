@@ -446,7 +446,9 @@ function repairStateRoute(rawInput: GameState): GameState {
   const hasRuntimeMission = !!input.missionId && (!!input.player.missionPlans?.[input.missionId] || RUNTIME_MISSION_IDS.has(input.missionId)
     || Object.keys(discovered).some(id => input.missionId === `exo-survey-${id}`)
     // SSL-773: a survey probe launch is built at runtime per body.
-    || !!probeTargetForMission(input.missionId))
+    || !!probeTargetForMission(input.missionId)
+    // Flybys are also generated per body and must survive route repair before launch.
+    || (input.missionId.startsWith('flyby-') && input.missionId.length > 'flyby-'.length))
   const target = input.targetId ? TARGETS.find(t => t.id === input.targetId) ?? null : null
   const hasRuntimeTarget = !!input.targetId && (RUNTIME_TARGET_IDS.has(input.targetId) || input.targetId in discovered)
   // A Free Ops player's bare /game/fab (no mission, no target) is the Free Ops
