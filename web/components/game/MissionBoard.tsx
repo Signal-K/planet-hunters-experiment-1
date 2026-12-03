@@ -534,10 +534,7 @@ export default function MissionBoard({
     const request = ++anomalyRequest.current
     const owner = pbLandnam.authStore.record?.id
     try {
-      const [targets,trips] = await Promise.all([
-        pbLandnam.collection('anomalies').getFullList<Anomaly>({filter:`expires > ${Date.now()} && left > 0`,requestKey:null}),
-        pbLandnam.collection('claims').getFullList<AnomalyClaim>({requestKey:null}),
-      ])
+      const { targets, claims: trips } = await pbLandnam.send<{targets: Anomaly[]; claims: AnomalyClaim[]}>('/api/anomalies/flights', {requestKey:null})
       if (request !== anomalyRequest.current || !owner || pbLandnam.authStore.record?.id !== owner || !pbLandnam.authStore.isValid) return
       setAnomalies(targets); setClaims(trips); setAnomalyError('')
     } catch (error) {

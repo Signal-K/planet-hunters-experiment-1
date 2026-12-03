@@ -89,7 +89,7 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 	if _, err = reserveAnomaly(app, "b", target.Id, now); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := app.FindRecordById("anomalies", target.Id); left.GetInt("left") != 0 {
+	if left, _ := app.FindRecordById(timedTargetCollection, target.Id); left.GetInt("left") != 0 {
 		t.Fatalf("share not reserved: %d left", left.GetInt("left"))
 	}
 	if _, err = reserveAnomaly(app, "c", target.Id, now); err == nil {
@@ -129,6 +129,46 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 	totals, err := miningTreasury(app, passportWeekKey(completion))
 	if err != nil || totals["iron"] != 10 {
 		t.Fatalf("weekly totals: %v %v", totals, err)
+	}
+}
+
+func TestTimedFlightsAreIsolated(t *testing.T) {
+	app := newLedgerTestApp(t)
+	shared := core.NewBaseCollection("anomalies")
+	if err := app.Save(shared); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureAnomalies(app); err != nil {
+		t.Fatal(err)
+	}
+	c, err := app.FindCollectionByNameOrId(timedTargetCollection)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ListRule != nil || c.CreateRule != nil || c.UpdateRule != nil || c.DeleteRule != nil {
+		t.Fatal("collection must remain locked")
+	}
+	now := time.Now()
+	target, err := spawnAnomaly(app, "comet", now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = reserveAnomaly(app, "pilot-a", target.Id, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = reserveAnomaly(app, "pilot-b", target.Id, now); err != nil {
+		t.Fatal(err)
+	}
+	targets, claims, err := listTimedFlights(app, "pilot-a", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(targets) != 0 || len(claims) != 1 || claims[0].GetString("user") != "pilot-a" {
+		t.Fatalf("unexpected targets or claims: %d %v", len(targets), claims)
+	}
+	shared, err = app.FindCollectionByNameOrId("anomalies")
+	if err != nil || shared.ListRule != nil {
+		t.Fatal("shared collection was changed")
 	}
 }
 
