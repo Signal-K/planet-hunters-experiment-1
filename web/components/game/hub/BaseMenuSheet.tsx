@@ -60,13 +60,13 @@ export function BaseMenuSheet({ items, onClose }: { items: readonly BaseMenuItem
         <div className={styles.head}>
           <span className={styles.heading}>
             <span className={styles.eyebrow}>Flight operations</span>
-            <span className={styles.title}>Command</span>
+            <span className={styles.title}>Your agency</span>
           </span>
           <button type="button" className={styles.close} data-testid="base-menu-close" aria-label="Close menu" onClick={onClose}><span aria-hidden="true">×</span></button>
         </div>
-        <div className={styles.sectionLabel}>Actions</div>
-        <ul className={`${styles.list} ${styles.mainList}`}>{primary.map(row)}</ul>
-        {rest.length > 0 && <div className={styles.sectionLabel}>Agency and research</div>}
+        {primary.length > 0 && <><div className={styles.sectionLabel}>Actions</div>
+        <ul className={`${styles.list} ${styles.mainList}`}>{primary.map(row)}</ul></>}
+        {rest.length > 0 && <div className={styles.sectionLabel}>Explore your agency</div>}
         <ul className={styles.list}>{rest.map(row)}</ul>
       </div>
     </div>

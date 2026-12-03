@@ -213,7 +213,7 @@
   width: min(330px, calc(100vw - 32px));
 }
 @media (max-width: 600px) and (min-height: 650px) {
-  .nextFlightSlot { top: 30%; width: calc(100vw - 32px); }
+  .nextFlightSlot { top: 64px; left: auto; right: 8px; width: min(320px, calc(100vw - 16px)); text-align: right; }
 }
 .nextFlight {
   pointer-events: auto;
@@ -241,12 +241,30 @@
 }
 
 .nextFlightPanel {
+  position: relative;
   pointer-events: auto;
   overflow: hidden;
   border: 1px solid var(--ln-cyan-border);
   border-radius: 12px;
   background: var(--ln-surface-2);
   color: var(--ln-text);
+}
+.nextFlightDismiss, .nextFlightRestore {
+  min-height: 44px; border: 1px solid var(--ln-cyan-border);
+  background: var(--ln-surface-2); color: var(--ln-text); cursor: pointer;
+}
+.nextFlightDismiss { position: absolute; top: 0; right: 0; z-index: 1; width: 44px; font-size: 22px; border: 0; }
+.nextFlightRestore { padding: 0 14px; border-radius: 12px; font: 700 14px var(--ln-font-display); }
+.nextFlightPanel .nextFlight { padding-right: 48px; }
+@media (max-width: 600px) and (orientation: portrait) {
+  .nextFlightPanel .nextFlight { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .nextFlightCta { max-width: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .nextFlightSlot { top: 60px; left: auto; right: 8px; width: min(300px, calc(100vw - 16px)); text-align: right; }
+  .nextFlightPanel { max-height: calc(100dvh - 128px); overflow-y: auto; text-align: left; }
+  .nextFlightCopy > span, .nextFlightSuggestion { display: none; }
+  .nextFlight { min-height: 44px; gap: 8px; padding: 8px 12px; }
 }
 .nextFlightPanel .nextFlight { border: 0; border-radius: 0; background: transparent; }
 .nextFlightSuggestion {

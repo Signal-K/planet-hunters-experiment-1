@@ -24,6 +24,9 @@
  *   node scripts/scene-drive.mjs close
  *
  * Screenshots go to .scene-shots/ (gitignored).
+ * To watch on a desktop, start its viewer first, then run with
+ * SCENE_DRIVE_HEADFUL=1 and that desktop's DISPLAY and X authorization.
+ * Close an existing driver before changing between headed and headless mode.
  */
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -40,7 +43,8 @@ const profileDir = join(root, '.scene-shots', `.browser-${PORT}`)
 const WEB = `http://localhost:${process.env.LANDNAM_WEB_PORT ?? 4320}`
 const VIEWPORTS = { phone: [390, 844], landscape: [926, 428], ipad: [1180, 820], 'ipad-portrait': [820, 1180], desktop: [1440, 900] }
 
-const require = createRequire(join(execFileSync('npm', ['root', '-g']).toString().trim(), 'noop.js'))
+// Resolve the declared web development dependency, independent of global npm installs.
+const require = createRequire(join(root, 'web', 'package.json'))
 const { chromium } = require('playwright')
 
 const [command, ...rest] = process.argv.slice(2)
@@ -50,8 +54,12 @@ const positional = rest.filter((a, i) => !a.startsWith('--') && !(i > 0 && rest[
 // The browser runs in a detached `serve` process so it outlives each command.
 if (command === 'serve') {
   const [w, h] = (flag('--size') ?? '926x428').split('x').map(Number)
+  // Cloud workspaces may provide system Chromium without Playwright's browser cache.
+  const executablePath = process.env.SCENE_CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
   const context = await chromium.launchPersistentContext(profileDir, {
     viewport: { width: w, height: h },
+    headless: process.env.SCENE_DRIVE_HEADFUL !== '1',
+    ...(executablePath ? { executablePath } : {}),
     args: [`--remote-debugging-port=${PORT}`],
   })
   context.on('close', () => process.exit(0))
@@ -135,7 +143,7 @@ if (command === 'open') {
   const target = positional[0] ?? '/game/stage'
   const route = resolveRoute(target)
   let webReady = false
-  if (route.startsWith('/game/stage')) {
+  if (route.startsWith('/game/stage') || route.startsWith('/game/studio')) {
     try {
       const response = await fetch(WEB + route, { signal: AbortSignal.timeout(60000) })
       webReady = response.ok
@@ -149,6 +157,18 @@ if (command === 'open') {
 
 const browser = await connect()
 const page = browser.contexts()[0].pages()[0] ?? await browser.contexts()[0].newPage()
+// A CDP reconnect can restore Chromium's window dimensions. Reapply the
+// chosen device size so a click or screenshot stays on the same viewport.
+const viewportFile = join(shotsDir, `.viewport-${PORT}.json`)
+try {
+  const saved = JSON.parse(readFileSync(viewportFile, 'utf8'))
+  if (saved.width > 0 && saved.height > 0) await page.setViewportSize(saved)
+} catch { /* First use of this browser. */ }
+const setViewport = async (width, height) => {
+  await page.setViewportSize({ width, height })
+  mkdirSync(shotsDir, { recursive: true })
+  writeFileSync(viewportFile, JSON.stringify({ width, height }))
+}
 const errors = []
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
 page.on('pageerror', e => errors.push(String(e)))
@@ -157,7 +177,7 @@ let label = command
 switch (command) {
   case 'open': {
     const size = flag('--size')
-    if (size) { const [w, h] = size.split('x').map(Number); await page.setViewportSize({ width: w, height: h }) }
+    if (size) { const [w, h] = size.split('x').map(Number); await setViewport(w, h) }
     const route = resolveRoute(positional[0] ?? '/game/stage')
     await page.goto(WEB + route, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     mkdirSync(shotsDir, { recursive: true })
@@ -219,7 +239,7 @@ switch (command) {
     break
   case 'size': {
     const [w, h] = (VIEWPORTS[positional[0]] ?? positional[0].split('x').map(Number))
-    await page.setViewportSize({ width: w, height: h })
+    await setViewport(w, h)
     label = `size-${w}x${h}`
     break
   }

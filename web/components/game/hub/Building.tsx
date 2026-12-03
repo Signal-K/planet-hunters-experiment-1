@@ -75,6 +75,8 @@ export interface BuildingProps {
   disableHover?: boolean
   /** Hide the name pill. The structure stays tappable and keeps its accessible name. */
   quiet?: boolean
+  /** On small screens, leave prompts behind their notification badge. */
+  autoOpenCallout?: boolean
   /** Width/height of the hit spacer, matching the sprite. */
   hitAspect?: string
 }
@@ -107,7 +109,7 @@ function ArrowGlyph() {
   )
 }
 
-export function Building({ kind, label, sub, status, w, hitH, style, onClick, badge, callout, calloutAlign = 'center', dimmed, onActiveChange, active = false, disableHover = false, quiet = false, hitAspect }: BuildingProps) {
+export function Building({ kind, label, sub, status, w, hitH, style, onClick, badge, callout, calloutAlign = 'center', dimmed, onActiveChange, active = false, disableHover = false, quiet = false, autoOpenCallout = true, hitAspect }: BuildingProps) {
   const color = STATUS_COLOR[status]
   const [calloutOpen, setCalloutOpen] = useState(false)
   const [seen, setSeen] = useState(false)
@@ -165,10 +167,10 @@ export function Building({ kind, label, sub, status, w, hitH, style, onClick, ba
   useEffect(() => {
     setCalloutOpen(false)
     setSeen(false)
-    if (!calloutId) return
+    if (!calloutId || !autoOpenCallout) return
     const t = setTimeout(() => { setCalloutOpen(true); setSeen(true) }, 900)
     return () => clearTimeout(t)
-  }, [calloutId])
+  }, [calloutId, autoOpenCallout])
 
   return (
     // data-testid lives on this wrapper, not the inner button, because the

@@ -97,16 +97,15 @@ type Target = Catalog['targets'][number]
 type MapView = 'system' | 'inner' | 'belt' | 'outer' | 'moons'
 type MapMode = 'route' | 'pick' | 'ambient'
 
-// One fixed chain of dashed links, Sol first, so the whole system is in one view. Planets never move.
-// Landscape runs left to right in a zigzag; portrait folds the same chain into three rows (a serpentine).
+// A winding route keeps the system readable at phone size while preserving the order of its worlds.
 const SYSTEM_CHAIN = ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] as const
 const SYSTEM_WIDE: Record<string, { x: number; y: number }> = {
   sun: { x: 5, y: 50 }, mercury: { x: 14, y: 64 }, venus: { x: 23, y: 38 }, earth: { x: 33, y: 60 }, mars: { x: 44, y: 38 },
   jupiter: { x: 56, y: 60 }, saturn: { x: 68, y: 38 }, uranus: { x: 80, y: 60 }, neptune: { x: 92, y: 38 },
 }
 const SYSTEM_TALL: Record<string, { x: number; y: number }> = {
-  sun: { x: 18, y: 14 }, mercury: { x: 50, y: 14 }, venus: { x: 82, y: 14 }, earth: { x: 82, y: 46 }, mars: { x: 50, y: 46 },
-  jupiter: { x: 18, y: 46 }, saturn: { x: 18, y: 80 }, uranus: { x: 50, y: 80 }, neptune: { x: 82, y: 80 },
+  sun: { x: 20, y: 7 }, mercury: { x: 61, y: 15 }, venus: { x: 28, y: 25 }, earth: { x: 70, y: 35 }, mars: { x: 31, y: 47 },
+  jupiter: { x: 70, y: 58 }, saturn: { x: 25, y: 70 }, uranus: { x: 66, y: 82 }, neptune: { x: 28, y: 93 },
 }
 const SUN = SYSTEM_WIDE.sun
 const EARTH_POS = SYSTEM_WIDE.earth
@@ -121,7 +120,7 @@ export const ANOMALY_SLOTS = (['venus', 'earth', 'mars', 'jupiter', 'saturn', 'u
   return { slot, x: w.x, y: w.y, vx: t.x, vy: t.y }
 })
 const BELT_POS = { x: 50, y: 17 }
-const BELT_TALL = { x: 50, y: 63 }
+const BELT_TALL = { x: 92, y: 49 }
 const isGasGiant = (t: { type: string; orbit: number }) => t.type !== 'asteroid' && t.orbit > 4
 const STAR_TINTS = ['#ecebe8', '#ecebe8', '#bcd2ff', '#ffd9e6', '#d9c8ff', '#b9eaf5']
 
@@ -174,13 +173,11 @@ function regionLayout(list: Target[]): Record<string, { x: number; y: number }> 
 
 const shortName = (name: string) => name.replace(/^\d+\s+/, '')
 
-const ignoreGlobeReady = () => {}
 function MapGlobe({ target }: { target?: Target }) {
   const [meshReady, setMeshReady] = useState(false)
   useEffect(() => setMeshReady(false), [target?.id])
   const colours = terrainLookForTarget(target ?? { id: 'earth', type: 'planet' }).ground
   return <i className={styles.gxPlanet} data-planet={target?.id ?? 'earth'} style={{ background: meshReady ? 'transparent' : `radial-gradient(circle at 30% 25%, ${colours[2]}, ${colours[0]} 45%, ${colours[1]} 72%, #101a29 100%)` }}>
-    {!meshReady && <SolarOrbitGlobe targetId={target?.id ?? 'earth'} colours={colours} scale={1} opacity={1} landable={target?.archetype !== 'gas-giant'} mapIcon onReady={ignoreGlobeReady} />}
     <MapPlanet3D targetId={target?.id ?? 'earth'} colours={colours} onReady={setMeshReady} />
     {!meshReady && <b className={styles.gxPlanetLight} aria-hidden="true" />}
   </i>
@@ -294,18 +291,15 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
           if (!target) return null
           const destination = pos(target)
           const parentId = moonParent(target.id)
-          const uprightPositions: Record<string, { x: number; y: number }> = {
-            mercury: { x: 18, y: 16 }, venus: { x: 60, y: 16 }, mars: { x: 60, y: 28 },
-          }
           const host = planets.find(body => body.id === (parentId ?? target.id))
-          const uprightDestination = target.type === 'asteroid' ? { x: 18, y: 42 } : host && isGasGiant(host) ? { x: 18, y: 54 } : uprightPositions[parentId ?? target.id] ?? { x: 18, y: 28 }
+          const uprightDestination = target.type === 'asteroid' ? BELT_TALL : SYSTEM_TALL[host?.id ?? ''] ?? SYSTEM_TALL.earth
           const ship = (path: string, className: string) => <g className={`${styles.gxShip} ${className}`} aria-label={`Ship toward ${target.name}`}>
             <path d="M-1.1,-0.65 L1.4,0 L-1.1,0.65 L-0.6,0 Z" />
             <animateMotion dur={`${14 + index * 3}s`} repeatCount="indefinite" rotate="auto" path={path} />
           </g>
           return <g key={`${id}-${index}`}>
             {ship(line([EARTH_POS, destination]), styles.gxShipWide)}
-            {ship(line([{ x: 18, y: 28 }, uprightDestination]), styles.gxShipPortrait)}
+            {ship(line([SYSTEM_TALL.earth, uprightDestination]), styles.gxShipPortrait)}
           </g>
         })}
         {mode !== 'ambient' && route.length > 1 && (stops.length > 0
@@ -320,8 +314,8 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
         {real.filter(t => moonParent(t.id) === 'earth').map(t => node(t, { x: EARTH_POS.x + 7, y: EARTH_POS.y + 15 }, shortName(t.name), { x: SYSTEM_TALL.earth.x - 15, y: SYSTEM_TALL.earth.y + 14 }))}
         {pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(EARTH_POS, SYSTEM_TALL.earth)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
         {shownPlanets.map(t => node(t, planetPos(t), t.name, SYSTEM_TALL[t.id]))}
-        <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" onClick={() => onView('belt')}>
-          <i /><span>Asteroid belt<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5M10.5 8v5M8 10.5h5" /></svg></span>
+        <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" aria-label="Explore asteroid belt" onClick={() => onView('belt')}>
+          <i /><span><b className={styles.beltLong}>Asteroid belt</b><b className={styles.beltShort}>Belt</b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5M10.5 8v5M8 10.5h5" /></svg></span>
         </button>
       </>}
     </> : view === 'moons' ? <>
@@ -534,10 +528,7 @@ export default function MissionBoard({
     const request = ++anomalyRequest.current
     const owner = pbLandnam.authStore.record?.id
     try {
-      const [targets,trips] = await Promise.all([
-        pbLandnam.collection('anomalies').getFullList<Anomaly>({filter:`expires > ${Date.now()} && left > 0`,requestKey:null}),
-        pbLandnam.collection('claims').getFullList<AnomalyClaim>({requestKey:null}),
-      ])
+      const { targets, claims: trips } = await pbLandnam.send<{targets: Anomaly[]; claims: AnomalyClaim[]}>('/api/anomalies/flights', {requestKey:null})
       if (request !== anomalyRequest.current || !owner || pbLandnam.authStore.record?.id !== owner || !pbLandnam.authStore.isValid) return
       setAnomalies(targets); setClaims(trips); setAnomalyError('')
     } catch (error) {
@@ -558,7 +549,7 @@ export default function MissionBoard({
       return
     }
     let active=true
-    const load=()=>{ if(active && pbLandnam.authStore.isValid && document.visibilityState === 'visible') void loadAnomalies().catch(()=>{if(active && pbLandnam.authStore.isValid)setAnomalyError('Targets unavailable · Retry')}) }
+    const load=()=>{ if(active && pbLandnam.authStore.isValid && document.visibilityState === 'visible') void loadAnomalies().catch(()=>{if(active && pbLandnam.authStore.isValid)setAnomalyError('Timed asteroid and comet flights unavailable · Retry')}) }
     const unsubscribe = pbLandnam.authStore.onChange(() => { if (pbLandnam.authStore.isValid) load(); else { anomalyRequest.current++; setAnomalies([]); setClaims([]); setAnomalyError('') } })
     document.addEventListener('visibilitychange', load)
     load()
@@ -815,7 +806,7 @@ export default function MissionBoard({
           <span>{locationName ? 'Location missions' : 'Solar system'}</span><h2>{locationName ?? 'Choose a location'}</h2>
         </div>{locationName && <button type="button" className={styles.clearFilter} aria-label="Close location missions" onClick={() => setPickedId(null)}>Close</button>}</header>
         {!locationName && <>
-          <p className={styles.dockBrief}>Select a world. Targets appear along the dashed links.</p>
+          <p className={styles.dockBrief}>Explore the solar system and select a world. Swipe the map to see more; live targets appear along the routes.</p>
           <details className={styles.mapExtras}><summary>Your agency</summary><p data-testid="map-agency-overview">{player.activeMission ? `Active: ${player.activeMission.mission?.title ?? player.activeMission.target?.name ?? 'Mission underway'}` : 'No active mission'} · {player.missionsDone} completed{(player.pausedMissionRuns?.length ?? 0) > 0 ? ` · ${player.pausedMissionRuns!.length} paused` : ''}</p></details>
           {isDevLauncherEnabled() && <details className={styles.mapExtras}><summary>Dev targets</summary><button disabled={anomalyBusy} onClick={()=>void actOnAnomaly('spawn',{type:'asteroid'})}>Spawn asteroid</button><button disabled={anomalyBusy} onClick={()=>void actOnAnomaly('spawn',{type:'comet',seconds:30})}>30s comet</button></details>}
         </>}
