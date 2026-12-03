@@ -36,13 +36,7 @@ export function SkyCraft({ craft, onPoint, onOpenData }: { craft: SkyCraftItem[]
             // A craft that needs a target opens pointing first; one with data waiting opens the Data hub to review it.
             onClick={() => (item.ready && onOpenData && !item.needsPointing ? onOpenData() : onPoint(item.id))}
           >
-            {item.needsPointing && <i className={styles.ping} aria-hidden="true" />}
             <span className={styles.body} aria-hidden="true" />
-            {!!item.ready && (
-              <span className={styles.tag} data-testid="hub-data-ready-chip" aria-hidden="true">
-                <i />{item.ready} data ready
-              </span>
-            )}
           </button>
         </div>
       ))}

@@ -6,6 +6,8 @@ import { UI_ZONES } from '@/lib/ui-zones'
 type BaseDockProps = {
   /** When set, a New mission button sits between Build and the Hub/Menu button. */
   onMission?: () => void
+  missionLabel?: string
+  onLog?: () => void
 
   onPrev: () => void
   onNext: () => void
@@ -139,6 +141,8 @@ export function BaseDock({
   hubTestId = 'hub-btn',
   variant = 'base',
   onMission,
+  missionLabel = 'Map',
+  onLog,
   locationLabel,
   locationNavigationDisabled = false,
   hideLocationArrows = false,
@@ -146,7 +150,7 @@ export function BaseDock({
 }: BaseDockProps) {
   const flight = variant === 'flight'
   const label = buildLabel
-  const locationActionCount = Number(showLocationBuild) + Number(Boolean(onMission)) + 1
+  const locationActionCount = Number(showLocationBuild) + Number(Boolean(onMission)) + Number(Boolean(onLog)) + 1
   if (locationLabel) {
     return (
       <nav aria-label="Location and scene actions" className="scene-location-dock" data-ui-zone={UI_ZONES.bottomNav} data-testid="base-dock">
@@ -159,8 +163,9 @@ export function BaseDock({
           {showLocationBuild && <DockWordButton className="scene-location-action--build" data-testid={buildTestId} data-beacon={buildBeacon} onClick={onBuild}>
             {buildIcon ?? <BuildSiteIcon />}<span>{buildLabel}</span>
           </DockWordButton>}
+          {onLog && <DockWordButton data-testid="hub-mission-log-btn" onClick={onLog}><span>Missions</span></DockWordButton>}
           {onMission && <DockWordButton className="scene-location-action--mission" data-testid="hub-new-mission-btn" onClick={onMission}>
-            <MissionIcon /><span>Map</span>
+            <MissionIcon /><span>{missionLabel}</span>
           </DockWordButton>}
           <DockWordButton className="scene-location-action--menu" data-testid={hubTestId} onClick={onHub}>
             {hubIcon ?? <MenuIcon />}<span>{hubLabel === 'Hub' ? 'Menu' : hubLabel}</span>

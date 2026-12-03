@@ -229,11 +229,10 @@ function draw(ctx: CanvasRenderingContext2D, world: World, sky: SkyState, p: Pro
   g.addColorStop(1, grade.horizon)
   ctx.fillStyle = g
   ctx.fillRect(0, 0, w, h)
-  // The authored paving sprite ends before the viewport does on tall screens.
-  // Continue it as textured, marked concrete instead of a flat colour band.
+  // A landscaped range extends below the built-up apron on taller screens.
   const apron = ctx.createLinearGradient(0, groundY, 0, h)
-  apron.addColorStop(0, GROUND.deep)
-  apron.addColorStop(1, mixHex(GROUND.deep, '#263544', 0.28))
+  apron.addColorStop(0, mixHex(GROUND.deep, '#796f54', 0.5))
+  apron.addColorStop(1, mixHex(GROUND.deep, '#344b3e', 0.65))
   ctx.fillStyle = apron
   ctx.fillRect(0, groundY, w, h - groundY)
   drawApronContinuation(ctx, groundY, w, h, px)
@@ -390,19 +389,17 @@ function drawStrata(ctx: CanvasRenderingContext2D, sprite: string, sx: number, s
 }
 
 function drawApronContinuation(ctx: CanvasRenderingContext2D, groundY: number, w: number, h: number, px: number) {
-  const row = Math.max(26, 18 * px)
   ctx.save()
-  ctx.strokeStyle = 'rgb(49 65 74 / 24%)'
-  ctx.lineWidth = 1
-  for (let y = groundY + row; y < h; y += row) {
-    ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke()
+  const depth = h - groundY
+  ctx.fillStyle = 'rgba(31, 52, 44, .24)'
+  ctx.beginPath(); ctx.moveTo(0, groundY + depth * .55)
+  ctx.bezierCurveTo(w * .25, groundY + depth * .42, w * .58, groundY + depth * .7, w, groundY + depth * .48)
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill()
+  ctx.fillStyle = 'rgba(207, 191, 145, .18)'
+  for (let i = 0; i < 55; i++) {
+    const x = ((i * 137.7) % w), y = groundY + depth * (.3 + ((i * 71) % 65) / 100)
+    ctx.fillRect(x, y, Math.max(2, px * 2), Math.max(1, px * .6))
   }
-  for (let x = -row; x < w + row; x += row * 1.65) {
-    ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x + row * 0.3, h); ctx.stroke()
-  }
-  ctx.fillStyle = 'rgb(223 230 227 / 20%)'
-  const dashY = groundY + Math.min(44 * px, (h - groundY) * 0.42)
-  for (let x = 24 * px; x < w; x += 56 * px) ctx.fillRect(x, dashY, 24 * px, Math.max(1, px * 0.65))
   ctx.restore()
 }
 

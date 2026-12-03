@@ -40,7 +40,6 @@ import { HUB_PROMPT_POINT_TELESCOPE, HUB_PROMPT_TRANSIT_TELESCOPE, isHubPromptDi
 import { openFriends, openSettings } from '@/lib/mining/openChrome'
 import layoutStyles from '@/components/game/hub/HubLayout.module.css'
 import { sceneXPercent } from '@/lib/scene/terrain-kit'
-import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import SkyEventChip from '@/components/game/SkyEventChip'
@@ -72,7 +71,6 @@ const DEFAULT_PLOTS: EntityData[] = buildPlotEntities()
 const TELESCOPE_NAMES: Record<InstrumentPointing, string> = { transit: 'space telescope', 'deep-space': 'ground telescope', saturn: 'Saturn orbiter' }
 
 interface HubScreenProps {
-  nextFlight?: (onService: () => void) => React.ReactNode
   player: Player
   onUpdatePlayer?: React.Dispatch<React.SetStateAction<Player>>
   targets?: Target[]
@@ -98,7 +96,7 @@ const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
   launchpad: 'launch', 'surface-silo': 'ore-storage', hangar: 'rocket-discounts', 'control-station': 'data-hub', market: 'exchange', refinery: 'refining',
 }
 
-export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets = [], rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
+export default function HubScreen({ player, onUpdatePlayer, targets = [], rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
   const [browserPrompts, setBrowserPrompts] = useState<string[] | null>(null)
   useEffect(() => {
     // Carry forward dismissals already recorded by the previous player-save implementation.
@@ -429,11 +427,12 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   const menuItems: BaseMenuItem[] = [
     ...(
       hasControlStation || ownsOrbitalInstrument
-        ? [{ id: 'instruments', icon: 'station' as const, label: 'Data hub', detail: 'Satellites, telescopes and their feeds', onSelect: () => onOpenScene('instrument-hub') }]
+        ? [{ id: 'instruments', icon: 'station' as const, label: 'Data hub', detail: signals.length ? `${signals.length} ${signals.length === 1 ? 'signal' : 'signals'} ready to review` : 'Satellites, telescopes and their feeds', onSelect: () => onOpenScene('instrument-hub') }]
         : []
     ),
     { id: 'community-research', icon: 'research', label: 'Community research', detail: liveSkyEvent ? `${liveSkyEvent.name} week, shared with every player` : 'Daily stamps and the shared monthly goal', onSelect: () => onOpenScene('community-research') },
-    { id: 'ledger', icon: 'log', label: 'Narrative ledger', detail: 'What is live, adapting and planned', onSelect: () => onOpenScene('narrative-ledger') },
+    { id: 'mission-history', icon: 'log', label: 'Mission history', detail: `${player.missionsDone} missions completed`, onSelect: () => onOpenScene('mission-history') },
+    ...(player.activeMission ? [{ id: 'resume', icon: 'mission' as const, label: 'Resume mission', detail: 'Return to your current flight', onSelect: () => onOpenScene(missionResumeScreen(player)) }] : []),
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Callsign, requests, gifts and visits', onSelect: openFriends },
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },
   ]
@@ -547,7 +546,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
                 // SSL-834: in Build, tapping a standing structure selects it for moving or upgrading.
                 const aspect = EARTH_BASE_STRUCTURE_SIZES[kind]
                 const pad = kind === 'launchpad'
-                return <Building key={kind} {...building} quiet hitAspect={!pad && aspect ? `${aspect.width} / ${aspect.height}` : undefined} hitH={silo ? 72 : pad ? 260 : (HIT_H[kind] ?? 60)} active={activeBuilding === kind} disableHover={pad} onActiveChange={active => setActiveBuilding(active ? kind : null)} style={style} calloutAlign={calloutAlign} />
+                return <Building key={kind} {...building} quiet autoOpenCallout={!phoneView} hitAspect={!pad && aspect ? `${aspect.width} / ${aspect.height}` : undefined} hitH={silo ? 72 : pad ? 260 : (HIT_H[kind] ?? 60)} active={activeBuilding === kind} disableHover={pad} onActiveChange={active => setActiveBuilding(active ? kind : null)} style={style} calloutAlign={calloutAlign} />
               })}
             </div>
           </div>
@@ -617,11 +616,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
         />
       )}
 
-      {!homecoming && !menuOpen && !servicingPad && (!coachVisible || currentTrainingTry(player.flightPlan) === 'mining')
-        && !(launchpadCallout || (!agencyLandmark && stationCallout)) && (
-        <div className={layoutStyles.nextFlightSlot}>{nextFlight?.(() => setServicingPad(true))}</div>
-      )}
-
       {/* The surface dock is reserved for all-scene navigation only. Base-only
           actions remain on their physical buildings or in their own surfaces. */}
       {/* The delivery sheet of a homecoming covers the dock, so it is not drawn under it (it would only be an inert, overlapped control). */}
@@ -634,9 +628,10 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
             <BaseDock
               onPrev={() => moveBase(-0.22)}
               onNext={() => moveBase(0.22)}
-              onMission={!player.activeMission && !player.pendingLaunch ? () => onOpenScene('missions') : undefined}
+              onMission={() => onOpenScene('missions')}
+              onLog={() => onOpenScene('mission-history')}
               onHub={() => setMenuOpen(true)}
-              locationLabel="Earth"
+              locationLabel="Hub"
               locationNavigationDisabled={false}
               hideLocationArrows={phoneView}
               showLocationBuild={false}

@@ -654,6 +654,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gxNode[data-selected] > span { background: #ecebe8; color: #16171a; border-color: #ecebe8; }
 .gxNode[data-selected] > i::after { inset: -11px; border-width: 2px; border-color: #ecebe8; }
 .gxBelt > span { display: flex; align-items: center; gap: 8px; border-style: dashed; }
+.beltShort { display: none; }
 .gxBelt svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .gxBack { left: 12px; top: 80px; transform: none; gap: 6px; padding: 0 16px 0 10px; border-radius: 999px; background: rgba(22, 23, 26, 0.78); border: 2px solid #34363c; }
 .gxBack svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1209,7 +1210,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gx[data-location-open] { right: 50%; overflow: auto; }
 @media (max-width: 650px) { .gx[data-location-open] { right: 0; bottom: 55%; } }
 
-/* The system map always fits one screen, with no sideways scroll. Portrait uses the folded chain (--vx/--vy). */
+/* Portrait gives the worlds room to breathe in a vertically explored system. */
 .gx[data-view='system'][data-mode='pick'] { overflow: hidden; }
 .gx[data-view='system'][data-mode='pick'] .gxNode { gap: 6px; }
 .gx[data-view='system'][data-mode='pick'] .gxNode > span { padding: 2px 4px; font-size: 14px; }
@@ -1217,9 +1218,13 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   .gxShipWide { display: none; }
   .gxShipPortrait { display: inline; }
   .gx[data-view='system'] [style*='--vx'] { left: var(--vx) !important; top: var(--vy) !important; }
+  .gx[data-view='system'] .gxBelt { flex-direction: row-reverse; transform: translate(calc(-100% + 22px), -50%); }
+  .beltLong { display: none; }
+  .beltShort { display: inline; }
   .gx[data-view='system'][data-mode='pick'] .gxNode > i.gxPlanet { width: 52px; height: 52px; }
   .scene[data-tab='free']:not(:has(.locationPanel)) .gx { flex: 1 0 480px; min-height: 480px; }
-  .gx[data-view='system'][data-mode='pick'] .mapSpace { min-height: 480px; }
+  .gx[data-view='system'][data-mode='pick'] { overflow-y: auto; overscroll-behavior-y: contain; }
+  .gx[data-view='system'][data-mode='pick'] .mapSpace { min-height: 1050px; }
 }
 
 /* Keep the solar scenery behind the floating controls on short landscape screens. */

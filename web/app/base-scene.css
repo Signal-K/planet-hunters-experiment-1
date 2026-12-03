@@ -244,13 +244,14 @@
   .portrait-canvas:has([data-screen="hub"]) [data-testid="base-dock"].scene-location-dock { width: auto; max-width: calc(100vw - 24px); }
 }
 @media (orientation: portrait) and (max-width: 700px) {
-  .scene-location-dock { display: flex; flex-direction: column; align-items: stretch; padding: 4px; gap: 4px; border-radius: 16px; }
+  .scene-location-dock { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; width: auto; padding: 4px; gap: 4px; border-radius: 16px; }
   .scene-location-selector { align-self: center; }
+  .scene-location-label { min-width: 68px; }
   .scene-location-actions,
-  .scene-location-actions[data-action-count="3"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .scene-location-actions[data-action-count="3"] { display: grid; width: auto; flex: 0 1 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .scene-location-actions[data-action-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .scene-location-actions[data-action-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scene-location-actions .scene-dock-word { flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 2px; font-size: 14px; font-style: normal; letter-spacing: 0; }
+  .scene-location-actions .scene-dock-word { flex-direction: row; justify-content: center; gap: 6px; min-height: 44px; padding: 4px 10px; font-size: 14px; font-style: normal; letter-spacing: 0; }
   .scene-location-actions .scene-dock-word svg { display: block; }
   .scene-location-actions .scene-dock-word span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 }

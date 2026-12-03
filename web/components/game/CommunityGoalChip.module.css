@@ -51,3 +51,9 @@
 }
 
 .chip[data-reached] .track i { background: var(--ln-green, #6fd28f); }
+
+/* Keep the destination available without covering the base with a billboard. */
+@media (max-width: 700px), (orientation: landscape) and (max-height: 520px) {
+  /* Community research is in the base menu; leave the world unobstructed. */
+  .chip { display: none; }
+}
