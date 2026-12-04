@@ -51,7 +51,7 @@ function loadMapSamples(id: string): Promise<MapSamples> {
 }
 
 /** A small WebGL globe built from Takeon's orbital samples. */
-export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: string; colours: readonly string[]; onReady: (ready: boolean) => void }) {
+export default function MapPlanet3D({ targetId, colours, onReady, onError, resolution = 128 }: { targetId: string; colours: readonly string[]; onReady: (ready: boolean) => void; onError?: (message: string) => void; resolution?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const palette = colours.join(',')
 
@@ -71,7 +71,7 @@ export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: 
       const observed = orbit.observed
       if (cancelled || !ref.current) return
       gl = ref.current.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false })
-      if (!gl) return
+      if (!gl) throw new Error('WebGL is unavailable')
       const context = gl
       const compile = (kind: number, source: string) => {
         const shader = context.createShader(kind)
@@ -174,12 +174,17 @@ export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: 
       }
       draw(0); onReady(true)
     }
-    void start().catch(error => { if (!cancelled) console.warn('3D map planet unavailable', error) })
+    void start().catch(error => {
+      if (!cancelled) {
+        console.warn('3D map planet unavailable', error)
+        onError?.('Planet view unavailable. Try reopening the scan.')
+      }
+    })
     return () => {
       cancelled = true; cancelAnimationFrame(frame); canvas?.removeEventListener('webglcontextlost', onContextLost)
       if (gl) { for (const buffer of buffers) gl.deleteBuffer(buffer); if (program) gl.deleteProgram(program) }
     }
-  }, [targetId, palette, onReady])
+  }, [targetId, palette, onReady, onError, resolution])
 
-  return <canvas ref={ref} width={128} height={128} aria-hidden="true" style={{ position: 'absolute', inset: targetId === 'saturn' ? '-28%' : '-4%', width: targetId === 'saturn' ? '156%' : '108%', height: targetId === 'saturn' ? '156%' : '108%', pointerEvents: 'none' }} />
+  return <canvas ref={ref} width={resolution} height={resolution} aria-hidden="true" style={{ position: 'absolute', inset: targetId === 'saturn' ? '-28%' : '-4%', width: targetId === 'saturn' ? '156%' : '108%', height: targetId === 'saturn' ? '156%' : '108%', pointerEvents: 'none' }} />
 }

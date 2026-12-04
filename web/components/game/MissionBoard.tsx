@@ -39,7 +39,6 @@ import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
-import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
 import MapPlanet3D from './screens/MapPlanet3D'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
@@ -462,7 +461,7 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
   )
 }
 
-/** Orbital game uses the same Takeon terrain generator as map, landing and surface. */
+/** The scan uses the same prebuilt Takeon globe as the map. */
 function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, onContinue, kind }: {
   kind?: 'asteroid' | 'comet'; target: Target; player: Player; onStart?: (id: string) => void; onCapture?: (id: string) => void; onResolve?: () => void; onClose: () => void; onContinue?: () => void
 }) {
@@ -497,7 +496,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, 
     <header><button type="button" onClick={onClose}>← Map</button><div><span>Level 1 · Location scan</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : `${signal.readings} / 3`}</strong></header>
     <div className={styles.scanStage} data-ready={signal.ready} data-complete={done}>
       {kind ? <TakeOnPocket kind={kind} seed={stableSeed(target.id)} start={0} hits={0} active={false} survey onReady={() => setReady(true)} onError={setRenderError} /> : <div className={styles.scanWorld}>
-        <SolarOrbitGlobe targetId={target.id} colours={colours} scale={1} opacity={1} mapIcon onReady={setReady} onError={setRenderError} />
+        <MapPlanet3D targetId={target.id} colours={colours} resolution={384} onReady={setReady} onError={setRenderError} />
       </div>}
       <svg className={styles.scanOrbit} viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth=".2" strokeDasharray="1 2" />
