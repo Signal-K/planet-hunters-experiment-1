@@ -52,7 +52,7 @@ export default function MissionHistoryScreen({ records, targets = [], missions =
     <section className={styles.screen} data-testid="mission-history-screen">
       <BoardFrame header={<div className={styles.header}>
         <button type="button" onClick={onBack} aria-label="Back to base">Back</button>
-        <h1>Agency Hub</h1>
+        <h1>Missions</h1>
       </div>}>
       <div className={styles.shell}>
       <aside className={styles.overview}>
@@ -68,7 +68,7 @@ export default function MissionHistoryScreen({ records, targets = [], missions =
         </div>
       </aside>
       <div className={styles.history}>
-        <h2>Mission log</h2>
+        <h2>Completed mission log</h2>
         {Object.keys(player?.legacyDiscoveredBodies ?? {}).length > 0 && (
           <div className={styles.empty}>
             <div className={styles.emptyKicker}>Star Sailors discoveries</div>

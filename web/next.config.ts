@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   // The editor Simple Browser and local Docker preview use these hosts.
-  allowedDevOrigins: ["web", "localhost"],
+  allowedDevOrigins: ["web", "localhost", ...(process.env.LANDNAM_PREVIEW_HOST ? [process.env.LANDNAM_PREVIEW_HOST] : [])],
   turbopack: {
     root: process.cwd(),
   },

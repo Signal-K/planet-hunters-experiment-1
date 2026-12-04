@@ -18,6 +18,8 @@ const pending = `${out}.${process.pid}.tmp`
 // touched. These fixtures are deliberately representative rather than saved
 // campaign state; use `node scripts/scene.mjs <id>` for an authored scene.
 const SCREENS = [
+  ['resume-return-arrived', 'resume-return-arrived'],
+  ['flyby-debrief', 'ui-flyby-debrief'],
   ['agency-gradient', 'ui-agency-gradient'],
   ['location-scan', 'ui-location-scan'],
   ['discovery-follow-up-readings', 'ui-discovery-follow-up-readings'],

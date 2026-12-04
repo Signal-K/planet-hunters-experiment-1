@@ -72,11 +72,13 @@ describe('saturn state and feed', () => {
     expect(state.player.saturnClassifications).toEqual({})
   })
 
-  it('feeds today frame only after launch and drops it once classified', () => {
+  it('feeds today frame only after launch and pointing this week, and drops it once classified', () => {
     const base = { ...DEFAULT_STATE.player, freeOperations: true }
     const args = { tess: [], asteroids: [], saturn: SATURN_FALLBACK_CANDIDATES, dateKey: '2026-10-07' }
     expect(collectInstrumentSignals({ ...args, player: base })).toEqual([])
-    const online = collectInstrumentSignals({ ...args, player: { ...base, saturnImagerLaunchedAt: 1 } })
+    expect(collectInstrumentSignals({ ...args, player: { ...base, saturnImagerLaunchedAt: 1 } })).toEqual([])
+    const pointing = { saturn: { week: '2026-10-05', sector: 'band' } }
+    const online = collectInstrumentSignals({ ...args, player: { ...base, saturnImagerLaunchedAt: 1, telescopeAim: pointing } })
     expect(online).toHaveLength(1)
     expect(online[0]).toMatchObject({ kind: 'saturn', inspectorScreen: 'saturn-storm-search' })
     const done = collectInstrumentSignals({
@@ -84,6 +86,7 @@ describe('saturn state and feed', () => {
       player: {
         ...base,
         saturnImagerLaunchedAt: 1,
+        telescopeAim: pointing,
         saturnClassifications: { [online[0].id]: { candidateId: online[0].id, verdict: 'maybe', submittedAt: 1, badgeTier: null } },
       },
     })

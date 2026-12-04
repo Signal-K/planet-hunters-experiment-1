@@ -200,9 +200,12 @@ export function unresolvedDeepSpaceInstrumentDigest(
 
 export function unresolvedSaturnInstrumentDigest(
   candidates: SaturnCandidate[],
-  player: Pick<Player, 'saturnClassifications'> & ConditionPlayer & FleetPlayer & Partial<Pick<Player, 'agencyCommunity'>>,
+  player: Pick<Player, 'saturnClassifications'> & ConditionPlayer & FleetPlayer & Partial<Pick<Player, 'agencyCommunity' | 'telescopeAim'>>,
   dateKey: string
 ): SaturnCandidate[] {
+  const day = new Date(`${dateKey}T00:00:00Z`)
+  const monday = new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * 86_400_000).toISOString().slice(0, 10)
+  if (player.telescopeAim?.saturn?.week !== monday || !player.telescopeAim.saturn.sector) return []
   const classifications = player.saturnClassifications ?? {}
   // SSL-852: a failed Saturn satellite sends no frames until it is serviced.
   const count = remainingToday(((player.saturnImagerLaunchedAt || !sharedDaily(player, 'saturn-storms')) ? fleetDataCount(player, 'saturn-satellite', SATURN_IMAGER_DAILY_COUNT, Date.parse(`${dateKey}T23:59:59Z`)) : 0) + sharedDaily(player, 'saturn-storms'), player.saturnClassifications, dateKey)
@@ -267,7 +270,7 @@ export function collectInstrumentSignals(opts: {
     | 'saturnImagerLaunchedAt'
     | 'saturnClassifications'
     | 'instrumentDigestNotifiedOn'
-  > & Partial<Pick<Player, 'placementPlots' | 'groundTelescopeGrandfathered' | 'groundTelescopeLevels' | 'agencyCommunity'>> & ConditionPlayer & FleetPlayer
+  > & Partial<Pick<Player, 'placementPlots' | 'groundTelescopeGrandfathered' | 'groundTelescopeLevels' | 'agencyCommunity' | 'telescopeAim'>> & ConditionPlayer & FleetPlayer
   dateKey: string
 }): InstrumentSignal[] {
   const signals: InstrumentSignal[] = []

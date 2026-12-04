@@ -279,10 +279,23 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
   const earth = (p: { x: number; y: number }, v?: { x: number; y: number }) => pickable
     ? <button type="button" className={styles.gxNode} data-home data-selected={selectedId === 'earth' || undefined} style={style(p, v)} aria-label="Earth" aria-pressed={selectedId === 'earth'} data-testid="map-node-earth" onClick={() => chooseLocation('earth')}><MapGlobe /><span>Earth</span></button>
     : <div className={`${styles.gxNode} ${styles.gxStaticNode}`} data-home style={style(p, v)} aria-label="Earth"><MapGlobe /><span>Earth</span></div>
-  return <div ref={mapRef} className={styles.gx} data-view={view} data-mode={mode} data-location-open={locationOpen || undefined} data-testid="galaxy-map" tabIndex={pickable ? 0 : undefined} aria-label={pickable ? "Space map. Scroll to explore, or Tab to a destination." : undefined} aria-hidden={mode === 'ambient' || undefined}>
+  const focusIds = selectedId === 'moon' ? ['earth', 'moon', 'mars'] : (() => {
+    const index = SYSTEM_CHAIN.findIndex(id => id === selectedId)
+    return index < 1 ? [] : SYSTEM_CHAIN.slice(Math.max(1, index - 1), index + 2)
+  })()
+  const focused = view === 'system' && pickable && locationOpen && focusIds.length > 0
+  return <div ref={mapRef} className={styles.gx} data-view={view} data-mode={mode} data-location-open={locationOpen || undefined} data-focused={focused || undefined} data-testid="galaxy-map" tabIndex={pickable ? 0 : undefined} aria-label={pickable ? "Space map. Scroll to explore, or Tab to a destination." : undefined} aria-hidden={mode === 'ambient' || undefined}>
     <div className={styles.mapSpace}>
     {STARS.map((s, i) => <i key={i} className={styles.gxStar} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, opacity: s.glow, background: s.tint, color: s.tint }} />)}
-    {view === 'system' ? <>
+    {focused ? <>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path className={styles.gxSpoke} d="M18 50 L82 50" /></svg>
+      {focusIds.map((id, index) => {
+        const p = { x: focusIds.length === 2 ? 30 + index * 40 : 18 + index * 32, y: 50 }
+        if (id === 'earth') return <span key={id}>{earth(p)}</span>
+        const target = real.find(body => body.id === id)
+        return target ? node(target, p, shortName(target.name)) : null
+      })}
+    </> : view === 'system' ? <>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <path className={`${styles.gxSpoke} ${styles.gxShipWide}`} d={line(SYSTEM_CHAIN.map(id => SYSTEM_WIDE[id]))} />
         <path className={`${styles.gxSpoke} ${styles.gxShipPortrait}`} d={line(SYSTEM_CHAIN.map(id => SYSTEM_TALL[id]))} />
@@ -516,6 +529,7 @@ export default function MissionBoard({
   const [anomalyNow,setAnomalyNow] = useState(Date.now())
   const [anomalyError,setAnomalyError] = useState('')
   const [anomalyBusy,setAnomalyBusy] = useState(false)
+  const anomalyBusyRef = useRef(false)
   const [strikeFeedback,setStrikeFeedback] = useState('')
   const [pocketReady,setPocketReady] = useState(false)
   const pocketInput = useRef<HTMLButtonElement>(null)
@@ -572,6 +586,9 @@ export default function MissionBoard({
   const chooseAnomaly = (id:string) => { setAnomalyId(id); setStrikeFeedback(''); setAnomalyError(''); setPocketReady(false) }
   const scanHits = anomalyId && locationScanned(player, anomalyId) ? 3 : 0
   const actOnAnomaly=async (path:string,body?:object)=>{
+    if (anomalyBusyRef.current) return
+    anomalyBusyRef.current = true
+    const owner = pbLandnam.authStore.record?.id
     setAnomalyBusy(true);setAnomalyError('')
     try {
       if (pocketFixture) {
@@ -590,6 +607,8 @@ export default function MissionBoard({
         return
       }
       const result=await pbLandnam.send<AnomalyClaim & {receipt?:{francs:number}}>(`/api/anomalies/${path}`,{method:'POST',body})
+      // A response for a previous account must never mutate the current player's balance or trips.
+      if (!owner || !pbLandnam.authStore.isValid || pbLandnam.authStore.record?.id !== owner) return
       if(result.id) {
         setClaims(old=>[...old.filter(c=>c.id!==result.id),{...result,sent:old.find(c=>c.id===result.id)?.sent??Date.now()}])
         if(path.endsWith('/strike') && selectedClaim?.challenge_start) setStrikeFeedback((result.hits ?? 0)>(selectedClaim.hits ?? 0)?'Pocket secured':'Miss — try the next pass')
@@ -601,9 +620,13 @@ export default function MissionBoard({
         setClaims(old=>old.map(claim=>claim.id===claimId?{...claim,collected:true}:claim))
         window.dispatchEvent(new Event('landnam:mining-treasury'))
       }
-      await loadAnomalies()
-    } catch(error) { setAnomalyError(error instanceof Error ? error.message : 'Please try again.') }
-    finally { setAnomalyBusy(false) }
+      // The action already succeeded. A failed refresh must not tell the player
+      // that the action failed and invite a duplicate submission.
+      try { await loadAnomalies() } catch {
+        if (pbLandnam.authStore.isValid && pbLandnam.authStore.record?.id === owner) setAnomalyError('Flight updated, but the map could not refresh. Reopen it to retry.')
+      }
+    } catch(error) { if (pocketFixture || (owner && pbLandnam.authStore.isValid && pbLandnam.authStore.record?.id === owner)) setAnomalyError(error instanceof Error ? error.message : 'Please try again.') }
+    finally { anomalyBusyRef.current = false; setAnomalyBusy(false) }
   }
   const [mapEventOpen, setMapEventOpen] = useState(false)
   const [focusedEventId, setFocusedEventId] = useState(() => pendingMissionBoardEvent())

@@ -26,7 +26,7 @@ describe('MissionHistoryScreen', () => {
     expect(markup).toContain('No completed missions yet')
     expect(markup).toContain('Archive status')
     expect(markup).toContain('agency-new-mission')
-    expect(markup).toContain('Agency Hub')
+    expect(markup).toContain('Completed mission log')
     expect(markup).not.toContain('emptySlots')
   })
 

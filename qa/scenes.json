@@ -485,6 +485,14 @@
    "tickets": []
   },
   {
+   "id": "resume-return-arrived",
+   "name": "Resume arrived return flight",
+   "flow": "core-loop",
+   "web": "resume-return-arrived",
+   "tickets": [],
+   "objective": "Resume an elapsed return flight and settle the cargo after its arrival transition."
+  },
+  {
    "id": "first-home",
    "name": "Home delivery sheet",
    "flow": "core-loop",
@@ -892,6 +900,7 @@
    ],
    "native": "telescope-debrief-live"
   },
+  { "id": "flyby-debrief", "name": "Jupiter flyby debrief", "flow": "core-loop", "web": "ui-flyby-debrief", "tickets": [], "objective": "Show the completed flyby and return to available work at Jupiter." },
   {
    "id": "probe-scan",
    "name": "Survey probe: survey",

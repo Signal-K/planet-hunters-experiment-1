@@ -134,6 +134,13 @@ rendered scene.
 
 ## Commit
 
+Liam's handoff preference (4 Dec 2026): commit and push verified work as it is
+completed, and update the relevant Linear issues without waiting to be asked.
+Keep partially completed work In Progress and record remaining checks. When a
+continuation contains newer work than the cycle branch, push a reviewable
+working branch without overwriting or merging into the cycle branch until the
+histories have been compared and integration is ready.
+
 After a verified ticket outcome: inspect `git status --short`, stage the task
 from the repository root with `git add .`, review the staged diff, then commit
 without bypassing hooks. Subject format:

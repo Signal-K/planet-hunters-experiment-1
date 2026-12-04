@@ -330,7 +330,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], rocket
     if (padLanding || homecoming) return null
     if (player.activeMission) {
       const resume = missionResumeScreen(player)
-      const arrived = (player.missionPhase ?? 'transit') === 'transit' && resume !== 'flight'
+      const arrived = (player.missionPhase ?? 'transit') === 'transit' && player.arrivalAt != null && player.arrivalAt <= Date.now()
       const state = player.missionPhase === 'mining' ? 'mining' : arrived ? 'arrived' : 'transit'
       return {
         state,
@@ -431,7 +431,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], rocket
         : []
     ),
     { id: 'community-research', icon: 'research', label: 'Community research', detail: liveSkyEvent ? `${liveSkyEvent.name} week, shared with every player` : 'Daily stamps and the shared monthly goal', onSelect: () => onOpenScene('community-research') },
-    { id: 'mission-history', icon: 'log', label: 'Mission history', detail: `${player.missionsDone} missions completed`, onSelect: () => onOpenScene('mission-history') },
+    { id: 'mission-history', icon: 'log', label: 'Missions', detail: 'Current flight and completed mission log', onSelect: () => onOpenScene('mission-history') },
     ...(player.activeMission ? [{ id: 'resume', icon: 'mission' as const, label: 'Resume mission', detail: 'Return to your current flight', onSelect: () => onOpenScene(missionResumeScreen(player)) }] : []),
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Callsign, requests, gifts and visits', onSelect: openFriends },
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },

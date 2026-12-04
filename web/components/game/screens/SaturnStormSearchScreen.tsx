@@ -28,6 +28,7 @@ interface SaturnStormSearchScreenProps {
   inspectSubjectId?: string
   onBack: () => void
   onLaunchImager: () => void
+  onPointImager: () => void
   onSubmit: (candidateId: string, cellIndex: number, verdict: SaturnVerdict, storm: boolean) => void
   /** SSL-746: share this finished frame, to ask for consensus or (when `reviewing`) to answer a review. */
   onShareReadout?: (subjectId: string, readout: ConsensusReadout) => void
@@ -69,7 +70,7 @@ function emptyCells(): CellState[] {
   return Array.from({ length: 9 }, () => ({ answer: null, storm: false }))
 }
 
-export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBack, onLaunchImager, onSubmit, onShareReadout, reviewing }: SaturnStormSearchScreenProps) {
+export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBack, onLaunchImager, onPointImager, onSubmit, onShareReadout, reviewing }: SaturnStormSearchScreenProps) {
   const classifications = useMemo(() => player.saturnClassifications ?? {}, [player.saturnClassifications])
   const [candidate, setCandidate] = useState<SaturnCandidate | null>(null)
   const [loading, setLoading] = useState(true)
@@ -81,12 +82,15 @@ export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBa
   const [loupe, setLoupe] = useState(false)
   const [allControls, setAllControls] = useState(false)
   const [pendingAnswer, setPendingAnswer] = useState<SaturnVerdict | null>(null)
+  const [imageState, setImageState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [imageRetry, setImageRetry] = useState(0)
+  const pointed = !!saturnSectorName(player, Date.now())
   // SSL-754: the first frame opens on a simple console and plays the walkthrough.
   const firstClassification = Object.keys(classifications).length === 0
   const help = useHelp('saturn-storm-search', { firstVisit: firstClassification, firstVisitCoach: true })
 
   useEffect(() => {
-    if (!player.freeOperations || !player.saturnImagerLaunchedAt) {
+    if (!player.freeOperations || !player.saturnImagerLaunchedAt || (!pointed && !reviewing)) {
       setLoading(false)
       return
     }
@@ -109,11 +113,12 @@ export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBa
     // Classifications stay out of the dependency list so a submission does not
     // clear the frame before the saved state can render (KES-116).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inspectSubjectId, player.freeOperations, player.saturnImagerLaunchedAt, reviewing])
+  }, [inspectSubjectId, player.freeOperations, player.saturnImagerLaunchedAt, pointed, reviewing])
 
   useEffect(() => {
     setSelected(2)
     setCells(emptyCells())
+    setImageState('loading')
   }, [candidate?.id])
 
   if (!player.freeOperations) {
@@ -145,6 +150,10 @@ export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBa
         answers={<PrimaryBtn testId="launch-saturn-imager-btn" onClick={onLaunchImager}>PREPARE LAUNCH</PrimaryBtn>}
       />
     )
+  }
+
+  if (!pointed && !reviewing) {
+    return <InstrumentStandbyViewport testId="saturn-storm-standby" sceneClassName="ln-scene-asteroid-discovery" eyebrow="POINTING REQUIRED" title="Saturn satellite" onBack={onBack} status="AWAITING TARGET" messageTitle="Choose a Saturn sector" messageBody="Point the satellite at Saturn this week before receiving its next downlink." answers={<PrimaryBtn testId="point-saturn-imager-btn" onClick={onPointImager}>POINT SATELLITE</PrimaryBtn>} />
   }
 
   if (loading) {
@@ -245,12 +254,12 @@ export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBa
 
   // Pick an answer, then BACK or CONFIRM: nothing is sent until the player confirms the square.
   const paint = (answer: SaturnVerdict) => {
-    if (savedCells[selected] || complete) return
+    if (imageState !== 'ready' || savedCells[selected] || complete) return
     setPendingAnswer(answer)
   }
   const confirmAnswer = () => {
     const answer = pendingAnswer
-    if (!answer || savedCells[selected] || complete) return
+    if (imageState !== 'ready' || !answer || savedCells[selected] || complete) return
     setPendingAnswer(null)
     setCells(prev => prev.map((cell, index) => index === selected ? { ...cell, answer } : cell))
     help.reportAction('submit')
@@ -320,7 +329,7 @@ export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBa
     }
   }
   const markStorm = () => {
-    if (savedCells[selected] || complete) return
+    if (imageState !== 'ready' || savedCells[selected] || complete) return
     const storm = simpleConsole ? true : !cells[selected]?.storm
     const answer = cells[selected]?.answer ?? 'yes'
     setCells(prev => prev.map((cell, index) => index === selected ? { ...cell, storm, answer } : cell))
@@ -330,7 +339,7 @@ export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBa
     if (simpleConsole) advanceFrom(selected)
   }
   const answerSquare = (answer: 'no' | 'maybe') => {
-    if (savedCells[selected] || complete) return
+    if (imageState !== 'ready' || savedCells[selected] || complete) return
     setPendingAnswer(null)
     setCells(prev => prev.map((cell, index) => index === selected ? { ...cell, answer, storm: false } : cell))
     help.reportAction('submit')
@@ -383,12 +392,16 @@ export default function SaturnStormSearchScreen({ player, inspectSubjectId, onBa
           <SaturnFilters />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            key={`${candidate.id}-${imageRetry}`}
             className={viewportStyles.frameImage}
             data-testid="saturn-frame"
             src={candidate.imageUrl}
+            onLoad={() => setImageState('ready')}
+            onError={() => setImageState('error')}
             alt={`Cassini frame ${candidate.opusId}`}
             style={{ filter: imageFilter, visibility: loupe && !complete ? 'hidden' : undefined }}
           />
+          {imageState !== 'ready' && <div role="status" style={{ position: 'absolute', inset: 0, display: 'grid', placeContent: 'center', textAlign: 'center', background: '#101e34', color: 'white', zIndex: 3, padding: 20 }}>{imageState === 'loading' ? 'Loading Cassini image…' : <><span>Image unavailable. Check your connection and try again.</span><button type="button" onClick={() => { setImageState('loading'); setImageRetry(n => n + 1) }}>Retry image</button></>}</div>}
           {loupe && !complete && (
             /* LOUPE: the selected square fills the well at 3×. Same aspect and cover crop as the frame, so it matches the grid square exactly. */
             <div className={viewportStyles.loupe} data-testid="saturn-loupe-view">

@@ -1208,6 +1208,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gx[data-mode='pick'] .gxNode[data-selected] > span { color: var(--dusk-ink); background: var(--ln-world-dusk-top); }
 /* The map scrolls beside the location panel; no targets sit underneath it. */
 .gx[data-location-open] { right: 50%; overflow: auto; }
+.gx[data-view='system'][data-mode='pick'][data-focused] .mapSpace { min-width: 0; min-height: 100%; height: 100%; }
 @media (max-width: 650px) { .gx[data-location-open] { right: 0; bottom: 55%; } }
 
 /* Portrait gives the worlds room to breathe in a vertically explored system. */

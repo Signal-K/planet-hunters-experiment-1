@@ -473,6 +473,7 @@ function ScreenBody({
           inspectSubjectId={inspectSignal?.kind === 'saturn' ? inspectSignal.id : undefined}
           onBack={() => leaveInstrument('saturn')}
           onLaunchImager={() => game.go('launchpad')}
+          onPointImager={() => { setPointingTarget('saturn'); game.go('sky-pointing') }}
           onSubmit={game.submitSaturnClassification}
           reviewing={reviewTarget?.project === 'saturn'}
           onShareReadout={(subjectId, readout) => shareReadout('saturn', subjectId, readout)}

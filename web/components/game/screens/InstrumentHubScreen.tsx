@@ -151,9 +151,10 @@ export default function InstrumentHubScreen({ player, onBack, onInspect, onOpenS
           notice={player.scanFollowUp ? (() => {
             const followTarget = targets.find(item => item.id === player.scanFollowUp?.targetId)
             const screen = ({ tess: 'tess-discovery', asteroid: 'asteroid-discovery', saturn: 'saturn-storm-search' } as const)[player.scanFollowUp.project]
+            const instrument = ({ tess: 'transit telescope', asteroid: 'asteroid telescope', saturn: 'Saturn satellite' } as const)[player.scanFollowUp.project]
             return (
               <button type="button" className={styles.followUp} data-testid="scan-follow-up" onClick={() => onOpenScreen(screen)}>
-                <span>Confirm {followTarget?.name ?? 'your scan'} by hand</span>
+                <span>{followTarget?.name ?? 'Your scan'} follow-up: complete one {instrument} observation</span>
                 <strong>Bonus XP + fragment</strong>
               </button>
             )

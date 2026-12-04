@@ -109,6 +109,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-agency-gradient', label: 'Agency gradient', hint: 'Earned Mars finish and base choices', stage: 'free-ops' },
       { key: 'm1-intro',  label: 'Intro',   hint: 'Fresh start, no progress', stage: 'tutorial' },
       { key: 'm1-hub',    label: 'Hub',     hint: 'Launchpad built, Extraction coach active', stage: 'tutorial' },
+      { key: 'resume-return-arrived', label: 'Resume arrived return', hint: 'A return flight has arrived while the player was on Base; resume to settle its cargo', stage: 'tutorial' },
       { key: 'm1-fab',    label: 'Fab',     hint: 'First generated mission + Eros picked, at fab', stage: 'tutorial' },
       { key: 'm1-mining', label: 'Mining',  hint: 'In mining with iron target', stage: 'tutorial' },
       { key: 'solar-site-mining', label: 'Solar site mining', hint: 'Selected Mercury site with preserved cargo and charges', stage: 'free-ops' },
@@ -538,6 +539,11 @@ function fixture(name: string): Partial<GameState> | null {
       const base = resolvePresetState('m1-return')!
       const now = Date.now()
       return { ...base, tutorial: false, player: { ...base.player!, missionsDone: 3, freeOperations: true, transitStartedAt: now - 2 * 60_000, arrivalAt: now + 10 * 60_000, rocketLivery: { hull: 'blue', trim: 'cream', decal: 'none', updatedAt: now } } }
+    }
+
+    case 'resume-return-arrived': {
+      const base = fixture('m1-return')!
+      return { ...base, screen: 'hub', player: { ...base.player!, transitStartedAt: Date.now() - 60_000, arrivalAt: Date.now() - 10_000 } }
     }
 
     case 'm1-return':
@@ -976,6 +982,11 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: {},
         popup: null,
       }
+
+    case 'ui-flyby-debrief': {
+      const base = fixture('ui-probe-debrief')!
+      return { ...base, missionId: 'flyby-jupiter', targetId: 'jupiter', player: { ...base.player!, activeMission: { id: 'flyby-jupiter', label: 'Jupiter flyby' } } }
+    }
 
     case 'ui-saturn-storm-search':
       return {

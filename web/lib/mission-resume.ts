@@ -5,16 +5,13 @@ export function missionPhaseScreen(phase: MissionPhase | undefined): Screen {
   return !phase || phase === 'transit' ? 'flight' : phase
 }
 
-/** Skip a stale transit frame when the saved arrival time has already passed. */
+/** Resume transit through its arrival handler, even if its timer elapsed while away. */
 export function missionResumeScreen(
   player: Pick<Player, 'missionPhase' | 'arrivalAt' | 'returningToEarth' | 'headingToDelivery'>,
-  now = Date.now(),
+  _now = Date.now(),
 ): Screen {
   const phase = player.missionPhase ?? 'transit'
   // A run saved mid-survey (the rover survey was removed) resumes on the mining surface.
   if ((phase as string) === 'survey') return 'mining'
-  if (phase !== 'transit' || player.arrivalAt == null || player.arrivalAt > now) return missionPhaseScreen(phase)
-  if (player.returningToEarth) return 'debrief'
-  if (player.headingToDelivery) return 'delivery'
-  return 'landing'
+  return missionPhaseScreen(phase)
 }

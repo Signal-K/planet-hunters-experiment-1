@@ -25,6 +25,7 @@ import type { DebriefExit, DebriefExitId } from '@/lib/debrief-exits'
 import { debriefStatus } from '@/lib/debrief-status'
 import { withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { chainInstrument, getShowerChain, ORIONIDS_CHAIN } from '@/lib/orionids/chain'
+import { requestMissionBoardSite } from '@/lib/mission-board-nav'
 
 export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, freeOperations: _freeOperations, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, showerRun, homeSettlement, exits = [] }: {
   mission: Mission
@@ -73,6 +74,8 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   const storyItem = storyStep ? (runChain ?? ORIONIDS_CHAIN).items[storyStep - 1] : null
   const instrument = chainInstrument(runChain ?? ORIONIDS_CHAIN)
   const isOrbitalInstrumentDeployment = mission.payload?.type === 'satellite'
+  const isSurveyProbe = mission.payload?.instrumentId === 'survey-probe'
+  const isFlyby = mission.id.startsWith('flyby-')
   const help = useHelp('debrief')
   const [collecting, setCollecting] = useState(false)
   const collectingRef = useRef(false)
@@ -152,9 +155,8 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
             <h2 className="debrief-result-panel__title">{mission.title}</h2>
             <p className="debrief-result-panel__kicker">Program Outcome</p>
             <p className="debrief-result-panel__outcome">{mission.programReward?.outcome}</p>
-            <details><summary>Deployment details</summary><p className="debrief-result-panel__note">{mission.payload?.instrumentId === 'survey-probe'
-              ? mission.customPlan ? `The probe stays in orbit at ${target.name} ready to map the planned ${mission.customPlan.amount} sectors. Press SCAN at the Data hub to start, then download its readings as they arrive.` : `The probe stays in orbit at ${target.name} and does not come home. Press SCAN at the Data hub to start timed mapping, one sector every ${PROBE_SECTOR_HOURS} hours.`
-              : `${mission.payload?.name ?? 'Instrument'} remains in Earth orbit. The sky-side status indicator marks the downlink. Stationed at ${target.name}.`}</p></details>
+            {isSurveyProbe ? <p className="debrief-result-panel__note" data-testid="probe-scan-overview">{mission.customPlan ? `The probe is ready to map ${mission.customPlan.amount} sectors at ${target.name}.` : `The probe maps one sector at ${target.name} every ${PROBE_SECTOR_HOURS} hours.`} Open the scanner and press SCAN to begin; download the readings as they arrive to reveal deposits.</p>
+              : <details><summary>Deployment details</summary><p className="debrief-result-panel__note">{`${mission.payload?.name ?? 'Instrument'} remains in Earth orbit. The sky-side status indicator marks the downlink. Stationed at ${target.name}.`}</p></details>}
           </section>
         ) : (
           <section className={styles.card} aria-label="Mission result" data-surface="cream">
@@ -208,7 +210,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           </section>
         )}
 
-        {siteCredit && !shipDestroyed && (mission.payload?.instrumentId === 'survey-probe' || mission.payload?.type === 'deep-space-survey') && (
+        {siteCredit && !shipDestroyed && !isFlyby && !isSurveyProbe && mission.payload?.type === 'deep-space-survey' && (
           <section className={styles.card} data-surface="cream" data-testid="debrief-community-site">
             <p className={styles.kicker}>Community Site</p>
             <div className={styles.row}>
@@ -237,18 +239,9 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         </section>
 
         <section className={styles.settle} aria-label="Settle up">
-        {(storyItem || mission.payload?.instrumentId === 'survey-probe' || exits.some(exit => exit.id !== 'again' && exit.id !== 'probe')) && <section className={styles.card} data-surface="cream">
-          {(storyItem || mission.payload?.instrumentId === 'survey-probe') && <p className={styles.note} data-testid="mission-next-handoff">
-            {storyItem ? storyItem.unlocks : 'Probe released. Open the Data hub and press SCAN to start mapping its deposits.'}
-          </p>}
-          {exits.some(exit => exit.id !== 'again' && exit.id !== 'probe') && (
-            <details><summary>More activities</summary><nav className={styles.exits} aria-label="Other next activities" data-testid="debrief-exits">
-              {exits.filter(exit => exit.id !== 'again' && exit.id !== 'probe').map(exit => (
-                <button key={exit.id} type="button" className={styles.exit} data-testid={`debrief-exit-${exit.id}`} disabled={collecting} onClick={() => collect(exit.id)}>{exit.label}</button>
-              ))}
-            </nav></details>
-          )}
-        </section>}
+        {storyItem && <section className={styles.card} data-surface="cream"><p className={styles.note} data-testid="mission-next-handoff">{storyItem.unlocks}</p></section>}
+        {isSurveyProbe && <section className={styles.card} data-surface="cream" data-testid="probe-scan-reward"><p className={styles.kicker}>Survey reward</p><p className={styles.note}>Downloaded readings reveal deposits for future mining. {siteCredit && !shipDestroyed ? `This deployment also contributes ${siteCredit.units} construction credit.` : ''}</p></section>}
+        {isFlyby && !shipDestroyed && <section className={styles.card} data-surface="cream" data-testid="flyby-next-step"><p className={styles.kicker}>Target progress</p><p className={styles.note}>Completed: flyby of {target.name}. Next: explore this location on the map to see available missions and nearby moons.</p><button type="button" className={styles.siteLink} disabled={collecting} onClick={() => { requestMissionBoardSite('free', target.id); collect('again') }}>Complete flight · explore {target.name}</button></section>}
 
         {settled ? (
           <HomeSettlementLedger
@@ -269,7 +262,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           <section className={styles.card} data-surface="cream">
             <p className={styles.kicker}>Program Outcome</p>
             <p className={styles.note}>{mission.programReward.outcome}</p>
-            <p className={styles.place}>+{mission.programReward.researchXP} XP</p>
+            {mission.programReward.researchXP > 0 && <p className={styles.place}>+{mission.programReward.researchXP} XP</p>}
           </section>
         ) : delivered && !(storyStep && mission.payout.francs === 0) ? (
           <section className={styles.card} data-surface="cream">

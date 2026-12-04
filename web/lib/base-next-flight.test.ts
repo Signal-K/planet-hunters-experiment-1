@@ -28,7 +28,7 @@ describe('Base next flight', () => {
     const active = { ...player, activeMission: { id: mission.id, label: mission.title }, missionPhase: 'mining' as const }
     expect(baseNextFlight(active, mission, target, next).screen).toBe('mining')
     const arrived = baseNextFlight({ ...active, missionPhase: 'transit', arrivalAt: 1, returningToEarth: true }, mission, target, next, 2)
-    expect(arrived.screen).toBe('debrief')
+    expect(arrived.screen).toBe('flight')
     expect(arrived.prepare).toBeUndefined()
   })
 
