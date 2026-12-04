@@ -1,6 +1,6 @@
 'use client'
 
-import BoardFrame from '@/components/layout/frame/BoardFrame'
+import DebriefShell from './DebriefShell'
 
 import { useEffect, useRef, useState } from 'react'
 import type { Mission, Target, MineralMeta, Client, RocketConfig } from '@/lib/data'
@@ -17,7 +17,6 @@ import styles from './DebriefScreen.module.css'
 import { useHelp } from '@/components/ui/useHelp'
 import { UI_ZONES } from '@/lib/ui-zones'
 import { ScrapSequenceCanvas } from '@/components/game/ScrapSequenceCanvas'
-import DestinationLandscape from '@/components/game/screens/DestinationLandscape'
 import { formatCurrency } from '@/lib/format'
 import type { PlayerBadge } from '@/lib/data/sky-events'
 import type { HomeSettlement } from '@/lib/game-types'
@@ -125,48 +124,35 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   }
 
   return (
-    <div className={`game-screen debrief-game ${styles.screen}`}>
-      <DestinationLandscape
-        className={styles.vista}
-        variant="scene"
-        target={{ id: target.id, type: target.type, archetype: target.archetype ?? null }}
-        cargo={cargoEntries.map(([id, units]) => ({ id, units }))}
-      />
-
-      <BoardFrame header={<div className={styles.navigation}>
-      <div className={styles.hud}>
-        <div className={styles.cluster}>
-          <button type="button" aria-label="Settings" onClick={openSettings}><Settings size={20} /></button>
-          <HubClockWidget />
+    <DebriefShell
+      target={target}
+      cargo={cargoEntries.map(([id, units]) => ({ id, units }))}
+      header={<div className={styles.navigation}>
+        <div className={styles.hud}>
+          <div className={styles.cluster}>
+            <button type="button" aria-label="Settings" onClick={openSettings}><Settings size={20} /></button>
+            <HubClockWidget />
+          </div>
+          <div className={styles.cluster}>
+            <span className="scene-chip">{haulUnits} U</span>
+            {help.button}
+          </div>
         </div>
-        <div className={styles.cluster}>
-          <span className="scene-chip">{haulUnits} U</span>
-          {help.button}
-        </div>
-      </div>
-      </div>} overlay={help.layer}>
-
-      {/* Two tones like Community research: what the flight did on the left, settling up on the right. */}
-      <article className={styles.workspace} data-ui-zone={UI_ZONES.screenContent}>
+      </div>}
+      overlay={help.layer}
+      postContent={scrapping && (
+        <ScrapSequenceCanvas
+          rocketImageSrc={rocketDisplay.img}
+          onComplete={() => { setDismantled(true); setScrapping(false) }}
+        />
+      )}
+    >
+      {/* What the flight did on the left, settling up on the right. */}
         <section className={styles.story} aria-label="Flight">
-        {isOrbitalInstrumentDeployment ? (
-          <section className={`debrief-result-panel ${styles.card}`} aria-label="Mission result" data-testid="debrief-result-panel" data-surface="cream">
-            <p className="debrief-result-panel__status"><span aria-hidden="true" /> Commissioned · instrument online</p>
-            <h2 className="debrief-result-panel__title">{mission.title}</h2>
-            <p className="debrief-result-panel__kicker">Program Outcome</p>
-            <p className="debrief-result-panel__outcome">{mission.programReward?.outcome}</p>
-            {isSurveyProbe ? <p className="debrief-result-panel__note" data-testid="probe-scan-overview">{mission.customPlan ? `The probe is ready to map ${mission.customPlan.amount} sectors at ${target.name}.` : `The probe maps one sector at ${target.name} every ${PROBE_SECTOR_HOURS} hours.`} Open the scanner and press SCAN to begin; download the readings as they arrive to reveal deposits.</p>
-              : <details><summary>Deployment details</summary><p className="debrief-result-panel__note">{`${mission.payload?.name ?? 'Instrument'} remains in Earth orbit. The sky-side status indicator marks the downlink. Stationed at ${target.name}.`}</p></details>}
-          </section>
-        ) : (
-          <section className={styles.card} aria-label="Mission result" data-surface="cream">
-            <p className={`${styles.status} ${shipDestroyed ? styles.statusCrit : ''}`}><i aria-hidden="true" /> {result.status}</p>
-            <div className={styles.route}>
-              <div><span>Mission</span><strong>{mission.title}</strong></div>
-              <div><span>{result.destinationLabel}</span><strong>{target.name}</strong></div>
-            </div>
-          </section>
-        )}
+        {isOrbitalInstrumentDeployment
+          ? <InstrumentDeploymentResult mission={mission} target={target} isSurveyProbe={isSurveyProbe} />
+          : <FlightResult mission={mission} target={target} result={result} shipDestroyed={!!shipDestroyed} />}
+
 
         {storyItem && (
           <section className={styles.card} data-surface="cream" data-testid="debrief-story-item" data-item={storyItem.id}>
@@ -313,16 +299,33 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           {mission.payload?.instrumentId === 'survey-probe' ? 'Complete flight · open probe scanner' : 'Complete flight · return to Base'}
         </PrimaryBtn>
         </div>
-      </article>
+    </DebriefShell>
+  )
+}
 
-      {scrapping && (
-        <ScrapSequenceCanvas
-          rocketImageSrc={rocketDisplay.img}
-          onComplete={() => { setDismantled(true); setScrapping(false) }}
-        />
-      )}
-      </BoardFrame>
-    </div>
+/** An orbital deployment has a different outcome and follow-up from a returned flight. */
+function InstrumentDeploymentResult({ mission, target, isSurveyProbe }: { mission: Mission; target: Target; isSurveyProbe: boolean }) {
+  return (
+    <section className={`debrief-result-panel ${styles.card}`} aria-label="Mission result" data-testid="debrief-result-panel" data-surface="cream">
+      <p className="debrief-result-panel__status"><span aria-hidden="true" /> Commissioned · instrument online</p>
+      <h2 className="debrief-result-panel__title">{mission.title}</h2>
+      <p className="debrief-result-panel__kicker">Program Outcome</p>
+      <p className="debrief-result-panel__outcome">{mission.programReward?.outcome}</p>
+      {isSurveyProbe ? <p className="debrief-result-panel__note" data-testid="probe-scan-overview">{mission.customPlan ? `The probe is ready to map ${mission.customPlan.amount} sectors at ${target.name}.` : `The probe maps one sector at ${target.name} every ${PROBE_SECTOR_HOURS} hours.`} Open the scanner and press SCAN to begin; download the readings as they arrive to reveal deposits.</p>
+        : <details><summary>Deployment details</summary><p className="debrief-result-panel__note">{`${mission.payload?.name ?? 'Instrument'} remains in Earth orbit. The sky-side status indicator marks the downlink. Stationed at ${target.name}.`}</p></details>}
+    </section>
+  )
+}
+
+function FlightResult({ mission, target, result, shipDestroyed }: { mission: Mission; target: Target; result: ReturnType<typeof debriefStatus>; shipDestroyed: boolean }) {
+  return (
+    <section className={styles.card} aria-label="Mission result" data-surface="cream">
+      <p className={`${styles.status} ${shipDestroyed ? styles.statusCrit : ''}`}><i aria-hidden="true" /> {result.status}</p>
+      <div className={styles.route}>
+        <div><span>Mission</span><strong>{mission.title}</strong></div>
+        <div><span>{result.destinationLabel}</span><strong>{target.name}</strong></div>
+      </div>
+    </section>
   )
 }
 
