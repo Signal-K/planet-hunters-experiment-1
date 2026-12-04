@@ -68,9 +68,33 @@ export function landingTerrain(landing: SolarLandingPreview, materials: Readonly
 }
 
 let solarTransport: Promise<SolarTransport> | undefined
+let installPlanetaryAsset: ((name: string, bytes: Uint8Array) => boolean) | undefined
+const bodyAssets = new Map<string, Promise<void>>()
+
+// Development runtimes embed data; modular production runtimes expose an
+// installer and fetch only the images needed for the current body.
+async function ensurePlanetaryAssets(id: string, observed: boolean): Promise<void> {
+  const names = observed && ['earth', 'mercury', 'mars', 'venus', 'jupiter', 'saturn', 'neptune'].includes(id) ? [`${id}.jpg`] : []
+  if (id === 'mars') {
+    if (!names.length) names.push('mars.jpg')
+    names.push('mars_mola.png')
+  }
+  if (!installPlanetaryAsset) return
+  await Promise.all(names.map(name => {
+    let pending = bodyAssets.get(name)
+    if (!pending) {
+      pending = fetch(`/takeon-go/planetary/${name}`).then(async response => {
+        if (!response.ok) throw new Error(`Takeon planetary asset failed to load (${response.status}): ${name}`)
+        if (!installPlanetaryAsset?.(name, new Uint8Array(await response.arrayBuffer()))) throw new Error(`Takeon planetary asset could not be installed: ${name}`)
+      }).catch(error => { bodyAssets.delete(name); throw error })
+      bodyAssets.set(name, pending)
+    }
+    return pending
+  }))
+}
 const landingCache = new Map<string, Promise<SolarLandingPreview>>()
 
-export async function loadSolarTransport(): Promise<SolarTransport> {
+export async function loadSolarTransport(targetId?: string, observed = false): Promise<SolarTransport> {
   // The public assets are generated together by sync-takeon-go-wasm.sh.
   solarTransport ??= (async () => {
     // Next.js cannot bundle a runtime-computed import of the public Go shim.
@@ -83,7 +107,7 @@ export async function loadSolarTransport(): Promise<SolarTransport> {
       script.onerror = () => { script.remove(); reject(new Error('Takeon Go shim failed to load')) }
       document.head.appendChild(script)
     })
-    const globals = globalThis as typeof globalThis & { Go?: new () => { importObject: WebAssembly.Imports; run(instance: WebAssembly.Instance): Promise<void> }; takeonCore?: SolarTransport }
+    const globals = globalThis as typeof globalThis & { Go?: new () => { importObject: WebAssembly.Imports; run(instance: WebAssembly.Instance): Promise<void> }; takeonCore?: SolarTransport; takeonInstallPlanetaryAsset?: (name: string, bytes: Uint8Array) => boolean }
     if (!globals.Go) throw new Error('Takeon Go shim unavailable')
     const go = new globals.Go()
     // Cloudflare limits individual static assets to 25 MiB. Deployments split
@@ -109,20 +133,24 @@ export async function loadSolarTransport(): Promise<SolarTransport> {
     }
     const { instance } = await WebAssembly.instantiate(bytes, go.importObject)
     const previous = globals.takeonCore
+    const previousInstaller = globals.takeonInstallPlanetaryAsset
     const running = go.run(instance)
     const transport = globals.takeonCore
     if (!transport || transport === previous) throw new Error('Takeon Go bridge unavailable')
+    installPlanetaryAsset = globals.takeonInstallPlanetaryAsset !== previousInstaller ? globals.takeonInstallPlanetaryAsset : undefined
     void running.catch(error => console.error('Takeon Go runtime stopped', error))
     return transport
   })().catch(error => { solarTransport = undefined; throw error })
-  return solarTransport
+  const transport = await solarTransport
+  if (targetId) await ensurePlanetaryAssets(targetId, observed)
+  return transport
 }
 
 export function loadLandingPreview(targetId: string, zone?: MissionZone): Promise<SolarLandingPreview> {
   const key = `${targetId}:${missionZone(zone)}`
   let landing = landingCache.get(key)
   if (!landing) {
-    landing = loadSolarTransport().then(transport => requestLandingPreview(transport, targetId, zone)).catch(error => { landingCache.delete(key); throw error })
+    landing = loadSolarTransport(targetId).then(transport => requestLandingPreview(transport, targetId, zone)).catch(error => { landingCache.delete(key); throw error })
     landingCache.set(key, landing)
   }
   return landing

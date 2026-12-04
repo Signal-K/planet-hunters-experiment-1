@@ -16,7 +16,7 @@ export function loadObservedPatch(id: string, step: number, width: number, heigh
   const key = `${id}:${missionZone(zone)}:${step}:${width}:${height}`
   let result = cache.get(key)
   if (!result) {
-    result = loadSolarTransport().then(transport => {
+    result = loadSolarTransport(id, true).then(transport => {
       const solar = { ...previewLandingRequest(id, zone), step, width, height }
       const response = JSON.parse(transport(JSON.stringify({ op: 'observedSolarPatch', solar }))) as { ok: boolean; error?: string; value?: { bodyId: string; width: number; height: number; samples: ObservedSample[] } }
       const value = response.value

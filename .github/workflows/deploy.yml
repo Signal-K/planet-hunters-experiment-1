@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Signal-K/takeon
-          ref: d079e94350fc47e877008389355b0f585a9687b0
+          ref: a3cb6039729589e3d60419fea22d3be250c49c91
           path: takeon-source
       - uses: actions/setup-go@v5
         with:
@@ -108,7 +108,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Signal-K/takeon
-          ref: d079e94350fc47e877008389355b0f585a9687b0
+          ref: a3cb6039729589e3d60419fea22d3be250c49c91
           path: takeon-source
       - uses: actions/setup-go@v5
         with:

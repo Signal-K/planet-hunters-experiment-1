@@ -33,7 +33,7 @@ export function loadOrbitPreview(targetId: string, zone?: MissionZone): Promise<
   const key = `${targetId}:${missionZone(zone)}`
   let orbit = orbitCache.get(key)
   if (!orbit) {
-    orbit = loadSolarTransport().then(transport => requestOrbitPreview(transport, targetId, zone)).catch(error => { orbitCache.delete(key); throw error })
+    orbit = loadSolarTransport(targetId).then(transport => requestOrbitPreview(transport, targetId, zone)).catch(error => { orbitCache.delete(key); throw error })
     orbitCache.set(key, orbit)
   }
   return orbit
