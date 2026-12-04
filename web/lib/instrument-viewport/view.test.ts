@@ -49,6 +49,13 @@ describe('instrument viewport commands', () => {
     expect(nudgeAim({ ...DEFAULT_INSTRUMENT_VIEW, zoom: 2 }, 'n').zoom).toBe(2)
   })
 
+  it('moves the image opposite the aim under the fixed reticle', () => {
+    expect(instrumentOptics(nudgeAim(DEFAULT_INSTRUMENT_VIEW, 'n')).panY).toBeGreaterThan(0)
+    expect(instrumentOptics(nudgeAim(DEFAULT_INSTRUMENT_VIEW, 's')).panY).toBeLessThan(0)
+    expect(instrumentOptics(nudgeAim(DEFAULT_INSTRUMENT_VIEW, 'e')).panX).toBeLessThan(0)
+    expect(instrumentOptics(nudgeAim(DEFAULT_INSTRUMENT_VIEW, 'w')).panX).toBeGreaterThan(0)
+  })
+
   it('clamps zoom and exposure to the instrument range', () => {
     expect(applyInstrumentCommand(DEFAULT_INSTRUMENT_VIEW, 'ZOOM 9')!.view.zoom).toBe(3)
     expect(applyInstrumentCommand(DEFAULT_INSTRUMENT_VIEW, 'EXPOSE 0.1')!.view.exposure).toBe(0.6)

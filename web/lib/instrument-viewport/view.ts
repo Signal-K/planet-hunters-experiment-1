@@ -79,8 +79,10 @@ function round2(value: number): number {
 export function instrumentOptics(view: InstrumentView): InstrumentOptics {
   const focusDelta = Math.abs(view.focus - 0.5)
   return {
-    panX: view.panX,
-    panY: view.panY,
+    // The reticle is fixed: aiming the instrument in one direction moves the
+    // observed image in the opposite direction beneath it.
+    panX: -view.panX,
+    panY: -view.panY,
     zoom: view.zoom,
     stretch: view.stretch ? INSTRUMENT_LIMITS.stretchScale : 1,
     exposure: view.exposure,
