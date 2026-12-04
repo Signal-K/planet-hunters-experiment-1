@@ -84,6 +84,7 @@ export function applyAbandonMission(s: GameState, missions: Mission[], opts?: { 
       missionRunId: undefined,
       missionStartedAt: undefined,
       missionPhase: undefined,
+      probeDeployment: undefined,
       pausedMissionRuns: (s.player.pausedMissionRuns ?? []).filter(run => {
         if (scrubRunId && run.missionRunId === scrubRunId) return false
         if (scrubKey && run.key === scrubKey) return false

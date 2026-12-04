@@ -467,8 +467,9 @@ export default function MissionOperationRoutes({
         const target = game.target
         return <ProbeDeploymentScreen
           target={target}
-          blocked={game.player.probeDeployment?.targetId !== target.id || !!game.player.probes?.[target.id]?.archivedAt}
+          blocked={game.player.probeDeployment?.targetId !== target.id || game.player.probes?.[target.id]?.archivedAt !== undefined}
           onBack={() => game.go('hub')}
+          onCancel={() => game.abandonMission({ confirmed: true, waivePenalty: true })}
           onDeploy={() => game.setPlayer(player => deployMissionProbe(player, mission.id, Date.now(), mission.customPlan?.amount))}
         />
       }

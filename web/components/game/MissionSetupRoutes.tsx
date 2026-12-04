@@ -1,6 +1,7 @@
 'use client'
 
 import { missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
+import { archivedProbeBlocksLaunch } from '@/lib/probes/probe-deployment'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { planQuote } from '@/lib/mission-planner'
 import { padNeedsService } from '@/lib/data/building-levels'
@@ -87,7 +88,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
   const flyingRocket = selectedVehicle?.rocket ?? game.rocket
   const check = validateBuild({ mission: game.mission, target, rocket: flyingRocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(game.player.shipCustomizerParts)), fuelFraction: communityBonusRate(game.player).fuel, launchpadLevel: agencyTier(game.player, 'launch') })
   const padWorn = padNeedsService(game.player)
-  const customHold = missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
+  const customHold = archivedProbeBlocksLaunch(game.player, game.mission, target.id) ? 'A probe at this destination is archived; another survey probe cannot be launched there yet' : missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
   const launchReady = check.ok && !padWorn && !customHold
   const vehicleName = selectedVehicle ? ROCKET_MODELS.find(model => model.id === selectedVehicle.rocketId)?.name : null
   const hold = check.holds?.[0]
