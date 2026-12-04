@@ -18,6 +18,7 @@ import SolarMiningPreview from '@/components/game/screens/SolarMiningPreview'
 import HomecomingScreen from '@/components/game/screens/HomecomingScreen'
 import DeliveryScreen from '@/components/game/screens/DeliveryScreen'
 import DebriefScreen from '@/components/game/screens/DebriefScreen'
+import ProbeDeploymentScreen from '@/components/game/screens/ProbeDeploymentScreen'
 import { storageCapacity, storedUnits } from '@/lib/systems/EconomySystem'
 import { TRANSPORT_LESSON_MISSIONS_DONE } from '@/lib/systems/AgencyOnboardingSystem'
 import { isFreeHaulEligibleMission } from '@/lib/data'
@@ -29,7 +30,7 @@ import { showerForRunMission, showerForResource } from '@/lib/data/showers'
 import { debriefExits } from '@/lib/debrief-exits'
 import { onlineTelescopes } from '@/lib/research/paths'
 import { addShowerCatches } from '@/lib/orionids/shower-ledger'
-import { placeProbe } from '@/lib/probes/survey-probe'
+import { deployMissionProbe, probeDeploymentPending } from '@/lib/probes/probe-deployment'
 import { showerRunCatches, showerRunFilled, showerRunPayout, withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { queueEventBadge, queueOrionidsEventProof } from '@/lib/orionids/persist'
 import { captureGameEvent } from '@/lib/posthog'
@@ -216,12 +217,16 @@ export default function MissionOperationRoutes({
             }
             const hasLander = !!game.player.shipCustomizerParts?.lander
             if (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet') {
-              // SSL-773: a survey probe is released into orbit at the body and stays there.
+              // Probe missions arriving from older saves also need a deployment action.
               const probeAt = game.mission?.payload?.instrumentId === 'survey-probe' ? game.mission.targetId : null
-              if (probeAt) game.setPlayer(current => placeProbe(current, probeAt, Date.now(), game.mission?.customPlan?.amount))
               game.setPlayer(player => ({
                 ...player,
                 missionPhase: 'debrief',
+                probeDeployment: probeAt && game.mission
+                  ? player.probeDeployment?.missionId === game.mission.id
+                    ? player.probeDeployment
+                    : { missionId: game.mission.id, targetId: probeAt }
+                  : player.probeDeployment,
                 transitSatelliteLaunchedAt: game.mission?.payload?.instrumentId === 'transit-telescope'
                   ? (player.transitSatelliteLaunchedAt ?? Date.now())
                   : player.transitSatelliteLaunchedAt,
@@ -457,6 +462,16 @@ export default function MissionOperationRoutes({
 
     case 'debrief':
       if (!game.mission || !game.target) return <MissionRunUnavailable game={game} />
+      if (probeDeploymentPending(game.player, game.mission.id)) {
+        const mission = game.mission
+        const target = game.target
+        return <ProbeDeploymentScreen
+          target={target}
+          blocked={game.player.probeDeployment?.targetId !== target.id || !!game.player.probes?.[target.id]?.archivedAt}
+          onBack={() => game.go('hub')}
+          onDeploy={() => game.setPlayer(player => deployMissionProbe(player, mission.id, Date.now(), mission.customPlan?.amount))}
+        />
+      }
       if (game.player.homeDeliveryPending && game.lastCargo) {
         return (
           <HomecomingScreen

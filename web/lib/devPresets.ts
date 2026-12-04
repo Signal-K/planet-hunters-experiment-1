@@ -963,6 +963,11 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
 
+    case 'ui-probe-deployment': {
+      const base = fixture('ui-probe-debrief')!
+      return { ...base, player: { ...base.player!, probes: {}, probeDeployment: { missionId: 'probe-launch-eros', targetId: 'eros' } } }
+    }
+
     case 'ui-probe-debrief':
       return {
         screen: 'debrief',

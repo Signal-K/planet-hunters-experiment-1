@@ -35,6 +35,7 @@ export function clearActiveRunPlayer(player: Player): Player {
     missionRunId: undefined,
     missionStartedAt: undefined,
     missionPhase: undefined,
+    probeDeployment: undefined,
     miningCargoInProgress: undefined,
     miningLaserCharges: undefined,
     deliveryUnloadStartedAt: undefined,

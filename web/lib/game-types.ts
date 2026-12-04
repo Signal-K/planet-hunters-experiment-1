@@ -67,6 +67,8 @@ export interface MissionRunSnapshot {
   missionRunId?: string
   missionStartedAt?: number | null
   missionPhase?: MissionPhase
+  /** The probe deployment for this flight; absent on flights already at debrief before this feature. */
+  probeDeployment?: { missionId: string; targetId: string; deployedAt?: number }
   /** Durable field return; shared with the atomic server transfer. */
   solarCargoReturn?: { runId: string; site: string; cargo: Record<string, number>; startedAt: number }
   miningCargoInProgress?: Record<string, number>
@@ -171,6 +173,8 @@ export interface Player {
   // refresh/resume continues updating the same server-side lifecycle record.
   missionRunId?: string
   missionPhase?: MissionPhase
+  /** This run's required orbital deployment, persisted while the flight is active. */
+  probeDeployment?: { missionId: string; targetId: string; deployedAt?: number }
   // Ore collected so far during an in-progress mining run, preserved across a
   // "Back to hub" pause so resuming the mission doesn't silently discard
   // already-collected cargo (that cargo only lived in MiningScreen's local

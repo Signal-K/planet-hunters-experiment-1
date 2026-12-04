@@ -20,6 +20,7 @@ const pending = `${out}.${process.pid}.tmp`
 const SCREENS = [
   ['resume-return-arrived', 'resume-return-arrived'],
   ['flyby-debrief', 'ui-flyby-debrief'],
+  ['probe-deployment', 'ui-probe-deployment'],
   ['agency-gradient', 'ui-agency-gradient'],
   ['location-scan', 'ui-location-scan'],
   ['discovery-follow-up-readings', 'ui-discovery-follow-up-readings'],

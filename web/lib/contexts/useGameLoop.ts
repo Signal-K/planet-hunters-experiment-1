@@ -95,6 +95,7 @@ function snapshotActiveMission(state: GameState): MissionRunSnapshot | null {
     missionRunId: state.player.missionRunId,
     missionStartedAt: state.player.missionStartedAt,
     missionPhase: state.player.missionPhase,
+    probeDeployment: state.player.probeDeployment,
     miningCargoInProgress: state.player.miningCargoInProgress,
     miningLaserCharges: state.player.miningLaserCharges,
     deliveryUnloadStartedAt: state.player.deliveryUnloadStartedAt,
@@ -270,6 +271,7 @@ function restoreMissionSnapshot(state: GameState, snapshot: MissionRunSnapshot):
       missionRunId: snapshot.missionRunId,
       missionStartedAt: snapshot.missionStartedAt,
       missionPhase: snapshot.missionPhase,
+      probeDeployment: snapshot.probeDeployment,
       miningCargoInProgress: snapshot.miningCargoInProgress,
       miningLaserCharges: snapshot.miningLaserCharges,
       deliveryUnloadStartedAt: snapshot.deliveryUnloadStartedAt,
@@ -664,6 +666,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           transitStartedAt,
           missionStartedAt: at,
           missionPhase: 'transit',
+          probeDeployment: mission?.payload?.instrumentId === 'survey-probe' && target
+            ? { missionId: mission.id, targetId: target.id }
+            : undefined,
           activeMission: mission && target
             ? { id: mission.id, label: missionTypePrimer(mission).label + ' → ' + target.name, mission, target }
             : null,
@@ -1267,6 +1272,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
   const onDebriefDone = useCallback((rawTotal: number, affinity = 0, consumed: Record<string, number> = {}, exitId?: DebriefExitId) => {
     const current = stateRef.current
     if (current.screen !== 'debrief' || !current.missionId || !current.targetId || !current.lastCargo) return
+    if (current.player.probeDeployment?.missionId === current.missionId && !current.player.probeDeployment.deployedAt && !current.player.shipDestroyed) return
     // SSL-714: each Orionids mission hands over to the next one on the Events board.
     const runShower = showerForRunMission(current.missionId)
     if (runShower) requestMissionBoardTab('events')
@@ -1427,7 +1433,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       const chainedPlayer = completedChain ? completeChainRun(wswBadgedPlayer, completedChain, Date.now())
         : completedShower ? grantBadge(wswBadgedPlayer, completedShower.id, Date.now()) : wswBadgedPlayer
       // SSL-773: a survey probe stays in orbit at its body (set on arrival; kept here for a run that skipped it).
-      const orionidsBadged = mission?.payload?.instrumentId === 'survey-probe' && mission.targetId
+      const orionidsBadged = !s.player.shipDestroyed && mission?.payload?.instrumentId === 'survey-probe' && mission.targetId
         ? placeProbe(chainedPlayer, mission.targetId, Date.now()) : chainedPlayer
       const orionidsEventStage = mission?.id === ORIONIDS_NIGHT_RUN_ID
         ? Math.max(orionidsBadged.orionidsEventStage ?? 0, 3) as 0 | 1 | 2 | 3
@@ -1442,6 +1448,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           missionRunId: undefined,
           missionStartedAt: undefined,
           missionPhase: undefined,
+          probeDeployment: undefined,
           miningCargoInProgress: undefined,
           miningLaserCharges: undefined,
           pausedMissionRuns: (s.player.pausedMissionRuns ?? []).filter(run => {

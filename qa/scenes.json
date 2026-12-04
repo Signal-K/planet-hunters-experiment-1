@@ -900,6 +900,7 @@
    ],
    "native": "telescope-debrief-live"
   },
+  { "id": "probe-deployment", "name": "Survey probe: deployment", "flow": "core-loop", "web": "ui-probe-deployment", "tickets": ["SSL-913"], "objective": "Release the probe before flight review." },
   { "id": "flyby-debrief", "name": "Jupiter flyby debrief", "flow": "core-loop", "web": "ui-flyby-debrief", "tickets": [], "objective": "Show the completed flyby and return to available work at Jupiter." },
   {
    "id": "probe-scan",

@@ -822,6 +822,7 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
     merged.player.missionRunId = remoteState.player?.missionRunId
     merged.player.missionStartedAt = remoteState.player?.missionStartedAt
     merged.player.missionPhase = remoteState.player?.missionPhase
+    merged.player.probeDeployment = remoteState.player?.probeDeployment
     merged.player.arrivalAt = remoteState.player?.arrivalAt
     merged.player.transitStartedAt = remoteState.player?.transitStartedAt
     merged.player.deliveryUnloadStartedAt = remoteState.player?.deliveryUnloadStartedAt
@@ -845,6 +846,14 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
       missionRunId: current.player.missionRunId,
       missionStartedAt: current.player.missionStartedAt,
       missionPhase: current.player.missionPhase,
+      // A completion from another device only belongs to this run when its
+      // persisted run id and deployment identity agree.
+      probeDeployment: current.player.missionRunId && current.player.missionRunId === remoteState.player?.missionRunId
+        && current.player.probeDeployment?.missionId === remoteState.player?.probeDeployment?.missionId
+        && current.player.probeDeployment?.targetId === remoteState.player?.probeDeployment?.targetId
+        && remoteState.player?.probeDeployment?.deployedAt
+        ? remoteState.player.probeDeployment
+        : current.player.probeDeployment,
       arrivalAt: current.player.arrivalAt,
       transitStartedAt: current.player.transitStartedAt,
       deliveryUnloadStartedAt: current.player.deliveryUnloadStartedAt,
