@@ -36,13 +36,14 @@ const loadMissionPlannerScreen = () => import('@/components/game/screens/Mission
 const loadLaunchpadScreen = () => import('@/components/game/screens/LaunchpadScreen')
 const loadMissionHistoryScreen = () => import('@/components/game/screens/MissionHistoryScreen')
 const loadNarrativeLedgerScreen = () => import('@/components/game/screens/NarrativeLedgerScreen')
+const loadPlanetHuntersScreen = () => import('@/components/game/screens/PlanetHuntersScreen')
 
 // Every lazy screen chunk. The hub imports all of them once while online so
 // the service worker can keep them; otherwise a screen first opened offline
 // has no script to load and renders blank.
 const ALL_SCREEN_LOADERS = [
   loadMissionSetupRoutes, loadMissionOperationRoutes, loadMissionPlannerScreen, loadLaunchpadScreen,
-  loadMissionHistoryScreen, loadNarrativeLedgerScreen,
+  loadMissionHistoryScreen, loadNarrativeLedgerScreen, loadPlanetHuntersScreen,
 ]
 
 const MissionSetupRoutes = dynamic(loadMissionSetupRoutes, { loading: ScreenLoading })
@@ -51,6 +52,7 @@ const MissionPlannerScreen = dynamic(loadMissionPlannerScreen, { loading: Screen
 const LaunchpadScreen = dynamic(loadLaunchpadScreen, { loading: ScreenLoading })
 const MissionHistoryScreen = dynamic(loadMissionHistoryScreen, { loading: ScreenLoading })
 const NarrativeLedgerScreen = dynamic(loadNarrativeLedgerScreen, { loading: ScreenLoading })
+const PlanetHuntersScreen = dynamic(loadPlanetHuntersScreen, { loading: ScreenLoading })
 import { enqueueSurvey } from '@/lib/surveys'
 import { requestMissionBoardEvent, requestMissionBoardSite, requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { captureGameEvent } from '@/lib/posthog'
@@ -81,7 +83,7 @@ type ScreenContentProps = {
 // SSL-441: every scene change fades through a void veil instead of hard-cutting.
 export function ScreenContent(props: ScreenContentProps) {
   // Retired screens can still occur in old links or saves; keep their data intact.
-  if (['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
+  if (['instrument-hub', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
   return (
     <SceneTransition sceneKey={props.screen}>
       {/* SSL-35 / SSL-452: every screen renders inside the shared frame,
@@ -374,6 +376,9 @@ function ScreenBody({
         </div>
       </section>
     }
+
+    case 'tess-discovery':
+      return <PlanetHuntersScreen player={game.player} onBack={() => game.go('hub')} onLaunch={() => { requestMissionBoardTab('program'); game.goToMissions() }} onClassify={game.classifyPlanetHunter} />
 
     case 'narrative-ledger':
       return <NarrativeLedgerScreen onBack={() => game.goBack()} />

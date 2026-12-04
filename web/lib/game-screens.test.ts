@@ -5,15 +5,15 @@ import { returningScreen } from './initial-route'
 
 describe('renamed screens (SSL-817)', () => {
   it('maps old ids to the new ones and leaves the rest alone', () => {
-    expect(migrateScreenId('galaxy')).toBe('hub')
-    for (const screen of ['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research']) expect(migrateScreenId(screen)).toBe('hub')
+    expect(migrateScreenId('galaxy')).toBe('tess-discovery')
+    for (const screen of ['instrument-hub', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research']) expect(migrateScreenId(screen)).toBe('hub')
     expect(migrateScreenId('transit')).toBe('flight')
     expect(migrateScreenId('hub')).toBe('hub')
     expect(VALID_SCREENS.has('galaxy' as never)).toBe(false)
   })
 
   it('loads a save written with an old screen id', () => {
-    expect(normalizeState({ screen: 'galaxy' as never }).screen).toBe('hub')
+    expect(normalizeState({ screen: 'galaxy' as never }).screen).toBe('tess-discovery')
     expect(normalizeState({ screen: 'transit' as never }).screen).toBe('flight')
   })
 

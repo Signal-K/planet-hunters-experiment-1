@@ -349,6 +349,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
 
   // The three things a player does from the base come first (build, fly, sell), then the places to look things up.
   const menuItems: BaseMenuItem[] = [
+    { id: 'planet-hunters', icon: 'research', label: 'Planet Hunters', detail: 'Launch a telescope and inspect observations', onSelect: () => onOpenScene('tess-discovery') },
     { id: 'ledger', icon: 'log', label: 'Narrative ledger', detail: 'What is live, adapting and planned', onSelect: () => onOpenScene('narrative-ledger') },
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Callsign, requests, gifts and visits', onSelect: openFriends },
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },

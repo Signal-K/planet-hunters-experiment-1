@@ -1,4 +1,5 @@
 import type { Catalog } from '@/lib/catalog'
+import { TRANSIT_TELESCOPE_MISSION_ID } from '@/lib/runtimeCatalog'
 import type { Mission } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
 import {
@@ -106,6 +107,11 @@ function gateProgress(step: Omit<ProgramStep, 'progress'> & { progress?: Program
 export function programChain(catalog: Catalog, player: Player, now = Date.now()): ProgramStep[] {
   const free = !!player.freeOperations
   const steps: Array<Omit<ProgramStep, 'progress'> & { progress?: ProgramStep['progress'] }> = []
+  const telescope = missionById(catalog, TRANSIT_TELESCOPE_MISSION_ID)
+  if (telescope && !player.transitSatelliteLaunchedAt && !player.deepSpaceTelescopeLaunchedAt && !player.deepSpaceTelescopeBuilt) {
+    steps.push({ id: telescope.id, title: telescope.title, detail: telescope.brief, brief: telescope.brief, lockLine: null, state: 'available', kind: 'instrument' })
+  }
+
 
   for (const mission of catalog.missions.filter(item => item.id.startsWith('flyby-'))) {
     const completed = player.completedMissions?.some(record => record.id === mission.id) ?? false

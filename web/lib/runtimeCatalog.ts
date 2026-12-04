@@ -75,7 +75,9 @@ export function buildRuntimeCatalog({
     && confirmedWorlds.some(world => world.id === target.id)
     && (!!player?.probes?.[target.id] || Object.values(player?.missionPlans ?? {}).some(plan => plan.targetId === target.id && plan.work === 'survey'))))
   const hasActiveTransitTelescopeMission = missionId === TRANSIT_TELESCOPE_MISSION_ID || targetId === TRANSIT_TELESCOPE_TARGET_ID
-  const shouldIncludeTransitTelescopeMission = hasActiveTransitTelescopeMission || missionId === 'community-science-launch'
+  // Existing telescope ownership is the unlock for returning players.
+  const offerPlanetHunters = freeOperations && !transitSatelliteLaunchedAt && !player?.transitSatelliteLaunchedAt && !player?.deepSpaceTelescopeLaunchedAt && !player?.deepSpaceTelescopeBuilt
+  const shouldIncludeTransitTelescopeMission = offerPlanetHunters || hasActiveTransitTelescopeMission || missionId === 'community-science-launch'
   const hasActiveSaturnImagerMission = missionId === SATURN_IMAGER_MISSION_ID || targetId === SATURN_IMAGER_TARGET_ID
   const shouldIncludeSaturnImagerMission = hasActiveSaturnImagerMission
   const existingTargetIds = new Set(catalog.targets.map(target => target.id))
@@ -156,8 +158,8 @@ export function buildRuntimeCatalog({
   const transitTelescopeMission: Mission[] = shouldIncludeTransitTelescopeMission && !existingMissionIds.has(TRANSIT_TELESCOPE_MISSION_ID)
     ? [{
         id: TRANSIT_TELESCOPE_MISSION_ID,
-        title: 'Launch Space Telescope',
-        brief: 'Launch a space telescope for Exoplanet Hunters and Asteroid discovery. Each craft adds light curves and moving-object candidates every day; extra capacity can be shared from the Data hub.',
+        title: 'Launch Planet Hunters telescope',
+        brief: 'Build and launch a telescope into Earth orbit to inspect Planet Hunters anomalies.',
         tag: 'STORY',
         difficulty: 'L1',
         locked: false,
@@ -178,7 +180,7 @@ export function buildRuntimeCatalog({
         },
         programReward: {
           researchXP: 0,
-          outcome: 'Space telescope online · daily instrument feed unlocked',
+          outcome: 'Planet Hunters telescope online in Earth orbit',
         },
         payout: { francs: 0, affinity: 0 },
       }]
@@ -327,7 +329,7 @@ export function buildRuntimeCatalog({
     targets: mergedTargets,
     missions: tagMissionCategories([...relationshipMissions, ...legacyDeepSpaceMission, ...transitTelescopeMission, ...saturnImagerMission, ...serviceMissions, ...siteMission, ...probeMissions, ...flybyMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions].filter(mission => {
       // Existing flights remain resolvable.
-      if (mission.id === missionId) return true
+      if (mission.id === missionId || (offerPlanetHunters && mission.id === TRANSIT_TELESCOPE_MISSION_ID)) return true
       return !mission.payload?.instrumentId && !mission.payload?.service && mission.customPlan?.work !== 'survey' && !probeTargetForMission(mission.id) && !mission.id.startsWith('exo-survey-') && mission.id !== DEEP_SPACE_TELESCOPE_MISSION_ID && !mission.id.startsWith('self-directed-probe-') && !mission.id.startsWith('probe-contract-') && mission.id !== 'community-science-launch'
     })),
   }
