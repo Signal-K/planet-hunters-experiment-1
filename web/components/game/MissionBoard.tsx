@@ -43,7 +43,8 @@ import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
 import MapPlanet3D from './screens/MapPlanet3D'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
-import { requestProbeReadings } from '@/lib/mission-planner-nav'
+import { requestMiningPlan, requestProbeReadings } from '@/lib/mission-planner-nav'
+import { plannerMinerals, plannerTargets } from '@/lib/mission-planner'
 import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
 import { locationScanned, missionNeedsScan, scanSignal, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
@@ -519,7 +520,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, 
 }
 
 export default function MissionBoard({
-  catalog, player, cards, onAccept, onClose, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onCancelScan,
+  catalog, player, cards, onAccept, onClose, onOpenPlanner, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onCancelScan,
   onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete,
 }: MissionBoardProps) {
   const [scanTarget, setScanTarget] = useState<string | null>(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('scan') === '1' || new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') ? 'mars' : null)
@@ -664,14 +665,16 @@ export default function MissionBoard({
   const probeStep = locationSteps.find(step => step.id === `probe-launch-${pickedId}`)
   const otherLocationSteps = locationSteps.filter(step => step !== probeStep)
   const locationCards = pickedId ? cards.filter(item => item.targetIds.includes(pickedId)) : []
-  const agencyCards = locationCards.filter(item => !item.client && !locationSteps.some(step => step.id === item.mission.id))
+  const agencyCards = locationCards.filter(item => !item.client && !item.mission.id.startsWith('self-directed-freeops-') && !locationSteps.some(step => step.id === item.mission.id))
   const clientCards = locationCards.filter(item => item.client)
   // A run tied to one body (a probe's targeted run) is offered only there.
-  const pickedRuns = picked ? freeRuns.filter(run => supportsMissionAtTarget(run, picked) && (!run.targetId || run.targetId === picked.id) &&
+  const pickedRuns = picked ? freeRuns.filter(run => !run.id.startsWith('self-directed-freeops-') && supportsMissionAtTarget(run, picked) && (!run.targetId || run.targetId === picked.id) &&
     (sourceMineral
       ? sourceMineral in run.requires.minerals && picked.minerals.includes(sourceMineral)
       : Object.keys(run.requires.minerals).some(m => picked.minerals.includes(m)))
   ) : []
+  const canPlanMining = !!picked && !!onOpenPlanner && player.freeOperations && plannerTargets(player, catalog, 'mine').some(target => target.id === picked.id)
+  const planMinerals = picked ? plannerMinerals(player, picked, catalog, 'mine') : []
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
   const visibleTargets = tab === 'free' && mineralSources.length > 0
     ? mineralSources
@@ -849,7 +852,11 @@ export default function MissionBoard({
 
           <section aria-label="Agency missions" data-testid="location-agency-missions">
             <h3>Agency missions</h3>
-            {otherLocationSteps.length === 0 && agencyCards.length === 0 && pickedRuns.length === 0 && <p>No agency missions available here yet.</p>}
+            {canPlanMining && planMinerals.length > 0 && <article className={styles.locationMission} data-testid="location-plan-mining">
+              <div><strong>Plan a mining flight</strong><p>Choose the ore and how much to bring home.</p></div>
+              <button type="button" disabled={tutorialBlocked} onClick={() => { requestMiningPlan(picked!.id, sourceMineral && planMinerals.includes(sourceMineral) ? sourceMineral : planMinerals[0]); onOpenPlanner!() }}>Plan flight</button>
+            </article>}
+            {otherLocationSteps.length === 0 && agencyCards.length === 0 && pickedRuns.length === 0 && !canPlanMining && <p>No agency missions available here yet.</p>}
             {otherLocationSteps.map(step => { const mission = catalog.missions.find(item => item.id === step.id); return <article className={styles.locationMission} key={step.id} data-testid={`location-step-${step.id}`}>
               {mission ? <><span className={styles.locationIcon} data-kind={contractGroup(mission)}><MissionGlyph mission={mission} /></span><div><strong>{step.title}</strong><small>{STEP_STATE_LABEL[step.state]}</small><MissionAtAGlance mission={mission} /></div></> : <ProgramStepFallback step={step} />}
               <button type="button" disabled={step.state === 'locked' || step.state === 'done' || tutorialBlocked || (!!mission && !!pickedId && missionNeedsScan(player, mission, pickedId))} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : step.state === 'done' ? 'Done' : 'Select'}</button>

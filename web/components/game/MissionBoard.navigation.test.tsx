@@ -7,6 +7,7 @@ import { STATIC_CATALOG } from '@/lib/catalog'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import { buildRuntimeCatalog } from '@/lib/runtimeCatalog'
 import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
+import { clearMiningPlan, pendingMiningPlan } from '@/lib/mission-planner-nav'
 import MissionBoard, { GalaxyMap } from './MissionBoard'
 
 vi.mock('./screens/SolarOrbitGlobe', () => ({ default: () => null }))
@@ -49,6 +50,22 @@ describe('solar system navigation', () => {
 })
 
 describe('location mission list', () => {
+  it('opens a player-chosen mining plan instead of a preset free-ops job', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...DEFAULT_STATE.player, freeOperations: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player })
+    const openPlanner = vi.fn()
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenPlanner={openPlanner} onOpenLog={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    act(() => (element.querySelector('[data-testid="map-node-mercury"]') as HTMLButtonElement).click())
+    expect(element.querySelector('[data-testid^="location-run-self-directed-freeops-"]')).toBeNull()
+    act(() => (element.querySelector('[data-testid="location-plan-mining"] button') as HTMLButtonElement).click())
+    expect(openPlanner).toHaveBeenCalledOnce()
+    expect(pendingMiningPlan()).toMatchObject({ targetId: 'mercury' })
+    clearMiningPlan()
+    act(() => root.unmount())
+  })
+
   it('shows flyby and orbit missions when a player opens Mars', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
