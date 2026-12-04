@@ -3,15 +3,10 @@
 import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
 
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
-import { scienceAccessPlayer } from '@/lib/agency/community'
 
 import { rocketPadLevel } from '@/lib/data/rockets'
-import { addStamp } from '@/lib/research/stamps'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
-import { requestConsensus } from '@/lib/community/client'
-import type { ConsensusProject, ConsensusQueueItem, ConsensusReadout } from '@/lib/community/consensus'
-import type { PendingConsensusReview } from '@/components/game/screens/CommunityConsensus'
 import { useGame } from '@/game-context'
 import { ROCKET_MODELS, rocketDisplayForConfig, rocketModelForConfig, } from '@/lib/data'
 import { agencyRocket } from '@/lib/rockets'
@@ -39,70 +34,34 @@ const loadMissionSetupRoutes = () => import('@/components/game/MissionSetupRoute
 const loadMissionOperationRoutes = () => import('@/components/game/MissionOperationRoutes')
 const loadMissionPlannerScreen = () => import('@/components/game/screens/MissionPlannerScreen')
 const loadLaunchpadScreen = () => import('@/components/game/screens/LaunchpadScreen')
-const loadInstrumentHubScreen = () => import('@/components/game/screens/InstrumentHubScreen')
-const loadTessDiscoveryScreen = () => import('@/components/game/screens/TessDiscoveryScreen')
-const loadRadioMeteorScreen = () => import('@/components/game/screens/RadioMeteorScreen')
-const loadProbeScanScreen = () => import('@/components/game/screens/ProbeScanScreen')
-const loadSaturnStormSearchScreen = () => import('@/components/game/screens/SaturnStormSearchScreen')
-const loadAsteroidDiscoveryScreen = () => import('@/components/game/screens/AsteroidDiscoveryScreen')
 const loadMissionHistoryScreen = () => import('@/components/game/screens/MissionHistoryScreen')
-const loadCommunityResearchScreen = () => import('@/components/game/screens/CommunityResearchScreen')
 const loadNarrativeLedgerScreen = () => import('@/components/game/screens/NarrativeLedgerScreen')
 
 // Every lazy screen chunk. The hub imports all of them once while online so
 // the service worker can keep them; otherwise a screen first opened offline
 // has no script to load and renders blank.
 const ALL_SCREEN_LOADERS = [
-  loadMissionSetupRoutes, loadMissionOperationRoutes,
-  loadMissionPlannerScreen, loadLaunchpadScreen, loadInstrumentHubScreen, loadTessDiscoveryScreen,
-  loadRadioMeteorScreen, loadProbeScanScreen, loadSaturnStormSearchScreen, loadAsteroidDiscoveryScreen,
-  loadMissionHistoryScreen, loadCommunityResearchScreen, loadNarrativeLedgerScreen,
+  loadMissionSetupRoutes, loadMissionOperationRoutes, loadMissionPlannerScreen, loadLaunchpadScreen,
+  loadMissionHistoryScreen, loadNarrativeLedgerScreen,
 ]
 
 const MissionSetupRoutes = dynamic(loadMissionSetupRoutes, { loading: ScreenLoading })
 const MissionOperationRoutes = dynamic(loadMissionOperationRoutes, { loading: ScreenLoading })
 const MissionPlannerScreen = dynamic(loadMissionPlannerScreen, { loading: ScreenLoading })
 const LaunchpadScreen = dynamic(loadLaunchpadScreen, { loading: ScreenLoading })
-const InstrumentHubScreen = dynamic(loadInstrumentHubScreen, { loading: ScreenLoading })
-const TessDiscoveryScreen = dynamic(loadTessDiscoveryScreen, { loading: ScreenLoading })
-const RadioMeteorScreen = dynamic(loadRadioMeteorScreen, { loading: ScreenLoading })
-const ProbeWatchScreen = dynamic(() => import('@/components/game/screens/ProbeWatchScreen'), { loading: ScreenLoading })
-const ProbeScanScreen = dynamic(loadProbeScanScreen, { loading: ScreenLoading })
-const SaturnStormSearchScreen = dynamic(loadSaturnStormSearchScreen, { loading: ScreenLoading })
-const AsteroidDiscoveryScreen = dynamic(loadAsteroidDiscoveryScreen, { loading: ScreenLoading })
 const MissionHistoryScreen = dynamic(loadMissionHistoryScreen, { loading: ScreenLoading })
-const CommunityResearchScreen = dynamic(loadCommunityResearchScreen, { loading: ScreenLoading })
 const NarrativeLedgerScreen = dynamic(loadNarrativeLedgerScreen, { loading: ScreenLoading })
 import { enqueueSurvey } from '@/lib/surveys'
 import { requestMissionBoardEvent, requestMissionBoardSite, requestMissionBoardTab } from '@/lib/mission-board-nav'
-import { requestMiningPlan, requestSurveyPlan } from '@/lib/mission-planner-nav'
-import { TRAINING_TESS_CANDIDATE, VISUAL_ASTEROID_CANDIDATE, VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
 import { captureGameEvent } from '@/lib/posthog'
 import { dismissHubPrompt } from '@/lib/hub-prompts'
-import type { InstrumentSignal } from '@/lib/systems/InstrumentFeedSystem'
-import {
-  DEEP_SPACE_TELESCOPE_INSTRUMENT_ID,
-  SATURN_IMAGER_INSTRUMENT_ID,
-  TRANSIT_TELESCOPE_INSTRUMENT_ID,
-  instrumentDigestDateKey,
-  markInstrumentDigestNotified,
-} from '@/lib/systems/InstrumentFeedSystem'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { resolveRun } from '@/lib/systems/RunRecovery'
 import { isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
 import { surfaceForScreen } from '@/lib/screen-layouts'
 import { SurfaceLayout } from '@/components/layout/frame/ScreenLayouts'
 import SceneTransition from '@/components/game/SceneTransition'
-import { useResearchPassport } from '@/lib/research/useResearchPassport'
-import { withPassportRewards } from '@/lib/research/passport'
-import { useCommunityResearch } from '@/lib/research/useCommunityResearch'
-import { withCommunityBonus } from '@/lib/research/marketplace'
-import { SkyPointingScreen } from '@/components/game/screens/SkyPointing'
-import { chainNextScreen, liveShowerChain, receiverEventId } from '@/lib/orionids/chain'
-import { skyEventNow } from '@/lib/data'
-import { isDevLauncherEnabled } from '@/lib/devAccess'
-import { agencySummary } from '@/lib/agency/programme'
-import { choosePath, claimResearchReward, onlineTelescopes, pointTelescope, telescopesNeedingPointing, type InstrumentPointing } from '@/lib/research/paths'
+import { liveShowerChain } from '@/lib/orionids/chain'
 export { VALID_SCREENS } from '@/lib/game-screens'
 
 // Shared per-screen render map — the single source of truth for "which
@@ -121,6 +80,8 @@ type ScreenContentProps = {
 
 // SSL-441: every scene change fades through a void veil instead of hard-cutting.
 export function ScreenContent(props: ScreenContentProps) {
+  // Retired screens can still occur in old links or saves; keep their data intact.
+  if (['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
   return (
     <SceneTransition sceneKey={props.screen}>
       {/* SSL-35 / SSL-452: every screen renders inside the shared frame,
@@ -143,45 +104,6 @@ function ScreenBody({
   // Dev-only: `?launchscene=1` mounts the launch sequence so it can be rendered headless.
   const [launchPending, setLaunchPending] = useState(() =>
     process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('launchscene'))
-  const [inspectSignal, setInspectSignal] = useState<InstrumentSignal | null>(null)
-  // SSL-746: a review in progress, and the reviewer's own finished run waiting to be compared.
-  const [reviewTarget, setReviewTarget] = useState<ConsensusQueueItem | null>(null)
-  const [pointingTarget, setPointingTarget] = useState<InstrumentPointing>('transit')
-  const [pointingStep, setPointingStep] = useState(0)
-  const [pendingReview, setPendingReview] = useState<PendingConsensusReview | null>(null)
-  // One way out of every instrument screen: reviews go back to where they started, everything else to the Data hub.
-  // The inspected subject is dropped with it so the next door does not open on a stale one.
-  const leaveInstrument = (project: ConsensusQueueItem['project']) => {
-    const reviewing = reviewTarget?.project === project
-    setReviewTarget(null)
-    setInspectSignal(null)
-    if (reviewing) game.goBack()
-    else game.go('instrument-hub')
-  }
-
-  /** SSL-746: a finished readout either asks for consensus, or (in review mode) answers the review. */
-  const shareReadout = (project: ConsensusProject, subjectId: string, readout: ConsensusReadout) => {
-    if (reviewTarget?.project === project) {
-      setPendingReview({ requestId: reviewTarget.id, project, subjectId, ownReadout: readout })
-      setReviewTarget(null)
-      setInspectSignal(null)
-      return game.go('community-research')
-    }
-    requestConsensus(project, subjectId, readout)
-      .then(() => game.addToast('Asked the community to check it. See Community research > Review.', 'ok'))
-      .catch(() => game.addToast('Could not send the request. Check your connection.', 'warn'))
-  }
-  const passport = useResearchPassport(['hub', 'community-research', 'rocket-workshop'].includes(screen), game.player.researchStamps, game.authUserId)
-  useEffect(() => { if (passport.data) game.setPlayer(current => withPassportRewards(current, passport.data)) }, [passport.data]) // eslint-disable-line react-hooks/exhaustive-deps
-  const communityResearch = useCommunityResearch(screen === 'hub' || screen === 'instrument-hub' || screen === 'community-research')
-
-  // SSL-685: when the server says the month's goal is reached, the Exchange and fuel reward lives on the player until the month ends.
-  useEffect(() => {
-    if (communityResearch?.reachedAt == null) return
-    game.setPlayer(current => withCommunityBonus(current, communityResearch))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [communityResearch])
-
   useEffect(() => {
     if (screen !== 'hub') return
     const warmCommonDestinations = () => {
@@ -325,14 +247,13 @@ function ScreenBody({
             if (s === 'launchpad') { game.openLaunchpad(); return }
             game.go(s)
           }}
-          onPointTelescope={instrument => { setPointingTarget(instrument); game.go('sky-pointing') }}
           onDismissHubPrompt={key => game.setPlayer(current => dismissHubPrompt(current, key))}
           onFocusBuilding={building => {
-            if (building === 'control-station') return game.go('instrument-hub')
+            if (building === 'control-station') return game.go('mission-history')
             // Mission first: the hangar opens on its rocket choice only once a mission and
             // destination are set up. Otherwise it starts at the contract board.
             if (building === 'hangar') return game.mission && game.target ? game.go('hangar') : game.goToMissions()
-            if (building === 'deep-space-telescope') return game.go('asteroid-discovery')
+            if (building === 'deep-space-telescope') return game.go('hub')
             if (building === 'missions') {
               // Unlike Launchpad below, a run in flight does NOT bounce the
               // player away from the Mission Board — they may reasonably want
@@ -355,8 +276,6 @@ function ScreenBody({
             }
           }}
           onServiceLaunchpad={game.serviceLaunchpad}
-          communityResearch={communityResearch}
-          onOpenCommunity={() => game.go('community-research')}
           onOpenEvents={eventId => {
             // Open the named event directly; its primary action starts or continues the mission.
             requestMissionBoardEvent(eventId ?? liveShowerChain(Date.now())?.eventId ?? 'orionids-2026')
@@ -387,122 +306,6 @@ function ScreenBody({
             onResumeMission={game.player.activeMission ? () => game.go(missionResumeScreen(game.player)) : undefined}
             onBack={() => game.goBack('hub')}
           />
-      )
-
-    case 'instrument-hub':
-      return (
-        <InstrumentHubScreen
-          player={game.player}
-          communityResearch={communityResearch}
-          targets={game.catalog.targets}
-          catalog={game.catalog}
-          onFollowUp={targetId => { requestSurveyPlan(targetId); game.go('mission-planner') }}
-          onStartScan={game.startSurveyScan}
-          onResolveScan={game.resolveSurveyScan}
-          onBack={() => game.goBack()}
-          onBuildGroundTelescope={() => game.buildGroundTelescope()}
-          onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
-          onDonation={(craft, donate) => game.setPlayer(player => ({ ...player, agencyDonations: { ...player.agencyDonations, [craft]: donate } }))}
-          onInspect={signal => {
-            setInspectSignal(signal)
-            game.go(signal.inspectorScreen)
-          }}
-          onOpenScreen={screen => game.go(screen)}
-          onSnoozePing={() => {
-            const dateKey = instrumentDigestDateKey()
-            game.setPlayer(player => markInstrumentDigestNotified(
-              markInstrumentDigestNotified(
-                markInstrumentDigestNotified(player, TRANSIT_TELESCOPE_INSTRUMENT_ID, dateKey),
-                DEEP_SPACE_TELESCOPE_INSTRUMENT_ID,
-                dateKey,
-              ),
-              SATURN_IMAGER_INSTRUMENT_ID,
-              dateKey,
-            ))
-          }}
-        />
-      )
-
-    case 'tess-discovery':
-      // Legacy inspector. Telescope tab and post-launch landing use instrument-hub.
-      // Inspect still arrives here until the plate owns real TESS verdicts.
-      return (
-        <TessDiscoveryScreen
-          player={scienceAccessPlayer(game.player)}
-          inspectSubjectId={inspectSignal?.kind === 'transit' ? inspectSignal.id : undefined}
-          visualCandidate={currentTrainingTry(game.player.flightPlan) === 'scan'
-            ? TRAINING_TESS_CANDIDATE
-            : game.visualFixture === 'tess' ? VISUAL_TESS_CANDIDATE : undefined}
-          onBack={() => leaveInstrument('tess')}
-          onAgency={() => game.go('hub')}
-          onBuildStation={() => game.go('hub')}
-          onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
-          onSubmit={game.submitTessClassification}
-          reviewing={reviewTarget?.project === 'tess'}
-          onShareReadout={(subjectId, readout) => shareReadout('tess', subjectId, readout)}
-          onReplayTraining={currentTrainingTry(game.player.flightPlan) === 'scan' ? () => game.replayTrainingTry('scan') : undefined}
-          onTrainingContinue={() => game.go('hangar')}
-        />
-      )
-
-    case 'asteroid-discovery':
-      return (
-        <AsteroidDiscoveryScreen
-          player={scienceAccessPlayer(game.player)}
-          inspectSubjectId={inspectSignal?.kind === 'deep-space' ? inspectSignal.id : undefined}
-          visualCandidate={game.visualFixture === 'asteroid' ? VISUAL_ASTEROID_CANDIDATE : undefined}
-          onBack={() => leaveInstrument('asteroid')}
-          onLaunchTelescope={() => game.go('launchpad')}
-          onSubmit={game.submitAsteroidClassification}
-          reviewing={reviewTarget?.project === 'asteroid'}
-          onShareReadout={(subjectId, readout) => shareReadout('asteroid', subjectId, readout)}
-        />
-      )
-
-    case 'saturn-storm-search':
-      return (
-        <SaturnStormSearchScreen
-          player={scienceAccessPlayer(game.player)}
-          inspectSubjectId={inspectSignal?.kind === 'saturn' ? inspectSignal.id : undefined}
-          onBack={() => leaveInstrument('saturn')}
-          onLaunchImager={() => game.go('launchpad')}
-          onSubmit={game.submitSaturnClassification}
-          reviewing={reviewTarget?.project === 'saturn'}
-          onShareReadout={(subjectId, readout) => shareReadout('saturn', subjectId, readout)}
-        />
-      )
-
-    case 'radio-meteors':
-      // SSL-714: real Radio Meteor Zoo spectrograms; boxes are kept on Landnam's side.
-      return (
-        <RadioMeteorScreen
-          player={game.player}
-          eventId={receiverEventId(game.player, skyEventNow(isDevLauncherEnabled()))}
-          onBack={() => game.goBack()}
-          onSubmit={game.submitRadioMeteorClassification}
-          onAgency={() => game.go('hub')}
-          onResearch={() => game.go('community-research')}
-        />
-      )
-
-    case 'probe-watch':
-      return <ProbeWatchScreen player={game.player} onBack={() => game.goBack()} onSave={observation => game.setPlayer(player => ({ ...player, probeObservations: { ...player.probeObservations, [observation.id]: observation } }))} />
-
-    case 'probe-scan':
-      // SSL-773: the survey probes' readings, in the data hub.
-      return (
-        <ProbeScanScreen
-          player={game.player}
-          targets={game.catalog.targets}
-          onBack={() => game.goBack()}
-          onCollect={game.collectProbeData}
-          onStartScan={game.startProbeScan}
-          onLogSpectrum={game.logProbeSpectrum}
-          onHub={() => game.go('hub')}
-          onPlanRun={(targetId, runId) => { requestMissionBoardSite('free', targetId, runId); game.goToMissions() }}
-          onPlanMineral={(targetId, mineral) => { requestMiningPlan(targetId, mineral); game.go('mission-planner') }}
-          onViewContracts={targetId => { requestMissionBoardSite('contracts', targetId); game.goToMissions() }}
-        />
       )
 
     case 'missions':
@@ -572,95 +375,6 @@ function ScreenBody({
       </section>
     }
 
-    case 'sky-pointing':
-      return (
-        <SkyPointingScreen
-          key={`${pointingTarget}:${pointingStep}`}
-          player={game.player}
-          onOpenData={() => game.go('instrument-hub')}
-          start={pointingTarget}
-          online={onlineTelescopes(game.player)}
-          mapped={game.player.skyMap}
-          onCancel={() => game.goBack('hub')}
-          onAim={(instrument, aim, sector) => {
-            const now = Date.now()
-            game.setPlayer(current => pointTelescope(current, instrument, now, aim, sector))
-          }}
-          onLock={(instrument, aim, sector) => {
-            const now = Date.now()
-            game.setPlayer(current => pointTelescope(current, instrument, now, aim, sector))
-            // Each online telescope is aimed in turn: carry straight on to the next unpointed one.
-            const rest = telescopesNeedingPointing(pointTelescope(game.player, instrument, now, aim, sector), now)
-            if (rest.length) {
-              setPointingTarget(rest[0])
-              // The operator may have switched tabs away from the route's starting instrument.
-              // Reset its confirmation even when the next instrument is that same starting one.
-              setPointingStep(step => step + 1)
-            } else game.goBack('hub')
-          }}
-        />
-      )
-
-    case 'community-research':
-      return (
-        <CommunityResearchScreen
-          onOpenEvents={() => { requestMissionBoardTab('events'); game.goToMissions() }}
-          passportStatus={passport.status}
-          onWorkshop={() => game.go('rocket-workshop')}
-          player={game.player}
-          communityResearch={communityResearch}
-          onBack={() => game.goBack('hub')}
-          onChoosePath={path => {
-            const now = Date.now()
-            game.setPlayer(current => choosePath(current, path, now))
-            // Liam, 10.11: starting the week's research includes choosing where to look: each online telescope is pointed first.
-            const unpointed = telescopesNeedingPointing(game.player, now)
-            if (unpointed.length) { setPointingTarget(unpointed[0]); game.go('sky-pointing') }
-          }}
-          onClaimReward={(step, progress) => game.setPlayer(current => claimResearchReward(current, step, progress, Date.now()))}
-          pendingReview={pendingReview}
-          onFinishReview={() => { game.setPlayer(current => addStamp(current, 'review', Date.now())); setPendingReview(null) }}
-          onStartReview={item => {
-            // Each kind opens on its own instrument, on the requester's subject, for the player's own run first.
-            const route = {
-              tess: { kind: 'transit', instrumentId: 'transit-telescope', inspectorScreen: 'tess-discovery' },
-              asteroid: { kind: 'deep-space', instrumentId: 'deep-space-telescope', inspectorScreen: 'asteroid-discovery' },
-              saturn: { kind: 'saturn', instrumentId: 'saturn-imager', inspectorScreen: 'saturn-storm-search' },
-            }[item.project] as { kind: InstrumentSignal['kind']; instrumentId: InstrumentSignal['instrumentId']; inspectorScreen: InstrumentSignal['inspectorScreen'] }
-            setReviewTarget(item)
-            setInspectSignal({ id: item.subjectId, title: item.subjectId, subtitle: '', ...route })
-            game.go(route.inspectorScreen)
-          }}
-          onGo={kind => {
-            // SSL-714: from mission 3 on, the Orionids step happens on ORI-1, not the mission board.
-            // SSL-831: during the Leonids the step opens the run, or LEO-1 once the run is home.
-            const chain = liveShowerChain(Date.now())
-            if (kind === 'event' && chain && chainNextScreen(game.player, chain) === 'radio-meteors') return game.go('radio-meteors')
-            if (kind === 'event' && chain) requestMissionBoardEvent(chain.eventId)
-            else if (kind === 'event' && (game.player.orionidsEventStage ?? 0) >= 2) return game.go('radio-meteors')
-            else if (kind === 'event') requestMissionBoardEvent('orionids-2026')
-            else if (kind === 'probe-observation') return game.go('probe-scan')
-            // SSL-852: a craft is launched from the Program tab; a ground telescope is built in the Data hub.
-            else if (kind === 'launch') {
-              if (!agencySummary(game.player).needsService && agencySummary(game.player).next?.how === 'build' && (hasAgencyUnlock(game.player, 'data-hub') || !!game.player.transitSatelliteLaunchedAt)) return game.go('instrument-hub')
-              requestMissionBoardTab('program')
-            }
-            else if (kind === 'discovery-mission') requestMissionBoardTab('free')
-            else if (kind === 'contract-run') requestMissionBoardTab('contracts')
-            else if (kind === 'survey') {
-              if (Object.keys(game.player.probes ?? {}).length || Object.keys(game.player.agencyCommunity?.surveys ?? {}).length) return game.go('probe-scan')
-              requestMissionBoardTab('program')
-            }
-            else if (kind === 'classification') {
-              const hasInstruments = hasAgencyUnlock(game.player, 'data-hub') || !!game.player.transitSatelliteLaunchedAt
-              if (hasInstruments) return game.go('instrument-hub')
-              requestMissionBoardTab('program')
-            }
-            game.goToMissions()
-          }}
-        />
-      )
-
     case 'narrative-ledger':
       return <NarrativeLedgerScreen onBack={() => game.goBack()} />
 
@@ -719,7 +433,6 @@ function ScreenBody({
             game.resumeMissionRun(key)
           }}
           onOpenSiloBuild={() => game.go('hub')}
-          onOpenControlStation={() => game.go('instrument-hub')}
           onAbandonMission={game.player.activeMission && !activeSettled ? () => game.abandonMission({ confirmed: true }) : undefined}
           missionsDone={game.player.missionsDone}
           freeOperations={game.player.freeOperations}

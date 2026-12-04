@@ -1,5 +1,3 @@
-import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
-import { agencyProgramme } from '@/lib/agency/programme'
 import type { Catalog } from '@/lib/catalog'
 import type { Mission } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
@@ -7,10 +5,6 @@ import {
   RESOURCE_FOCUS_MISSION_ID,
   SELF_DIRECTED_MINING_MISSION_ID,
 } from '@/lib/data/missions'
-import {
-  SATURN_IMAGER_MISSION_ID,
-  TRANSIT_TELESCOPE_MISSION_ID,
-} from '@/lib/runtimeCatalog'
 import {
   ATLAS_ORIONIDS_CHECKIN,
   WORLD_SPACE_WEEK_PLAYER_LINKS,
@@ -24,7 +18,6 @@ import { FREE_OPS_START_MISSIONS_DONE } from '@/lib/data/mission-generator'
 import { SPACETOBER_PEAK_BADGE, SPACETOBER_WEEK_BADGE, type OrionidsFind } from '@/lib/orionids/finds'
 import { chainInstrument, chainRecordings, chainStage, getShowerChain, type TwoStepChain } from '@/lib/orionids/chain'
 import { showerPreset } from '@/lib/data/showers'
-import { probeTargetForMission } from '@/lib/probes/survey-probe'
 import { agencyTargets } from '@/lib/rockets'
 import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, wswChipsForMission } from '@/lib/wsw'
 
@@ -54,6 +47,7 @@ export interface SkyBoardCard {
   earnedTier: 'gold' | 'silver' | null
   blurb: string
   actionLabel: string
+  paused?: boolean
   rewardLabel: string
   /** SSL-831: a chained shower's missions, in order, so the card says which one is next. */
   steps?: Array<{ label: string; state: 'done' | 'next' | 'todo' }>
@@ -85,33 +79,10 @@ export interface EventsBoard {
   groups: Array<{ status: SkyBoardStatus; title: string; cards: SkyBoardCard[] }>
 }
 
-const INSTRUMENTS: Array<{ id: string; title: string; brief: string; detail: string; unlockAt: string }> = [
-  {
-    id: TRANSIT_TELESCOPE_MISSION_ID,
-    title: 'Launch Space Telescope',
-    brief: 'Build a dedicated launch vehicle and deploy the telescope into Earth orbit. Once commissioned, it provides a daily asteroid-candidate feed in the Data hub.',
-    detail: 'Space telescope online · daily instrument feed unlocked',
-    unlockAt: 'Reach Free Operations',
-  },
-  {
-    id: SATURN_IMAGER_MISSION_ID,
-    title: 'Launch Saturn satellite',
-    brief: 'Prepare and launch the Saturn imager, then review Cassini storm-cloud frames from its daily downlink in the Data hub.',
-    detail: 'Saturn satellite online · Cassini storm-cloud feed unlocked',
-    unlockAt: 'Reach Free Operations',
-  },
-]
-
 const WSW_CARD_ORDER = ['draconids-2026', 'saturn-night-2026', 'rocket-revolution-2026', 'new-moon-hunt-2026-10']
 
 function missionById(catalog: Catalog, id: string): Mission | undefined {
   return catalog.missions.find(mission => mission.id === id)
-}
-
-function instrumentDone(player: Player, id: string): boolean {
-  if (id === TRANSIT_TELESCOPE_MISSION_ID) return !!player.transitSatelliteLaunchedAt || !!player.deepSpaceTelescopeLaunchedAt || !!player.deepSpaceTelescopeBuilt
-  if (id === SATURN_IMAGER_MISSION_ID) return !!player.saturnImagerLaunchedAt
-  return false
 }
 
 function plural(n: number, word: string): string {
@@ -134,51 +105,7 @@ function gateProgress(step: Omit<ProgramStep, 'progress'> & { progress?: Program
  */
 export function programChain(catalog: Catalog, player: Player, now = Date.now()): ProgramStep[] {
   const free = !!player.freeOperations
-  const programme = agencyProgramme(player, now)
-  const steps: Array<Omit<ProgramStep, 'progress'> & { progress?: ProgramStep['progress'] }> = INSTRUMENTS.map(spec => {
-    const mission = missionById(catalog, spec.id)
-    const done = instrumentDone(player, spec.id)
-    const locked = !free || !mission
-    return {
-      id: spec.id,
-      title: mission?.title ?? spec.title,
-      detail: (() => { const craft = programme.find(item => item.id === (spec.id === TRANSIT_TELESCOPE_MISSION_ID ? 'space-telescope' : 'saturn-satellite'))!; return `${craft.projects.map(project => project.name).join(' · ')} · ${craft.adds}${done ? ` · ${craft.owned} in your fleet` : ''}` })(),
-      brief: mission?.brief ?? spec.brief,
-      lockLine: locked ? (!free ? spec.unlockAt : 'Build the Agency Hub first') : null,
-      state: locked ? 'locked' : 'available',
-      kind: 'instrument',
-    }
-  })
-
-  // SSL-852: servicing a worn craft comes straight after the craft themselves, before new probes.
-  for (const mission of catalog.missions.filter(item => item.payload?.service || item.id === 'community-science-launch').reverse()) {
-    steps.unshift({
-      id: mission.id,
-      title: mission.title,
-      detail: mission.programReward?.outcome ?? mission.brief,
-      brief: mission.brief,
-      lockLine: null,
-      state: 'available',
-      kind: 'instrument',
-    })
-  }
-
-  // SSL-773: survey probes to the nearest bodies without one, after the telescopes.
-  for (const mission of catalog.missions.filter(item => probeTargetForMission(item.id))) {
-    const targetId = probeTargetForMission(mission.id)!
-    const alreadyOrbiting = !!player.probes?.[targetId]
-    const hasStation = hasAgencyUnlock(player, 'data-hub')
-    const reachable = agencyTargets(mission, catalog, player).length > 0
-    steps.push({
-      id: mission.id,
-      title: mission.title,
-      detail: mission.programReward?.outcome ?? mission.brief,
-      brief: mission.brief,
-      lockLine: alreadyOrbiting ? null : !free ? 'Complete the early missions first' : !hasStation ? 'Requires the control station' : !reachable ? 'Requires a rocket that can reach this location' : null,
-      state: alreadyOrbiting ? 'done' : free && hasStation && reachable ? 'available' : 'locked',
-      kind: 'instrument',
-    })
-  }
+  const steps: Array<Omit<ProgramStep, 'progress'> & { progress?: ProgramStep['progress'] }> = []
 
   for (const mission of catalog.missions.filter(item => item.id.startsWith('flyby-'))) {
     const completed = player.completedMissions?.some(record => record.id === mission.id) ?? false
@@ -214,14 +141,6 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
     })
   }
 
-  const rank = (step: { id: string; kind: ProgramStepKind }) => {
-    if (missionById(catalog, step.id)?.payload?.service) return 0
-    if (step.id === 'community-science-launch') return 1
-    if (probeTargetForMission(step.id)) return 2
-    if (step.kind !== 'instrument') return 4
-    return instrumentDone(player, step.id) ? 3 : 1
-  }
-  steps.sort((a, b) => rank(a) - rank(b))
   let marked = false
   return steps.map(raw => {
     const step = { ...raw, progress: raw.progress ?? gateProgress(raw, player) }
@@ -280,8 +199,9 @@ function chainCard(chain: TwoStepChain, name: string, status: SkyBoardStatus, ea
     status,
     countdownLabel: null,
     earnedTier,
-    blurb: `${name} ${peakLabel(chain.eventId)}. Fly through the stream, then help confirm it by radio.`,
-    actionLabel: stage === 0 ? (status === 'ended' ? 'SHOWER ENDED' : 'FLY THE SHOWER RUN') : `LISTEN ON ${callsign}`,
+    blurb: `${name} ${peakLabel(chain.eventId)}. The radio confirmation is paused; your progress is saved.`,
+    paused: stage >= 1,
+    actionLabel: stage === 0 ? (status === 'ended' ? 'SHOWER ENDED' : 'FLY THE SHOWER RUN') : 'RADIO CONFIRMATION PAUSED',
     rewardLabel: earnedTier ? eventRewardLabel(status, earnedTier) : status === 'ended' ? 'REPLAY REWARD · SILVER BADGE' : 'TWO MISSIONS · GOLD BADGE',
     steps: [
       { label: 'Shower run · catch 20 fragments', state: state(0) },
@@ -316,8 +236,8 @@ export function eventsBoard(
     countdownLabel: status === 'upcoming' ? countdownLabel(orionidsNow) : null,
     earnedTier: earned === 'gold' || earned === 'silver' ? earned : null,
     blurb: "Fly into Orion's meteor pattern, catch fragments, and mine any minerals you want while you are there.",
-    // The event is the shower run. After it, ORI-1 is open for listening.
-    actionLabel: orionidsEventStage >= 1 ? 'Listen on ORI-1' : archiveLocked ? 'ARCHIVE UNAVAILABLE' : eventActionLabel(status),
+    paused: orionidsEventStage >= 1,
+    actionLabel: orionidsEventStage >= 1 ? 'RADIO CONFIRMATION PAUSED' : archiveLocked ? 'ARCHIVE UNAVAILABLE' : eventActionLabel(status),
     rewardLabel: archiveLocked ? 'Archive access is not available yet'
       : orionidsEventStage >= 1 ? eventRewardLabel(status, earned)
       : status === 'live' ? 'Shower run · catch and contribute fragments' : eventRewardLabel(status, earned),
@@ -340,7 +260,8 @@ export function eventsBoard(
       countdownLabel: eventStatus === 'upcoming' ? null : null,
       earnedTier,
       blurb: '',
-      actionLabel: eventActionLabel(eventStatus),
+      actionLabel: id === 'saturn-night-2026' || id === 'new-moon-hunt-2026-10' ? 'SCIENCE MISSION PAUSED' : eventActionLabel(eventStatus),
+      paused: id === 'saturn-night-2026' || id === 'new-moon-hunt-2026-10',
       rewardLabel: eventRewardLabel(eventStatus, earnedTier),
     }
   })

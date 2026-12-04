@@ -18,16 +18,12 @@ import { identifyUser } from '@/lib/posthog'
 import { enqueueSurvey } from '@/lib/surveys'
 import { useUIActions } from '@/lib/contexts/useUIActions'
 import { useAuthSync } from '@/lib/contexts/useAuthSync'
-import { useConfirmedDiscoveryPoll } from '@/lib/contexts/useConfirmedDiscoveryPoll'
-import { useAgencySync } from '@/lib/contexts/useAgencySync'
-import { useSpaceWeatherSync } from '@/lib/contexts/useSpaceWeatherSync'
 import { useCatalogSync } from '@/lib/contexts/useCatalogSync'
 import { useDailyEconomySync } from '@/lib/contexts/useDailyEconomySync'
 import { useDailyClientPoolSync } from '@/lib/contexts/useDailyClientPoolSync'
 import { useGameLoop } from '@/lib/contexts/useGameLoop'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
-import { useInstrumentFeedNotifications } from '@/lib/contexts/useInstrumentFeedNotifications'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
@@ -269,17 +265,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     window.addEventListener(REMOTE_MERGED_EVENT, onMerged)
     return () => window.removeEventListener(REMOTE_MERGED_EVENT, onMerged)
   }, [setState])
-  useConfirmedDiscoveryPoll({
-    stateRef,
-    setState,
-    hydrated,
-    enabled: !!auth.authUserId && pbShared.authStore.isValid,
-    addToast: ui.addToast,
-  })
   const { catalog } = useCatalogSync(state, setState, hydrated, isPreview.current, ui.addToast)
   useDailyEconomySync(setState, hydrated, isPreview.current)
-  useSpaceWeatherSync(setState, hydrated, isPreview.current)
-  useAgencySync(setState, hydrated, isPreview.current)
   useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.freeOperations, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
@@ -318,17 +305,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       return { ...s, player: addStamp({ ...s.player, stash }, 'gift', Date.now()) }
     })
   }, [state.player.stash])
-  useInstrumentFeedNotifications({
-    // Instrument feeds are shared-backend data. Do not start a background
-    // request while the auth restore is still pending (or after logout),
-    // otherwise a returning guest can generate a noisy 401 before the gate
-    // settles.
-    enabled: hydrated && !isPreview.current && !!auth.authUserId && pbShared.authStore.isValid,
-    player: state.player,
-    setState,
-    addToast: ui.addToast,
-  })
-
   // Sync location changes to the URL. Mission creation is one location at
   // /game/missions; its target, vehicle, and preflight steps stay in React
   // state and never trigger a Next route transition.
@@ -509,15 +485,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       researchLanding,
       claimFriendGift,
       sendFriendGift,
-      launchTransitSatellite: loop.launchTransitSatellite,
-      submitTessClassification: loop.submitTessClassification,
-      chooseSatelliteTarget: loop.chooseSatelliteTarget,
-      submitAsteroidClassification: loop.submitAsteroidClassification,
-      submitSaturnClassification: loop.submitSaturnClassification,
-      submitRadioMeteorClassification: loop.submitRadioMeteorClassification,
-      collectProbeData: loop.collectProbeData,
-      startProbeScan: loop.startProbeScan,
-      logProbeSpectrum: loop.logProbeSpectrum,
       // Tutorial
       setTutorial: tutorial.setTutorial,
       skipTutorial: tutorial.skipTutorial,
@@ -531,7 +498,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       skipFlightPlan: tutorial.skipFlightPlan,
       // Economy
       serviceLaunchpad: economy.serviceLaunchpad,
-      buildGroundTelescope: economy.buildGroundTelescope,
       abandonMission: economy.abandonMission,
       reviewAgencyRocket: economy.reviewAgencyRocket,
       confirmShipCustomizerBuild: economy.confirmShipCustomizerBuild,

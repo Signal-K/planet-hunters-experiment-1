@@ -12,6 +12,7 @@ import {
   nextSector,
   placeProbe,
   probeMission,
+  probeAnalyses,
   probeOffers,
   sectorDeposits,
   sectorIds,
@@ -102,6 +103,29 @@ describe('survey probes (SSL-773)', () => {
     const merged = mergeProbes(a, b)!
     expect(merged.eros.launchedAt).toBe(3)
     expect(Object.keys(merged.eros.readings).sort()).toEqual(['0_0', '1_0'])
+  })
+
+  it('preserves both devices’ annotations and deposits for the same sector', () => {
+    const a = { eros: { launchedAt: 5, readings: { '0_0': { at: 6, marked: ['iron'], deposits: ['iron'] } } } }
+    const b = { eros: { launchedAt: 5, readings: { '0_0': { at: 7, marked: ['nickel'], deposits: ['nickel'] } } } }
+    for (const merged of [mergeProbes(a, b), mergeProbes(b, a)]) {
+      expect(new Set(merged!.eros.readings['0_0'].marked)).toEqual(new Set(['iron', 'nickel']))
+      expect(new Set(merged!.eros.readings['0_0'].deposits)).toEqual(new Set(['iron', 'nickel']))
+    }
+  })
+
+  it('retains conflicting spectrum analyses in either merge order and on repeated sync', () => {
+    const reading = (at: number, wavelengths: number[]) => ({ at: 1, marked: [], deposits: [], analysis: { at, wavelengths } })
+    const a = { eros: { launchedAt: 1, readings: { '0_0': reading(10, [1000]) } } }
+    const b = { eros: { launchedAt: 1, readings: { '0_0': reading(10, [1100]) } } }
+    for (const merged of [mergeProbes(a, b)!, mergeProbes(b, a)!]) {
+      const sector = merged.eros.readings['0_0']
+      expect(probeAnalyses(sector).map(item => item.wavelengths)).toEqual([[1000], [1100]])
+      expect(sector.analysis?.wavelengths).toEqual([1000])
+      const again = mergeProbes(merged, a)!
+      expect(probeAnalyses(again.eros.readings['0_0'])).toEqual(probeAnalyses(sector))
+      expect(probeAnalyses(JSON.parse(JSON.stringify(sector)))).toEqual(probeAnalyses(sector))
+    }
   })
 
   it('requires surface, shallow and deep passes in order before readings; logging and merges cannot award twice', () => {

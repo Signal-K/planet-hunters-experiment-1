@@ -15,7 +15,6 @@ import { BaseLayerScene } from '@/components/game/hub/BaseLayerScene'
 import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
 import { EARTH_BIOMES, sanitizeEarthBiome } from '@/lib/scene/base-world'
 import { BaseDock, } from '@/components/game/hub/BaseDock'
-import { liveEventWeek } from '@/lib/research/event-week'
 import { BaseMenuSheet, type BaseMenuItem } from '@/components/game/hub/BaseMenuSheet'
 import { HubClockWidget } from '@/components/game/hub/HubClockWidget'
 import { useBaseCamera } from '@/lib/hooks/useBaseCamera'
@@ -26,17 +25,13 @@ import { consumeRocketRolloutPending } from '@/lib/rocket-rollout'
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 import { surfaceSiloCapacity } from '@/components/game/hub/SurfaceSiloPanel'
 import { Building } from '@/components/game/hub/Building'
-import { isGroundTelescopeId } from '@/lib/systems/InstrumentFeedSystem'
-import { AnnexStructures } from '@/components/game/hub/AnnexStructures'
-import { GROUND, STRIP_W, displaySite, homeCenter, placedAnnex, homeSite, kitScale, structureSprite, units } from '@/lib/scene/base-site'
+import { GROUND, STRIP_W, displaySite, homeCenter, homeSite, kitScale, structureSprite, units } from '@/lib/scene/base-site'
 import type { BuildingCallout } from '@/components/game/hub/Building'
 import { PAD_LAUNCHES_BETWEEN_SERVICE, PAD_SERVICE_COST, padNeedsService } from '@/lib/data/building-levels'
 import { formatCurrency } from '@/lib/format'
 import type { HubBuildingDef } from '@/components/game/hub/EarthBaseModules'
-import { SkyCraft, type SkyCraftItem } from '@/components/game/hub/SkyCraft'
-import { onlineTelescopes, pointedThisWeek, telescopesNeedingPointing, type InstrumentPointing } from '@/lib/research/paths'
-import { useInstrumentSignals } from '@/lib/hooks/useInstrumentSignals'
-import { HUB_PROMPT_POINT_TELESCOPE, HUB_PROMPT_TRANSIT_TELESCOPE, isHubPromptDismissed, browserPromptKey, readBrowserHubPrompts, dismissBrowserHubPrompt, signalPromptKey, type HubPromptKey } from '@/lib/hub-prompts'
+import { type InstrumentPointing } from '@/lib/research/paths'
+import { type HubPromptKey } from '@/lib/hub-prompts'
 import { openFriends, openSettings } from '@/lib/mining/openChrome'
 import layoutStyles from '@/components/game/hub/HubLayout.module.css'
 import { sceneXPercent } from '@/lib/scene/terrain-kit'
@@ -44,9 +39,7 @@ import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import SkyEventChip from '@/components/game/SkyEventChip'
-import DataReadyChip from '../DataReadyChip'
 import PanHint from '../PanHint'
-import CommunityGoalChip from '@/components/game/CommunityGoalChip'
 import type { CommunityResearch } from '@/lib/research/stamps'
 import { orionidsSkyOn } from '@/lib/orionids/access'
 import { BaseConstellations } from '@/components/game/hub/BaseConstellations'
@@ -69,7 +62,6 @@ const BASE_SCENE_KINDS = new Set(['launchpad', 'hangar', 'control-station', 'sur
 // reproduces hub.scene.json exactly.
 const DEFAULT_PLOTS: EntityData[] = buildPlotEntities()
 
-const TELESCOPE_NAMES: Record<InstrumentPointing, string> = { transit: 'space telescope', 'deep-space': 'ground telescope', saturn: 'Saturn orbiter' }
 
 interface HubScreenProps {
   nextFlight?: (onService: () => void) => React.ReactNode
@@ -99,19 +91,6 @@ const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
 }
 
 export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets = [], rocketVariant = 'explorer', onboardingActive, coachVisible, onFocusBuilding, onOpenScene, onPointTelescope, onDismissHubPrompt, onOpenEvents, communityResearch, onOpenCommunity, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
-  const [browserPrompts, setBrowserPrompts] = useState<string[] | null>(null)
-  useEffect(() => {
-    // Carry forward dismissals already recorded by the previous player-save implementation.
-    for (const key of Object.keys(player.dismissedHubPrompts ?? {}) as HubPromptKey[]) {
-      if (isHubPromptDismissed(player, key)) dismissBrowserHubPrompt(key)
-    }
-    setBrowserPrompts(readBrowserHubPrompts())
-  }, [player.dismissedHubPrompts])
-  const promptDismissed = (key: HubPromptKey) => (browserPrompts === null || browserPrompts.includes(browserPromptKey(key))) || isHubPromptDismissed(player, key)
-  const dismissPrompt = (key: HubPromptKey) => {
-    setBrowserPrompts(dismissBrowserHubPrompt(key))
-    onDismissHubPrompt?.(key)
-  }
   const [agencyTray, setAgencyTray] = useState(hubQuery().get('preset') === 'ui-agency-gradient')
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
@@ -169,8 +148,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   // dock is an overlay; the scene keeps its authored `--hub-ground` contact.
   const [plotEntities, setPlotEntities] = useState<EntityData[]>(DEFAULT_PLOTS)
   const [servicingPad, setServicingPad] = useState(false)
-  const { signals } = useInstrumentSignals(player)
-  const asteroidQueueCount = signals.filter(signal => signal.kind === 'deep-space').length
   const placed = player.placed ?? []
   const placementPlots = player.placementPlots ?? {}
   const legacyPlaced = (kind: string) => placed.includes(kind) && placementPlots[kind] == null
@@ -278,55 +255,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   // The launchpad speaks only while the Base has no live run. Progression is
   // now exposed through contextual buildings and the persistent chrome rather
   // than a generic card laid over the landscape.
-  // After the first run the launchpad offers the space telescope, the one
-  // prompt that used to live on a Home card. It is dismissible and goes away
-  // once the satellite has launched.
-  const hasControlStation = hasAgencyUnlock(player, 'data-hub')
-  const offersTransitTelescope = !onboardingActive && !coachVisible && !player.activeMission && player.missionsDone > 0
-    && !!player.freeOperations && !player.transitSatelliteLaunchedAt
-    && !promptDismissed(HUB_PROMPT_TRANSIT_TELESCOPE)
-  const launchpadCallout: BuildingCallout | undefined = offersTransitTelescope
-    ? {
-      title: 'Launch a space telescope',
-      body: 'Your program can put a telescope in orbit. It sends back planet candidates to review.',
-      cta: 'Open the tower',
-      // The pad is tall: a bubble anchored to it ran off the top of the screen. Sit it in open sky instead.
-      placement: 'viewport-clear',
-      onCta: () => onOpenScene('launchpad'),
-      onDismiss: () => dismissPrompt(HUB_PROMPT_TRANSIT_TELESCOPE),
-    }
-    : undefined
-
-  // The sky speaks for the citizen science tools: a telescope that needs positioning, or one with data ready to
-  // classify. It opens the tool. Pointing comes first because a pointed telescope is what brings the data.
-  const needsPointing = telescopesNeedingPointing(player, Date.now())
-  const alreadyPointed = pointedThisWeek(player.telescopeAim, Date.now())
-  const pointedNames = alreadyPointed.map(id => TELESCOPE_NAMES[id])
-  const stationQuiet = !onboardingActive && !coachVisible && !player.activeMission
-  const stationCallout: BuildingCallout | undefined = !stationQuiet ? undefined
-    : needsPointing.length > 0 && onPointTelescope && !promptDismissed(HUB_PROMPT_POINT_TELESCOPE)
-    ? {
-      title: `Point the ${TELESCOPE_NAMES[needsPointing[0]]}`,
-      body: pointedNames.length
-        ? `Your ${pointedNames.join(' and ')} ${pointedNames.length === 1 ? 'is' : 'are'} pointed. This one has no target this week yet.`
-        : 'It has no target this week. Aim it at any part of the sky and map it.',
-      cta: 'Point',
-      placement: 'viewport-clear',
-      onCta: () => onPointTelescope(needsPointing[0]),
-      onDismiss: () => dismissPrompt(HUB_PROMPT_POINT_TELESCOPE),
-    }
-    : signals.some(signal => !promptDismissed(signalPromptKey(signal)))
-    ? {
-      id: signals.map(signalPromptKey).sort().join('|'),
-      title: signals.length === 1 ? '1 signal ready' : `${signals.length} signals ready`,
-      body: 'Your telescopes found something. Classify it and the research moves forward.',
-      cta: 'Classify',
-      placement: 'viewport-clear',
-      onCta: () => onOpenScene('instrument-hub'),
-      onDismiss: () => signals.forEach(signal => dismissPrompt(signalPromptKey(signal))),
-    }
-    : undefined
-
   // One sky control for the craft: flying, arrived and waiting on the pad.
   const skyCraft: { state: 'mining' | 'arrived' | 'transit' | 'waiting'; label: string; ariaLabel: string; onOpen: () => void } | null = (() => {
     if (padLanding || homecoming) return null
@@ -360,7 +288,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
         // taller hit area below covers the gantry without creating an
         // oversized box that shifts the building label away from the structure.
         w: BUILDING_W.launchpad,
-        callout: menuOpen || agencyTray ? undefined : launchpadCallout,
+
         onClick: () => padWorn && onServiceLaunchpad ? setServicingPad(true) : onFocusBuilding('launchpad'),
       }
     }
@@ -372,7 +300,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
         status: 'ok' as const,
         w: 60,
         // Sky prompts share one spot in open sky, so only one speaks at a time: the pad goes first.
-        callout: menuOpen || agencyTray || agencyLandmark || launchpadCallout ? undefined : stationCallout,
+
         onClick: () => onOpenScene('mission-history'),
       }
     }
@@ -394,7 +322,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
         sub: player.deepSpaceTelescopeBuilt ? 'TELESCOPE LIVE' : 'READY',
         status: (player.deepSpaceTelescopeBuilt ? 'ok' : 'info') as 'ok' | 'info',
         w: 86,
-        badge: asteroidQueueCount,
         dimmed: isDimmedBuildingKind(kind),
         onClick: () => onFocusBuilding('deep-space-telescope'),
       }
@@ -421,45 +348,11 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   }, [])
 
   // The three things a player does from the base come first (build, fly, sell), then the places to look things up.
-  const ownsOrbitalInstrument = !!player.transitSatelliteLaunchedAt
-    || player.deepSpaceTelescopeBuilt
-    || !!player.deepSpaceTelescopeLaunchedAt
-    || !!player.saturnImagerLaunchedAt
-  const liveSkyEvent = liveEventWeek(Date.now())
   const menuItems: BaseMenuItem[] = [
-    ...(
-      hasControlStation || ownsOrbitalInstrument
-        ? [{ id: 'instruments', icon: 'station' as const, label: 'Data hub', detail: 'Satellites, telescopes and their feeds', onSelect: () => onOpenScene('instrument-hub') }]
-        : []
-    ),
-    { id: 'community-research', icon: 'research', label: 'Community research', detail: liveSkyEvent ? `${liveSkyEvent.name} week, shared with every player` : 'Daily stamps and the shared monthly goal', onSelect: () => onOpenScene('community-research') },
     { id: 'ledger', icon: 'log', label: 'Narrative ledger', detail: 'What is live, adapting and planned', onSelect: () => onOpenScene('narrative-ledger') },
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Callsign, requests, gifts and visits', onSelect: openFriends },
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },
   ]
-
-  const annexStanding = placedAnnex(player)
-  const dataChipShown = hasControlStation && !agencyLandmark && !onboardingActive && !player.activeMission && signals.length > 0
-  // SSL-827: the Point prompt, the data-ready chip and the craft in the sky all open the same pointing screen, on the
-  // telescope that still needs a target (or the one tapped). Without a pointable telescope they fall back to the Data hub.
-  const pointable = onlineTelescopes(player)
-  const openPointing = (preferred?: InstrumentPointing) => {
-    const next = preferred && pointable.includes(preferred) ? preferred : needsPointing[0] ?? pointable[0]
-    if (next && onPointTelescope) onPointTelescope(next)
-    else onOpenScene('instrument-hub')
-  }
-  const skyCraftBase: SkyCraftItem[] = [
-    ...(player.transitSatelliteLaunchedAt ? [{ id: 'transit' as const, name: 'Space telescope', needsPointing: needsPointing.includes('transit') }] : []),
-    ...(player.deepSpaceTelescopeBuilt ? [{ id: 'deep-space' as const, name: 'Deep space telescope', needsPointing: needsPointing.includes('deep-space') }] : []),
-  ]
-  // SSL-834 (Liam, 13.11): "data ready" rides on the craft in the sky, not in a HUD pill. Each craft carries its own
-  // signals; signals from an instrument with no craft overhead (the Saturn imager) ride on the first craft.
-  const readyByCraft = (id: SkyCraftItem['id'], index: number) => !dataChipShown ? 0
-    : signals.filter(signal => signal.kind === id || (index === 0 && !skyCraftBase.some(c => c.id === signal.kind))).length
-  const skyCraftItems = skyCraftBase.map((item, index) => ({ ...item, ready: readyByCraft(item.id, index) }))
-  // With no craft in the sky to carry it, the pill is the only place the data can show.
-  const dataPillShown = dataChipShown && skyCraftItems.length === 0
-  const orbitalNetwork = <SkyCraft craft={skyCraftItems} onPoint={openPointing} onOpenData={() => onOpenScene('instrument-hub')} />
 
   return (
     <div className={`${layoutStyles.root} theme-blueprint`} data-screen="hub" data-pad-landing={padLanding ? 'true' : undefined} data-time={skyGrade} data-season={skySeason} data-kit-scale={px} aria-label={SCENE_NAMES.base} style={{ width: '100%', height: '100%', position: 'relative', overflow: 'clip', '--px': `${px}px`, ...(portraitPhone ? { '--hub-ground': '26%' } : { '--hub-ground': `${Math.round((0.2 + BASE_ROW_LIFT) * 100)}%` }) } as React.CSSProperties}>
@@ -514,7 +407,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
               in both hardware WebGL and Docker/Electron screenshot runners. */}
           <EarthBaseModules arrangement={arrangement} buildings={sceneBuildings} parts={player.shipCustomizerParts} padRocket={padLanding || homecoming ? 'core' : rocketOnPad} />
           {rollingOut && <RocketRollout onDone={finishRollout} />}
-          <AnnexStructures standing={annexStanding} quiet={agencyLandmark} onOpen={kind => { if (isGroundTelescopeId(kind)) onOpenScene('instrument-hub') }} />
+
 
           {/* Surface buildings — hit areas + labels.
               zIndex 10 is load-bearing: every scene layer below is an
@@ -554,7 +447,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
           </div>
           </div>
           {/* The craft fly across the view, not the pannable world, so they cross the screen on every layout. */}
-          {orbitalNetwork}
+          {/* Instrument ownership stays in the save. */}
           {portraitPhone && cameraTravel > 0 && (
             <PanHint canLeft={camera.cam.x < -8} canRight={camera.cam.x > -cameraTravel + 8} onLeft={() => moveBase(-0.4)} onRight={() => moveBase(0.4)} />
           )}
@@ -564,10 +457,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
       {/* ── End persistent Base world ── */}
 
       {<SkyEventChip surface="base" badgeTier={player.badges?.['orionids-2026']?.tier ?? null} orionidsRead={Boolean(player.fireballSpotter?.passedAt)} onParticipate={onOpenEvents} playerLocation={player.skyEventLocation} />}
-      {dataPillShown && (
-        <DataReadyChip count={signals.length} onOpen={() => openPointing()} />
-      )}
-      {onOpenCommunity && <CommunityGoalChip stamps={player.researchStamps} community={communityResearch} onOpen={onOpenCommunity} />}
+
 
       {/* Top HUD — always fixed above the slide. Rebuilt 2026-08-21 (KES-226)
           back to a dark scrim (the KES-220 light version was scrapped same
@@ -618,7 +508,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
       )}
 
       {!homecoming && !menuOpen && !servicingPad && (!coachVisible || currentTrainingTry(player.flightPlan) === 'mining')
-        && !(launchpadCallout || (!agencyLandmark && stationCallout)) && (
+        && (
         <div className={layoutStyles.nextFlightSlot}>{nextFlight?.(() => setServicingPad(true))}</div>
       )}
 

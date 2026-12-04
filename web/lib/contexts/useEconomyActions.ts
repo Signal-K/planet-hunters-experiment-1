@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { applyServiceLaunchpad, applyBuildGroundTelescope, applyConfirmShipCustomizerBuild } from '@/lib/systems/EconomySystem'
+import { applyServiceLaunchpad, applyConfirmShipCustomizerBuild } from '@/lib/systems/EconomySystem'
 import { applyAbandonMission } from '@/lib/systems/ProgressionSystem'
 import { captureGameEvent } from '@/lib/posthog'
 import { currentTrainingTry, completeFlightPlanEvent, earnsTrainingReplayReward, TRAINING_REPLAY_REWARD } from '@/lib/systems/FlightPlanSystem'
@@ -36,16 +36,6 @@ export function useEconomyActions(
 
   const serviceLaunchpad = useCallback(() => {
     setState(s => applyServiceLaunchpad(s))
-  }, [setState])
-
-  const buildGroundTelescope = useCallback(() => {
-    let built = false
-    setState(s => {
-      const next = applyBuildGroundTelescope(s)
-      built = next !== s
-      return next
-    })
-    return built
   }, [setState])
 
   const abandonMission = useCallback((opts?: { confirmed?: boolean; waivePenalty?: boolean }) => {
@@ -96,7 +86,7 @@ export function useEconomyActions(
   }, [setState])
 
   return {
-    serviceLaunchpad, buildGroundTelescope,
+    serviceLaunchpad,
     abandonMission,
     reviewAgencyRocket, confirmShipCustomizerBuild,
   }

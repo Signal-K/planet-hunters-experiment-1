@@ -43,7 +43,7 @@ export const GAME_SCREENS: readonly Screen[] = Object.keys(SCREEN_LIST) as Scree
  * `migrateScreenId`. `galaxy` was TESS classification; `transit` was the rocket
  * flight (the transit telescope is a different thing).
  */
-export const LEGACY_SCREEN_IDS: Readonly<Record<string, Screen>> = { galaxy: 'tess-discovery', transit: 'flight' }
+export const LEGACY_SCREEN_IDS: Readonly<Record<string, Screen>> = { galaxy: 'hub', transit: 'flight', 'instrument-hub': 'hub', 'tess-discovery': 'hub', 'asteroid-discovery': 'hub', 'saturn-storm-search': 'hub', 'radio-meteors': 'hub', 'probe-scan': 'hub', 'probe-watch': 'hub', 'sky-pointing': 'hub', 'community-research': 'hub' }
 
 export function migrateScreenId<T>(screen: T): T | Screen {
   return typeof screen === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_SCREEN_IDS, screen) ? LEGACY_SCREEN_IDS[screen] : screen

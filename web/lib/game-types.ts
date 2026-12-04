@@ -582,20 +582,8 @@ export interface GameActions {
   resetGame: () => void
   signOut: () => void
   serviceLaunchpad: () => void
-  buildGroundTelescope: () => boolean
-  /** Builds the ground telescope from the control station; false when it cannot (owned, no station, short of francs). */
   /** SSL-843: stands an owned annex structure on a free annex slot; false when the slot is taken or the kind is not owned. */
   abandonMission: (opts?: { confirmed?: boolean; waivePenalty?: boolean }) => void
-  launchTransitSatellite: () => void
-  submitTessClassification: (subjectId: string, verdict: TessVerdict, ranges: TransitRange[], discoveredTarget?: Target) => void
-  chooseSatelliteTarget: (subjectId: string) => void
-  submitAsteroidClassification: (candidateId: string, verdict: AsteroidVerdict) => void
-  submitSaturnClassification: (candidateId: string, cellIndex: number, verdict: SaturnVerdict, storm: boolean) => void
-  submitRadioMeteorClassification: (classification: import('@/lib/radio-meteors').RadioMeteorClassification) => void
-  /** SSL-773: download the sectors the survey probes mapped since the last visit. */
-  collectProbeData: () => void
-  startProbeScan: (targetId: string, level?: 1 | 2 | 3) => void
-  logProbeSpectrum: (targetId: string, sector: string, wavelengths: number[]) => void
   onLandingTouchdown: () => void
   onRedockComplete: (cargo: Record<string, number>) => void
   reviewAgencyRocket: () => void

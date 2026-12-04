@@ -22,16 +22,17 @@ describe('FlightPlanSystem', () => {
 
   it('folds the next try\'s coach to its chip once the onboarding mission is done, and a replay opens it', () => {
     const mined = completeFlightPlanEvent(startFlightPlan(EMPTY_FLIGHT_PLAN, 100), 'mining-debriefed')
-    expect(currentTrainingTry(mined)).toBe('scan')
+    expect(currentTrainingTry(mined)).toBe('part')
     expect(mined.hidden).toBe(true)
-    expect(replayFlightPlanTry(mined, 'scan').hidden).toBe(false)
+    expect(replayFlightPlanTry(mined, 'part').hidden).toBe(false)
+    expect(currentTrainingTry({ ...mined, replayTry: 'scan', completed: { ...mined.completed, scan: true } })).toBe('part')
   })
 
   it('advances only when the active try receives its completion event', () => {
     const started = startFlightPlan(EMPTY_FLIGHT_PLAN, 100)
     expect(currentTrainingTry(completeFlightPlanEvent(started, 'tess-classified'))).toBe('mining')
     const mined = completeFlightPlanEvent(started, 'mining-debriefed')
-    expect(currentTrainingTry(mined)).toBe('scan')
+    expect(currentTrainingTry(mined)).toBe('part')
     const scanned = completeFlightPlanEvent(mined, 'tess-classified')
     expect(currentTrainingTry(scanned)).toBe('part')
     expect(isTrainingComplete(completeFlightPlanEvent(scanned, 'part-tweaked'))).toBe(true)
@@ -58,7 +59,7 @@ describe('FlightPlanSystem', () => {
     expect(trainingStepOnPath(wild, 'skills')).toBe(false)
     expect(trainingStepOnPath(wild, 'hub')).toBe(true)
     expect(trainingStepOnPath(trainingTryStep('mining', 'mining')!, 'mining')).toBe(true)
-    expect(trainingStepOnPath(trainingTryStep('scan', 'hub')!, 'hub')).toBe(true)
+    expect(trainingTryStep('scan', 'hub')).toBeUndefined()
   })
 
   it('SSL-478: a replay of an unfinished try does not swallow the live try event', () => {
@@ -67,7 +68,7 @@ describe('FlightPlanSystem', () => {
     const mined = completeFlightPlanEvent(replayPart, 'mining-debriefed')
     expect(mined.completed.mining).toBe(true)
     expect(mined.replayTry).toBeUndefined()
-    expect(currentTrainingTry(mined)).toBe('scan')
+    expect(currentTrainingTry(mined)).toBe('part')
   })
 
   it('SSL-478: a replay of a finished try drops when the player moves on', () => {
@@ -91,7 +92,7 @@ describe('FlightPlanSystem', () => {
       expect(trainingTryStep('scan', screen), screen).toBeUndefined()
     }
     expect(trainingTryStep('part', 'hub')?.objective).toBe('Open the Hangar from Base')
-    expect(trainingTryStep('scan', 'hub')?.objective).toBe('Open the Data hub')
+    expect(trainingTryStep('scan', 'hub')).toBeUndefined()
     expect(trainingTryStep('mining', 'intro')?.objective).toBe('Choose where to build')
     // Screens without their own step point back to the mission map.
     expect(trainingTryStep('mining', 'instrument-hub')?.objective).toBe('Open the mission map')
@@ -113,18 +114,17 @@ describe('FlightPlanSystem', () => {
     expect(trainingPatchProgress('mining', 'debrief', false, true)).toEqual({ stitched: 4, total: 5 })
     expect(trainingPatchProgress('mining', 'debrief', true, false)).toEqual({ stitched: 5, total: 5 })
     expect(trainingPatchProgress('scan', 'hub', false, true)).toEqual({ stitched: 0, total: 2 })
-    expect(trainingPatchProgress('scan', 'tess-discovery', false, true)).toEqual({ stitched: 1, total: 2 })
     expect(trainingPatchProgress('part', 'hangar', true, false)).toEqual({ stitched: 2, total: 2 })
   })
 
   it('SSL-478: walking the whole plan by real events reaches complete with no stuck step', () => {
     let p = startFlightPlan(EMPTY_FLIGHT_PLAN, 1)
     const seen: string[] = []
-    for (const ev of ['mining-debriefed', 'tess-classified', 'part-tweaked'] as const) {
+    for (const ev of ['mining-debriefed', 'part-tweaked'] as const) {
       seen.push(currentTrainingTry(p)!)
       p = completeFlightPlanEvent(p, ev)
     }
-    expect(seen).toEqual(['mining', 'scan', 'part'])
+    expect(seen).toEqual(['mining', 'part'])
     expect(isTrainingComplete(p)).toBe(true)
     expect(currentTrainingTry(p)).toBeNull()
   })

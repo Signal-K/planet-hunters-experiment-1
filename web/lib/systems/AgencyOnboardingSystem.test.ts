@@ -31,9 +31,9 @@ describe('freeOperationsUnlocked', () => {
 })
 
 describe('agencyTrainingStage', () => {
-  it('walks mining → scan → part → Free Ops', () => {
+  it('walks mining → part → Free Ops while keeping old scan progress', () => {
     expect(agencyTrainingStage({ placed: [], missionsDone: 0 })).toBe('mining')
-    expect(agencyTrainingStage({ placed: [], missionsDone: 0, flightPlan: { completed: { mining: true }, hidden: false } })).toBe('scan')
+    expect(agencyTrainingStage({ placed: [], missionsDone: 0, flightPlan: { completed: { mining: true }, hidden: false } })).toBe('part')
     expect(agencyTrainingStage({ placed: [], missionsDone: 0, flightPlan: { completed: { mining: true, scan: true }, hidden: false } })).toBe('part')
     expect(agencyTrainingStage({ placed: [], missionsDone: 0, flightPlan: { completed: { mining: true, scan: true, part: true }, hidden: false } })).toBe('free-ops')
   })
@@ -50,7 +50,7 @@ describe('agencyTrainingTrack', () => {
 
   it('marks earlier stages done and later ones upcoming', () => {
     const track = agencyTrainingTrack({ placed: ['launchpad'], missionsDone: 1, flightPlan: { completed: { mining: true }, hidden: false } })
-    expect(track.map(step => step.status)).toEqual(['done', 'current', 'upcoming', 'upcoming'])
+    expect(track.map(step => step.status)).toEqual(['done', 'current', 'upcoming'])
   })
 
   it('shows Free Ops as current once every try is done', () => {
@@ -79,16 +79,15 @@ describe('awaitingStorageSilo', () => {
 
 describe('freeOpsActivities', () => {
   it('offers client work, science and transport suggestions', () => {
-    expect(freeOpsActivities({}).map(activity => activity.id)).toEqual(['client-work', 'space-telescope', 'transport'])
+    expect(freeOpsActivities({}).map(activity => activity.id)).toEqual(['client-work', 'transport'])
   })
 
   it('routes client work to the mission board', () => {
     expect(freeOpsActivities({})[0].screen).toBe('missions')
   })
 
-  it('sends the telescope to the launchpad until one is in orbit, then to the instrument hub', () => {
-    expect(freeOpsActivities({ transitSatelliteLaunchedAt: null })[1].screen).toBe('launchpad')
-    expect(freeOpsActivities({ transitSatelliteLaunchedAt: 1 })[1].screen).toBe('instrument-hub')
+  it('does not offer a telescope even when one was owned', () => {
+    expect(freeOpsActivities({ transitSatelliteLaunchedAt: 1 }).some(activity => activity.id === 'space-telescope')).toBe(false)
   })
 
 })

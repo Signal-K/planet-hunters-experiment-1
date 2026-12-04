@@ -85,11 +85,7 @@ export function applyResolveScan(state: GameState, now: number = Date.now(), tar
     ...state.player.chartedBodies,
     [scan.targetId]: { chartedAt: now, researchXpAwarded: SURVEY_SCAN_RESEARCH_XP },
   }
-  const askFollowUp = !state.player.scanFollowUp && scanAsksFollowUp(scan.targetId, scan.startedAt)
-  const scanFollowUp = askFollowUp
-    ? { targetId: scan.targetId, project: followUpProject(targets?.find(item => item.id === scan.targetId)), at: now }
-    : state.player.scanFollowUp
-  return applyGainResearchXP({ ...state, player: { ...state.player, activeScan: null, chartedBodies: charted, scanFollowUp } }, SURVEY_SCAN_RESEARCH_XP)
+  return applyGainResearchXP({ ...state, player: { ...state.player, activeScan: null, chartedBodies: charted } }, SURVEY_SCAN_RESEARCH_XP)
 }
 
 const SURVEY_SCAN_RESEARCH_XP = 12
@@ -101,5 +97,5 @@ const FOLLOW_UP_BONUS_XP = 10
 
 /** An owned telescope is what does the scanning. */
 export function scanInstrumentLaunched(player: ScanPlayer): boolean {
-  return !!player.freeOperations && !!(player.transitSatelliteLaunchedAt || player.deepSpaceTelescopeBuilt || player.deepSpaceTelescopeLaunchedAt || player.saturnImagerLaunchedAt || Object.keys(player.probes ?? {}).length)
+  return !!player.freeOperations
 }

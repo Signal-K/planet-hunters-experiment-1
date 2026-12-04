@@ -22,6 +22,8 @@ export const BAND_MAX_NM = 2500
 export interface ProbeReading {
   /** Level 4: the player's measured absorption wavelengths, never an automatic answer. */
   analysis?: { at: number; wavelengths: number[] }
+  /** Additional distinct analyses retained when offline saves conflict. */
+  analysisHistory?: Array<{ at: number; wavelengths: number[] }>
   /** When the player's console downloaded this sector. */
   at: number
   /** Unused by the basic scan; cycle 11's scan levels record what the player marked. */
@@ -301,12 +303,24 @@ export function mergeProbes(current: Player['probes'], remote: Player['probes'])
   }))
 }
 
+/** Keep the original primary reading readable by older clients and retain distinct alternatives. */
+export function probeAnalyses(reading: Pick<ProbeReading, 'analysis' | 'analysisHistory'>): NonNullable<ProbeReading['analysis']>[] {
+  const unique = new Map<string, NonNullable<ProbeReading['analysis']>>()
+  for (const entry of [reading.analysis, ...(reading.analysisHistory ?? [])]) {
+    if (!entry || !Number.isFinite(entry.at) || !Array.isArray(entry.wavelengths) || !entry.wavelengths.every(Number.isFinite)) continue
+    const key = JSON.stringify([entry.at, entry.wavelengths])
+    unique.set(key, entry)
+  }
+  return [...unique.values()].sort((a, b) => a.at - b.at || JSON.stringify(a.wavelengths).localeCompare(JSON.stringify(b.wavelengths)))
+}
+
 function mergeReadings(a: Record<string, ProbeReading> = {}, b: Record<string, ProbeReading> = {}): Record<string, ProbeReading> {
   return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map(id => {
     const left = a[id], right = b[id]
     if (!left || !right) return [id, left ?? right]
-    const analysis = [left.analysis, right.analysis].filter((row): row is NonNullable<ProbeReading['analysis']> => !!row).sort((x, y) => x.at - y.at)[0]
-    return [id, { ...right, ...left, at: Math.min(left.at, right.at), ...(analysis ? { analysis } : {}) }]
+    const analyses = probeAnalyses({ analysis: left.analysis, analysisHistory: [...(left.analysisHistory ?? []), ...(right.analysis ? [right.analysis] : []), ...(right.analysisHistory ?? [])] })
+    const analysis = analyses[0]
+    return [id, { ...right, ...left, at: Math.min(left.at, right.at), marked: [...new Set([...(left.marked ?? []), ...(right.marked ?? [])])], deposits: [...new Set([...(left.deposits ?? []), ...(right.deposits ?? [])])], ...(analysis ? { analysis } : {}), ...(analyses.length > 1 ? { analysisHistory: analyses.slice(1) } : { analysisHistory: undefined }) }]
   }))
 }
 

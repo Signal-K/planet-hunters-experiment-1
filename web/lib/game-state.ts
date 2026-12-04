@@ -559,6 +559,25 @@ function mergeKeyed<T>(local: Record<string, T> | undefined, remote: Record<stri
   return { ...(remote ?? {}), ...(local ?? {}) }
 }
 
+// Cells are independent player work. Preserve both devices' markings without
+// generating a completion reward during sync. Older whole-frame records are complete.
+function mergeSaturnClassifications(local: Player['saturnClassifications'], remote: Player['saturnClassifications']): NonNullable<Player['saturnClassifications']> {
+  const result = { ...(remote ?? {}) }
+  for (const [id, record] of Object.entries(local ?? {})) {
+    const other = result[id]
+    if (!other) { result[id] = record; continue }
+    if (!record.cells || !other.cells) { result[id] = !record.cells ? record : other; continue }
+    const latest = record.submittedAt >= other.submittedAt ? record : other
+    const cells = { ...other.cells }
+    for (const [index, cell] of Object.entries(record.cells)) {
+      const previous = cells[Number(index)]
+      if (!previous || cell.submittedAt >= previous.submittedAt) cells[Number(index)] = cell
+    }
+    result[id] = { ...latest, cells, ...(record.completedAt || other.completedAt ? { completedAt: Math.max(record.completedAt ?? 0, other.completedAt ?? 0) } : {}) }
+  }
+  return result
+}
+
 function mergeBadges(local: Player['badges'], remote: Player['badges']): NonNullable<Player['badges']> {
   const out = { ...(remote ?? {}) }
   for (const [id, badge] of Object.entries(local ?? {})) {
@@ -708,7 +727,14 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   )
   merged.player.tessClassifications = mergeKeyed(current.player.tessClassifications, remoteState.player?.tessClassifications)
   merged.player.asteroidClassifications = mergeKeyed(current.player.asteroidClassifications, remoteState.player?.asteroidClassifications)
-  merged.player.saturnClassifications = mergeKeyed(current.player.saturnClassifications, remoteState.player?.saturnClassifications)
+  merged.player.saturnClassifications = mergeSaturnClassifications(current.player.saturnClassifications, remoteState.player?.saturnClassifications)
+  merged.player.radioMeteorClassifications = mergeKeyed(current.player.radioMeteorClassifications, remoteState.player?.radioMeteorClassifications)
+  merged.player.moonSurveyCharts = mergeKeyed(current.player.moonSurveyCharts, remoteState.player?.moonSurveyCharts)
+  // Preserve a pending frame when an older save has no cursor. Never replace
+  // an existing selection with the other device's selection.
+  merged.player.saturnActiveFrameId = current.player.saturnActiveFrameId ?? remoteState.player?.saturnActiveFrameId ?? null
+  merged.player.transitSatelliteLevel = Math.max(current.player.transitSatelliteLevel ?? 1, remoteState.player?.transitSatelliteLevel ?? 1)
+  merged.player.deepSpaceTelescopeLevel = Math.max(current.player.deepSpaceTelescopeLevel ?? 1, remoteState.player?.deepSpaceTelescopeLevel ?? 1)
   merged.player.researchStampProjects = { ...remoteState.player?.researchStampProjects, ...current.player.researchStampProjects }
   for (const day of new Set([...Object.keys(remoteState.player?.researchStampProjects ?? {}), ...Object.keys(current.player.researchStampProjects ?? {})])) merged.player.researchStampProjects[day] = { ...remoteState.player?.researchStampProjects?.[day], ...current.player.researchStampProjects?.[day] }
   merged.player.researchFirstStamps = mergeFirstStamps(current.player.researchFirstStamps, remoteState.player?.researchFirstStamps)

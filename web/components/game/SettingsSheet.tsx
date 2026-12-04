@@ -188,7 +188,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                     const done = !!game.player.flightPlan?.completed?.[tryId]
                     const { total, stitched } = trainingPatchProgress(tryId, game.screen, done, active)
                     const status = done ? 'Done' : active ? 'On air' : `Locked · After ${TRAINING_TRY_IDS.indexOf(tryId)}`
-                    const label = tryId === 'part' ? 'Part tweak' : tryId === 'scan' ? 'Planet scan' : 'Mining'
+                    const label = tryId === 'part' ? 'Part tweak' : 'Mining'
                     return (
                       <div key={tryId} role="listitem" className="patch" data-state={done ? 'done' : active ? 'active' : 'standby'}>
                         <svg className="patch-ring" style={done ? { color: 'var(--ln-blueprint-blue)' } : undefined} viewBox="0 0 44 44" role="img" aria-label={`${label}: ${stitched} of ${total} steps stitched`}>

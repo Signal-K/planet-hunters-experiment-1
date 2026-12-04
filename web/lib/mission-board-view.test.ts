@@ -5,6 +5,8 @@ import type { Player } from '@/lib/game-types'
 import { RESOURCE_FOCUS_MISSION_ID } from '@/lib/data/missions'
 import {
   TRANSIT_TELESCOPE_MISSION_ID,
+  DEEP_SPACE_TELESCOPE_MISSION_ID,
+  DEEP_SPACE_TELESCOPE_TARGET_ID,
   SATURN_IMAGER_MISSION_ID,
   buildRuntimeCatalog,
 } from '@/lib/runtimeCatalog'
@@ -23,26 +25,35 @@ function player(patch: Partial<Player> = {}): Player {
 }
 
 describe('mission board view', () => {
-  it('offers flybys and orbital probes at their destinations, preserving completed progress', () => {
+  it('offers flybys while retiring probe surveys and preserving completed progress', () => {
     const current = player({ completedMissions: [{ id: 'flyby-mars' }] as Player['completedMissions'] })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current })
     const steps = programChain(catalog, current, NOW)
     expect(catalog.missions.find(mission => mission.id === 'flyby-mars')?.targetId).toBe('mars')
     expect(catalog.missions.find(mission => mission.id === 'flyby-jupiter')?.payload?.type).toBe('deep-space-survey')
-    expect(catalog.missions.find(mission => mission.id === 'probe-launch-jupiter')?.payload?.instrumentId).toBe('survey-probe')
+    expect(catalog.missions.find(mission => mission.id === 'probe-launch-jupiter')).toBeUndefined()
     expect(steps.find(step => step.id === 'flyby-mars')?.state).toBe('done')
     expect(steps.find(step => step.id === 'flyby-jupiter')).toBeDefined()
-    expect(steps.find(step => step.id === 'probe-launch-jupiter')).toBeDefined()
+    expect(steps.find(step => step.id === 'probe-launch-jupiter')).toBeUndefined()
     expect(['available', 'current']).toContain(steps.find(step => step.id === 'flyby-mercury')?.state)
   })
-  it('keeps launches available after a craft is already up', () => {
+  it('retains an active science flight for recovery without offering another launch', () => {
     const current = player({ transitSatelliteLaunchedAt: 1 })
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current, missionId: TRANSIT_TELESCOPE_MISSION_ID })
     const steps = programChain(catalog, current, NOW)
-    expect(steps.find(step => step.id === TRANSIT_TELESCOPE_MISSION_ID)?.state).toBe('available')
-    expect(steps.find(step => step.id === SATURN_IMAGER_MISSION_ID)?.state).toBe('current')
+    expect(catalog.missions.find(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBeDefined()
+    expect(steps.find(step => step.id === TRANSIT_TELESCOPE_MISSION_ID)).toBeUndefined()
+    expect(steps.find(step => step.id === SATURN_IMAGER_MISSION_ID)).toBeUndefined()
     expect(steps.find(step => step.kind === 'mining')?.state).toBe('available')
     expect(steps.filter(step => step.state === 'current')).toHaveLength(1)
+  })
+
+  it('reconstructs a legacy deep-space survey only while it is selected', () => {
+    const build = (missionId?: string) => buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: player(), missionId })
+    expect(build().missions.some(mission => mission.id === DEEP_SPACE_TELESCOPE_MISSION_ID)).toBe(false)
+    const active = build(DEEP_SPACE_TELESCOPE_MISSION_ID)
+    expect(active.missions.find(mission => mission.id === DEEP_SPACE_TELESCOPE_MISSION_ID)?.targetId).toBe(DEEP_SPACE_TELESCOPE_TARGET_ID)
+    expect(active.targets.some(target => target.id === DEEP_SPACE_TELESCOPE_TARGET_ID)).toBe(true)
   })
 
   it('keeps a resource-focus haul available without making it the current step', () => {
@@ -74,7 +85,7 @@ describe('mission board view', () => {
     expect(board.wsw.every(card => card.status === 'ended')).toBe(true)
     expect(board.groups.map(group => group.title)).toEqual(['Upcoming', 'Past events'])
     expect(board.groups.find(group => group.status === 'ended')?.cards).toHaveLength(4)
-    expect(board.groups.find(group => group.status === 'ended')?.cards.every(card => card.actionLabel === 'PLAY FOR SILVER')).toBe(true)
+    expect(board.wsw.filter(card => card.paused).map(card => card.id)).toEqual(['saturn-night-2026', 'new-moon-hunt-2026-10'])
     expect(board.groups.find(group => group.status === 'ended')?.cards.every(card => card.rewardLabel === 'REPLAY REWARD · SILVER BADGE')).toBe(true)
     expect(board.attention).toBe(true)
     expect(board.spacetober.title).toBe('Spacetober')
@@ -91,11 +102,13 @@ describe('mission board view', () => {
   it('points the Orionids card at ORI-1 for mission 2, then keeps listening once the badge is earned', () => {
     const at = Date.parse('2026-10-24T12:00:00Z')
     const radio = eventsBoard(at, {}, at, {}, 0, 2)
-    expect(radio.orionids.actionLabel).toBe('Listen on ORI-1')
+    expect(radio.orionids.actionLabel).toBe('RADIO CONFIRMATION PAUSED')
     expect(radio.orionids.rewardLabel).toBe('EVENT REWARD · GOLD BADGE')
     const done = eventsBoard(at, { 'orionids-2026': { eventId: 'orionids-2026', tier: 'gold', earnedAt: at } }, at, {}, 0, 3)
-    expect(done.orionids.actionLabel).toBe('Listen on ORI-1')
+    expect(done.orionids.actionLabel).toBe('RADIO CONFIRMATION PAUSED')
     expect(done.orionids.earnedTier).toBe('gold')
+    expect(radio.orionids.paused).toBe(true)
+    expect(done.orionids.paused).toBe(true)
   })
 
   it('shows a WSW earned/total mark only when the mission can earn a chip', () => {

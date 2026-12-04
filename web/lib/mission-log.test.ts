@@ -26,3 +26,10 @@ describe('transitLogRecords', () => {
     expect(transitLogRecords({})).toEqual([])
   })
 })
+
+it('describes retired mission types without requiring a live catalog entry', async () => {
+  const { retiredMissionDescription } = await import('./mission-log')
+  expect(retiredMissionDescription('probe-launch-mars')).toContain('survey probe')
+  expect(retiredMissionDescription('story-saturn-imager-launch')).toContain('Saturn')
+  expect(retiredMissionDescription('unknown')).toBeNull()
+})

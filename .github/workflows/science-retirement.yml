@@ -1,0 +1,40 @@
+name: Science retirement verification
+on:
+  push:
+    branches: ['cycle/**']
+  pull_request:
+    branches: [main, 'cycle/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verification:
+    name: ${{ matrix.suite.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - name: Mission log and saved progress
+            files: lib/mission-log.test.ts components/game/screens/MissionHistoryScreen.test.tsx lib/radio-meteors.test.ts lib/probes/survey-probe.test.ts lib/game-state.telescope-merge.test.ts
+          - name: Mission offers and recovery
+            files: lib/mission-board-view.test.ts lib/mission-planner.test.ts lib/probes/probe-offers.test.ts lib/game-screens.test.ts lib/systems/SurveyScanSystem.test.ts
+          - name: Onboarding, debrief and outbox
+            files: lib/systems/FlightPlanSystem.test.ts lib/systems/AgencyOnboardingSystem.test.ts lib/debrief-exits.test.ts lib/offline/outbox.test.ts
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Run focused checks
+        env:
+          TEST_FILES: ${{ matrix.suite.files }}
+        run: npm run test:file -- $TEST_FILES
+      - name: Typecheck
+        run: npm run typecheck

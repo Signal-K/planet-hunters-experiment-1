@@ -3,12 +3,12 @@ import { debriefExitScreen, debriefExits } from './debrief-exits'
 
 it('a deployed probe opens its scanner after completing the flight, without needing a telescope', () => {
   const input = { showerRun: false, programOperation: true, hasInstrument: false }
-  expect(debriefExitScreen('probe', { ...input, probeDeployment: true })).toBe('probe-scan')
-  expect(debriefExitScreen('probe', input)).toBeNull()
+  expect(debriefExitScreen('probe', { ...input, probeDeployment: true })).toBe('hub')
+  expect(debriefExitScreen('probe', input)).toBe('hub')
 })
 
 it('a completed run can view existing community progress without creating a new mission', () => {
-  expect(debriefExitScreen('community', { showerRun: false, programOperation: true, hasInstrument: false })).toBe('community-research')
+  expect(debriefExitScreen('community', { showerRun: false, programOperation: true, hasInstrument: false })).toBe('hub')
 })
 
 it('the first completed flight can go straight to another flight without offering advanced planning', () => {
@@ -21,5 +21,5 @@ it('players can choose their own flight after any kind of completed run', () => 
   expect(debriefExitScreen('again', input)).toBe('missions')
   expect(debriefExitScreen('plan', input)).toBe('mission-planner')
   expect(debriefExitScreen('base', input)).toBe('hub')
-  expect(debriefExits({ ...input, guided: false }).map(exit => exit.screen)).toContain('instrument-hub')
+  expect(debriefExits({ ...input, guided: false }).map(exit => exit.screen)).not.toContain('instrument-hub')
 })

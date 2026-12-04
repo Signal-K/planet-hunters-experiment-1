@@ -155,7 +155,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
             <p className="debrief-result-panel__kicker">Program Outcome</p>
             <p className="debrief-result-panel__outcome">{mission.programReward?.outcome}</p>
             <details><summary>Deployment details</summary><p className="debrief-result-panel__note">{mission.payload?.instrumentId === 'survey-probe'
-              ? mission.customPlan ? `The probe stays in orbit at ${target.name} ready to map the planned ${mission.customPlan.amount} sectors. Press SCAN at the Data hub to start, then download its readings as they arrive.` : `The probe stays in orbit at ${target.name} and does not come home. Press SCAN at the Data hub to start timed mapping, one sector every ${PROBE_SECTOR_HOURS} hours.`
+              ? mission.customPlan ? `Your probe reached ${target.name}. Its survey is paused; your progress has been preserved.` : `Your probe reached ${target.name}. Its survey is paused; your progress has been preserved.`
               : `${mission.payload?.name ?? 'Instrument'} remains in Earth orbit. The sky-side status indicator marks the downlink. Stationed at ${target.name}.`}</p></details>
           </section>
         ) : (
@@ -241,7 +241,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         <section className={styles.settle} aria-label="Settle up">
         {(storyItem || mission.payload?.instrumentId === 'survey-probe' || exits.some(exit => exit.id !== 'again' && exit.id !== 'probe')) && <section className={styles.card} data-surface="cream">
           {(storyItem || mission.payload?.instrumentId === 'survey-probe') && <p className={styles.note} data-testid="mission-next-handoff">
-            {storyItem ? storyItem.unlocks : 'Probe released. Open the Data hub and press SCAN to start mapping its deposits.'}
+            {storyItem ? storyItem.unlocks : 'Probe released. Its survey is paused; your progress has been preserved.'}
           </p>}
           {exits.some(exit => exit.id !== 'again' && exit.id !== 'probe') && (
             <details><summary>More activities</summary><nav className={styles.exits} aria-label="Other next activities" data-testid="debrief-exits">
@@ -317,9 +317,9 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           full={false}
           testId="collect-reward-btn"
           disabled={collecting}
-          onClick={() => collect(mission.payload?.instrumentId === 'survey-probe' ? 'probe' : 'base')}
+          onClick={() => collect('base')}
         >
-          {mission.payload?.instrumentId === 'survey-probe' ? 'Complete flight · open probe scanner' : 'Complete flight · return to Base'}
+          Complete flight · return to Base
         </PrimaryBtn>
         </div>
       </article>

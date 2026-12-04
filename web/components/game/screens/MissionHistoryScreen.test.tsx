@@ -74,4 +74,24 @@ describe('MissionHistoryScreen', () => {
     )
     expect(markup).toMatch(/>0<\/span><strong>MISSIONS COMPLETED/)
   })
+  it('shows saved science records and partial probe work in the archive', () => {
+    const markup = renderToStaticMarkup(<MissionHistoryScreen onNewMission={() => {}} onBack={() => {}} records={[]} player={{
+      asteroidClassifications: { a: { candidateId: 'a', verdict: 'likely_real', submittedAt: 100 } },
+      saturnClassifications: { s: { candidateId: 's', verdict: 'yes', submittedAt: 100, badgeTier: null, cells: { 0: { verdict: 'yes', storm: true, submittedAt: 100 } } } },
+      radioMeteorClassifications: { r: { subjectId: 'r', eventId: 'orionids-2026', filename: 'recording', boxes: [], submittedAt: 100 } },
+      probes: { mars: { launchedAt: 100, readings: { '0_0': { at: 100, marked: [], deposits: ['iron'], analysis: { at: 101, wavelengths: [1000] }, analysisHistory: [{ at: 102, wavelengths: [1100] }] } }, subsurface: { 2: { startedAt: 100, readings: { '1_0': { at: 100, marked: [], deposits: ['nickel'] } } } } } },
+      probeObservations: { o: { id: 'o', eventId: 'orionids-2026', observedAt: 100, bearing: 30, distance: 5 } },
+    } as never} />)
+    expect(markup).toContain('Citizen science archive')
+    expect(markup).toContain('Asteroid a')
+    expect(markup).toContain('Saturn frame s')
+    expect(markup).toContain('1 of 9 squares recorded')
+    expect(markup).toContain('Radio meteor r')
+    expect(markup).toContain('Sector 0_0: iron')
+    expect(markup).toContain('1000 nm')
+    expect(markup).toContain('1100 nm')
+    expect(markup).toContain('Sector 1_0: nickel')
+    expect(markup).toContain('Field camera')
+  })
+
 })

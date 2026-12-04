@@ -19,7 +19,7 @@ import { isTrainingComplete, type FlightPlanProgress, type TrainingTryId } from 
  *  imported from EconomySystem) so EconomySystem can depend on this module. */
 export type AgencyTrainingStage = TrainingTryId | 'launchpad' | 'extraction' | 'transport' | 'storage' | 'free-ops'
 
-export const AGENCY_TRAINING_STAGES: readonly AgencyTrainingStage[] = ['mining', 'scan', 'part', 'free-ops']
+export const AGENCY_TRAINING_STAGES: readonly AgencyTrainingStage[] = ['mining', 'part', 'free-ops']
 
 const AGENCY_TRAINING_LABELS: Record<AgencyTrainingStage, string> = {
   mining: 'Mining try',
@@ -83,7 +83,6 @@ export function awaitingStorageSilo(player: AgencyTrainingPlayer): boolean {
 export function agencyTrainingStage(player: AgencyTrainingPlayer): AgencyTrainingStage {
   if (trainingFinished(player)) return 'free-ops'
   if (!player.flightPlan?.completed?.mining) return 'mining'
-  if (!player.flightPlan?.completed?.scan) return 'scan'
   return 'part'
 }
 
@@ -126,7 +125,6 @@ export interface FreeOpsActivityPlayer {
 
 /** The three activities Free Ops offers immediately, in display order. */
 export function freeOpsActivities(player: FreeOpsActivityPlayer): FreeOpsActivity[] {
-  const telescopeUp = !!player.transitSatelliteLaunchedAt
   return [
     {
       id: 'client-work',
@@ -134,15 +132,6 @@ export function freeOpsActivities(player: FreeOpsActivityPlayer): FreeOpsActivit
       body: 'Take a paid contract: mine a client’s order and deliver it.',
       cta: 'Open contracts',
       screen: 'missions',
-    },
-    {
-      id: 'space-telescope',
-      label: 'Space telescope',
-      body: telescopeUp
-        ? 'Review new observations from your telescope in orbit.'
-        : 'Launch a space telescope and classify real observation data.',
-      cta: telescopeUp ? 'Open control station' : 'Open launchpad',
-      screen: telescopeUp ? 'instrument-hub' : 'launchpad',
     },
     {
       id: 'transport',
