@@ -882,7 +882,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       return found.player === resolved.player ? resolved : { ...resolved, player: found.player }
     })
     captureGameEvent('survey_scan_completed', { target_id: scan.targetId })
-    if (applyResolveScan(current, at, catalog.targets).player.scanFollowUp && !current.player.scanFollowUp) addToast('The scan needs a manual check. Open the Data hub to confirm it for a bonus.', 'ok')
+    if (applyResolveScan(current, at, catalog.targets).player.scanFollowUp && !current.player.scanFollowUp) addToast('For a bonus, open the Data hub and complete one observation with the instrument shown in the follow-up.', 'ok')
     addToast(
       marked
         ? 'Scan complete. Planet charted. Orionids-found voucher owned: it opens a special mission on the Events board.'

@@ -1,5 +1,7 @@
 'use client'
 
+import { decommissionProbe } from '@/lib/probes/survey-probe'
+
 import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
 
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
@@ -409,6 +411,7 @@ function ScreenBody({
           onBack={() => game.goBack()}
           onBuildGroundTelescope={() => game.buildGroundTelescope()}
           onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
+          onDecommissionProbe={id => game.setPlayer(player => decommissionProbe(player, id, Date.now()))}
           onDonation={(craft, donate) => game.setPlayer(player => ({ ...player, agencyDonations: { ...player.agencyDonations, [craft]: donate } }))}
           onInspect={signal => {
             setInspectSignal(signal)

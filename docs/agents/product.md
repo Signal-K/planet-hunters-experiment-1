@@ -151,3 +151,5 @@ A mining run, catch or other scene objective should finish in about one minute o
 - Saved-feature workflow (Liam, 29 Nov): prepare and reuse the local signed-in account/healthy stack at the start, check only the changed value through sync and reload within the slice, and report a concrete infrastructure failure once. Do not repeatedly defer a vague persistence task. See AGENTS.md and notes/decisions/Saved feature checks belong inside the implementation slice (2026-11-29).md.
 
 - Planet map appearance (Liam, 4 Dec): load planet and moon visuals immediately; use a slightly low-poly treatment grounded in real terrain and mappings where available, and preserve the distinctive gas giants. See notes/decisions/Planet maps load quickly with stylised real terrain (2026-12-04).md.
+
+- Completed survey probes can be decommissioned from the Data hub; downloaded readings stay in a sync-safe archive (Liam, 2026-12-04).

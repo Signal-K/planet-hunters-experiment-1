@@ -94,3 +94,11 @@
   cursor: pointer;
 }
 .followUp strong { color: #ffb454; font: 800 14px/1.2 var(--ln-font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
+
+.probeArchive { display: grid; gap: 8px; color: var(--ln-world-hull-lit); }
+.probeArchive h2 { margin: 0; font: 700 16px/1.2 var(--ln-font-display); }
+.probeArchive p { margin: 0; font: 14px/1.4 var(--ln-font-body); }
+.probeRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.probeRow span { flex: 1 1 100%; font: 14px/1.3 var(--ln-font-body); }
+.probeRow button { min-height: 44px; padding: 8px 12px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 8px; font: 14px/1.2 var(--ln-font-body); }
+.probeRow button:disabled { opacity: .5; }

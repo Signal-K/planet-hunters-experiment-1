@@ -31,6 +31,8 @@ export interface ProbeReading {
 }
 
 export interface ProbeRecord {
+  /** Archived probes remain in the save so downloaded surveys and sync merges retain their data. */
+  archivedAt?: number
   /** Independent subsurface coverage; never adds to the baseline mineral reserves. */
   subsurface?: Partial<Record<2 | 3, { startedAt: number; readings: Record<string, ProbeReading> }>>
   /** null waits for SCAN; absent preserves automatic mapping on older saves. */
@@ -87,11 +89,26 @@ export function placeProbe<T extends Pick<Player, 'probes'>>(player: T, targetId
   return { ...player, probes: { ...(player.probes ?? {}), [targetId]: record } }
 }
 
+/** A probe may retire only after its planned surface data and any started deeper passes are downloaded. */
+export function probeCanDecommission(record: ProbeRecord | undefined): boolean {
+  if (!record || record.archivedAt !== undefined) return false
+  const goal = scanOrder().slice(0, probeSectorGoal(record))
+  const complete = (readings: Record<string, ProbeReading>) => goal.every(id => !!readings[id])
+  return complete(record.readings) && ([2, 3] as const).every(level => !record.subsurface?.[level] || complete(record.subsurface[level]!.readings))
+}
+
+/** Keep the full record as an archive; the timestamp also prevents stale saves restoring it to orbit. */
+export function decommissionProbe<T extends Pick<Player, 'probes'>>(player: T, targetId: string, at: number): T {
+  const record = player.probes?.[targetId]
+  if (!probeCanDecommission(record) || !record || !Number.isFinite(at) || at < record.launchedAt) return player
+  return { ...player, probes: { ...player.probes, [targetId]: { ...record, archivedAt: at } } }
+}
+
 /** How long this probe takes per sector. */
 export const sectorMsOf = (record: Pick<ProbeRecord, 'sectorMs'> | undefined) => record?.sectorMs ?? SECTOR_MS
 
 export function probesInOrbit(player: Pick<Player, 'probes'>): string[] {
-  return Object.keys(player.probes ?? {})
+  return Object.entries(player.probes ?? {}).filter(([, record]) => record.archivedAt === undefined).map(([id]) => id)
 }
 
 export function sectorIds(): string[] {
@@ -167,7 +184,7 @@ export function scanOrder(): string[] {
 /** The player's first scan command starts the clock once; reopening never restarts it. */
 export function startProbeScan<T extends Pick<Player, 'probes'>>(player: T, targetId: string, at: number, level: 1 | 2 | 3 = 1): T {
   const record = player.probes?.[targetId]
-  if (!record || !Number.isFinite(at) || at < record.launchedAt || level > probeScanLevel(record)) return player
+  if (!record || record.archivedAt !== undefined || !Number.isFinite(at) || at < record.launchedAt || level > probeScanLevel(record)) return player
   if (level === 1) {
     if (record.scanStartedAt !== null) return player
     return { ...player, probes: { ...player.probes, [targetId]: { ...record, scanStartedAt: at } } }
@@ -227,7 +244,7 @@ export function newSectors(record: ProbeRecord | undefined, now: number): string
 
 /** New sectors waiting across every probe. */
 export function probeSectorsWaiting(player: Pick<Player, 'probes'>, now: number): number {
-  return Object.values(player.probes ?? {}).reduce((sum, record) => sum + ([1, 2, 3] as const).reduce((n, level) => n + newSectors(probePass(record, level), now).length, 0), 0)
+  return Object.values(player.probes ?? {}).reduce((sum, record) => sum + (record.archivedAt !== undefined ? 0 : ([1, 2, 3] as const).reduce((n, level) => n + newSectors(probePass(record, level), now).length, 0)), 0)
 }
 
 /**
@@ -238,6 +255,7 @@ export function collectProbeData<T extends ProbePlayer>(player: T, targets: read
   let probes = player.probes
   let changed = false
   for (const [id, record] of Object.entries(player.probes ?? {})) {
+    if (record.archivedAt !== undefined) continue
     const target = targets.find(item => item.id === id)
     if (!target) continue
     let next = record
@@ -297,7 +315,8 @@ export function mergeProbes(current: Player['probes'], remote: Player['probes'])
       const left = a.subsurface?.[level], right = b.subsurface?.[level]
       if (left || right) subsurface[level] = { startedAt: Math.min(left?.startedAt ?? Infinity, right?.startedAt ?? Infinity), readings: mergeReadings(left?.readings, right?.readings) }
     }
-    return [id, { launchedAt: Math.min(a.launchedAt, b.launchedAt), scanStartedAt: starts.length ? Math.min(...starts) : null, goalSectors: Math.max(probeSectorGoal(a), probeSectorGoal(b)), readings: mergeReadings(a.readings, b.readings), ...(Object.keys(subsurface).length ? { subsurface } : {}), ...(sectorMs ? { sectorMs } : {}) }]
+    const archivedAt = a.archivedAt === undefined ? b.archivedAt : b.archivedAt === undefined ? a.archivedAt : Math.min(a.archivedAt, b.archivedAt)
+    return [id, { ...(archivedAt !== undefined ? { archivedAt } : {}), launchedAt: Math.min(a.launchedAt, b.launchedAt), scanStartedAt: starts.length ? Math.min(...starts) : null, goalSectors: Math.max(probeSectorGoal(a), probeSectorGoal(b)), readings: mergeReadings(a.readings, b.readings), ...(Object.keys(subsurface).length ? { subsurface } : {}), ...(sectorMs ? { sectorMs } : {}) }]
   }))
 }
 

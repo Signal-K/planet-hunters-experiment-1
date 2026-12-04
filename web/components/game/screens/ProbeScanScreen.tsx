@@ -121,6 +121,7 @@ export default function ProbeScanScreen({ player, targets, onBack, onCollect, on
   // The detailed scan uses the existing surface pass; legacy deeper passes stay in the save.
   const scanLevel = 1 as const
   const record = probePass(sourceRecord, scanLevel)
+  const archived = sourceRecord?.archivedAt !== undefined
   const visitKey = `${body?.id}:${scanLevel}`
   const waiting = record?.scanStartedAt === null
   // Sectors new since the last visit, per body, remembered for this visit so the playback survives the download.
@@ -210,7 +211,8 @@ export default function ProbeScanScreen({ player, targets, onBack, onCollect, on
   const downloaded = Object.values(record?.readings ?? {}).filter(reading => reading.at === latestAt).length
   const contribution = useContributionReadout(player, 'probe-observation', latestAt)
 
-  const line = !body ? 'No probe in orbit yet. Launch one from the Program tab, then press SCAN here to start mapping.'
+  const line = archived ? `${body?.name ?? 'Probe'} survey archived. The downloaded readings remain available.`
+    : !body ? 'No probe in orbit yet. Launch one from the Program tab, then press SCAN here to start mapping.'
     : waiting ? `Probe ready at ${body.name}. Press SCAN to start this timed pass. You can leave while it works.`
     : playing ? `Receiving sector ${sectorName(scanOrder()[shown])}…`
     : freshHere.length ? `${freshHere.length} new sector${freshHere.length === 1 ? '' : 's'} mapped since you last looked${newTypes.length ? `: ${newTypes.length} new mineral type${newTypes.length === 1 ? '' : 's'} found` : ''}.`
@@ -230,7 +232,7 @@ export default function ProbeScanScreen({ player, targets, onBack, onCollect, on
         </>}>
         <GalaxyMap targets={[]} mode="ambient" view="belt" onView={() => {}} />
         <article className={styles.workspace} data-page={page}>
-          <section className={styles.stage} aria-label="Probe in orbit">
+          <section className={styles.stage} aria-label={archived ? "Archived probe survey" : "Probe in orbit"}>
             <header className={styles.head}>
               <span className={styles.eyebrow}>Level 2 · Detailed scan</span>
               <h2 data-testid="probe-body">{body ? body.name : 'No probe yet'}</h2>
@@ -258,7 +260,7 @@ export default function ProbeScanScreen({ player, targets, onBack, onCollect, on
                 <g transform={`rotate(${TILT * 180 / Math.PI} ${CX} ${CY})`}>
                   <path d={`M ${CX - RX} ${CY} A ${RX} ${RY} 0 0 1 ${CX + RX} ${CY}`} className={styles.track} data-half="back" />
                 </g>
-                {body && <g ref={backRef}><Satellite /></g>}
+                {body && !archived && <g ref={backRef}><Satellite /></g>}
                 {body && (
                   <g>
                     <circle cx={CX} cy={CY} r={R} fill="url(#probe-body)" />
@@ -294,13 +296,13 @@ export default function ProbeScanScreen({ player, targets, onBack, onCollect, on
                     {flash.sector && (() => { const box = cellBox(flash.sector); return <rect x={box.x} y={box.y} width={box.w} height={box.h} className={styles.land} /> })()}
                   </g>
                 )}
-                {body && <g ref={frontRef}><Satellite /></g>}
+                {body && !archived && <g ref={frontRef}><Satellite /></g>}
               </svg>
             </div>
             {body && (
               <div className={styles.progress} data-testid="probe-progress">
                 <div className={styles.progressHead}>
-                  <span><i className={styles.led} data-state={playing ? 'rx' : next ? 'live' : 'done'} aria-hidden="true" />{waiting ? 'Ready to scan' : playing ? 'Downloading' : next ? 'Mapping' : 'Map complete'}</span>
+                  <span><i className={styles.led} data-state={playing ? 'rx' : next ? 'live' : 'done'} aria-hidden="true" />{archived ? 'Archived' : waiting ? 'Ready to scan' : playing ? 'Downloading' : next ? 'Mapping' : 'Map complete'}</span>
                   <b data-testid="probe-title">{shown} / {total} sectors</b>
                 </div>
                 <div className={styles.bar} role="progressbar" aria-label="Sectors mapped" aria-valuemin={0} aria-valuemax={total} aria-valuenow={shown}>

@@ -7,6 +7,9 @@ import {
   bodyBands,
   bodySurvey,
   collectProbeData,
+  decommissionProbe,
+  probesInOrbit,
+  probeSectorsWaiting,
   mergeProbes,
   newSectors,
   nextSector,
@@ -75,6 +78,24 @@ describe('survey probes (SSL-773)', () => {
     const legacy = { launchedAt: NOW, readings: {} }
     expect(sectorsMapped(legacy, at)).toHaveLength(12)
     expect(startProbeScan({ probes: { eros: legacy } }, 'eros', at).probes.eros).toBe(legacy)
+  })
+
+  it('archives a completed downloaded probe without losing readings or reviving on stale sync', () => {
+    const initial = startProbeScan(placeProbe<Pick<Player, 'probes' | 'researchStamps'>>({}, 'eros', NOW, 1), 'eros', NOW)
+    expect(decommissionProbe(initial, 'eros', NOW + 2 * 3_600_000)).toBe(initial)
+    const at = NOW + 2 * 3_600_000
+    const downloaded = collectProbeData(initial, TARGETS, at)
+    const archived = decommissionProbe(downloaded, 'eros', at)
+    expect(archived.probes!.eros.readings).toEqual(downloaded.probes!.eros.readings)
+    expect(probesInOrbit(archived)).toEqual([])
+    expect(probeSectorsWaiting(archived, at)).toBe(0)
+    expect(startProbeScan(archived, 'eros', at, 2)).toBe(archived)
+    for (const merged of [mergeProbes(archived.probes, initial.probes), mergeProbes(initial.probes, archived.probes)]) {
+      expect(merged!.eros.archivedAt).toBe(at)
+      expect(merged!.eros.readings).toEqual(downloaded.probes!.eros.readings)
+    }
+    const ongoingPass = { ...downloaded, probes: { eros: { ...downloaded.probes!.eros, subsurface: { 2: { startedAt: at, readings: {} } } } } }
+    expect(decommissionProbe(ongoingPass, 'eros', at)).toBe(ongoingPass)
   })
 
   it('finds every mineral type with tonnes once the basic scan is done', () => {

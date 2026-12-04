@@ -86,7 +86,7 @@ export function agencyProgramme(player: ProgrammePlayer, now: number = Date.now(
   const ground = ownedGroundTelescopes(player).length
   const spaceUp = !!player.transitSatelliteLaunchedAt
   const saturnUp = !!player.saturnImagerLaunchedAt
-  const probes = Object.values(player.probes ?? {})
+  const probes = Object.values(player.probes ?? {}).filter(probe => probe.archivedAt === undefined)
   const asteroidsFromOrbit = spaceUp && player.deepSpaceTelescopeBuilt !== false ? deepSpaceInstrumentLevel(player as Parameters<typeof deepSpaceInstrumentLevel>[0]) : 0
   return [
     {

@@ -101,5 +101,5 @@ const FOLLOW_UP_BONUS_XP = 10
 
 /** An owned telescope is what does the scanning. */
 export function scanInstrumentLaunched(player: ScanPlayer): boolean {
-  return !!player.freeOperations && !!(player.transitSatelliteLaunchedAt || player.deepSpaceTelescopeBuilt || player.deepSpaceTelescopeLaunchedAt || player.saturnImagerLaunchedAt || Object.keys(player.probes ?? {}).length)
+  return !!player.freeOperations && !!(player.transitSatelliteLaunchedAt || player.deepSpaceTelescopeBuilt || player.deepSpaceTelescopeLaunchedAt || player.saturnImagerLaunchedAt || Object.values(player.probes ?? {}).some(probe => probe.archivedAt === undefined))
 }
