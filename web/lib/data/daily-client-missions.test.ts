@@ -30,6 +30,16 @@ describe('affinityBonusSlots', () => {
 })
 
 describe('generateDailyClientPool', () => {
+  it('offers both starter metals and makes quantities visible without changing saved offers', () => {
+    const starter = CLIENT_SLOTS.find(c => c.unlockTier === 1 && c.uiRole === 'starter')!
+    const day = '2026-11-16'
+    const offers = generateDailyClientPool(day, 0, [starter], MINERAL_META).filter(m => !m.construction)
+    expect(new Set(offers.map(m => Object.keys(m.requires.minerals)[0]))).toEqual(new Set(['platinum', 'palladium']))
+    for (const offer of offers) expect(offer.title).toContain(String(offer.requires.cargo_min))
+    const saved = { date: day, missions: [{ ...offers[0], title: 'Accepted earlier' }, ...offers.slice(1)], acceptedId: offers[0].id, completedIds: [] }
+    expect(refreshPoolIfStale(saved, 0, [starter], MINERAL_META, {}, day).missions[0].title).toBe('Accepted earlier')
+  })
+
   it('gives each eligible client 3 base daily slots with no affinity history', () => {
     const missions = generateDailyClientPool('2026-07-11', 20, CLIENT_SLOTS, MINERAL_META, {})
     const eligible = CLIENT_SLOTS.filter(c => c.unlockTier <= 4)

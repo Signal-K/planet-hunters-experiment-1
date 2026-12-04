@@ -87,7 +87,10 @@ export function generateDailyClientPool(
 
     for (let slot = 0; slot < slotCount; slot++) {
       const tSeed = djb2(`${date}:${client.id}:${slot}:t`)
-      const mSeed = djb2(`${date}:${client.id}:${slot}:m`)
+      // Rotate through the available cargo instead of hashing each slot
+      // independently: otherwise the three starter offers often all request
+      // the same metal. The daily offset keeps the rotation changing by day.
+      const mSeed = djb2(`${date}:${client.id}:m`) + slot
       const aSeed = djb2(`${date}:${client.id}:${slot}:a`)
 
       const template = templatePool[tSeed % templatePool.length]
@@ -114,7 +117,7 @@ export function generateDailyClientPool(
 
       missions.push({
         id: `dcp-${date}-${client.id}-${slot}`,
-        title: `${meta?.name ?? mineralKey} ${template.tag.toLowerCase()} contract`,
+        title: `${amount} units of ${meta?.name ?? mineralKey}`,
         brief: `${client.name} needs ${amount} units of ${(meta?.name ?? mineralKey).toLowerCase()} for ${client.projectType.toLowerCase()}. Preferred cargo earns a client premium.`,
         client: client.id,
         tag: template.tag,
