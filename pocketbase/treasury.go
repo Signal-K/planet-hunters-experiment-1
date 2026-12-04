@@ -407,7 +407,48 @@ func strikeAnomaly(app core.App, user, id string, now time.Time) (*core.Record, 
 	return claim, err
 }
 
+// Record server-owned payouts as their own ledger device. This makes a lost
+// response or a concurrent save merge the same payment exactly once.
+func creditAnomalyLedger(saved, player map[string]any, claimID string, paid int) error {
+	ledger, ok := saved["syncLedger"].(map[string]any)
+	if !ok {
+		base := map[string]any{}
+		for _, key := range []string{"francs", "researchXP", "researchAnnotations", "missionsDone"} {
+			if v, ok := player[key].(float64); ok {
+				base[key] = v
+			}
+		}
+		for _, group := range []string{"stash", "refinedGoods"} {
+			if entries, ok := player[group].(map[string]any); ok {
+				for key, value := range entries {
+					if _, ok := value.(float64); ok {
+						base[group+"."+key] = value
+					}
+				}
+			}
+		}
+		ledger = map[string]any{"v": 1, "base": base, "devices": map[string]any{}, "version": 0}
+		saved["syncLedger"] = ledger
+	}
+	devices, ok := ledger["devices"].(map[string]any)
+	if !ok {
+		return errors.New("invalid progress ledger")
+	}
+	device := "server:anomaly:" + claimID
+	if _, exists := devices[device]; exists {
+		return errors.New("anomaly payment already recorded")
+	}
+	devices[device] = map[string]any{"seq": 1, "plus": map[string]any{"francs": paid}, "minus": map[string]any{}}
+	return nil
+}
+
 func collectAnomaly(app core.App, user, id string, now time.Time, samples int) (map[string]any, error) {
+	return collectAnomalyWithLedger(app, user, id, now, samples, true)
+}
+
+// Legacy clients still add the payout locally. Opt in only when the client
+// can merge a server ledger entry.
+func collectAnomalyWithLedger(app core.App, user, id string, now time.Time, samples int, ledgerMode bool) (map[string]any, error) {
 	var receipt map[string]any
 	samples = min(max(samples, 0), anomalyMaxSamples)
 	paid := 0
@@ -445,6 +486,11 @@ func collectAnomaly(app core.App, user, id string, now time.Time, samples int) (
 			}
 			// Payout reserved at Send time plus the sample bonus; collecting after expiry still pays.
 			paid = r.GetInt("amount") + samples*anomalySampleBonus
+			if ledgerMode {
+				if err := creditAnomalyLedger(saved, player, r.Id, paid); err != nil {
+					return err
+				}
+			}
 			player["francs"] = francs + float64(paid)
 			r.Set("samples", samples)
 			gameState.Set("state", saved)
@@ -460,7 +506,26 @@ func collectAnomaly(app core.App, user, id string, now time.Time, samples int) (
 		} else {
 			paid = r.GetInt("amount") + r.GetInt("samples")*anomalySampleBonus
 		}
+		// Return the authoritative save on both the first response and retries.
+		// A retry of a pre-upgrade claim has no server ledger entry, so leave
+		// reconciliation to the existing legacy client behavior.
+		gameState, err := tx.FindFirstRecordByFilter("game_states", "user = {:user}", dbx.Params{"user": user})
+		if err != nil {
+			return err
+		}
+		raw, _ := json.Marshal(gameState.GetRaw("state"))
+		var saved map[string]any
+		if err := json.Unmarshal(raw, &saved); err != nil {
+			return err
+		}
 		receipt = map[string]any{"week": r.GetString("week"), "mineral": r.GetString("mineral"), "units": r.GetInt("units"), "francs": paid, "samples": r.GetInt("samples"), "claim": r.Id}
+		if ledger, ok := saved["syncLedger"].(map[string]any); ok {
+			if devices, ok := ledger["devices"].(map[string]any); ok {
+				if _, ok := devices["server:anomaly:"+r.Id]; ok {
+					receipt["savedState"] = saved
+				}
+			}
+		}
 		return nil
 	})
 	return receipt, err
@@ -538,10 +603,11 @@ func registerAnomalyRoutes(app core.App) {
 		})
 		g.POST("/{id}/collect", func(e *core.RequestEvent) error {
 			var body struct {
-				Samples int `json:"samples"`
+				Samples int  `json:"samples"`
+				Ledger  bool `json:"ledger"`
 			}
 			_ = e.BindBody(&body)
-			state, err := collectAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now(), body.Samples)
+			state, err := collectAnomalyWithLedger(app, e.Auth.Id, e.Request.PathValue("id"), time.Now(), body.Samples, body.Ledger)
 			if err != nil {
 				return err
 			}

@@ -38,6 +38,21 @@ describe('conflict-free progress ledger', () => {
     expectConverged(mergeRemoteState(mergeRemoteState(serverAfterA, serverAfterA), serverAfterB))
   })
 
+  it('merges an authoritative anomaly payout once alongside offline spending', () => {
+    const base = shared()
+    const spending = deviceB(base)
+    const server: GameState = {
+      ...base,
+      player: { ...base.player, francs: base.player.francs + 170 },
+      syncLedger: { ...base.syncLedger!, devices: { ...base.syncLedger!.devices,
+        'server:anomaly:claim-1': { seq: 1, plus: { francs: 170 }, minus: {} },
+      } },
+    }
+    const merged = mergeRemoteState(spending, server)
+    expect(merged.player.francs).toBe(970)
+    expect(mergeRemoteState(merged, server).player.francs).toBe(970)
+  })
+
   it('keeps counting after further local play on a merged save', () => {
     const merged = mergeRemoteState(deviceA(shared()), deviceB(shared()))
     const more = play(merged, 'A', p => ({ ...p, francs: p.francs + 1 }), 30)

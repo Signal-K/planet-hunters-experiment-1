@@ -132,6 +132,79 @@ func TestAnomalyReservationsAndPayout(t *testing.T) {
 	}
 }
 
+// A lost response and an older device save must not erase or duplicate a payout.
+func TestAnomalyPayoutRecordsLedgerOnce(t *testing.T) {
+	app := newLedgerTestApp(t)
+	if err := ensureAnomalies(app); err != nil {
+		t.Fatal(err)
+	}
+	seedFrancs(t, app, "pilot", 50)
+	state, err := app.FindFirstRecordByFilter("game_states", "user = {:user}", dbx.Params{"user": "pilot"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Set("state", map[string]any{"player": map[string]any{"francs": 50}, "syncLedger": map[string]any{"v": 1, "base": map[string]any{"francs": 50}, "devices": map[string]any{}, "version": 2}})
+	if err := app.Save(state); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	target, err := spawnAnomaly(app, "asteroid", now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim, err := reserveAnomaly(app, "pilot", target.Id, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrival := now.Add(11 * time.Minute)
+	strikeThrice(t, app, "pilot", claim.Id, arrival)
+	for _, samples := range []int{2, 0} {
+		receipt, err := collectAnomaly(app, "pilot", claim.Id, arrival.Add(time.Minute), samples)
+		if err != nil {
+			t.Fatal(err)
+		}
+		saved, ok := receipt["savedState"].(map[string]any)
+		if !ok {
+			t.Fatal("retry did not return authoritative save")
+		}
+		ledger := saved["syncLedger"].(map[string]any)
+		devices := ledger["devices"].(map[string]any)
+		entry := devices["server:anomaly:"+claim.Id].(map[string]any)
+		if len(devices) != 1 || entry["plus"].(map[string]any)["francs"] != float64(170) {
+			t.Fatalf("incorrect payout ledger: %v", devices)
+		}
+	}
+	if got := francsOf(t, app, "pilot"); got != 220 {
+		t.Fatalf("retry paid twice: %v", got)
+	}
+}
+
+func TestAnomalyLegacyClientDoesNotGetServerLedgerCredit(t *testing.T) {
+	app := newLedgerTestApp(t)
+	if err := ensureAnomalies(app); err != nil {
+		t.Fatal(err)
+	}
+	seedFrancs(t, app, "legacy", 50)
+	now := time.Now()
+	target, err := spawnAnomaly(app, "comet", now, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	claim, err := reserveAnomaly(app, "legacy", target.Id, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	arrival := now.Add(6 * time.Minute)
+	strikeThrice(t, app, "legacy", claim.Id, arrival)
+	receipt, err := collectAnomalyWithLedger(app, "legacy", claim.Id, arrival.Add(time.Minute), 0, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := receipt["savedState"]; ok {
+		t.Fatal("legacy client would double credit")
+	}
+}
+
 func TestTimedFlightsAreIsolated(t *testing.T) {
 	app := newLedgerTestApp(t)
 	shared := core.NewBaseCollection("anomalies")

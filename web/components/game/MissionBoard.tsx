@@ -616,7 +616,7 @@ export default function MissionBoard({
         }
         return
       }
-      const result=await pbLandnam.send<AnomalyClaim & {receipt?:{francs:number}}>(`/api/anomalies/${path}`,{method:'POST',body})
+      const result=await pbLandnam.send<AnomalyClaim & {receipt?:{francs:number; savedState?: unknown}}>(`/api/anomalies/${path}`,{method:'POST',body})
       // A response for a previous account must never mutate the current player's balance or trips.
       if (!owner || !pbLandnam.authStore.isValid || pbLandnam.authStore.record?.id !== owner) return
       if(result.id) {
@@ -626,7 +626,11 @@ export default function MissionBoard({
       if(result.receipt) {
         // Only the first collect changes the balance; repeats are no-ops on the server.
         const claimId=path.split('/')[0]
-        if(!claims.find(c=>c.id===claimId)?.collected) onCreditFrancs?.(result.receipt.francs)
+        if (result.receipt.savedState) {
+          // The authoritative save contains a claim-specific ledger entry;
+          // merging it preserves pending local changes and is safe on retry.
+          window.dispatchEvent(new CustomEvent('landnam:remote-merged', { detail: result.receipt.savedState }))
+        } else if(!claims.find(c=>c.id===claimId)?.collected) onCreditFrancs?.(result.receipt.francs)
         setClaims(old=>old.map(claim=>claim.id===claimId?{...claim,collected:true}:claim))
         window.dispatchEvent(new Event('landnam:mining-treasury'))
       }
@@ -808,7 +812,7 @@ export default function MissionBoard({
         <p id="pocket-instruction" aria-live="polite" data-testid="timed-mining-status">{status}</p>
         {anomalyError && <p role="alert">{anomalyError}</p>}
         {selectedClaim ? selectedClaim.collected ? <button type="button" onClick={()=>setAnomalyId(null)}>Return to map</button>
-          : ready ? <button disabled={anomalyBusy} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`,{samples})}>Collect {payout} francs</button>
+          : ready ? <button disabled={anomalyBusy} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`,{samples,ledger:true})}>Collect {payout} francs</button>
           : working ? <span className={styles.pocketHint}>Tap target · Space / Enter when focused</span>
           : <button disabled={anomalyBusy || !pocketReady} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/strike`)}>Begin mining</button>
           : <button disabled={anomalyBusy || !selectedAnomaly || !scanned || !pocketReady} onClick={()=>void actOnAnomaly(`${anomalyId}/send`)}>Send ship</button>}
