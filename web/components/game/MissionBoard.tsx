@@ -324,7 +324,7 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
       {anomalies.map(a => { const p = ANOMALY_SLOTS[a.slot]; return p && <button key={a.id} type="button" className={styles.anomalyNode} data-slot={a.slot} style={style(p, { x: p.vx, y: p.vy })} onClick={()=>onAnomaly?.(a.id)} aria-label={`${a.type}, ${remaining(a.expires-anomalyNow)} left`}><span>{a.type==='comet'?'☄':'◆'}</span><small>{remaining(a.expires-anomalyNow)}</small></button> })}
       {mode !== 'ambient' && <>
         {earth(EARTH_POS, SYSTEM_TALL.earth)}
-        {real.filter(t => moonParent(t.id) === 'earth').map(t => node(t, { x: EARTH_POS.x + 7, y: EARTH_POS.y + 15 }, shortName(t.name), { x: SYSTEM_TALL.earth.x - 15, y: SYSTEM_TALL.earth.y + 14 }))}
+        {real.filter(t => moonParent(t.id) === 'earth').map(t => node(t, { x: EARTH_POS.x + 7, y: EARTH_POS.y + 15 }, shortName(t.name), { x: 15, y: 38 }))}
         {pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(EARTH_POS, SYSTEM_TALL.earth)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
         {shownPlanets.map(t => node(t, planetPos(t), t.name, SYSTEM_TALL[t.id]))}
         <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" aria-label="Explore asteroid belt" onClick={() => onView('belt')}>
