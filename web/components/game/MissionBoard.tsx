@@ -329,7 +329,7 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
         {pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(EARTH_POS, SYSTEM_TALL.earth)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
         {shownPlanets.map(t => node(t, planetPos(t), t.name, SYSTEM_TALL[t.id]))}
         <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" aria-label="Explore asteroid belt" onClick={() => onView('belt')}>
-          <i /><span><b className={styles.beltLong}>Asteroid belt</b><b className={styles.beltShort}>Belt</b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5M10.5 8v5M8 10.5h5" /></svg></span>
+          <i className={styles.beltRocks} aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m3 11 3-4 5-1 4 4-1 5-5 2-5-2z" /><path d="m20 4 4-2 4 2 1 4-3 3-5-1-2-3z" /><path d="m15 18 5-5 7 1 5 5-2 7-6 3-7-2-3-5z" /><path d="m4 26 4-4 5 1 2 5-3 4-5 1-4-3z" /><path d="m31 29 3-3 4 1 1 4-3 4-4-1-2-3z" /></svg></i><span><b className={styles.beltLong}>Asteroid belt</b><b className={styles.beltShort}>Belt</b><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5M10.5 8v5M8 10.5h5" /></svg></span>
         </button>
       </>}
     </> : view === 'moons' ? <>
