@@ -2,8 +2,53 @@
 
 import { useEffect, useRef } from 'react'
 import { loadOrbitPreview, gasGiantPoint, gasGiantRings } from '@/lib/takeon/solarOrbit'
+import { loadObservedPatch, observedCoverage, observedHex } from '@/lib/takeon/solarObserved'
 import { solarBiomeColour, gasGiantColour } from '@/lib/takeon/solarBiomeColour'
-import type { Ramp } from '@/lib/takeon/terrainColour'
+import { mixHex, type Ramp } from '@/lib/takeon/terrainColour'
+
+type MapSamples = { patch: { radius: number; biome: string }[]; width: number; height: number; observed: string[] | null }
+const mapSamples = new Map<string, Promise<MapSamples>>()
+
+/** Fixed Takeon samples are built ahead of time so the map doesn't boot WASM. */
+function loadMapSamples(id: string): Promise<MapSamples> {
+  let result = mapSamples.get(id)
+  if (!result) {
+    result = fetch(`/map-orbits/${encodeURIComponent(id)}.bin`).then(async response => {
+      if (!response.ok) throw new Error(`Map samples unavailable for ${id}`)
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      if (bytes.length < 6 || String.fromCharCode(...bytes.slice(0, 4)) !== 'LNM1') throw new Error('Invalid map samples')
+      let offset = 4
+      const names: string[] = []
+      const count = bytes[offset++]
+      for (let i = 0; i < count; i++) {
+        const length = bytes[offset++]
+        names.push(new TextDecoder().decode(bytes.slice(offset, offset + length)))
+        offset += length
+      }
+      const hasObserved = bytes[offset++] === 1
+      if (bytes.length !== offset + 119 * 119 * (hasObserved ? 8 : 5)) throw new Error('Invalid map sample size')
+      const patch: MapSamples['patch'] = [], observed: string[] | null = hasObserved ? [] : null
+      for (let i = 0; i < 119 * 119; i++) {
+        const radius = view.getFloat32(offset, true); offset += 4
+        const biome = names[bytes[offset++]]
+        if (!Number.isFinite(radius) || !biome) throw new Error('Invalid map sample')
+        patch.push({ radius, biome })
+        if (observed) { observed.push('#' + Array.from(bytes.slice(offset, offset + 3), n => n.toString(16).padStart(2, '0')).join('')); offset += 3 }
+      }
+      return { patch, observed, width: 119, height: 119 }
+    }).catch(async () => {
+      // Unknown or missing prebakes still use the existing Takeon path.
+      const orbit = await loadOrbitPreview(id)
+      const observed = observedCoverage(id) !== 'none' && gasGiantColour(id, 0, 0) === null
+        ? await loadObservedPatch(id, orbit.stepDegrees, orbit.width, orbit.height).then(samples => samples.map(observedHex)).catch(() => null)
+        : null
+      return { ...orbit, observed }
+    }).catch(error => { mapSamples.delete(id); throw error })
+    mapSamples.set(id, result)
+  }
+  return result
+}
 
 /** A small WebGL globe built from Takeon's orbital samples. */
 export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: string; colours: readonly string[]; onReady: (ready: boolean) => void }) {
@@ -21,7 +66,9 @@ export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: 
     const onContextLost = () => { contextLost = true; cancelAnimationFrame(frame); onReady(false) }
     canvas?.addEventListener('webglcontextlost', onContextLost)
     async function start() {
-      const orbit = await loadOrbitPreview(targetId)
+      const orbit = await loadMapSamples(targetId)
+      const gas = gasGiantColour(targetId, 0, 0) !== null
+      const observed = orbit.observed
       if (cancelled || !ref.current) return
       gl = ref.current.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false })
       if (!gl) return
@@ -58,7 +105,7 @@ export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: 
       context.deleteShader(vertex); context.deleteShader(fragment)
       if (!context.getProgramParameter(program, context.LINK_STATUS)) throw new Error('Unable to link planet program')
       const positions: number[] = [], coloursRGB: number[] = [], indices: number[] = []
-      const gas = gasGiantColour(targetId, 0, 0) !== null
+      // A modest mesh gives rocky worlds a soft faceted treatment at map size.
       const columns = gas ? 192 : 64, rows = gas ? 96 : 32
       const extent = Math.max(1, ...orbit.patch.map(sample => sample.radius))
       const ramp = palette.split(',') as unknown as Ramp
@@ -70,11 +117,16 @@ export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: 
           // data and surface colours remain shared with the landing preview.
           const sx = Math.round((Math.asin(Math.sin(longitude)) / Math.PI + .5) * (orbit.width - 1))
           const sy = Math.round((latitude / Math.PI + .5) * (orbit.height - 1))
-          const sample = orbit.patch[sy * orbit.width + sx]
-          const relief = sample.radius / extent
+          const sampleIndex = sy * orbit.width + sx
+          const sample = orbit.patch[sampleIndex]
+          // Terrain remains visible, but mountain heights should not deform a
+          // planet's silhouette at solar-system scale.
+          const irregular = ['phobos', 'deimos', 'eros', 'itokawa', 'vesta', 'ryugu', 'psyche', 'bennu', 'lutetia'].includes(targetId)
+          const relief = gas || irregular ? sample.radius / extent : 1 + (sample.radius / extent - 1) * .2
           const p = gasGiantPoint(targetId, Math.cos(latitude) * Math.sin(longitude) * relief, Math.sin(latitude) * relief, Math.cos(latitude) * Math.cos(longitude) * relief)
           positions.push(p.x, p.y, p.z)
-          const hex = (gasGiantColour(targetId, latitude, longitude) ?? solarBiomeColour(sample.biome, ramp)).slice(1)
+          const base = gasGiantColour(targetId, latitude, longitude) ?? solarBiomeColour(sample.biome, ramp)
+          const hex = (observed ? mixHex(base, observed[sampleIndex], .65) : base).slice(1)
           coloursRGB.push(...[0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255))
           if (x < columns && y < rows) {
             const i = y * (columns + 1) + x
