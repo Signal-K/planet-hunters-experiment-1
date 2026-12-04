@@ -14,6 +14,7 @@ import { TRAINING_REPLAY_REWARD, TRAINING_TRY_IDS, currentTrainingTry, type Trai
 import { trainingPatchProgress } from '@/lib/data/tutorial'
 import { EARTH_BIOMES, biomeLayers } from '@/lib/scene/base-world'
 import { SKY_EVENT_CITIES, deviceSkyLocation, sanitizePlayerLocation } from '@/lib/data/sky-event-window'
+import { setSurveyOptIn, surveyOptedIn } from '@/lib/surveys'
 
 interface SettingsSheetProps {
   onClose: () => void
@@ -59,11 +60,13 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
   const [showFullscreen, setShowFullscreen] = useState(false)
   const [orientation, setOrientation] = useState<OrientationPreference>('auto')
   const [showDebug, setShowDebug] = useState(false)
+  const [surveysEnabled, setSurveysEnabled] = useState(false)
   const email = pbShared.authStore.record?.email as string | undefined
   const freeOps = game.player.freeOperations
 
   useEffect(() => {
     setOrientation(readStoredOrientation())
+    setSurveysEnabled(surveyOptedIn())
     // Presets stay on the dev launcher. A normal player build, and ordinary
     // play without ?dev=1, never shows the Debug section.
     if (isDevLauncherEnabled() && new URLSearchParams(window.location.search).get('dev') === '1') {
@@ -175,6 +178,23 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                     </button>
                   </Row>
                 )}
+              </div>
+            </section>
+
+            <section>
+              <h3 className="ops-settings__label">Feedback</h3>
+              <div className="ops-settings__panel">
+                <Row>
+                  <div className="ops-settings__copy" style={{ flexBasis: 'auto' }}>
+                    <div className="ops-settings__name">Optional questions</div>
+                    <div className="ops-settings__sub">At most one a day, on this device. Off by default.</div>
+                  </div>
+                  <button type="button" role="switch" aria-label="Optional questions" aria-checked={surveysEnabled} className="ops-settings__btn" onClick={() => {
+                    const next = !surveysEnabled
+                    setSurveyOptIn(next)
+                    setSurveysEnabled(surveyOptedIn())
+                  }}>{surveysEnabled ? 'On' : 'Off'}</button>
+                </Row>
               </div>
             </section>
 

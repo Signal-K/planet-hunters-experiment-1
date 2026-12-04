@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
 import { isSurveyHeld, subscribeSurveyHold } from '@/lib/survey-gating'
-import { SURVEY_DEFS, isSurveyRuntimeEnabled, submitSurveyResponse, trackSurveyShown, onSurveyDismissed, type Survey, type SurveyQuestion } from '@/lib/surveys'
+import { SURVEY_DEFS, isSurveyRuntimeEnabled, submitSurveyResponse, trackSurveyShown, onSurveyDismissed, surveyOptedIn, type Survey, type SurveyQuestion } from '@/lib/surveys'
 
 type Responses = Record<string, string | number>
 type SurveyTestWindow = Window & { __landnamTriggerSurvey?: (surveyKey: string) => void }
@@ -149,16 +149,31 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
     }
   }, [showSurvey])
 
+  useEffect(() => {
+    const preferenceChanged = () => {
+      if (surveyOptedIn()) return
+      pendingKeyRef.current = null
+      setSurveyKey(null)
+      setSurvey(null)
+      onSurveyDismissed()
+    }
+    window.addEventListener('landnam:survey-preference', preferenceChanged)
+    return () => window.removeEventListener('landnam:survey-preference', preferenceChanged)
+  }, [])
+
   // When all overlays clear, show any deferred survey
   useEffect(() => {
     if (blockWhile || !pendingKeyRef.current || surveyKey) return
     const key = pendingKeyRef.current
-    pendingKeyRef.current = null
     const def = SURVEY_DEFS[key]
-    if (!def) return
-    setTimeout(() => {
-      showSurvey(key)
+    if (!def) { pendingKeyRef.current = null; return }
+    const timer = setTimeout(() => {
+      if (surveyOptedIn() && !blockWhileRef.current) {
+        pendingKeyRef.current = null
+        showSurvey(key)
+      }
     }, 800)
+    return () => clearTimeout(timer)
   }, [blockWhile, surveyKey, showSurvey])
 
   // A coach callout or popup that opens after the card is up would sit over it (hiding SKIP), so the card waits.

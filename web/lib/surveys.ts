@@ -9,6 +9,21 @@ type SurveyResponseValue = string | number
 type SurveyResponses = Record<string, SurveyResponseValue>
 
 const SHOWN_STORAGE_KEY = 'landnam-surveys-shown'
+const SURVEY_OPT_IN_KEY = 'landnam-survey-opt-in'
+const LAST_SURVEY_KEY = 'landnam-survey-last-shown'
+const SURVEY_INTERVAL_MS = 24 * 60 * 60 * 1000
+
+/** Optional questions are off until the player explicitly enables them on this device. */
+export function surveyOptedIn(): boolean {
+  if (typeof window === 'undefined') return false
+  try { return localStorage.getItem(SURVEY_OPT_IN_KEY) === 'yes' } catch { return false }
+}
+
+export function setSurveyOptIn(enabled: boolean) {
+  if (typeof window === 'undefined') return
+  try { localStorage.setItem(SURVEY_OPT_IN_KEY, enabled ? 'yes' : 'no') } catch { /* Remain opted out if storage is unavailable. */ }
+  window.dispatchEvent(new Event('landnam:survey-preference'))
+}
 
 export function isSurveyRuntimeEnabled(): boolean {
   return process.env.NODE_ENV === 'production'
@@ -36,7 +51,19 @@ let queueDispatching = false
 
 function tryDispatch() {
   if (queueDispatching || surveyQueue.length === 0) return
+  if (!surveyOptedIn()) { surveyQueue.length = 0; return }
+  try {
+    if (Date.now() - Number(localStorage.getItem(LAST_SURVEY_KEY) || 0) < SURVEY_INTERVAL_MS) {
+      surveyQueue.length = 0
+      return
+    }
+    localStorage.setItem(LAST_SURVEY_KEY, String(Date.now()))
+  } catch { surveyQueue.length = 0; return }
   const key = surveyQueue.shift()!
+  // Milestone events often arrive together. Keep only one question rather
+  // than interrupting the player with an old backlog on subsequent days.
+  surveyQueue.length = 0
+  markSurveyShown(key)
   queueDispatching = true
   window.dispatchEvent(new CustomEvent('landnam:survey', { detail: { surveyKey: key } }))
 }
@@ -54,11 +81,11 @@ export function onSurveyDismissed() {
 }
 
 export function enqueueSurvey(surveyKey: string, delayMs = 1800) {
-  if (!isSurveyRuntimeEnabled()) return
+  if (!isSurveyRuntimeEnabled() || !surveyOptedIn()) return
   const def = SURVEY_DEFS[surveyKey]
   if (!def) return
   if (getShownSurveys().has(surveyKey)) return
-  markSurveyShown(surveyKey)
+  if (surveyQueue.includes(surveyKey)) return
   surveyQueue.push(surveyKey)
   setTimeout(tryDispatch, delayMs)
 }
