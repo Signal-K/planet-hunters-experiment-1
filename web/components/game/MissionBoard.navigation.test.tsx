@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TARGETS } from '@/lib/data/targets'
 import { STATIC_CATALOG } from '@/lib/catalog'
 import { DEFAULT_STATE } from '@/lib/game-state'
@@ -13,12 +13,13 @@ vi.mock('./screens/SolarOrbitGlobe', () => ({ default: () => null }))
 vi.mock('./screens/MapPlanet3D', () => ({ default: () => null }))
 
 describe('solar system navigation', () => {
-  const element = document.createElement('div')
-  const root = createRoot(element)
+  let element: HTMLDivElement
+  let root: ReturnType<typeof createRoot>
   const pick = vi.fn()
   const openMoons = vi.fn()
-  const render = (view: 'system' | 'moons', moonParentId?: string) => act(() => root.render(
-    <GalaxyMap targets={TARGETS} mode="pick" view={view} onView={() => {}} onPick={pick} onOpenMoons={openMoons} moonParentId={moonParentId} />,
+  beforeEach(() => { element = document.createElement('div'); root = createRoot(element); pick.mockClear(); openMoons.mockClear() })
+  const render = (view: 'system' | 'moons', moonParentId?: string, candidates?: string[]) => act(() => root.render(
+    <GalaxyMap targets={TARGETS} mode="pick" view={view} candidates={candidates} onView={() => {}} onPick={pick} onOpenMoons={openMoons} moonParentId={moonParentId} />,
   ))
   const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
 
@@ -46,9 +47,36 @@ describe('solar system navigation', () => {
     click('venus')
     expect(pick).toHaveBeenCalledWith('venus')
   })
+
+  it('only draws the reachable candidates supplied for the current rocket', () => {
+    render('system', undefined, ['mars'])
+    const mars = element.querySelector('[data-testid="map-node-mars"]')
+    expect(mars).not.toBeNull()
+    expect(mars?.querySelector('canvas')).toBeNull()
+    expect(mars?.querySelector('svg clipPath')).not.toBeNull()
+    expect(element.querySelector('[data-testid="map-node-neptune"]')).toBeNull()
+    expect(element.querySelector('[data-testid="map-view-inner"]')).not.toBeNull()
+    expect(element.querySelector('[data-testid="map-view-outer"]')).not.toBeNull()
+  })
 })
 
 describe('location mission list', () => {
+  it('renders the map with reachable bodies and instant Takeon globe previews', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...structuredClone(DEFAULT_STATE.player), freeOperations: true, missionsDone: 1 }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 1, player })
+    try {
+      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenLog={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('inner')
+      expect(element.querySelector('[data-testid="map-view-inner"]')?.getAttribute('aria-pressed')).toBe('true')
+      expect(element.querySelector('[data-testid="map-node-mars"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid="map-node-neptune"]')).toBeNull()
+      expect(element.querySelector('[data-testid="map-node-mars"] canvas')).toBeNull()
+      expect(element.querySelector('[data-testid="map-node-mars"] svg clipPath')).not.toBeNull()
+    } finally { act(() => root.unmount()) }
+  })
+
   it('shows flyby and orbit missions when a player opens Mars', () => {
     const element = document.createElement('div')
     const root = createRoot(element)

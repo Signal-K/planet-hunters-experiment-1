@@ -643,6 +643,10 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gxStaticNode { pointer-events: none; }
 .gxNode > i, .gxBelt > i { position: relative; flex: 0 0 auto; width: 12px; height: 12px; margin-left: 16px; border-radius: 50%; background: #d9f5ff; box-shadow: 0 0 9px 3px rgba(64, 198, 242, 0.7), 0 0 22px rgba(104, 117, 230, .5); }
 .gxNode > i.gxPlanet { width: 48px; height: 48px; margin-left: 3px; background: #25384a; box-shadow: 0 2px 12px rgba(0, 0, 0, .7), 0 0 18px rgba(104, 172, 204, .3); }
+.mapViews { position: absolute; z-index: 10; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; border: 1px solid rgba(126, 205, 242, .3); border-radius: 10px; background: rgba(4, 13, 28, .88); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.mapViews button { min-height: 44px; padding: 0 13px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ln-text-primary, #ecebe8); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.mapViews button[aria-pressed='true'] { border-color: rgba(105, 211, 238, .58); background: rgba(40, 119, 151, .4); color: #fff; }
+.mapViews button:focus-visible { outline: 2px solid var(--ln-cyan, #69d3ee); outline-offset: 2px; }
 .gxPlanetLight { position: absolute; z-index: 1; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.28), transparent 30%), linear-gradient(130deg, transparent 45%, rgba(3,9,22,.62) 100%); box-shadow: inset -5px -7px 10px rgba(0, 8, 22, .55), inset 2px 2px 4px rgba(223, 244, 255, .3); }
 .gxNode[data-lit] > i.gxPlanet, .gxNode[data-home] > i.gxPlanet { background: #4b5864; }
 .gxNode > i::after, .gxBelt > i::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 1px solid rgba(236, 235, 232, 0.4); }

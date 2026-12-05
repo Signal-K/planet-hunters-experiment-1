@@ -7,6 +7,7 @@ import AnomalyFlight from '@/components/game/screens/AnomalyFlight'
 import TakeOnPocket from '@/components/takeon/TakeOnPocket'
 import { stableSeed } from '@/lib/data/biomes'
 import { pbLandnam } from '@/lib/pb-landnam'
+import { agencyTargets } from '@/lib/rockets'
 import { formatCurrency } from '@/lib/format'
 import type { Catalog } from '@/lib/catalog'
 import type { Player } from '@/lib/game-types'
@@ -40,7 +41,7 @@ import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
 import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
-import MapPlanet3D from './screens/MapPlanet3D'
+import TakeonBodyPlaceholder from './screens/TakeonBodyPlaceholder'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
 import { missionTypePrimer } from '@/lib/data/mission-primers'
@@ -174,15 +175,10 @@ function regionLayout(list: Target[]): Record<string, { x: number; y: number }> 
 
 const shortName = (name: string) => name.replace(/^\d+\s+/, '')
 
-const ignoreGlobeReady = () => {}
 function MapGlobe({ target }: { target?: Target }) {
-  const [meshReady, setMeshReady] = useState(false)
-  useEffect(() => setMeshReady(false), [target?.id])
-  const colours = terrainLookForTarget(target ?? { id: 'earth', type: 'planet' }).ground
-  return <i className={styles.gxPlanet} data-planet={target?.id ?? 'earth'} style={{ background: meshReady ? 'transparent' : `radial-gradient(circle at 30% 25%, ${colours[2]}, ${colours[0]} 45%, ${colours[1]} 72%, #101a29 100%)` }}>
-    {!meshReady && <SolarOrbitGlobe targetId={target?.id ?? 'earth'} colours={colours} scale={1} opacity={1} landable={target?.archetype !== 'gas-giant'} mapIcon onReady={ignoreGlobeReady} />}
-    <MapPlanet3D targetId={target?.id ?? 'earth'} colours={colours} onReady={setMeshReady} />
-    {!meshReady && <b className={styles.gxPlanetLight} aria-hidden="true" />}
+  return <i className={styles.gxPlanet} data-planet={target?.id ?? 'earth'}>
+    <TakeonBodyPlaceholder target={target ?? { id: 'earth', type: 'planet' }} />
+    <b className={styles.gxPlanetLight} aria-hidden="true" />
   </i>
 }
 
@@ -217,7 +213,7 @@ interface GalaxyMapProps {
 }
 
 /** The whole screen: sun, orbits, planets and an asteroid belt you can zoom into. Controls are drawn over it. */
-export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates = [], selectedId = null, onPick, locationOpen = false, moonParentId = null, onOpenMoons, shipTargets = [], anomalies = [], onAnomaly, anomalyNow = Date.now(), liveEvent }: GalaxyMapProps) {
+export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates, selectedId = null, onPick, locationOpen = false, moonParentId = null, onOpenMoons, shipTargets = [], anomalies = [], onAnomaly, anomalyNow = Date.now(), liveEvent }: GalaxyMapProps) {
   const mapRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const map = mapRef.current
@@ -232,13 +228,16 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
     observer.observe(map)
     return () => observer.disconnect()
   }, [view, mode, selectedId])
-  const lit = new Set([...stops, ...candidates, ...(selectedId ? [selectedId] : [])])
+  const lit = new Set([...stops, ...(candidates ?? []), ...(selectedId ? [selectedId] : [])])
   const pickable = mode === 'pick'
   const real = targets.filter(t => t.type !== 'exoplanet')
-  const planets = real.filter(t => t.type !== 'asteroid' && !moonParent(t.id))
-  const moons = real.filter(t => moonParent(t.id) === moonParentId)
+  const pickFilter = mode === 'pick' && candidates !== undefined
+  const candidateIds = new Set(candidates ?? [])
+  const pickTargets = pickFilter ? real.filter(target => candidateIds.has(target.id)) : real
+  const planets = pickTargets.filter(t => t.type !== 'asteroid' && !moonParent(t.id))
+  const moons = pickTargets.filter(t => moonParent(t.id) === moonParentId)
   const parent = planets.find(t => t.id === moonParentId)
-  const asteroids = real.filter(t => t.type === 'asteroid')
+  const asteroids = pickTargets.filter(t => t.type === 'asteroid')
   const shownPlanets = mode === 'route' ? planets.filter(t => lit.has(t.id)) : planets
   const shownAsteroids = mode === 'route' ? asteroids.filter(t => lit.has(t.id)) : asteroids
   const innerPlanets = planets.filter(t => t.orbit <= 4)
@@ -254,12 +253,13 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
     const parentTarget = planets.find(planet => planet.id === parentId)
     return t.type === 'asteroid' ? anchor : parentId === 'earth' ? EARTH_POS : planetPos(parentTarget ?? t)
   }
-  const route = [EARTH_POS, ...(stops.length ? stops : candidates).flatMap(id => {
+  const route = [EARTH_POS, ...(stops.length ? stops : candidates ?? []).flatMap(id => {
     const t = real.find(x => x.id === id)
     return t ? [pos(t)] : []
   })]
   const style = (p: { x: number; y: number }, v?: { x: number; y: number }) => ({ left: `${p.x}%`, top: `${p.y}%`, ...(v ? { '--vx': `${v.x}%`, '--vy': `${v.y}%` } : {}) }) as CSSProperties
   const line = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ')
+  const views: MapView[] = ['inner', 'outer', 'belt']
   const chooseLocation = (id: string) => {
     // Enter a planet's system first; a second click on the planet or a moon
     // selects that location. Other map consumers can still select directly.
@@ -285,6 +285,11 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
     : <div className={`${styles.gxNode} ${styles.gxStaticNode}`} data-home style={style(p, v)} aria-label="Earth"><MapGlobe /><span>Earth</span></div>
   return <div ref={mapRef} className={styles.gx} data-view={view} data-mode={mode} data-location-open={locationOpen || undefined} data-testid="galaxy-map" tabIndex={pickable ? 0 : undefined} aria-label={pickable ? "Space map. Scroll to explore, or Tab to a destination." : undefined} aria-hidden={mode === 'ambient' || undefined}>
     <div className={styles.mapSpace}>
+    {pickable && <nav className={styles.mapViews} aria-label="Solar system map views">
+      {views.map(next => <button key={next} type="button" data-testid={`map-view-${next}`} aria-pressed={view === next} onClick={() => onView(next)}>
+        {next === 'inner' ? 'Inner system' : next === 'outer' ? 'Outer system' : 'Asteroid belt'}
+      </button>)}
+    </nav>}
     {STARS.map((s, i) => <i key={i} className={styles.gxStar} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, opacity: s.glow, background: s.tint, color: s.tint }} />)}
     {view === 'system' ? <>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -335,17 +340,17 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
         return node(moon, { x: 42 + Math.cos(angle) * 27, y: 44 + Math.sin(angle) * 24 }, shortName(moon.name))
       })}
       <span className={styles.gxRegionLabel} style={{ left: '50%', top: '84%' }}>{parent?.name ?? 'Earth'} · moons</span>
-      <button type="button" className={styles.gxBack} onClick={() => onView('system')} data-testid="map-back" aria-label="Solar system"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg><span className={styles.gxBackLabel}>Solar system</span></button>
+      <button type="button" className={styles.gxBack} onClick={() => onView(parent?.orbit && parent.orbit > 4 ? 'outer' : 'inner')} data-testid="map-back" aria-label="Back to system map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg><span className={styles.gxBackLabel}>System map</span></button>
     </> : view === 'belt' ? <>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <ellipse cx="31" cy="39" rx="22" ry="25" className={styles.gxRegion} />
         <ellipse cx="68" cy="38" rx="25" ry="25" className={styles.gxRegion} />
         <ellipse cx="52" cy="66" rx="26" ry="19" className={styles.gxRegion} />
       </svg>
-      {BELT_FIELD.map((r, i) => <i key={i} className={styles.gxRock} style={{ ...style(r), width: r.size, height: r.size, opacity: r.glow }} />)}
-      <span className={styles.gxRegionLabel} style={{ left: '50%', top: '91%' }}>Asteroid locations · schematic</span>
+      {asteroids.length > 0 && BELT_FIELD.map((r, i) => <i key={i} className={styles.gxRock} style={{ ...style(r), width: r.size, height: r.size, opacity: r.glow }} />)}
+      <span className={styles.gxRegionLabel} style={{ left: '50%', top: '91%' }}>{asteroids.length > 0 ? 'Reachable asteroid locations' : 'No reachable asteroid locations'}</span>
       {shownAsteroids.map(t => node(t, belt[t.id], shortName(t.name)))}
-      {mode !== 'ambient' && <button type="button" className={styles.gxBack} onClick={() => onView('system')} data-testid="map-back" aria-label="Solar system"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg><span className={styles.gxBackLabel}>Solar system</span></button>}
+      {mode !== 'ambient' && <button type="button" className={styles.gxBack} onClick={() => onView('inner')} data-testid="map-back" aria-label="Back to system map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg><span className={styles.gxBackLabel}>System map</span></button>}
     </> : <>
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
         <ellipse cx="50" cy="44" rx="34" ry="27" className={styles.gxRegion} />
@@ -357,9 +362,9 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates 
       </svg>
       <i className={styles.gxSun} style={{ left: '50%', top: '44%' }} />
       {view === 'inner' && earth(REGION_EARTH_POS)}
+      {view === 'inner' && pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(REGION_EARTH_POS)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
       {(view === 'inner' ? innerPlanets : outerPlanets).map(target => node(target, (view === 'inner' ? inner : outer)[target.id], target.name))}
-      <span className={styles.gxRegionLabel} style={{ left: '50%', top: '77%' }}>{view === 'inner' ? 'Inner system' : 'Gas giants'}</span>
-      {mode !== 'ambient' && <button type="button" className={styles.gxBack} onClick={() => onView('system')} data-testid="map-back" aria-label="Solar system"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg><span className={styles.gxBackLabel}>Solar system</span></button>}
+      <span className={styles.gxRegionLabel} style={{ left: '50%', top: '77%' }}>{view === 'inner' ? 'Inner system' : outerPlanets.length ? 'Reachable outer planets' : 'No reachable outer destinations'}</span>
     </>}
     </div>
   </div>
@@ -549,7 +554,9 @@ export default function MissionBoard({
       return ()=>clearInterval(fixtureClock)
     }
     let active=true
-    const load=()=>{ if(active) void loadAnomalies().catch(()=>{if(active)setAnomalyError('Targets unavailable · Retry')}) }
+    // Live anomalies are optional map decorations. A PocketBase outage must
+    // not imply that the authored planetary targets are unavailable.
+    const load=()=>{ if(active) void loadAnomalies().catch(()=>{}) }
     load()
     const clock=setInterval(()=>setAnomalyNow(Date.now()),1000)
     const poll=setInterval(load,5000)
@@ -616,14 +623,35 @@ export default function MissionBoard({
   const liveMapEvent = eventCards.find(card => card.status === 'live' && !!getShower(card.id))
   const event = eventCards.find(item => item.id === focusedEventId) ?? eventCards[0]
   const freeRuns = useMemo(() => catalog.missions.filter(m => m.id.startsWith('self-directed-') && !m.locked), [catalog.missions])
+  const mapReachableIds = useMemo(() => {
+    const ids = new Set<string>()
+    const relevantMissions = new Map<string, Mission>()
+    for (const mission of freeRuns) if (Object.keys(mission.requires.minerals).length > 0) relevantMissions.set(mission.id, mission)
+    for (const card of cards) relevantMissions.set(card.mission.id, card.mission)
+    for (const mission of catalog.missions) if (mission.targetId) relevantMissions.set(mission.id, mission)
+    for (const step of steps) {
+      if (step.state === 'done' || step.state === 'locked') continue
+      const mission = catalog.missions.find(item => item.id === step.id)
+      if (mission) relevantMissions.set(mission.id, mission)
+    }
+    for (const mission of relevantMissions.values()) {
+      for (const target of agencyTargets(mission, catalog, player)) ids.add(target.id)
+    }
+    for (const id of Object.keys(player.probes ?? {})) ids.add(id)
+    for (const id of Object.keys(player.remoteStorage ?? {})) ids.add(id)
+    const activeTarget = player.activeMission?.target?.id ?? player.activeMission?.mission?.targetId
+    if (activeTarget) ids.add(activeTarget)
+    for (const run of player.pausedMissionRuns ?? []) ids.add(run.targetId)
+    return ids
+  }, [cards, catalog, freeRuns, player, steps])
   const [view, setView] = useState<MapView>(() => {
     const site = requestedSite ? catalog.targets.find(target => target.id === requestedSite.targetId) : null
-    return !site ? 'system' : moonParent(site.id) ? 'moons' : site.type === 'asteroid' ? 'belt' : site.orbit <= 4 ? 'inner' : 'outer'
+    return !site ? 'inner' : moonParent(site.id) ? 'moons' : site.type === 'asteroid' ? 'belt' : site.orbit <= 4 ? 'inner' : 'outer'
   })
   const [moonParentId, setMoonParentId] = useState<string | null>(() => requestedSite ? moonParent(requestedSite.targetId) ?? null : null)
   const mineralSources = useMemo(() => sourceMineral
-    ? catalog.targets.filter(t => t.type !== 'exoplanet' && t.minerals.includes(sourceMineral)).sort((a, b) => a.orbit - b.orbit)
-    : [], [catalog.targets, sourceMineral])
+    ? catalog.targets.filter(t => t.type !== 'exoplanet' && mapReachableIds.has(t.id) && t.minerals.includes(sourceMineral)).sort((a, b) => a.orbit - b.orbit)
+    : [], [catalog.targets, mapReachableIds, sourceMineral])
   const [pickedId, setPickedId] = useState<string | null>(() => requestedSite?.targetId ?? (pendingMissionBoardTab() === 'program' ? 'earth' : null) ?? mineralSources[0]?.id ?? null)
   useEffect(() => {
     onSceneChange?.({ view: view === 'outer' ? 'outer' : 'inner', selectedLocationId: pickedId })
@@ -642,9 +670,9 @@ export default function MissionBoard({
       : Object.keys(run.requires.minerals).some(m => picked.minerals.includes(m)))
   ) : []
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
-  const visibleTargets = tab === 'free' && mineralSources.length > 0
+  const visibleTargets = sourceMineral
     ? mineralSources
-    : catalog.targets.filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-'))
+    : catalog.targets.filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-') && mapReachableIds.has(target.id))
   // A filtered moon still needs its parent on the map to remain reachable.
   const parentIds = new Set(visibleTargets.flatMap(target => moonParent(target.id) ?? []))
   const mapTargets = [...visibleTargets, ...catalog.targets.filter(target => parentIds.has(target.id) && !visibleTargets.some(visible => visible.id === target.id))]
@@ -778,7 +806,7 @@ export default function MissionBoard({
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
       <ScreenFrame surface="solar-system-map" scene={{ kind: 'solar-system-map', view: view === 'outer' ? 'outer' : 'inner', selectedLocationId: pickedId }} chrome="floating">
-      <GalaxyMap liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} anomalies={liveAnomalies} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={view} moonParentId={moonParentId} onOpenMoons={tab === 'free' ? id => { setPickedId(null); setRunId(null); setMoonParentId(id); setView('moons') } : undefined} locationOpen={tab === 'free' && !!locationName} onView={next => { setView(next); if (tab === 'free') setPickedId(null) }}
+      <GalaxyMap liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} anomalies={liveAnomalies} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={view} moonParentId={moonParentId} onOpenMoons={tab === 'free' ? id => { setPickedId(null); setRunId(null); setMoonParentId(id); setView('moons') } : undefined} locationOpen={tab === 'free' && !!locationName} onView={next => { setView(next); if (tab === 'free') setPickedId(null) }}
         selectedId={tab === 'free' ? pickedId : null} onPick={id => {
           if (id === 'earth') onClose()
           else { setPickedId(id); setRunId(null) }
@@ -786,7 +814,6 @@ export default function MissionBoard({
       {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Active trips and scans">
         {player.activeScan && (catalog.targets.some(target => target.id === player.activeScan!.targetId) || anomalies.some(target => target.id === player.activeScan!.targetId) ? <button type="button" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume location scan · {player.activeScan.readings ?? 0}/3</button> : <button type="button" onClick={onCancelScan}>Clear expired target scan</button>)}
         {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):(c.hits ?? 0)>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
-        {anomalyError && !anomalyId && <button onClick={()=>void loadAnomalies().then(()=>setAnomalyError('')).catch(()=>{})}>{anomalyError}</button>}
       </aside>}
       {tab === 'free' ? <article className={locationName ? styles.locationPanel : `${styles.dock} ${styles.freeDock}`} data-testid="mission-board-solar">
         <header className={styles.dockHead}>{locationName && <div className={styles.locationWorld}><MapGlobe target={picked ?? undefined} /></div>}<div className={styles.dockWho}>
