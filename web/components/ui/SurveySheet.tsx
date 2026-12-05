@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useEffect, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import { isSurveyHeld, subscribeSurveyHold } from '@/lib/survey-gating'
 import { SURVEY_DEFS, isSurveyRuntimeEnabled, submitSurveyResponse, trackSurveyShown, onSurveyDismissed, type Survey, type SurveyQuestion } from '@/lib/surveys'
 
@@ -107,7 +108,10 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
   const [survey, setSurvey] = useState<Survey | null>(null)
   const [qIndex, setQIndex] = useState(0)
   const [responses, setResponses] = useState<Responses>({})
-  const [done, setDone] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [thanksVisible, setThanksVisible] = useState(false)
+  const [portalReady, setPortalReady] = useState(false)
+  const thanksTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingKeyRef = React.useRef<string | null>(null)
   const blockWhileRef = React.useRef(blockWhile)
   blockWhileRef.current = blockWhile
@@ -120,7 +124,9 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
     setSurvey(def)
     setQIndex(0)
     setResponses({})
-    setDone(false)
+    setExpanded(false)
+    setThanksVisible(false)
+    if (thanksTimerRef.current) clearTimeout(thanksTimerRef.current)
     trackSurveyShown(key)
   }, [])
 
@@ -161,13 +167,22 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
     }, 800)
   }, [blockWhile, surveyKey, showSurvey])
 
+  useEffect(() => () => {
+    if (thanksTimerRef.current) clearTimeout(thanksTimerRef.current)
+  }, [])
+
+  // Keep survey UI in the viewport coordinate space. Several game scenes use
+  // transformed/clipped canvases, which otherwise move absolute overlays offscreen.
+  useEffect(() => setPortalReady(true), [])
+
   // A coach callout or popup that opens after the card is up would sit over it (hiding SKIP), so the card waits.
   // Its state is kept, and it comes back when the overlay clears.
-  if (!survey || !surveyKey || blockWhile) return null
+  const showSheet = !!survey && !!surveyKey && !blockWhile
+  if (!portalReady || (!showSheet && (!thanksVisible || blockWhile))) return null
 
-  const question = survey.questions[qIndex]
+  const question = survey?.questions[qIndex]
   const currentValue = question ? responses[question.id] : undefined
-  const isLast = qIndex >= survey.questions.length - 1
+  const isLast = !!survey && qIndex >= survey.questions.length - 1
   const canAdvance = question?.type === 'open' || currentValue != null
 
   function handleSetResponse(value: string | number) {
@@ -180,23 +195,30 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
       setQIndex(i => i + 1)
     } else {
       submitSurveyResponse(surveyKey!, responses)
-      setDone(true)
-      setTimeout(() => {
-        setSurveyKey(null)
-        setSurvey(null)
-        onSurveyDismissed()
-      }, 1600)
+      setSurveyKey(null)
+      setSurvey(null)
+      setThanksVisible(true)
+      onSurveyDismissed()
+      if (thanksTimerRef.current) clearTimeout(thanksTimerRef.current)
+      thanksTimerRef.current = setTimeout(() => setThanksVisible(false), 1800)
     }
   }
 
   function handleSkip() {
     setSurveyKey(null)
     setSurvey(null)
+    setThanksVisible(false)
     onSurveyDismissed()
   }
 
-  return (
-    <aside data-testid="survey-sheet" className="survey-sheet" aria-label="Quick question" style={{
+  return createPortal((
+    <>
+    {showSheet && !expanded && <aside data-testid="survey-prompt" className="survey-prompt" aria-label="Quick question">
+      <span>Quick question</span>
+      <button type="button" onClick={() => setExpanded(true)}>Answer</button>
+      <button type="button" onClick={handleSkip}>Not now</button>
+    </aside>}
+    {showSheet && expanded && <aside data-testid="survey-sheet" className="survey-sheet" aria-label="Quick question" style={{
       pointerEvents: 'auto',
       background: 'var(--ln-panel)', border: '2px solid var(--ln-cyan-border)',
       padding: '16px 16px 24px', boxShadow: 'var(--ln-shadow-panel)',
@@ -210,11 +232,7 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
           </button>
         </div>
 
-        {done ? (
-          <div style={{ textAlign: 'center', padding: '20px 0', fontFamily: 'var(--ln-font-display)', fontSize: 14, color: 'var(--ln-cyan-bright)', letterSpacing: '0.08em' }}>
-            Thanks — that helps a lot.
-          </div>
-        ) : question ? (
+        {question ? (
           <>
             {question.type === 'rating' && (
               <div data-testid="survey-question" data-question-id={question.id} data-question-type={question.type}>
@@ -251,6 +269,8 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
             </button>
           </>
         ) : null}
-    </aside>
-  )
+    </aside>}
+    {thanksVisible && !blockWhile && <p className="survey-thanks" data-testid="survey-thanks" role="status" aria-live="polite">Thanks — that helps a lot.</p>}
+    </>
+  ), document.body)
 }

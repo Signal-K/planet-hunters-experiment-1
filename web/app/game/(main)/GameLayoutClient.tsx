@@ -481,7 +481,7 @@ function GameChrome({ children }: { children: ReactNode }) {
           {children}
 
           <ToastLayer toasts={game.toasts} onDismiss={game.dismissToast} />
-          <SurveySheet blockWhile={!!game.popup || !!coach || !!game.pendingTerritoryClaimFor || !isSurveySafeScreen(currentScreen)} />
+          <SurveySheet blockWhile={!!game.popup || !!coach || !!game.pendingTerritoryClaimFor || !!game.authGateOpen || settingsOpen || friendsOpen || !!game.subsurfaceView || !isSurveySafeScreen(currentScreen)} />
 
         </div>
 
