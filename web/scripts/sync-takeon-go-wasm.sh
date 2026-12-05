@@ -16,5 +16,7 @@ fi
 rm -f "$GO_REPO/go/dist/wasm_exec.js" # the build script copies it read-only; allow a re-run
 "$GO_REPO/go/scripts/build.sh" wasm
 mkdir -p public/takeon-go
+rm -f public/takeon-go/parts.json public/takeon-go/takeon.wasm.part-*
+rm -f public/takeon-go/wasm_exec.js public/takeon-go/takeon.wasm public/takeon-go/.revision public/takeon-go/.sha256
 cp -f "$GO_REPO/go/dist/takeon.wasm" "$GO_REPO/go/dist/wasm_exec.js" public/takeon-go/
 echo "Synced public/takeon-go from $GO_REPO. For descent previews, start with NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW=1."

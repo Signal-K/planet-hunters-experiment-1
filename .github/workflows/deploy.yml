@@ -39,18 +39,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Read Takeon revision
+        id: takeon
+        run: echo "revision=$(cat takeon-revision.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: Signal-K/takeon
-          ref: d079e94350fc47e877008389355b0f585a9687b0
+          ref: ${{ steps.takeon.outputs.revision }}
           path: takeon-source
       - uses: actions/setup-go@v5
         with:
           go-version-file: takeon-source/go/go.mod
           cache: false
-      - name: Build Takeon terrain runtime
-        run: bash scripts/package-takeon-go-wasm.sh "$GITHUB_WORKSPACE/takeon-source"
-
       # KES-193: every push to main deploys straight to the landnam-web Worker,
       # which wrangler.jsonc binds to playlandnam.space as a custom domain.
       # NEXT_PUBLIC_* vars are inlined at build time (Next.js convention).
@@ -62,6 +62,7 @@ jobs:
           node scripts/verify-deployed-pb-urls.mjs .open-next
         env:
           NEXT_TELEMETRY_DISABLED: 1
+          TAKEON_GO_REPO: ${{ github.workspace }}/takeon-source
           NEXT_PUBLIC_SHARED_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_ENV: production
@@ -105,17 +106,18 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install dependencies
         run: npm ci
+      - name: Read Takeon revision
+        id: takeon
+        run: echo "revision=$(cat takeon-revision.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: Signal-K/takeon
-          ref: d079e94350fc47e877008389355b0f585a9687b0
+          ref: ${{ steps.takeon.outputs.revision }}
           path: takeon-source
       - uses: actions/setup-go@v5
         with:
           go-version-file: takeon-source/go/go.mod
           cache: false
-      - name: Build Takeon terrain runtime
-        run: bash scripts/package-takeon-go-wasm.sh "$GITHUB_WORKSPACE/takeon-source"
       - name: Build (OpenNext/Cloudflare staging)
         run: |
           node -e "console.log('PB urls', process.env.NEXT_PUBLIC_SHARED_PB_URL, process.env.NEXT_PUBLIC_LANDNAM_PB_URL, process.env.NEXT_PUBLIC_LANDNAM_ENV)"
@@ -124,6 +126,7 @@ jobs:
           node scripts/verify-deployed-pb-urls.mjs .open-next
         env:
           NEXT_TELEMETRY_DISABLED: 1
+          TAKEON_GO_REPO: ${{ github.workspace }}/takeon-source
           NEXT_PUBLIC_SHARED_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_ENV: staging

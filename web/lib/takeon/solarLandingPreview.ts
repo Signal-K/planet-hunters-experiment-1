@@ -88,24 +88,30 @@ export async function loadSolarTransport(): Promise<SolarTransport> {
     const go = new globals.Go()
     // Cloudflare limits individual static assets to 25 MiB. Deployments split
     // the runtime into parts; local development can still use the single file.
-    const manifest = await fetch('/takeon-go/parts.json')
     let bytes: ArrayBuffer
-    if (manifest.ok) {
-      const parts = await manifest.json() as { files: string[] }
-      if (!Array.isArray(parts.files) || !parts.files.length || parts.files.some(file => !/^takeon\.wasm\.part-[0-9]+$/.test(file))) throw new Error('Invalid Takeon WASM manifest')
-      const chunks = await Promise.all(parts.files.map(async file => {
-        const response = await fetch(`/takeon-go/${file}`)
-        if (!response.ok) throw new Error(`Takeon Go WASM part failed to load (${response.status})`)
-        return new Uint8Array(await response.arrayBuffer())
-      }))
-      const joined = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0))
-      let offset = 0
-      for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.length }
-      bytes = joined.buffer
-    } else {
+    if (process.env.NODE_ENV === 'development') {
       const response = await fetch('/takeon-go/takeon.wasm')
       if (!response.ok) throw new Error(`Takeon Go WASM failed to load (${response.status})`)
       bytes = await response.arrayBuffer()
+    } else {
+      const manifest = await fetch('/takeon-go/parts.json')
+      if (!manifest.ok) {
+        const response = await fetch('/takeon-go/takeon.wasm')
+        if (!response.ok) throw new Error(`Takeon Go WASM failed to load (${response.status})`)
+        bytes = await response.arrayBuffer()
+      } else {
+        const parts = await manifest.json() as { files: string[] }
+        if (!Array.isArray(parts.files) || !parts.files.length || parts.files.some(file => !/^takeon\.wasm\.part-[0-9]+$/.test(file))) throw new Error('Invalid Takeon WASM manifest')
+        const chunks = await Promise.all(parts.files.map(async file => {
+          const response = await fetch(`/takeon-go/${file}`)
+          if (!response.ok) throw new Error(`Takeon Go WASM part failed to load (${response.status})`)
+          return new Uint8Array(await response.arrayBuffer())
+        }))
+        const joined = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0))
+        let offset = 0
+        for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.length }
+        bytes = joined.buffer
+      }
     }
     const { instance } = await WebAssembly.instantiate(bytes, go.importObject)
     const previous = globals.takeonCore
