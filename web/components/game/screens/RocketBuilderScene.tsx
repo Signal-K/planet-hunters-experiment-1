@@ -30,7 +30,7 @@ interface RocketBuilderSceneProps {
   cargoNeed?: number
   /** Per-mission setup inputs and checks, as declared by its TSX definition. */
   setupParameters?: readonly string[]
-  missionPayload?: { type: string; name: string; cargoCost: number }
+  missionPayload?: { type: string; name: string; cargoCost: number; instrumentId?: string }
   target?: Pick<Target, 'id' | 'name' | 'type' | 'archetype'> | null
   /** A physical vehicle is actually staged on the pad, rather than merely a default configuration. */
   hasStagedRocket?: boolean
@@ -200,8 +200,9 @@ export default function RocketBuilderScene({
             {missionPayload && phase !== 'idle' && (
               <aside className={styles.payloadManifest} data-testid="launchpad-payload-manifest">
                 <span className={styles.payloadKicker}>PAYLOAD LOADED</span>
+                {missionPayload.type === 'satellite' && <img className={styles.payloadArt} src="/art/payloads/planetary-survey-satellite.svg" alt="" />}
                 <strong>{missionPayload.name}</strong>
-                <span>{missionPayload.type === 'rover' ? 'Surface rover · deploy on target' : 'Mission equipment'}</span>
+                <span>{missionPayload.type === 'rover' ? 'Surface rover · deploy on target' : missionPayload.instrumentId === 'planet-scan-satellite' ? 'Imaging satellite · deploy in Earth orbit' : 'Mission equipment'}</span>
               </aside>
             )}
             {phase === 'idle' && (

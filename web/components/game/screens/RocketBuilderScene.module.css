@@ -224,6 +224,7 @@
 }
 
 .payloadManifest span { font: 700 11px/1.2 var(--ln-font-display); letter-spacing: var(--ln-tr-label); text-transform: uppercase; }
+.payloadArt { width: min(160px, 100%); height: 76px; object-fit: contain; filter: drop-shadow(0 4px 12px #36c7ff55); }
 .payloadManifest strong { font: 700 16px/1.15 var(--ln-font-display); }
 .payloadManifest span:last-child { color: var(--ln-blueprint-blue); letter-spacing: 0.04em; text-transform: none; }
 

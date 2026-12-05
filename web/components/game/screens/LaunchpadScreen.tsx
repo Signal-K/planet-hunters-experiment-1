@@ -35,7 +35,7 @@ interface LaunchpadScreenProps {
   onOpenControlStation?: () => void
   /** Scrub the active run after the launchpad confirm rail (SSL-512). */
   onAbandonMission?: () => void
-  mission?: { title: string; payload?: { type: string; name: string; cargoCost: number } } | null
+  mission?: { title: string; payload?: { type: string; name: string; cargoCost: number; instrumentId?: string } } | null
   target?: Pick<Target, 'id' | 'name' | 'type' | 'archetype'> | null
   rocket?: RocketConfig
   hasStagedRocket?: boolean

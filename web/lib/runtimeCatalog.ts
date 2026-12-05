@@ -17,6 +17,8 @@ import { fleetCondition, SERVICED_CRAFT, type ServicedCraftId } from './agency/c
 
 export const TRANSIT_TELESCOPE_TARGET_ID = 'earth-orbit-transit-telescope'
 export const TRANSIT_TELESCOPE_MISSION_ID = 'story-transit-telescope-launch'
+export const PLANET_SCAN_SATELLITE_TARGET_ID = 'earth-orbit-planet-scan-satellite'
+export const PLANET_SCAN_SATELLITE_MISSION_ID = 'story-planet-scan-satellite-launch'
 
 // KES-128: the Space Telescope's on-ramp, matching the Transit
 // Telescope's story-mission pattern above rather than the bare numeric
@@ -75,6 +77,9 @@ export function buildRuntimeCatalog({
     && confirmedWorlds.some(world => world.id === target.id)
     && (!!player?.probes?.[target.id] || Object.values(player?.missionPlans ?? {}).some(plan => plan.targetId === target.id && plan.work === 'survey'))))
   const hasActiveTransitTelescopeMission = missionId === TRANSIT_TELESCOPE_MISSION_ID || targetId === TRANSIT_TELESCOPE_TARGET_ID
+  const hasActivePlanetScanSatelliteMission = missionId === PLANET_SCAN_SATELLITE_MISSION_ID || targetId === PLANET_SCAN_SATELLITE_TARGET_ID
+  const shouldIncludePlanetScanSatelliteMission = freeOperations && (!player?.planetScanSatelliteLaunchedAt || hasActivePlanetScanSatelliteMission)
+  // Telescopes stay out of new work; include the row only to recover a saved flight.
   const shouldIncludeTransitTelescopeMission = hasActiveTransitTelescopeMission || missionId === 'community-science-launch'
   const hasActiveSaturnImagerMission = missionId === SATURN_IMAGER_MISSION_ID || targetId === SATURN_IMAGER_TARGET_ID
   const shouldIncludeSaturnImagerMission = hasActiveSaturnImagerMission
@@ -103,6 +108,7 @@ export function buildRuntimeCatalog({
     ...liveShowers.filter(id => !existingTargetIds.has(showerTarget(id).id)).map(showerTarget),
     ...(shouldIncludeOrionidsTarget && !existingTargetIds.has(ORIONIDS_SHOWER_TARGET.id) ? [ORIONIDS_SHOWER_TARGET] : []),
     ...((shouldIncludeTransitTelescopeMission || serviceTargetIds.has(TRANSIT_TELESCOPE_TARGET_ID)) && !existingTargetIds.has(TRANSIT_TELESCOPE_TARGET.id) ? [TRANSIT_TELESCOPE_TARGET] : []),
+    ...(shouldIncludePlanetScanSatelliteMission && !existingTargetIds.has(PLANET_SCAN_SATELLITE_TARGET_ID) ? [{ id: PLANET_SCAN_SATELLITE_TARGET_ID, name: 'Earth Orbit · Survey Satellite', type: 'planet' as const, orbit: 1, difficulty: 'L1' as const, brief: 'Deploy the planetary imaging satellite into low Earth orbit.', minerals: [] }] : []),
     ...((shouldIncludeSaturnImagerMission || serviceTargetIds.has(SATURN_IMAGER_TARGET_ID)) && !existingTargetIds.has(SATURN_IMAGER_TARGET.id) ? [SATURN_IMAGER_TARGET] : []),
     ...discoveredTargetList.filter(target => !existingTargetIds.has(target.id)),
   ]
@@ -180,6 +186,19 @@ export function buildRuntimeCatalog({
           researchXP: 0,
           outcome: 'Space telescope online · daily instrument feed unlocked',
         },
+        payout: { francs: 0, affinity: 0 },
+      }]
+    : []
+  const planetScanSatelliteMission: Mission[] = shouldIncludePlanetScanSatelliteMission && !existingMissionIds.has(PLANET_SCAN_SATELLITE_MISSION_ID)
+    ? [{
+        id: PLANET_SCAN_SATELLITE_MISSION_ID,
+        title: 'Launch planetary survey satellite',
+        brief: 'Build and launch a dedicated imaging satellite into Earth orbit. Use it to scan planets and moons.',
+        tag: 'STORY', difficulty: 'L1', locked: false, sequence: missionsDone + 1,
+        unlockAt: 'Reach Free Operations', targetId: PLANET_SCAN_SATELLITE_TARGET_ID,
+        payload: { type: 'satellite', name: 'Planetary Survey Satellite', cargoCost: 0, instrumentId: 'planet-scan-satellite' },
+        requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 },
+        programReward: { researchXP: 0, outcome: 'Planetary survey satellite online in Earth orbit' },
         payout: { francs: 0, affinity: 0 },
       }]
     : []
@@ -325,7 +344,7 @@ export function buildRuntimeCatalog({
   return {
     ...catalog,
     targets: mergedTargets,
-    missions: tagMissionCategories([...relationshipMissions, ...legacyDeepSpaceMission, ...transitTelescopeMission, ...saturnImagerMission, ...serviceMissions, ...siteMission, ...probeMissions, ...flybyMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions].filter(mission => {
+    missions: tagMissionCategories([...relationshipMissions, ...legacyDeepSpaceMission, ...transitTelescopeMission, ...planetScanSatelliteMission, ...saturnImagerMission, ...serviceMissions, ...siteMission, ...probeMissions, ...flybyMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions].filter(mission => {
       // Existing flights remain resolvable.
       if (mission.id === missionId) return true
       return !mission.payload?.instrumentId && !mission.payload?.service && mission.customPlan?.work !== 'survey' && !probeTargetForMission(mission.id) && !mission.id.startsWith('exo-survey-') && mission.id !== DEEP_SPACE_TELESCOPE_MISSION_ID && !mission.id.startsWith('self-directed-probe-') && !mission.id.startsWith('probe-contract-') && mission.id !== 'community-science-launch'

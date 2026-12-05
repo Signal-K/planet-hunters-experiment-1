@@ -35,6 +35,7 @@ export function retiredMissionDescription(id: string): string | null {
   if (id.startsWith('exo-survey-')) return 'Flew a follow-up survey to a discovered world.'
   const descriptions: Record<string, string> = {
     'story-transit-telescope-launch': 'Launched a space telescope for observation and discovery.',
+    'story-planet-scan-satellite-launch': 'Deployed a planetary survey satellite into Earth orbit.',
     'story-saturn-imager-launch': 'Launched an observation satellite for Saturn storm research.',
     'story-deep-space-telescope-survey': 'Surveyed the site for a Deep Space Telescope.',
     'community-science-launch': 'Launched a telescope for community research.',

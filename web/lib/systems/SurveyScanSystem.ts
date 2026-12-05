@@ -1,6 +1,6 @@
-// Survey scans (SSL-512): the Free Ops way to chart a body. An owned telescope
-// is pointed at a target, a timed scan runs, the body is charted, and the
-// player earns research XP. Pure over GameState, like the other systems.
+// Survey scans (SSL-512): Free Ops deploys a dedicated orbital satellite to
+// chart a body. A timed scan runs, the body is charted, and the player earns
+// research XP. Pure over GameState, like the other systems.
 
 import type { GameState, Player } from '@/lib/game-types'
 import type { Mission } from '@/lib/data/types'
@@ -12,7 +12,7 @@ export const SCAN_READINGS = 3
 export const FOLLOW_UP_BONUS_FRAGMENTS = 1
 export type FollowUpProject = 'tess' | 'asteroid' | 'saturn'
 
-export type ScanPlayer = Pick<Player, 'freeOperations' | 'transitSatelliteLaunchedAt' | 'deepSpaceTelescopeBuilt' | 'deepSpaceTelescopeLaunchedAt' | 'activeScan' | 'chartedBodies' | 'saturnImagerLaunchedAt' | 'probes'>
+export type ScanPlayer = Pick<Player, 'freeOperations' | 'planetScanSatelliteLaunchedAt' | 'activeScan' | 'chartedBodies' | 'probes'>
 
 /** Existing personal probe downloads are already satellite scan evidence. */
 export function locationScanned(player: Pick<Player, 'chartedBodies' | 'probes'>, targetId: string): boolean {
@@ -95,7 +95,7 @@ const FOLLOW_UP_ONE_IN = 3
 
 const FOLLOW_UP_BONUS_XP = 10
 
-/** An owned telescope is what does the scanning. */
+/** Planet and moon scans require the dedicated survey satellite in orbit. */
 export function scanInstrumentLaunched(player: ScanPlayer): boolean {
-  return !!player.freeOperations
+  return !!player.planetScanSatelliteLaunchedAt
 }

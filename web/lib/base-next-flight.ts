@@ -63,7 +63,7 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
     title: 'Your prepared rocket', detail: 'Check the rocket before choosing another job.', cta: 'Open launchpad', screen: 'launchpad',
   }
   if (!scanInstrumentLaunched(player)) return {
-    title: 'Launch your scanning satellite', detail: 'Launch a space telescope, then scan a destination to unlock its missions.', cta: 'Launch satellite', screen: 'missions',
+    title: 'Launch your scanning satellite', detail: 'Build and launch a planetary survey satellite, then scan a destination to unlock its missions.', cta: 'Launch satellite', screen: 'missions',
   }
   if (next && missionNeedsScan(player, next.mission, next.target.id)) return {
     title: 'Scan your next destination', detail: 'Choose a location on the map and capture three orbital readings before planning its missions.', cta: 'Open map', screen: 'missions',

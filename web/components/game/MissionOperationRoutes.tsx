@@ -224,6 +224,9 @@ export default function MissionOperationRoutes({
               game.setPlayer(player => ({
                 ...player,
                 missionPhase: 'debrief',
+                planetScanSatelliteLaunchedAt: game.mission?.payload?.instrumentId === 'planet-scan-satellite'
+                  ? (player.planetScanSatelliteLaunchedAt ?? Date.now())
+                  : player.planetScanSatelliteLaunchedAt,
                 transitSatelliteLaunchedAt: game.mission?.payload?.instrumentId === 'transit-telescope'
                   ? (player.transitSatelliteLaunchedAt ?? Date.now())
                   : player.transitSatelliteLaunchedAt,

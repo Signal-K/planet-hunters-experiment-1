@@ -47,8 +47,8 @@ export type PartialSave = Omit<Partial<GameState>, 'player'> & { player?: Partia
 const MISSION_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'targets', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
 const TARGET_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
 // Runs built at runtime by buildRuntimeCatalog, so a saved flight to one is not a lost mission on reload.
-const RUNTIME_MISSION_IDS = new Set(['community-science-launch', 'service-space-telescope', 'service-saturn-satellite', 'story-transit-telescope-launch', 'story-deep-space-telescope-survey', 'story-saturn-imager-launch', ORIONIDS_NIGHT_RUN_ID, ...SHOWERS.map(shower => shower.runMissionId), RESOURCE_FOCUS_MISSION_ID])
-const RUNTIME_TARGET_IDS = new Set(['earth-orbit-transit-telescope', 'earth-orbit-deep-space-telescope', 'earth-orbit-saturn-imager', ORIONIDS_SHOWER_TARGET_ID, ...SHOWERS.map(shower => shower.targetId)])
+const RUNTIME_MISSION_IDS = new Set(['community-science-launch', 'service-space-telescope', 'service-saturn-satellite', 'story-transit-telescope-launch', 'story-planet-scan-satellite-launch', 'story-deep-space-telescope-survey', 'story-saturn-imager-launch', ORIONIDS_NIGHT_RUN_ID, ...SHOWERS.map(shower => shower.runMissionId), RESOURCE_FOCUS_MISSION_ID])
+const RUNTIME_TARGET_IDS = new Set(['earth-orbit-transit-telescope', 'earth-orbit-planet-scan-satellite', 'earth-orbit-deep-space-telescope', 'earth-orbit-saturn-imager', ORIONIDS_SHOWER_TARGET_ID, ...SHOWERS.map(shower => shower.targetId)])
 
 export const DEFAULT_STATE: GameState = {
   screen: 'intro',
@@ -110,6 +110,7 @@ export const DEFAULT_STATE: GameState = {
     discoveredExoplanetTargets: {},
     transitSatelliteLevel: 1,
     transitSatelliteLaunchedAt: null,
+    planetScanSatelliteLaunchedAt: null,
     deepSpaceTelescopeBuilt: false,
     deepSpaceTelescopeLevel: 1,
     deepSpaceTelescopeLaunchedAt: null,

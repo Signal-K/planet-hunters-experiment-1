@@ -1220,7 +1220,172 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   .gxShipWide { display: none; }
   .gxShipPortrait { display: inline; }
   .gx[data-view='system'] [style*='--vx'] { left: var(--vx) !important; top: var(--vy) !important; }
-  .gx[data-view='system'][data-mode='pick'] .gxNode > i.gxPlanet { width: 52px; height: 52px; }
   .scene[data-tab='free']:not(:has(.locationPanel)) .gx { flex: 1 0 480px; min-height: 480px; }
   .gx[data-view='system'][data-mode='pick'] .mapSpace { min-height: 480px; }
 }
+
+/* Star chart finish: textured nebula, fine constellation links and compact
+   worlds. The full button remains a generous target around each small globe. */
+.gx {
+  background: #050a17 url('/game/assets/galaxy/galaxy_map_bg.png') center / cover no-repeat;
+}
+.gx[data-view='belt'] { background: #050a17 url('/game/assets/galaxy/galaxy_map_bg.png') center / cover no-repeat; }
+.gx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 30% 26% at 14% 22%, rgba(90, 119, 219, .30), transparent 74%),
+    radial-gradient(ellipse 24% 20% at 39% 53%, rgba(50, 153, 207, .23), transparent 76%),
+    radial-gradient(ellipse 27% 29% at 75% 56%, rgba(169, 79, 155, .25), transparent 72%),
+    radial-gradient(ellipse 20% 17% at 93% 83%, rgba(207, 76, 105, .22), transparent 70%),
+    linear-gradient(180deg, rgba(3, 7, 19, .2), rgba(3, 7, 19, .04) 42%, rgba(3, 7, 19, .28));
+  mix-blend-mode: screen;
+}
+.gx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 44%, rgba(2, 5, 15, .36) 100%);
+}
+.gxNebula {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 18% 13% at 27% 70%, rgba(235, 143, 67, .18), transparent 72%),
+    radial-gradient(ellipse 16% 12% at 58% 35%, rgba(62, 159, 235, .15), transparent 72%),
+    radial-gradient(ellipse 14% 13% at 86% 23%, rgba(242, 104, 136, .15), transparent 75%);
+}
+.gxStar { z-index: 1; box-shadow: 0 0 6px currentColor, 0 0 13px color-mix(in srgb, currentColor 40%, transparent); }
+.gxConstellation {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.gxConstellation line { stroke: rgba(142, 196, 232, .24); stroke-width: .72; vector-effect: non-scaling-stroke; }
+.gxConstellation line[data-hue='1'] { stroke: rgba(190, 147, 224, .26); }
+.gxConstellation line[data-hue='2'] { stroke: rgba(244, 194, 130, .25); }
+.gxConstellation line[data-hue='3'] { stroke: rgba(236, 143, 175, .25); }
+.gxSystemGlow { fill: #8edcf4; opacity: .22; filter: blur(1.2px); }
+.gxConstellation [data-hue='1'] .gxSystemGlow { fill: #c293ed; }
+.gxConstellation [data-hue='2'] .gxSystemGlow { fill: #ffc56e; }
+.gxConstellation [data-hue='3'] .gxSystemGlow { fill: #f283aa; }
+.gxSystemCore { fill: #cbf4ff; filter: drop-shadow(0 0 2px currentColor); }
+.gxConstellation [data-hue='1'] .gxSystemCore { fill: #e0b8ff; }
+.gxConstellation [data-hue='2'] .gxSystemCore { fill: #ffe0a0; }
+.gxConstellation [data-hue='3'] .gxSystemCore { fill: #ffb4c9; }
+.gxSystemRing { fill: none; stroke: rgba(188, 221, 239, .72); stroke-width: .62; vector-effect: non-scaling-stroke; }
+.gxConstellation [data-hue='1'] .gxSystemRing { stroke: rgba(211, 171, 239, .76); }
+.gxConstellation [data-hue='2'] .gxSystemRing { stroke: rgba(255, 215, 144, .76); }
+.gxConstellation [data-hue='3'] .gxSystemRing { stroke: rgba(250, 165, 190, .76); }
+.gx > .mapSpace > svg:not(.gxConstellation) { z-index: 2; }
+.gx[data-mode='pick'] .gxNode, .gx[data-mode='pick'] .gxBelt, .gx[data-mode='pick'] .gxBack { z-index: 3; }
+.gx[data-view='inner'] .gxRegion, .gx[data-view='outer'] .gxRegion { fill: rgba(72, 128, 190, .025); stroke: rgba(128, 196, 237, .14); stroke-width: .45; }
+.gx[data-view='inner'] .gxRing, .gx[data-view='outer'] .gxRing { stroke: rgba(176, 208, 237, .16); stroke-width: .4; }
+.gx[data-view='inner'] .gxLane, .gx[data-view='outer'] .gxLane { stroke: rgba(158, 204, 235, .36); stroke-width: .55; stroke-dasharray: none; filter: drop-shadow(0 0 2px rgba(74, 174, 224, .32)); }
+.gx[data-view='system'] .gxSpoke { stroke: rgba(154, 197, 227, .34); stroke-width: .55; stroke-dasharray: 2 5; filter: none; }
+.gx[data-view='system'][data-mode='pick'] .gxNode > i.gxPlanet { width: clamp(36px, 4vw, 54px); height: clamp(36px, 4vw, 54px); }
+.gx[data-view='system'][data-mode='pick'] .gxNode { min-width: 52px; min-height: 58px; }
+.gx[data-view='system'][data-mode='pick'] .gxNode[data-selected] > i.gxPlanet { filter: drop-shadow(0 0 8px rgba(97, 221, 255, .8)); }
+.gx[data-mode='pick']:not([data-view='system']) .gxNode > i.gxPlanet { width: 32px; height: 32px; margin-left: 8px; }
+.gx[data-mode='pick'] .gxNode > span { padding: 3px 6px; border: 0; background: rgba(4, 9, 22, .38); box-shadow: none; text-shadow: 0 1px 5px rgba(1, 3, 10, .95); }
+.gx[data-mode='pick'] .gxNode[data-selected] > span { background: #ecebe8; color: #16171a; text-shadow: none; }
+.gx[data-mode='pick'] .gxNode[data-lit] > i.gxPlanet { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--signal) 72%, transparent)); }
+@media (orientation: portrait) and (max-width: 700px) {
+  .gx[data-mode='pick']:not([data-view='system']) .gxNode > i.gxPlanet { width: 36px; height: 36px; }
+  .gx[data-view='system'][data-mode='pick'] .gxNode > i.gxPlanet { width: 44px; height: 44px; }
+}
+
+/* Procedural scene finish: a layered nebula and the authored responsive canvas. */
+.gx { background: radial-gradient(ellipse at 48% 42%, #152a48 0%, #0c1a30 46%, #050a17 100%); }
+.gx[data-view='belt'] { background: radial-gradient(ellipse at 48% 42%, #14273d 0%, #0b1728 54%, #050a17 100%); }
+.gxNebula { background: radial-gradient(ellipse 38% 30% at 30% 36%, rgba(38,84,136,.19), transparent 72%), radial-gradient(ellipse 40% 35% at 78% 72%, rgba(86,44,105,.2), transparent 75%); overflow: hidden; }
+.gxNebula > i { position:absolute; display:block; transform:translate(-50%,-50%); border-radius:50%; filter:blur(28px); opacity:.28; background:radial-gradient(ellipse, hsla(var(--nebula-hue),78%,62%,.42), hsla(var(--nebula-hue),65%,46%,.14) 44%, transparent 72%); animation:nebulaDrift 38s ease-in-out infinite alternate; }
+@keyframes nebulaDrift { from { translate:-2% 1%; scale:.94; } to { translate:3% -2%; scale:1.08; } }
+@media (prefers-reduced-motion: reduce) { .gxNebula > i { animation:none; } }
+.gx[data-mode='pick']:is([data-view='inner'],[data-view='outer']) .gxNode { flex-direction:column; gap:8px; transform:translate(-50%,-50%); min-width:64px; min-height:76px; letter-spacing:0; text-transform:none; }
+.gx[data-mode='pick']:is([data-view='inner'],[data-view='outer']) .gxNode > i.gxPlanet { width:clamp(56px,6vw,88px); height:clamp(56px,6vw,88px); margin:0; }
+.gx[data-view='inner'] .gxSun, .gx[data-view='outer'] .gxSun { width:34px; height:34px; }
+.gxInfrastructure { fill:none; stroke:rgba(141,235,202,.4); stroke-width:1; stroke-dasharray:1 5; vector-effect:non-scaling-stroke; }
+.mapTelemetry { position:absolute; z-index:5; right:22px; bottom:20px; display:flex; gap:18px; padding:9px 13px; color:#eef5fa; background:rgba(5,12,25,.68); border:1px solid rgba(163,213,238,.26); border-radius:8px; backdrop-filter:blur(12px); pointer-events:none; }
+.mapTelemetry span { display:grid; gap:2px; }
+.mapTelemetry small { color:rgba(216,230,239,.68); font:600 10px/1.1 var(--ln-font-body); text-transform:uppercase; letter-spacing:.08em; }
+.mapTelemetry strong, .mapTelemetry time { font:600 14px/1.2 var(--ln-font-body); font-variant-numeric:tabular-nums; }
+.gx[data-location-open] .mapTelemetry { display:none; }
+@media (orientation:portrait) { .gx[data-mode='pick'] .gxNode[style*='--px'] { left:var(--px); top:var(--py); } }
+@media (max-width:600px) { .mapTelemetry { right:12px; bottom:12px; gap:12px; padding:7px 10px; } .gx[data-mode='pick']:is([data-view='inner'],[data-view='outer']) .gxNode > i.gxPlanet { width:54px; height:54px; } }
+.scene[data-tab='free']:not(:has(.locationPanel)) :global([data-frame-slot='main']) { display:block; padding:0; overflow:hidden; }
+.scene[data-tab='free']:not(:has(.locationPanel)) .gx { position:absolute; inset:0; width:100%; height:100%; min-height:0; }
+.scene[data-tab='free']:has(.anomalyTrips > button):not(:has(.locationPanel)) :global([data-frame-slot='main']) { padding:0; }
+.scene[data-tab='free'] .anomalyTrips { top:64px; }
+
+/* Angular instrument-panel treatment ties mission selection back to the map HUD. */
+.locationPanel {
+  width: min(560px, 46vw);
+  padding: clamp(18px, 2.3vw, 32px);
+  gap: 20px;
+  color: #e6f4fb;
+  background:
+    linear-gradient(135deg, rgba(12, 31, 52, .97), rgba(8, 18, 34, .94) 62%, rgba(23, 27, 48, .96)),
+    radial-gradient(ellipse at 92% 4%, rgba(61, 182, 220, .18), transparent 46%);
+  border: 1px solid rgba(113, 215, 237, .43);
+  border-left: 2px solid rgba(89, 217, 241, .72);
+  box-shadow: -24px 0 68px rgba(0, 5, 17, .54), inset 0 1px rgba(222, 249, 255, .12);
+  backdrop-filter: blur(18px) saturate(1.25);
+}
+.locationPanel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .48;
+  background: linear-gradient(90deg, transparent 0 95%, rgba(90, 201, 226, .12) 95% 95.2%, transparent 95.2%), repeating-linear-gradient(0deg, transparent 0 5px, rgba(152, 217, 237, .018) 5px 6px);
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
+}
+.locationPanel > * { position: relative; z-index: 1; }
+.locationPanel .dockHead { flex: 0 0 auto; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(111, 207, 230, .27); }
+.locationWorld { width: 74px; height: 74px; flex-basis: 74px; padding: 3px; border: 1px solid rgba(126, 221, 238, .6); background: rgba(49, 122, 153, .15); box-shadow: 0 0 26px rgba(64, 191, 225, .2), inset 0 0 0 3px rgba(8, 24, 40, .8); }
+.locationWorld > i { inset: 4px; }
+.locationPanel .dockWho > span { color: #6ed7eb; font: 700 10px/1.2 var(--ln-font-body); letter-spacing: .17em; text-transform: uppercase; }
+.locationPanel .dockWho > h2 { color: #f0f8fb; font: 650 clamp(23px, 2.1vw, 30px)/1.1 var(--ln-font-display); letter-spacing: -.025em; }
+.locationPanel .clearFilter { min-width: 44px; min-height: 44px; border: 1px solid rgba(118, 205, 228, .35); color: #a6e6f2; background: rgba(16, 50, 70, .58); border-radius: 2px; font: 650 11px/1 var(--ln-font-body); letter-spacing: .08em; text-transform: uppercase; }
+.locationPanel .clearFilter:hover { border-color: #78e3f5; background: rgba(38, 112, 139, .42); }
+.locationMissions { gap: 20px; padding: 2px 5px 8px 0; scrollbar-color: rgba(95, 201, 224, .45) transparent; }
+.locationMissions section { gap: 9px; }
+.locationMissions h3 { display: flex; align-items: center; gap: 9px; color: #80d8e7; font: 700 11px/1.2 var(--ln-font-body); letter-spacing: .16em; }
+.locationMissions h3::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(102, 198, 222, .34), transparent); }
+.locationMissions p { color: #afc5d1; font: 450 13px/1.5 var(--ln-font-body); }
+.locationMission { position: relative; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 9px 12px; padding: 12px; border: 1px solid rgba(121, 190, 216, .22); border-radius: 3px; background: linear-gradient(112deg, rgba(28, 59, 83, .7), rgba(12, 28, 47, .74)); box-shadow: inset 2px 0 rgba(88, 204, 230, .35), 0 5px 18px rgba(0, 7, 20, .16); transition: border-color 140ms ease, background 140ms ease, transform 140ms ease; }
+.locationMission:hover { border-color: rgba(112, 224, 238, .58); background: linear-gradient(112deg, rgba(32, 77, 100, .78), rgba(15, 37, 57, .8)); transform: translateY(-1px); }
+.locationIcon { width: 42px; height: 42px; border: 1px solid rgba(111, 209, 229, .38); border-radius: 4px; color: #91e8f2; background: rgba(47, 133, 157, .18); }
+.locationMission strong { color: #ecf7fa; font: 650 14px/1.28 var(--ln-font-body); }
+.locationMission small { color: #89b6c6; font: 550 12px/1.35 var(--ln-font-body); }
+.locationMission button { min-height: 40px; padding: 0 14px; border: 1px solid rgba(113, 221, 237, .7); border-radius: 2px; color: #071723; background: linear-gradient(135deg, #a2edf1, #69cfe2); box-shadow: 0 0 15px rgba(80, 210, 236, .13); font: 750 11px/1 var(--ln-font-body); letter-spacing: .09em; text-transform: uppercase; }
+.locationMission button:hover:not(:disabled) { background: #dcfbfb; box-shadow: 0 0 18px rgba(80, 210, 236, .36); }
+.locationMission button:disabled { color: #9aaeb4; border-color: rgba(141, 169, 178, .22); background: rgba(103, 124, 135, .18); box-shadow: none; }
+.locationMission details { grid-column: 2 / -1; color: #9dbbc7; font: 450 12px/1.5 var(--ln-font-body); }
+.locationMission summary { min-height: 32px; display: flex; align-items: center; color: #78cfe0; font: 600 10px/1.2 var(--ln-font-body); letter-spacing: .09em; text-transform: uppercase; }
+.locationScanGate { padding: 12px 14px 16px; border: 1px solid rgba(114, 214, 231, .3); border-left: 2px solid #67d9e9; background: rgba(23, 59, 78, .46); }
+.locationScanGate h3 { margin: 0 0 6px; color: #b7eef3; font: 650 14px/1.3 var(--ln-font-body); letter-spacing: 0; text-transform: none; }
+.locationScanGate h3::after { content: none; }
+.locationScanGate button { min-height: 40px; margin-top: 10px; border-radius: 2px; color: #071723; border-color: #85dfea; background: #85dfea; font-size: 11px; text-transform: uppercase; }
+@media (orientation: portrait), (max-width: 760px) {
+  .locationPanel { inset: auto 0 0; width: 100%; max-width: none; height: min(58dvh, 580px); gap: 12px; padding: 14px 16px max(16px, env(safe-area-inset-bottom)); border: 1px solid rgba(113, 215, 237, .43); border-bottom: 0; border-left: 2px solid rgba(89, 217, 241, .72); clip-path: polygon(0 14px, 14px 0, 100% 0, 100% 100%, 0 100%); }
+  .locationPanel .dockHead { gap: 11px; padding-bottom: 10px; }
+  .locationWorld { width: 52px; height: 52px; flex-basis: 52px; }
+  .locationPanel .dockWho > h2 { font-size: 21px; }
+  .locationMission { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 9px; }
+  .locationIcon { width: 36px; height: 36px; }
+  .locationMission button { min-height: 40px; padding: 0 10px; }
+}
+/* Keep the scene continuous behind the mission HUD instead of exposing a blank gutter. */
+.gx[data-location-open] { right: 0; bottom: 0; overflow: hidden; }

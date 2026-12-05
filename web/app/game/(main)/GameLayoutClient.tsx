@@ -59,15 +59,15 @@ const PROGRAM_PHASE = {
   'landing': 'Operate',
   'mining': 'Operate',
   'delivery': 'Operate',
-  'tess-discovery': 'Research',
-  'asteroid-discovery': 'Research',
-  'saturn-storm-search': 'Research',
-  'radio-meteors': 'Research',
-  'probe-scan': 'Research',
-  'probe-watch': 'Research',
-  'instrument-hub': 'Research',
-  'community-research': 'Research',
-  'sky-pointing': 'Research',
+  'tess-discovery': 'Base',
+  'asteroid-discovery': 'Base',
+  'saturn-storm-search': 'Base',
+  'radio-meteors': 'Base',
+  'probe-scan': 'Base',
+  'probe-watch': 'Base',
+  'instrument-hub': 'Base',
+  'community-research': 'Base',
+  'sky-pointing': 'Base',
   'debrief': 'Review',
   'mission-history': 'Review',
   'narrative-ledger': 'Review',
@@ -360,7 +360,7 @@ function GameChrome({ children }: { children: ReactNode }) {
 
   const currentNav = ['missions', 'targets'].includes(currentScreen)
     ? 'missions'
-    : currentScreen === 'mission-history' ? 'mission-history' : currentScreen === 'instrument-hub' || currentScreen === 'tess-discovery' ? 'instrument-hub' : currentScreen === 'fab' ? 'fab' : 'hub'
+    : currentScreen === 'mission-history' ? 'mission-history' : currentScreen === 'fab' ? 'fab' : 'hub'
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (programMenu.current?.open) return
@@ -464,7 +464,7 @@ function GameChrome({ children }: { children: ReactNode }) {
             hint={activeTry && game.player.flightPlan?.hintShownFor === activeTry ? coach.hint : undefined}
             go={'try' in coach && coach.screen === '*' && game.screen === 'hub'
               ? (coach.try === 'part' ? { label: 'Open Hangar', run: () => game.go('hangar') }
-                : coach.try === 'scan' ? { label: 'Open Galaxy', run: () => game.go('tess-discovery') } : undefined)
+                : coach.try === 'scan' ? { label: 'Open map', run: () => game.go('missions') } : undefined)
               : undefined}
             onSkip={() => {
               captureGameEvent('tutorial_skipped', {

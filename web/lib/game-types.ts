@@ -160,6 +160,8 @@ export interface PlayerLocation {
 }
 
 export interface Player {
+  /** Launch of the dedicated planetary survey satellite, independent of science telescopes. */
+  planetScanSatelliteLaunchedAt?: number | null
   skyEventLocation?: PlayerLocation | null
   francs: number
   activeMission: ActiveMissionRun | null
