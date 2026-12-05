@@ -8,6 +8,8 @@ import LandingScreen from './LandingScreen'
 vi.mock('./LandingScene', () => ({ default: () => null }))
 vi.mock('@/components/ui/useHelp', () => ({ useHelp: () => ({ button: null, layer: null }) }))
 
+const scene = { kind: 'rocket-travel' as const, rocket: { chassis: 'agency', propulsion: 'agency', drill: 'agency' }, originId: 'earth', destinationId: TARGETS[0].id, phase: 'landing' as const }
+
 afterEach(() => vi.useRealTimers())
 
 describe('landing handoff', () => {
@@ -16,15 +18,15 @@ describe('landing handoff', () => {
     ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     const done = vi.fn()
     const root = createRoot(document.createElement('div'))
-    const scene = <StrictMode><LandingScreen target={TARGETS[0]} mode="descend" onBack={() => {}} onContinue={done} /></StrictMode>
-    await act(async () => root.render(scene))
+    const landing = <StrictMode><LandingScreen scene={scene} target={TARGETS[0]} mode="descend" onBack={() => {}} onContinue={done} /></StrictMode>
+    await act(async () => root.render(landing))
     await act(async () => vi.advanceTimersByTime(750))
     await act(async () => root.unmount())
     await act(async () => vi.advanceTimersByTime(1500))
     expect(done).not.toHaveBeenCalled()
 
     const resumed = createRoot(document.createElement('div'))
-    await act(async () => resumed.render(scene))
+    await act(async () => resumed.render(landing))
     await act(async () => vi.advanceTimersByTime(1500))
     expect(done).toHaveBeenCalledTimes(1)
     await act(async () => resumed.unmount())
@@ -35,7 +37,7 @@ describe('landing handoff', () => {
     ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     const done = vi.fn()
     const root = createRoot(document.createElement('div'))
-    await act(async () => root.render(<LandingScreen target={TARGETS[0]} mode="descend" startedAt={Number.NaN} onBack={() => {}} onContinue={done} />))
+    await act(async () => root.render(<LandingScreen scene={scene} target={TARGETS[0]} mode="descend" startedAt={Number.NaN} onBack={() => {}} onContinue={done} />))
     await act(async () => vi.advanceTimersByTime(1500))
     expect(done).toHaveBeenCalledTimes(1)
     await act(async () => root.unmount())

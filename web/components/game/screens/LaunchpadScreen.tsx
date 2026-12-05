@@ -42,6 +42,7 @@ interface LaunchpadScreenProps {
   onDismantle?: () => void
   review?: boolean
   cargoNeed?: number
+  setupParameters?: readonly string[]
   onOpenWorkshop?: () => void
   onInstallLoadout?: (next: BuilderLoadout, prev: BuilderLoadout) => boolean
   onRequestLaunch?: () => void
@@ -65,7 +66,7 @@ const STARTER_ROCKET: RocketConfig = { chassis: 'hull-mk1', propulsion: 'ion-a1'
 export default function LaunchpadScreen({
   onBack, onViewContracts, onLaunchpadAction, onResumeMission, missionRuns = [], onResumeMissionRun, player, rocketImageSrc = '', selectedRocketName = 'Explorer', hydrated = false, onAbandonMission,
   mission = null, target = null, rocket = STARTER_ROCKET, onInstallLoadout, cargoNeed, onRequestLaunch, launching = false, onLaunchComplete, launchTestId = 'launch-btn', launchDisabled = false, launchLabel,
-  onOpenWorkshop, missionsDone, guided = false, assembly, earthBiome, hasStagedRocket = false, onDismantle, review = false,
+  onOpenWorkshop, missionsDone, guided = false, assembly, earthBiome, hasStagedRocket = false, onDismantle, review = false, setupParameters,
 }: LaunchpadScreenProps) {
   const [missionRunsOpen, setMissionRunsOpen] = useState(false)
   const [activeMissionCalloutDismissed, setActiveMissionCalloutDismissed] = useState(false)
@@ -110,6 +111,7 @@ export default function LaunchpadScreen({
         onInstall={onInstallLoadout}
         onOpenWorkshop={onOpenWorkshop}
         cargoNeed={cargoNeed}
+        setupParameters={setupParameters}
         onDismantle={onDismantle}
         review={review}
         launching={launching}

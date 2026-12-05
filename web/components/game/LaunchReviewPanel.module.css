@@ -5,10 +5,12 @@
 .card[data-kind='client'] { border-color: var(--ln-amber, #f0b24a); }
 .kind { margin: 0; font: 800 14px var(--ln-font-display); letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
 .card h2 { margin: 0; font-size: 18px; }
-.card dl { display: grid; gap: 4px; margin: 0; }
-.card dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.card dl { display: grid; gap: 8px; margin: 0; }
+.card dl[data-count='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.card dl[data-count='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card dl div { display: grid; align-content: start; gap: 3px; min-width: 0; padding: 7px 8px; font-size: 14px; background: color-mix(in srgb, var(--ln-world-hull-lit), transparent 32%); border-radius: 8px; }
 .card dt { letter-spacing: .12em; text-transform: uppercase; opacity: .75; }
-.card dd { margin: 0; font-weight: 800; text-align: right; }
+.card dd { margin: 0; font-weight: 800; overflow-wrap: anywhere; }
 .hold { margin: 0; font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions > button { min-height: 48px; min-width: 44px; padding: 8px 12px; font-size: 14px; }

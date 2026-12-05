@@ -48,8 +48,8 @@ describe('GAME_ROUTES (SSL-35)', () => {
     }
   })
 
-  it('defines all eight layout types', () => {
-    expect(SCREEN_LAYOUT_TYPES).toHaveLength(8)
+  it('defines the three parent scene types', () => {
+    expect(SCREEN_LAYOUT_TYPES).toHaveLength(3)
     for (const type of SCREEN_LAYOUT_TYPES) expect(SCREEN_SURFACES[type]).toBeDefined()
   })
 })

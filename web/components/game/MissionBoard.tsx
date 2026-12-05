@@ -76,6 +76,7 @@ interface MissionBoardProps {
   rocketImg?: string
   tutorialBlocked: boolean
   onboardingComplete: boolean
+  onSceneChange?: (scene: { view: 'inner' | 'outer'; selectedLocationId: string | null }) => void
 }
 
 function ArrowIcon({ direction }: { direction: 'left' | 'right' }) {
@@ -510,7 +511,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, 
 
 export default function MissionBoard({
   catalog, player, cards, onAccept, onClose, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onCancelScan,
-  onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete,
+  onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
   const [scanTarget, setScanTarget] = useState<string | null>(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('scan') === '1' || new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') ? 'mars' : null)
   const [anomalies,setAnomalies] = useState<Anomaly[]>([])
@@ -624,6 +625,9 @@ export default function MissionBoard({
     ? catalog.targets.filter(t => t.type !== 'exoplanet' && t.minerals.includes(sourceMineral)).sort((a, b) => a.orbit - b.orbit)
     : [], [catalog.targets, sourceMineral])
   const [pickedId, setPickedId] = useState<string | null>(() => requestedSite?.targetId ?? (pendingMissionBoardTab() === 'program' ? 'earth' : null) ?? mineralSources[0]?.id ?? null)
+  useEffect(() => {
+    onSceneChange?.({ view: view === 'outer' ? 'outer' : 'inner', selectedLocationId: pickedId })
+  }, [view, pickedId, onSceneChange])
   const [, setRunId] = useState<string | null>(null)
   const picked = pickedId ? catalog.targets.find(t => t.id === pickedId) ?? null : null
   const locationName = pickedId === 'earth' ? 'Earth' : picked ? shortName(picked.name) : null
@@ -773,7 +777,7 @@ export default function MissionBoard({
 
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
-      <ScreenFrame surface="mission-setup" chrome="floating">
+      <ScreenFrame surface="solar-system-map" scene={{ kind: 'solar-system-map', view: view === 'outer' ? 'outer' : 'inner', selectedLocationId: pickedId }} chrome="floating">
       <GalaxyMap liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} anomalies={liveAnomalies} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={view} moonParentId={moonParentId} onOpenMoons={tab === 'free' ? id => { setPickedId(null); setRunId(null); setMoonParentId(id); setView('moons') } : undefined} locationOpen={tab === 'free' && !!locationName} onView={next => { setView(next); if (tab === 'free') setPickedId(null) }}
         selectedId={tab === 'free' ? pickedId : null} onPick={id => {
           if (id === 'earth') onClose()

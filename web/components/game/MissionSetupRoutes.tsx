@@ -10,6 +10,7 @@ import type { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
 import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig, validateBuild } from '@/lib/data'
+import { missionInstanceDefinition } from '@/components/game/missions/mission-instance'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
 import LaunchpadScreen from '@/components/game/screens/LaunchpadScreen'
 import MissionBoard from '@/components/game/MissionBoard'
@@ -28,9 +29,10 @@ interface MissionSetupRoutesProps {
   onTransferToLaunchpad: () => void
   onLaunch: () => void
   onLaunchComplete: () => void
+  onMapSceneChange: (scene: { view: 'inner' | 'outer'; selectedLocationId: string | null }) => void
 }
 
-export default function MissionSetupRoutes({ screen, game, rocketDisplay, launchPending, onTransferToLaunchpad, onLaunch, onLaunchComplete }: MissionSetupRoutesProps) {
+export default function MissionSetupRoutes({ screen, game, rocketDisplay, launchPending, onTransferToLaunchpad, onLaunch, onLaunchComplete, onMapSceneChange }: MissionSetupRoutesProps) {
   const relay = useMissionRelayModels({ catalog: game.catalog, missionsDone: game.player.missionsDone, freeOperations: game.player.freeOperations, francs: game.player.francs, player: game.player, sceneScope: game.sceneScope })
   const selectedVehicle = game.player.stagedRockets?.find(vehicle => vehicle.id === game.player.selectedStagedRocketId)
   const prepareAgencyRocket = game.prepareAgencyRocket
@@ -76,6 +78,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
       rocketImg={rocketDisplayForConfig(game.rocket).img}
       tutorialBlocked={relay.tutorialMissionInProgress}
       onboardingComplete={relay.onboardingComplete}
+      onSceneChange={onMapSceneChange}
     />
   }
 
@@ -85,6 +88,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own
   // parts, so the job is checked against it, not against the design the builder would make for this job.
   const flyingRocket = selectedVehicle?.rocket ?? game.rocket
+  const missionInstance = missionInstanceDefinition(game.mission, { targetId: target.id, deliveryTargetId: game.deliveryTargetId, rocket: flyingRocket })
   const check = validateBuild({ mission: game.mission, target, rocket: flyingRocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(game.player.shipCustomizerParts)), fuelFraction: communityBonusRate(game.player).fuel, launchpadLevel: agencyTier(game.player, 'launch') })
   const padWorn = padNeedsService(game.player)
   const customHold = missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
@@ -129,7 +133,8 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
         launchTestId={preparing ? 'prepare-launch-btn' : 'launch-btn'}
         launchDisabled={actionDisabled}
         launchLabel={actionLabel}
-        cargoNeed={game.mission.requires.cargo_min}
+        cargoNeed={missionInstance.setup.fields.includes('cargoCapacity') ? missionInstance.setup.cargoCapacity : undefined}
+        setupParameters={missionInstance.setup.fields}
         earthBiome={game.player.earthBiome}
         onRequestLaunch={onLaunch}
         launching={launchPending}

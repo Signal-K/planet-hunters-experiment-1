@@ -5,6 +5,7 @@ import SceneFrame from '@/components/layout/frame/SceneFrame'
 import { useEffect, useRef, useState } from 'react'
 import { useHelp } from '@/components/ui/useHelp'
 import type { Target } from '@/lib/data'
+import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import type { MissionZone } from '@/lib/data/mission-zone'
 import {
   LANDING_ASCEND_DURATION_MS,
@@ -18,6 +19,7 @@ import { SceneCard, SceneMeter, ScenePill, SceneTop, SceneVignette } from '@/com
 import styles from './LandingScreen.module.css'
 
 interface LandingScreenProps {
+  scene: RocketTravelSceneParameters
   target: Target
   zone?: MissionZone
   mode: LandingSequenceMode
@@ -52,7 +54,7 @@ const COPY: Record<LandingSequenceMode, {
   },
 }
 
-export default function LandingScreen({ target, zone, mode, startedAt, onBack, onContinue }: LandingScreenProps) {
+export default function LandingScreen({ scene, target, zone, mode, startedAt, onBack, onContinue }: LandingScreenProps) {
   // A saved run can reopen this screen with no descent clock (Belt Courier
   // stalled at 0% and a frozen 00:08). That run is already due: land it.
   const help = useHelp('landing')
@@ -102,7 +104,7 @@ export default function LandingScreen({ target, zone, mode, startedAt, onBack, o
   return (
     <div className={`game-screen ln-scene-landing ${styles.screen}`} data-testid="landing-screen">
       <SceneFrame
-        surface="orbit"
+        scene={scene}
         header={<SceneTop onBack={onBack}>
         <ScenePill>{copy.eyebrow}</ScenePill>
         <ScenePill align="end" tone="white"><i style={{ fontStyle: 'normal', color: '#9fd6e4' }}>TARGET</i> {target.name}</ScenePill>

@@ -21,13 +21,14 @@ import DestinationLandscape from '@/components/game/screens/DestinationLandscape
 import { formatCurrency } from '@/lib/format'
 import type { PlayerBadge } from '@/lib/data/sky-events'
 import type { HomeSettlement } from '@/lib/game-types'
+import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import type { DebriefExit, DebriefExitId } from '@/lib/debrief-exits'
 import { debriefStatus } from '@/lib/debrief-status'
 import { SkyBadgeRow } from './SkyBadgeRow'
 import { withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { chainInstrument, getShowerChain, ORIONIDS_CHAIN } from '@/lib/orionids/chain'
 
-export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, freeOperations: _freeOperations, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, badges, showerRun, homeSettlement, exits = [] }: {
+export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, freeOperations: _freeOperations, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, badges, showerRun, homeSettlement, exits = [], scene }: {
   mission: Mission
   target: Target
   cargo: Record<string, number>
@@ -48,6 +49,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   storageUsed?: number
   stashUnits?: number
   badges?: Record<string, PlayerBadge>
+  scene: RocketTravelSceneParameters
   /** SSL-651: a filled Orionids shower run. Its francs are paid and its fragments kept, not sold. */
   showerRun?: { francs: number; fragments: number } | null
   /** SSL-751: the Homecoming sheet's split, already settled for market and silo. The debrief shows it and closes the run. */
@@ -142,7 +144,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           {help.button}
         </div>
       </div>
-      </div>} overlay={help.layer}>
+      </div>} overlay={help.layer} scene={scene}>
 
       {/* Two tones like Community research: what the flight did on the left, settling up on the right. */}
       <article className={styles.workspace} data-ui-zone={UI_ZONES.screenContent}>

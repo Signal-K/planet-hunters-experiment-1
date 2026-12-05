@@ -1135,7 +1135,7 @@ body[data-pwa="standalone"]::before {
   padding: 16px 16px 24px;
   box-shadow: var(--ln-shadow-panel);
 }
-.portrait-canvas:has([data-layout="home"]) .survey-sheet {
+.portrait-canvas:has([data-layout="planet-surface"]) .survey-sheet {
   top: 176px;
   right: 16px;
   bottom: auto;

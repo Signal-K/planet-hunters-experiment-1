@@ -1,27 +1,19 @@
 import type { Screen } from '@/lib/game-types'
 
 /**
- * SSL-35: the eight Landnam screen layout types. Every screen is one of these
- * or one of the two stand-alone mission surfaces below; the shared
- * `ScreenFrame` gives each the same named slots (top bar, main area, bottom
- * bar, overlay layer for pop-ups and sheets).
+ * Landnam has three parent scene layouts. Individual routes are child modes
+ * hosted inside one of these parents, not new layout types.
  */
 export const SCREEN_LAYOUT_TYPES = [
-  'landing',
-  'launch',
-  'orbit',
-  'mining',
-  'home',
-  'instrument',
-  'map',
-  'takeon',
+  'planet-surface',
+  'solar-system-map',
+  'rocket-travel',
 ] as const
 export type ScreenLayoutType = typeof SCREEN_LAYOUT_TYPES[number]
-export type MissionSurface = typeof MISSION_SURFACES[number]
 
 /** Dev-only tooling (launcher, redirect shortcuts, Forge preview) renders no
  * player layout at all. */
-export type ScreenSurface = ScreenLayoutType | MissionSurface | 'dev'
+export type ScreenSurface = ScreenLayoutType | 'dev'
 
 export interface ScreenSurfaceSpec {
   label: string
@@ -32,16 +24,9 @@ export interface ScreenSurfaceSpec {
 }
 
 export const SCREEN_SURFACES: Record<Exclude<ScreenSurface, 'dev'>, ScreenSurfaceSpec> = {
-  landing: { label: 'Landing', chrome: 'floating', summary: 'Base yard grows in a light loop, then Continue / Start new game, then sign in.' },
-  launch: { label: 'Launch', chrome: 'floating', summary: 'The launch sequence. Every launch renders here; it has no URL of its own.' },
-  orbit: { label: 'Orbit', chrome: 'floating', summary: 'Rocket in flight, with « » to switch between missions in progress.' },
-  mining: { label: 'Mining / hovering', chrome: 'floating', summary: 'Descent and mining at a target.' },
-  home: { label: 'Home', chrome: 'floating', summary: 'Tap rockets in the sky and buildings on the landscape. Dock: « », Build, Hub.' },
-  instrument: { label: 'Instrument', chrome: 'docked', summary: 'Inside a building or instrument: consoles, hangar, academy, refinery, skills, community.' },
-  map: { label: 'Map / navigation', chrome: 'docked', summary: 'Choosing a target on the map.' },
-  takeon: { label: 'Takeon', chrome: 'floating', summary: 'Shell around a vendored TakeOn module.' },
-  'mission-setup': { label: 'Mission setup', chrome: 'docked', summary: 'Contract, rocket and preflight steps.' },
-  'post-mission': { label: 'Post-mission summary', chrome: 'docked', summary: 'Debrief after a run.' },
+  'planet-surface': { label: 'Planet surface', chrome: 'floating', summary: 'A location view with its structures, services, and in-world actions.' },
+  'solar-system-map': { label: 'Solar System Map', chrome: 'docked', summary: 'Inner and outer system child views share one map scene.' },
+  'rocket-travel': { label: 'Rocket travel', chrome: 'floating', summary: 'A rocket travels between its origin and destination.' },
 }
 
 export interface GameRoute {
@@ -62,52 +47,52 @@ export interface GameRoute {
  * valid `Screen` is missing from this list.
  */
 export const GAME_ROUTES = [
-  // Landing
-  { path: '/', surface: 'landing' },
-  { path: '/game', surface: 'landing', redirectTo: '/game/<saved screen>' },
-  { path: '/game/intro', screen: 'intro', surface: 'landing' },
+  // Planet surface
+  { path: '/', surface: 'planet-surface' },
+  { path: '/game', surface: 'planet-surface', redirectTo: '/game/<saved screen>' },
+  { path: '/game/intro', screen: 'intro', surface: 'planet-surface' },
 
   // Home
-  { path: '/game/hub', screen: 'hub', surface: 'home' },
-  { path: '/game/surface-silo', screen: 'surface-silo', surface: 'home' },
+  { path: '/game/hub', screen: 'hub', surface: 'planet-surface' },
+  { path: '/game/surface-silo', screen: 'surface-silo', surface: 'planet-surface' },
 
   // Mission setup
-  { path: '/game/mission-planner', screen: 'mission-planner', surface: 'mission-setup' },
-  { path: '/game/missions', screen: 'missions', surface: 'mission-setup' },
-  { path: '/game/rocket-buy', screen: 'rocket-buy', surface: 'mission-setup' },
-  { path: '/game/fab', screen: 'fab', surface: 'mission-setup' },
+  { path: '/game/mission-planner', screen: 'mission-planner', surface: 'solar-system-map' },
+  { path: '/game/missions', screen: 'missions', surface: 'solar-system-map' },
+  { path: '/game/rocket-buy', screen: 'rocket-buy', surface: 'solar-system-map' },
+  { path: '/game/fab', screen: 'fab', surface: 'solar-system-map' },
 
   // Map / navigation
-  { path: '/game/targets', screen: 'targets', surface: 'map' },
+  { path: '/game/targets', screen: 'targets', surface: 'solar-system-map' },
 
   // Orbit
-  { path: '/game/flight', screen: 'flight', surface: 'orbit' },
+  { path: '/game/flight', screen: 'flight', surface: 'rocket-travel' },
 
   // Mining / hovering
-  { path: '/game/landing', screen: 'landing', surface: 'mining' },
-  { path: '/game/mining', screen: 'mining', surface: 'mining' },
+  { path: '/game/landing', screen: 'landing', surface: 'rocket-travel' },
+  { path: '/game/mining', screen: 'mining', surface: 'rocket-travel' },
 
   // Takeon
-  { path: '/game/delivery', screen: 'delivery', surface: 'takeon' },
+  { path: '/game/delivery', screen: 'delivery', surface: 'rocket-travel' },
 
   // Post-mission summary
-  { path: '/game/debrief', screen: 'debrief', surface: 'post-mission' },
+  { path: '/game/debrief', screen: 'debrief', surface: 'rocket-travel' },
 
   // Instrument
-  { path: '/game/instrument-hub', screen: 'instrument-hub', surface: 'instrument' },
-  { path: '/game/tess-discovery', screen: 'tess-discovery', surface: 'instrument' },
-  { path: '/game/asteroid-discovery', screen: 'asteroid-discovery', surface: 'instrument' },
-  { path: '/game/saturn-storm-search', screen: 'saturn-storm-search', surface: 'instrument' },
-  { path: '/game/radio-meteors', screen: 'radio-meteors', surface: 'instrument' },
-  { path: '/game/probe-scan', screen: 'probe-scan', surface: 'instrument' },
-  { path: '/game/probe-watch', screen: 'probe-watch', surface: 'takeon' },
-  { path: '/game/rocket-workshop', screen: 'rocket-workshop', surface: 'instrument' },
-  { path: '/game/hangar', screen: 'hangar', surface: 'instrument' },
-  { path: '/game/launchpad', screen: 'launchpad', surface: 'instrument' },
-  { path: '/game/mission-history', screen: 'mission-history', surface: 'instrument' },
-  { path: '/game/narrative-ledger', screen: 'narrative-ledger', surface: 'instrument' },
-  { path: '/game/community-research', screen: 'community-research', surface: 'instrument' },
-  { path: '/game/sky-pointing', screen: 'sky-pointing', surface: 'instrument' },
+  { path: '/game/instrument-hub', screen: 'instrument-hub', surface: 'planet-surface' },
+  { path: '/game/tess-discovery', screen: 'tess-discovery', surface: 'planet-surface' },
+  { path: '/game/asteroid-discovery', screen: 'asteroid-discovery', surface: 'planet-surface' },
+  { path: '/game/saturn-storm-search', screen: 'saturn-storm-search', surface: 'planet-surface' },
+  { path: '/game/radio-meteors', screen: 'radio-meteors', surface: 'planet-surface' },
+  { path: '/game/probe-scan', screen: 'probe-scan', surface: 'planet-surface' },
+  { path: '/game/probe-watch', screen: 'probe-watch', surface: 'planet-surface' },
+  { path: '/game/rocket-workshop', screen: 'rocket-workshop', surface: 'planet-surface' },
+  { path: '/game/hangar', screen: 'hangar', surface: 'planet-surface' },
+  { path: '/game/launchpad', screen: 'launchpad', surface: 'planet-surface' },
+  { path: '/game/mission-history', screen: 'mission-history', surface: 'planet-surface' },
+  { path: '/game/narrative-ledger', screen: 'narrative-ledger', surface: 'planet-surface' },
+  { path: '/game/community-research', screen: 'community-research', surface: 'planet-surface' },
+  { path: '/game/sky-pointing', screen: 'sky-pointing', surface: 'planet-surface' },
 
   // Dev-only
   { path: '/game/launcher', surface: 'dev', dev: true },
@@ -126,12 +111,8 @@ const SURFACE_BY_SCREEN = new Map<Screen, ScreenSurface>(
   GAME_ROUTES.filter((route): route is ScreenRoute => 'screen' in route).map(route => [route.screen, route.surface]),
 )
 
-/** Layout for a `game.screen`. Falls back to Home, the de facto root. */
+/** Parent scene layout for a `game.screen`. */
 export function surfaceForScreen(screen: Screen): Exclude<ScreenSurface, 'dev'> {
   const surface = SURFACE_BY_SCREEN.get(screen)
-  return surface && surface !== 'dev' ? surface : 'home'
+  return surface && surface !== 'dev' ? surface : 'planet-surface'
 }
-
-/** Mission setup and Post-mission summary keep their own screens but sit on
- * the same frame (no boxed card on desktop). */
-const MISSION_SURFACES = ['mission-setup', 'post-mission'] as const

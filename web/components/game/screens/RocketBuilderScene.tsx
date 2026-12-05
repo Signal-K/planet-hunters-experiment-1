@@ -28,6 +28,8 @@ interface RocketBuilderSceneProps {
   missionTitle?: string | null
   /** Cargo the job needs. A cargo part that still leaves the rocket short of it is not sold. */
   cargoNeed?: number
+  /** Per-mission setup inputs and checks, as declared by its TSX definition. */
+  setupParameters?: readonly string[]
   missionPayload?: { type: string; name: string; cargoCost: number }
   target?: Pick<Target, 'id' | 'name' | 'type' | 'archetype'> | null
   /** A physical vehicle is actually staged on the pad, rather than merely a default configuration. */
@@ -69,6 +71,7 @@ export const ROLLOUT_MS = 1600
 export default function RocketBuilderScene({
   missionTitle,
   cargoNeed,
+  setupParameters,
   missionPayload,
   target = null,
   hasStagedRocket = false,
@@ -132,6 +135,11 @@ export default function RocketBuilderScene({
   const options = available(activeSlot)
   const fittedId = partIdForSlot(loadout, activeSlot)
   const fittedPart = options.find(part => part.id === fittedId)
+  const setupStats = [
+    { parameter: 'cargoCapacity', stat: 'capacity', label: 'Capacity', value: stats.capacity },
+    { parameter: 'maxOrbit', stat: 'range', label: 'Range', value: stats.range },
+    { parameter: 'drillTier', stat: 'laser', label: 'Laser', value: stats.laser },
+  ].filter(item => !review || !setupParameters || setupParameters.includes(item.parameter))
 
   // Capacity if this part replaced whatever is in the cargo-hold slot now.
   const capacityWith = (part: (typeof options)[number]) => stats.capacity - Math.floor((fittedPart?.successBonus ?? 0) / 10) + Math.floor(part.successBonus / 10)
@@ -159,6 +167,7 @@ export default function RocketBuilderScene({
       data-mission={missionTitle ?? ''}
       data-guided={guided ? 'true' : 'false'}
       data-assembly={phase}
+      data-mission-setup={setupParameters?.join(',')}
       style={{ '--lb-build-ms': `${ROLLOUT_MS}ms` } as CSSProperties}
     >
       <div className={styles.sceneBackdrop} data-testid="rocket-builder-landscape" aria-hidden="true">
@@ -201,11 +210,9 @@ export default function RocketBuilderScene({
                 <strong>Choose a mission</strong>
               </button>
             )}
-            {(phase === 'building' || phase === 'ready') && (
+            {(phase === 'building' || phase === 'ready') && setupStats.length > 0 && (
               <details className={styles.stats}><summary>Rocket details</summary><ul className={styles.detailStats} data-testid="rocket-builder-stats" data-capacity={stats.capacity} data-range={stats.range} data-laser={stats.laser}>
-                <li data-stat="capacity"><span className={styles.statIcon} aria-hidden="true" /><span className={styles.statCopy}>Capacity</span><strong>{stats.capacity}</strong><i aria-hidden="true" /></li>
-                <li data-stat="range"><span className={styles.statIcon} aria-hidden="true" /><span className={styles.statCopy}>Range</span><strong>{stats.range}</strong><i aria-hidden="true" /></li>
-                <li data-stat="laser"><span className={styles.statIcon} aria-hidden="true" /><span className={styles.statCopy}>Laser</span><strong>{stats.laser}</strong><i aria-hidden="true" /></li>
+                {setupStats.map(item => <li key={item.stat} data-stat={item.stat}><span className={styles.statIcon} aria-hidden="true" /><span className={styles.statCopy}>{item.label}</span><strong>{item.value}</strong><i aria-hidden="true" /></li>)}
               </ul></details>
             )}
             {confirmingDismantle && (

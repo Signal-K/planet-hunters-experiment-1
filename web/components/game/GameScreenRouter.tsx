@@ -60,8 +60,10 @@ import { dismissHubPrompt } from '@/lib/hub-prompts'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { resolveRun } from '@/lib/systems/RunRecovery'
 import { isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
-import { surfaceForScreen } from '@/lib/screen-layouts'
+import { sceneParametersForScreen } from '@/lib/game-scenes'
 import { SurfaceLayout } from '@/components/layout/frame/ScreenLayouts'
+import { MissionBody } from '@/components/game/missions/MissionDefinition'
+import { missionInstanceDefinition } from '@/components/game/missions/mission-instance'
 import SceneTransition from '@/components/game/SceneTransition'
 import { liveShowerChain } from '@/lib/orionids/chain'
 export { VALID_SCREENS } from '@/lib/game-screens'
@@ -84,12 +86,26 @@ type ScreenContentProps = {
 export function ScreenContent(props: ScreenContentProps) {
   // Retired screens can still occur in old links or saves; keep their data intact.
   if (['instrument-hub', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
+  const [mapScene, setMapScene] = useState<{ view: 'inner' | 'outer'; selectedLocationId: string | null }>({ view: 'inner', selectedLocationId: null })
+  useEffect(() => {
+    if (sceneParametersForScreen(props.screen, props.game).kind === 'solar-system-map') {
+      setMapScene({ view: 'inner', selectedLocationId: null })
+    }
+  }, [props.screen])
+  const scene = sceneParametersForScreen(props.screen, props.game)
+  const parentScene = scene.kind === 'solar-system-map' ? { ...scene, ...mapScene } : scene
+  const updateMapScene = useCallback((next: { view: 'inner' | 'outer'; selectedLocationId: string | null }) => setMapScene(next), [])
+  const missionInstance = props.game.mission
+    ? missionInstanceDefinition(props.game.mission, { targetId: props.game.targetId, deliveryTargetId: props.game.deliveryTargetId, rocket: props.game.rocket })
+    : null
   return (
-    <SceneTransition sceneKey={props.screen}>
+    <SceneTransition sceneKey={scene.kind}>
       {/* SSL-35 / SSL-452: every screen renders inside the shared frame,
           labelled with the layout type its route maps to in GAME_ROUTES. */}
-      <SurfaceLayout surface={surfaceForScreen(props.screen)}>
-        <ScreenBody {...props} />
+      <SurfaceLayout scene={parentScene}>
+        {missionInstance
+          ? <MissionBody definition={missionInstance.frontmatter} sceneKind={parentScene.kind} parameters={missionInstance.parameters}><ScreenBody {...props} onMapSceneChange={updateMapScene} /></MissionBody>
+          : <ScreenBody {...props} onMapSceneChange={updateMapScene} />}
       </SurfaceLayout>
     </SceneTransition>
   )
@@ -101,7 +117,8 @@ function ScreenBody({
   onboardingActive,
   coachVisible,
   onBackFromHangar,
-}: ScreenContentProps) {
+  onMapSceneChange,
+}: ScreenContentProps & { onMapSceneChange: (scene: { view: 'inner' | 'outer'; selectedLocationId: string | null }) => void }) {
   // Launch sequence state lives here so it's scoped to the fab screen
   // Dev-only: `?launchscene=1` mounts the launch sequence so it can be rendered headless.
   const [launchPending, setLaunchPending] = useState(() =>
@@ -318,6 +335,7 @@ function ScreenBody({
         <MissionSetupRoutes
           screen={screen}
           game={game}
+          onMapSceneChange={onMapSceneChange}
           rocketDisplay={rocketDisplay}
           launchPending={launchPending}
           onTransferToLaunchpad={game.onTransferToLaunchpad}

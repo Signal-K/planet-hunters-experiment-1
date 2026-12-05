@@ -3,8 +3,8 @@
 import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
 import type { useGame } from '@/game-context'
-import { ROCKET_MODELS, isFreeHaulEligibleMission, isOwnProgramMission } from '@/lib/data'
-import { formatCurrency } from '@/lib/format'
+import { isOwnProgramMission } from '@/lib/data'
+import { missionReviewRows } from '@/components/game/missions/mission-instance'
 import styles from './LaunchReviewPanel.module.css'
 
 type Game = ReturnType<typeof useGame>
@@ -24,13 +24,7 @@ export default function LaunchReviewPanel({ game, blockedReason, launched, prima
   const { mission, target, player } = game
   if (!mission || !target) return null
 
-  const vehicle = player.stagedRockets?.find(v => v.id === player.selectedStagedRocketId)
-  const rocket = vehicle ? ROCKET_MODELS.find(model => model.id === vehicle.rocketId) : null
-  const haul = Object.entries(mission.requires.minerals).map(([id, amount]) => `${game.catalog.minerals[id]?.name ?? id} ×${amount}`)
-  const pay = mission.payout?.francs && !isFreeHaulEligibleMission(mission) ? formatCurrency(mission.payout.francs, { compact: true }) : null
-  const cargo = mission.customPlan?.work === 'survey' ? `Probe mapping ${mission.customPlan.amount} sectors`
-    : mission.customPlan?.work === 'deliver' ? `Forward cache at ${target.name}`
-    : mission.payload?.name ?? ([haul.join(', '), pay].filter(Boolean).join(' · ') || 'Nothing')
+  const reviewRows = missionReviewRows(mission, { targetId: target.id, deliveryTargetId: game.deliveryTargetId, rocket: game.rocket }, game.catalog)
   const scanTarget = !locationScanned(player, target.id) ? target.id : mission.deliveryTargetId ?? target.id
   const kind = isOwnProgramMission(mission) ? 'Agency mission' : 'Client mission'
 
@@ -39,10 +33,10 @@ export default function LaunchReviewPanel({ game, blockedReason, launched, prima
       <section className={styles.card} data-kind={isOwnProgramMission(mission) ? 'agency' : 'client'}>
         <p className={styles.kind}>{kind}</p>
         <h2>{mission.title}</h2>
-        <dl>
-          <div><dt>Destination</dt><dd data-testid="review-destination">{target.name}</dd></div>
-          <div><dt>Cargo</dt><dd data-testid="review-cargo">{cargo}</dd></div>
-          <div><dt>Rocket</dt><dd data-testid="review-rocket">{rocket?.name ?? 'Preparing'}</dd></div>
+        <dl data-count={reviewRows.length} data-testid="mission-review-fields">
+          {reviewRows.map((row, index) => <div key={`${row.label}-${index}`} data-testid={`mission-review-field-${index}`}>
+            <dt>{row.label}</dt><dd>{row.value}</dd>
+          </div>)}
         </dl>
         {blockedReason && !launched && <p className={styles.hold} data-testid="review-hold" role="status">{blockedReason}.</p>}
         <div className={styles.actions}>

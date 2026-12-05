@@ -34,6 +34,7 @@ import { showerRunCatches, showerRunFilled, showerRunPayout, withoutShowerFragme
 import { queueEventBadge, queueOrionidsEventProof } from '@/lib/orionids/persist'
 import { captureGameEvent } from '@/lib/posthog'
 import { missionResumeScreen } from '@/lib/mission-resume'
+import { travelSceneParametersForScreen } from '@/lib/game-scenes'
 
 const reportedDebrisBadges = new Set<string>()
 
@@ -178,6 +179,7 @@ export default function MissionOperationRoutes({
   originTargetName,
   rocketDisplay,
 }: MissionOperationRoutesProps) {
+  const travelScene = travelSceneParametersForScreen(screen, game)
   const debriefCargo = game.deliveredCargo ?? game.lastCargo ?? {}
   const debriefIsFreeHaul = game.mission ? isFreeHaulMission(game.mission, debriefCargo) && !game.player.cargoSettledOffworld : false
   // SSL-651: a filled shower run pays its francs and keeps the fragments, so the debrief shows both and leaves them out of the sale.
@@ -264,6 +266,7 @@ export default function MissionOperationRoutes({
       const mode = game.player.landingReturnStartedAt != null ? 'ascend' : 'descend'
       return (
         <LandingScreen
+          scene={travelScene}
           key={JSON.stringify([game.player.missionRunId, game.mission.id, game.target.id, mode, game.player.landingStartedAt, game.player.landingReturnStartedAt])}
           target={game.target}
           zone={game.mission.customPlan?.zone}
@@ -440,6 +443,7 @@ export default function MissionOperationRoutes({
       if (!game.mission || !berth) return <MissionRunUnavailable game={game} />
       return (
         <DeliveryScreen
+          scene={travelScene}
           target={berth}
           mission={game.mission}
           cargo={game.lastCargo ?? {}}
@@ -471,6 +475,7 @@ export default function MissionOperationRoutes({
       }
       return (
         <DebriefScreen
+          scene={travelScene}
           mission={game.mission}
           target={debriefOriginTarget}
           originTargetName={originTargetName}

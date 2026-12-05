@@ -54,7 +54,7 @@ export default function MissionHistoryScreen({ records, targets = [], missions =
       <BoardFrame header={<div className={styles.header}>
         <button type="button" onClick={onBack} aria-label="Back to base">Back</button>
         <h1>Agency Hub</h1>
-      </div>}>
+      </div>} scene={{ kind: 'planet-surface', locationId: 'earth', structureIds: player?.placed ?? [] }}>
       <div className={styles.shell}>
       <aside className={styles.overview}>
         <h2>{player?.activeMission ? 'Your flight is in progress' : 'Start your next mission'}</h2>
