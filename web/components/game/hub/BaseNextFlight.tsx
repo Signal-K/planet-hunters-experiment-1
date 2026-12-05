@@ -1,6 +1,6 @@
 'use client'
 
-import { requestMissionBoardTab } from '@/lib/mission-board-nav'
+import { requestMissionBoardSite } from '@/lib/mission-board-nav'
 import type { useGame } from '@/game-context'
 import { baseNextFlight, nextMiningContract } from '@/lib/base-next-flight'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
@@ -14,7 +14,10 @@ export default function BaseNextFlight({ game, onService }: { game: ReturnType<t
     {next.prepare && <p className={styles.nextFlightSuggestion}>Suggested flight</p>}
     <button type="button" className={styles.nextFlight} data-testid="base-next-flight" data-coach-id="base-next-flight" onClick={() => {
       if (next.screen === 'hub') return onService()
-      if (!next.prepare) { if (next.cta === 'Launch satellite') requestMissionBoardTab('program'); return game.go(next.screen) }
+      if (!next.prepare) {
+        if (next.cta === 'Launch satellite') requestMissionBoardSite('free', 'moon')
+        return game.go(next.screen)
+      }
       // Normal acceptance and target selection; purchases and launch remain explicit.
       game.goToMissions()
       game.onPickMission(next.prepare.missionId)

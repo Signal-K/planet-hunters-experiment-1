@@ -546,8 +546,8 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
 }
 
 /** Orbital game uses the same Takeon terrain generator as map, landing and surface. */
-function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, onLaunchSatellite, kind }: {
-  kind?: 'asteroid' | 'comet'; target: Target; player: Player; onStart?: (id: string) => void; onCapture?: (id: string) => void; onResolve?: () => void; onClose: () => void; onLaunchSatellite?: () => void
+function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, onReturnToBase, onLaunchSatellite, kind }: {
+  kind?: 'asteroid' | 'comet'; target: Target; player: Player; onStart?: (id: string) => void; onCapture?: (id: string) => void; onResolve?: () => void; onClose: () => void; onReturnToBase?: () => void; onLaunchSatellite?: () => void
 }) {
   const [now, setNow] = useState(Date.now())
   const [ready, setReady] = useState(false)
@@ -594,8 +594,8 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, 
     </div>
     <footer>
       <div aria-live="polite"><h2>{done ? 'Location unlocked' : !active ? 'Map before you fly' : signal.ready ? 'Signal aligned · capture now' : 'Follow the next lit arc'}</h2>
-        <p>{done ? 'Choose a mission at this location.' : other ? 'Finish your current location scan first.' : !active ? !scanInstrumentLaunched(player) ? 'Build a rocket and launch a planetary survey satellite into Earth orbit to scan this location.' : 'Capture three orbital readings to unlock missions here.' : signal.ready ? 'Capture now to record the next sector.' : feedback || 'Capture when the satellite reaches the cyan arc.'}</p></div>
-      {done ? <button type="button" onClick={onClose}>View missions →</button> : active ? <button type="button" data-testid="scan-capture" data-aligned={signal.ready} disabled={!ready || signal.readings >= 3} onClick={capture}>Capture reading · {Math.min(3, signal.readings + 1)}/3</button> : !scanInstrumentLaunched(player) ? <button type="button" onClick={onLaunchSatellite}>Build & launch satellite</button> : <button type="button" disabled={!ready || !!other} onClick={() => { onStart?.(target.id); setFeedback('') }}>Begin scan</button>}
+        <p>{done ? 'Choose a mission at this location.' : other ? 'Finish your current location scan first.' : !active ? !scanInstrumentLaunched(player) ? player.freeOperations ? 'Build a rocket and launch a planetary survey satellite into Earth orbit to scan this location.' : 'Complete the opening flight to unlock the survey satellite.' : 'Capture three orbital readings to unlock missions here.' : signal.ready ? 'Capture now to record the next sector.' : feedback || 'Capture when the satellite reaches the cyan arc.'}</p></div>
+      {done ? <button type="button" onClick={onClose}>View missions →</button> : active ? <button type="button" data-testid="scan-capture" data-aligned={signal.ready} disabled={!ready || signal.readings >= 3} onClick={capture}>Capture reading · {Math.min(3, signal.readings + 1)}/3</button> : !scanInstrumentLaunched(player) ? player.freeOperations ? <button type="button" onClick={onLaunchSatellite}>Build & launch satellite</button> : <button type="button" onClick={onReturnToBase ?? onClose}>Return to Base</button> : <button type="button" disabled={!ready || !!other} onClick={() => { onStart?.(target.id); setFeedback('') }}>Begin scan</button>}
     </footer>
   </section>
 }
@@ -847,7 +847,7 @@ export default function MissionBoard({
     const scanned = scanHits>=3 || !!selectedClaim
     if (!scanned && selectedAnomaly) {
       const target = { ...catalog.targets.find(target => target.type === 'asteroid')!, id: selectedAnomaly.id, name: selectedKind === 'comet' ? 'Comet' : 'Near-Earth asteroid' }
-      return <LocationScan target={target} kind={selectedKind} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onClose={() => setAnomalyId(null)} />
+      return <LocationScan target={target} kind={selectedKind} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onClose={() => setAnomalyId(null)} onReturnToBase={onClose} />
     }
     const tripMs = selectedKind==='comet' ? 300000 : 600000
     // A reserved share goes straight to the flight; the server clock decides when the ship is back.
@@ -887,7 +887,7 @@ export default function MissionBoard({
 
   const scanAnomaly = anomalies.find(target => target.id === scanTarget)
   const scanningTarget = catalog.targets.find(target => target.id === scanTarget) ?? (scanAnomaly ? { ...catalog.targets.find(target => target.type === 'asteroid')!, id: scanAnomaly.id, name: scanAnomaly.type === 'comet' ? 'Comet' : 'Near-Earth asteroid' } : null)
-  if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onLaunchSatellite={() => onAccept('story-planet-scan-satellite-launch')} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
+  if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onLaunchSatellite={() => onAccept('story-planet-scan-satellite-launch')} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} onReturnToBase={onClose} />
 
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor } as CSSProperties} data-testid="mission-board" aria-label="Mission board">

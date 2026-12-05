@@ -62,7 +62,11 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
   if (player.pendingLaunch || player.stagedRockets?.some(r => r.id === player.selectedStagedRocketId)) return {
     title: 'Your prepared rocket', detail: 'Check the rocket before choosing another job.', cta: 'Open launchpad', screen: 'launchpad',
   }
-  if (!scanInstrumentLaunched(player)) return {
+  // The satellite launch only exists after Free Operations unlocks. Sending
+  // an onboarding player to the Program tab here created a dead end: that
+  // tab could not offer the satellite yet, while the location panel sent
+  // them straight back to this same Hub CTA. Let the opening flight stay next.
+  if (player.freeOperations && !scanInstrumentLaunched(player)) return {
     title: 'Launch your scanning satellite', detail: 'Build and launch a planetary survey satellite, then scan a destination to unlock its missions.', cta: 'Launch satellite', screen: 'missions',
   }
   if (next && missionNeedsScan(player, next.mission, next.target.id)) return {
