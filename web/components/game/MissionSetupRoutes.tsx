@@ -8,6 +8,7 @@ import { communityBonusRate } from '@/lib/research/marketplace'
 import { useEffect } from 'react'
 import type { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
+import { missionResumeScreen } from '@/lib/mission-resume'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
 import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig, validateBuild } from '@/lib/data'
 import { missionInstanceDefinition } from '@/components/game/missions/mission-instance'
@@ -67,6 +68,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
       onCaptureScan={game.captureSurveyScan}
       onCancelScan={game.cancelSurveyScan}
       onResolveScan={game.resolveSurveyScan}
+      onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
       onOpenPlanner={() => game.go('mission-planner')}
       onOpenLog={() => game.go('mission-history')}

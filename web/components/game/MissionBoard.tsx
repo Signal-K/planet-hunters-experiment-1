@@ -64,6 +64,7 @@ interface MissionBoardProps {
   onCaptureScan?: (id: string) => void
   onCancelScan?: () => void
   onResolveScan?: () => void
+  onResumeCurrentMission?: () => void
   onClose: () => void
   onOpenPlanner?: () => void
   onOpenLog: () => void
@@ -601,7 +602,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onClose, 
 
 export default function MissionBoard({
   catalog, player, cards, onAccept, onClose, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onCancelScan,
-  onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
+  onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
   const [scanTarget, setScanTarget] = useState<string | null>(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('scan') === '1' || new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') ? 'mars' : null)
   const [anomalies,setAnomalies] = useState<Anomaly[]>([])
@@ -909,7 +910,13 @@ export default function MissionBoard({
           {picked && <section className={styles.locationScanGate} aria-label="Location scan">
             <h3>{locationScanned(player, picked.id) ? 'Location scan complete' : 'Scan to unlock missions'}</h3>
             <p>{locationScanned(player, picked.id) ? 'This location is charted.' : 'Three orbital readings open the mission routes below.'}</p>
-            {locationScanned(player, picked.id) ? null : scanInstrumentLaunched(player) ? <button type="button" onClick={() => setScanTarget(player.activeScan?.targetId ?? picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button> : catalog.missions.some(mission => mission.id === 'story-planet-scan-satellite-launch') ? <button type="button" onClick={() => onAccept('story-planet-scan-satellite-launch')}>Build & launch satellite</button> : <p>Complete the opening flight to unlock the satellite launch.</p>}
+            {locationScanned(player, picked.id) ? null : scanInstrumentLaunched(player) ? <button type="button" onClick={() => setScanTarget(player.activeScan?.targetId ?? picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button> : tutorialBlocked && player.activeMission ? <>
+              <p>Finish your current flight before starting the survey satellite launch.</p>
+              <button type="button" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
+            </> : catalog.missions.some(mission => mission.id === 'story-planet-scan-satellite-launch') ? <button type="button" onClick={() => onAccept('story-planet-scan-satellite-launch')}>Build & launch satellite</button> : <>
+              <p>Complete the opening flight to unlock the satellite launch.</p>
+              <button type="button" onClick={onClose}>Return to Base</button>
+            </>}
           </section>}
 
           <section aria-label="Agency missions" data-testid="location-agency-missions">
