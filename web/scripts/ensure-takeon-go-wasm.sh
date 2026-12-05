@@ -9,7 +9,7 @@ mkdir -p node_modules/.cache
 exec 9>node_modules/.cache/landnam-takeon.lock
 flock 9
 assets=public/takeon-go
-if [ -s "$assets/wasm_exec.js" ] && [ -s "$assets/takeon.wasm" ] && [ -f "$assets/.revision" ] && [ "$(cat "$assets/.revision")" = "$revision" ] && [ -f "$assets/.sha256" ] && (cd "$assets" && sha256sum -c .sha256 >/dev/null 2>&1); then
+if [ -s "$assets/wasm_exec.js" ] && [ -s "$assets/takeon.wasm" ] && [ -s "$assets/solar.wasm" ] && [ -f "$assets/.revision" ] && [ "$(cat "$assets/.revision")" = "$revision" ] && [ -f "$assets/.sha256" ] && (cd "$assets" && sha256sum -c .sha256 >/dev/null 2>&1); then
   exit 0
 fi
 if ! go version 2>/dev/null | grep -q '^go version '; then
@@ -35,6 +35,6 @@ fi
 echo "Preparing Takeon terrain runtime ($revision)..."
 rm -f "$assets/.revision"
 bash scripts/sync-takeon-go-wasm.sh "$source_dir"
-[ -s "$assets/wasm_exec.js" ] && [ -s "$assets/takeon.wasm" ] || { echo 'Takeon runtime build produced incomplete assets.' >&2; exit 1; }
-(cd "$assets" && sha256sum wasm_exec.js takeon.wasm > .sha256)
+[ -s "$assets/wasm_exec.js" ] && [ -s "$assets/takeon.wasm" ] && [ -s "$assets/solar.wasm" ] || { echo 'Takeon runtime build produced incomplete assets.' >&2; exit 1; }
+(cd "$assets" && sha256sum wasm_exec.js takeon.wasm solar.wasm > .sha256)
 printf '%s\n' "$revision" > "$assets/.revision"

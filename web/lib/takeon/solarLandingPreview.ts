@@ -73,7 +73,6 @@ const landingCache = new Map<string, Promise<SolarLandingPreview>>()
 export function loadSolarTransport(): Promise<SolarTransport> {
   return loadSolarRuntime({ wasmURL: '/takeon-go/solar.wasm', wasmExecURL: '/takeon-go/wasm_exec.js' })
 }
-}
 
 export function loadLandingPreview(targetId: string, zone?: MissionZone): Promise<SolarLandingPreview> {
   const key = `${targetId}:${missionZone(zone)}`
