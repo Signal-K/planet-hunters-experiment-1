@@ -1,8 +1,7 @@
 # Landnám
 
-Landnám is a scene-first space-program game for the web and iPhone. Scenes and
-missions are authored once, launch independently, and are implemented on web
-and iOS.
+Landnám is a scene-first space-program game for the web. Scenes and missions
+are authored once and can be launched independently.
 
 ## Start and inspect a scene
 
@@ -24,9 +23,6 @@ matrix is required or installed.
 
 ```sh
 cd web && npm run typecheck && npm run build
-xcodebuild -project native/Landnam.xcodeproj -scheme Landnam \
-  -destination 'generic/platform=iOS Simulator' \
-  -derivedDataPath /tmp/landnam-ios build CODE_SIGNING_ALLOWED=NO
 ```
 
 Run a focused colocated test only when it covers changed logic. See
