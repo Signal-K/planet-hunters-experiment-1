@@ -538,7 +538,6 @@ export interface GameActions {
   markContractsOpened: (scope?: SceneScope) => void
   setScreenFromUrl: (screen: Screen) => void
   isStaleRoute: (screen: string) => boolean
-  classifyPlanetHunter: (subjectId: string, verdict: import('@/lib/data').TessVerdict) => Promise<void>
   setPlayer: React.Dispatch<React.SetStateAction<Player>>
   setMissionId: (id: string | null) => void
   setTargetId: (id: string | null) => void

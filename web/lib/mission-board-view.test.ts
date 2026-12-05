@@ -37,18 +37,6 @@ describe('mission board view', () => {
     expect(steps.find(step => step.id === 'probe-launch-jupiter')).toBeUndefined()
     expect(['available', 'current']).toContain(steps.find(step => step.id === 'flyby-mercury')?.state)
   })
-  it('offers the Planet Hunters telescope in Earth orbit until it is launched', () => {
-    const current = player()
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current })
-    const mission = catalog.missions.find(item => item.id === TRANSIT_TELESCOPE_MISSION_ID)
-    expect(mission?.targetId).toBe('earth-orbit-transit-telescope')
-    expect(mission?.payload?.instrumentId).toBe('transit-telescope')
-    expect(programChain(catalog, current, NOW).some(step => step.id === mission?.id)).toBe(true)
-    const veteran = player({ transitSatelliteLaunchedAt: 123 })
-    const restored = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: veteran })
-    expect(restored.missions.some(item => item.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
-  })
-
   it('retains an active science flight for recovery without offering another launch', () => {
     const current = player({ transitSatelliteLaunchedAt: 1 })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current, missionId: TRANSIT_TELESCOPE_MISSION_ID })

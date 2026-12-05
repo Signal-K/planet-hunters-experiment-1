@@ -113,7 +113,7 @@ async function executePocketBaseOp(op: OutboxOp): Promise<OutboxFailure | null> 
 
 async function executeSharedCreate(op: Extract<OutboxOp, { type: 'shared-create' }>): Promise<OutboxFailure | null> {
   // Not signed in to the shared backend yet: wait rather than lose it.
-  if (!pbShared.authStore.token || (typeof op.data.user === 'string' && pbShared.authStore.record?.id !== op.data.user)) return { kind: 'signed-out' }
+  if (!pbShared.authStore.token) return { kind: 'signed-out' }
   const body: Record<string, unknown> = { id: op.id, ...op.data }
   const keys = Object.values(op.files ?? {})
   for (const [field, key] of Object.entries(op.files ?? {})) {
@@ -126,7 +126,6 @@ async function executeSharedCreate(op: Extract<OutboxOp, { type: 'shared-create'
     await pbShared.collection(op.collection).create(body)
   } catch (error) {
     const failure = classifyPbError({ type: 'create', collection: op.collection, id: op.id, data: op.data }, error)
-    if (failure.kind === 'invalid' && op.collection === 'subject_classifications') return { kind: 'rejected', message: failure.message ?? 'Classification rejected by server' }
     if (failure.kind !== 'already-applied' && failure.kind !== 'invalid') return failure
   }
   await deleteCaptureBlobs(keys)

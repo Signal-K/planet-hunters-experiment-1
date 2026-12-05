@@ -1,7 +1,7 @@
 name: Science retirement verification
 on:
   push:
-    branches: ['cycle/**', 'feature/planet-hunters']
+    branches: ['cycle/**']
   pull_request:
     branches: [main, 'cycle/**']
   workflow_dispatch:
@@ -15,8 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         suite:
-          - name: Planet Hunters recovery
-            files: lib/planet-hunters.test.ts components/game/screens/PlanetHuntersScreen.test.tsx components/game/screens/PlanetHuntersScreen.history.test.tsx
           - name: Terrain and orbital recovery
             files: lib/takeon/solarOrbit.test.ts lib/takeon/solarLandingPreview.test.ts lib/takeon/solarFieldIdentity.test.ts
           - name: Mission log and saved progress

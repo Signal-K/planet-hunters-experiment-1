@@ -1,9 +1,4 @@
 'use client'
-
-import { getOutbox } from '@/lib/offline/pbOutbox'
-import { newRecordId } from '@/lib/offline/outbox'
-import { recordPlanetHunterClassification } from '@/lib/planet-hunters'
-import type { TessVerdict } from '@/lib/data'
 import { accentColour, accentGradient } from '@/lib/launchpad/workshop'
 
 import { rocketBuilderStats, asLoadout } from '@/lib/launchpad/rocketBuilder'
@@ -284,15 +279,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 
-  const classifyPlanetHunter = useCallback(async (subjectId: string, verdict: TessVerdict) => {
-    const user = pbShared.authStore.record?.id
-    if (!user || !pbShared.authStore.isValid) throw new Error('Sign in to save your classification.')
-    if (stateRef.current.player.tessClassifications?.[subjectId]) return
-    await getOutbox().enqueue({ type: 'shared-create', collection: 'subject_classifications', id: newRecordId(), data: { user, subject: subjectId, verdict, dip_markers: [] } })
-    if (pbShared.authStore.record?.id !== user) return
-    setState(current => ({ ...current, player: recordPlanetHunterClassification(current.player, subjectId, verdict, Date.now()) }))
-  }, [setState, stateRef])
-
   const researchLanding = useCallback(() => setState(state => applyResearchLanding(state)), [])
 
   // KES-83: a claimed friend gift reaches player state through the same setState
@@ -497,7 +483,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       resolveSurveyScan: loop.resolveSurveyScan,
       unlockBlueprint: loop.unlockBlueprint,
       researchLanding,
-      classifyPlanetHunter,
       claimFriendGift,
       sendFriendGift,
       // Tutorial
