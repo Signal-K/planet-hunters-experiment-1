@@ -17,6 +17,8 @@ jobs:
         suite:
           - name: Planet Hunters recovery
             files: lib/planet-hunters.test.ts components/game/screens/PlanetHuntersScreen.test.tsx components/game/screens/PlanetHuntersScreen.history.test.tsx
+          - name: Terrain and orbital recovery
+            files: lib/takeon/solarOrbit.test.ts lib/takeon/solarLandingPreview.test.ts lib/takeon/solarFieldIdentity.test.ts
           - name: Mission log and saved progress
             files: lib/mission-log.test.ts components/game/screens/MissionHistoryScreen.test.tsx lib/radio-meteors.test.ts lib/probes/survey-probe.test.ts lib/game-state.telescope-merge.test.ts
           - name: Mission offers and recovery
@@ -40,3 +42,47 @@ jobs:
         run: npm run test:file -- $TEST_FILES
       - name: Typecheck
         run: npm run typecheck
+  terrain-package:
+    name: Terrain runtime package
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - run: npm ci
+      - name: Build and verify the packaged terrain runtime
+        run: |
+          npm run prebuild:cf
+          LANDNAM_CLOUDFLARE_BUILD=1 bash scripts/prepare-build-terrain.sh
+  game-tests:
+    name: Full game tests (${{ matrix.shard }}/4)
+    needs: [verification, terrain-package]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Run game test suite
+        run: npm run test:file -- --shard=${{ matrix.shard }}/4
