@@ -37,9 +37,11 @@
   },
   "dependencies": {
     "@clerk/react": "6.17.8",
+    "@takeon/base-scene": "file:vendor/takeon/takeon-base-scene-0.1.6.tgz",
     "@takeon/engine": "file:vendor/takeon/takeon-engine-0.2.9.tgz",
     "@takeon/flight-engine": "file:vendor/takeon/takeon-engine-0.2.5.tgz",
     "@takeon/pixi": "file:vendor/takeon/takeon-pixi-0.2.5.tgz",
+    "@takeon/solar-preview": "file:vendor/takeon/takeon-solar-preview-0.1.0.tgz",
     "lucide-react": "^1.17.0",
     "next": "16.2.12",
     "pixi.js": "^8.19.0",
@@ -50,8 +52,7 @@
     "recharts": "^3.8.1",
     "resend": "^6.12.4",
     "toml-eslint-parser": "^1.0.3",
-    "web-push": "^3.6.7",
-    "@takeon/solar-preview": "file:vendor/takeon/takeon-solar-preview-0.1.0.tgz"
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "^1.20.2",

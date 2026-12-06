@@ -7,12 +7,8 @@ export function isMissionSetupInternalScreen(screen: Screen): boolean {
   return MISSION_SETUP_INTERNAL_SCREENS.has(screen)
 }
 
-/** Mission creation is one routed scene. Target, vehicle, and preflight are
- * internal steps and must not cause a Next navigation. A bare Exploration build
- * screen still owns /game/fab because it is not part of a mission setup run. */
-export function canonicalGameRoute({ screen, missionId, targetId }: RouteState): Screen {
-  if (screen === 'targets' || screen === 'rocket-buy') return 'missions'
-  if (screen === 'fab' && missionId && targetId) return 'missions'
+/** Every gameplay scene keeps its own stable, directly addressable slug. */
+export function canonicalGameRoute({ screen }: RouteState): Screen {
   return screen
 }
 

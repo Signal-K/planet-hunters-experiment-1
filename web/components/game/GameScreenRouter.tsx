@@ -17,7 +17,6 @@ import type { Screen } from '@/lib/game-types'
 // screens' JS on the very first load.
 import { FLIGHT_ASSET_URLS } from '@/lib/offline/flight-assets'
 import { SurfaceSiloPanel } from '@/components/game/hub/SurfaceSiloPanel'
-import BaseNextFlight from '@/components/game/hub/BaseNextFlight'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import HubScreen from '@/components/game/screens/HubScreen'
 
@@ -248,7 +247,6 @@ function ScreenBody({
     case 'hub': {
       const hub = (
         <HubScreen
-          nextFlight={onService => <BaseNextFlight game={game} onService={onService} />}
           player={game.player}
           onUpdatePlayer={game.setPlayer}
           targets={game.catalog.targets}

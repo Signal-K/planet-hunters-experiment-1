@@ -24,7 +24,6 @@ import ClerkGate from '@/components/game/ClerkGate'
 import AuthGateSheet from '@/components/game/AuthGateSheet'
 import SettingsSheet from '@/components/game/SettingsSheet'
 import FriendsSheet from '@/components/game/FriendsSheet'
-import NotificationBell from '@/components/game/NotificationBell'
 import SuiteHopRail from '@/components/game/SuiteHopRail'
 import { isSurveySafeScreen } from '@/lib/survey-gating'
 import { LOCATION_SCREENS, type Screen } from '@/lib/game-types'
@@ -352,7 +351,7 @@ function GameChrome({ children }: { children: ReactNode }) {
           aria-hidden="true"
           style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden' }}
         >
-          <HubWorldBackground phase={backdropSkyPhase} />
+          {currentScreen !== 'hub' && <HubWorldBackground phase={backdropSkyPhase} />}
         </div>
       )}
       <div className={`portrait-canvas ${isImmersiveEarthBaseRoute ? 'portrait-canvas--full-page' : ''} ${currentScreen === 'mining' ? 'portrait-canvas--mining' : ''}`}>
@@ -427,7 +426,6 @@ function GameChrome({ children }: { children: ReactNode }) {
       {settingsOpen && <SettingsSheet onClose={() => setSettingsOpen(false)} />}
       {friendsOpen && <FriendsSheet onClose={() => setFriendsOpen(false)} />}
       {/* The inbox belongs to the base only (Liam, 2026-11-01); iOS shows it in the hub's HudGearClock alone. */}
-      {!game.authGateOpen && game.screen === 'hub' && <NotificationBell />}
     </main>
   )
 }

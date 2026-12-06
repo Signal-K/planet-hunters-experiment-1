@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { canonicalGamePath, canonicalGameRoute, entryScreenForPath } from './game-route'
+import { GAME_SCREENS, LEGACY_SCREEN_IDS } from './game-screens'
 
-describe('canonical mission setup route', () => {
-  it.each(['missions', 'targets', 'rocket-buy'] as const)(
-    'keeps the %s step on the single missions route',
+describe('canonical gameplay scene route', () => {
+  it.each(GAME_SCREENS.filter(screen => !(screen in LEGACY_SCREEN_IDS)))(
+    'keeps the %s scene on its own route',
     screen => {
       expect(canonicalGamePath({ screen, missionId: 'mission-1', targetId: 'eros' }))
-        .toBe('/game/missions')
+        .toBe(`/game/${screen}`)
     },
   )
 
-  it('keeps mission preflight on the missions route', () => {
+  it('keeps mission preflight on its own route', () => {
     expect(canonicalGameRoute({ screen: 'fab', missionId: 'mission-1', targetId: 'eros' }))
-      .toBe('missions')
+      .toBe('fab')
   })
 
   it('preserves the separate bare Exploration build route', () => {

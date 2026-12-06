@@ -21,11 +21,9 @@ import { fragmentsFromSave, mergeFragments } from '@/lib/orionids/fragments'
 import { detectOrionidsProgress } from '@/lib/orionids/progress'
 import { mergeShowerLedgers } from '@/lib/orionids/shower-ledger'
 import { mergeShowerChains } from '@/lib/orionids/chain'
-import { mergeProbes, probeTargetForMission } from '@/lib/probes/survey-probe'
-import { SHOWERS } from '@/lib/data/showers'
+import { mergeProbes } from '@/lib/probes/survey-probe'
 import type { CompletedMissionRecord, GameState, Player, Screen } from '@/lib/game-types'
-import { MISSIONS, ORIONIDS_NIGHT_RUN_ID, ORIONIDS_SHOWER_TARGET_ID, OWN_PROGRAM_CLIENT_ID, RESOURCE_FOCUS_MISSION_ID, TARGETS } from '@/lib/data'
-import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
+import { OWN_PROGRAM_CLIENT_ID, TARGETS } from '@/lib/data'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import { findTargetStructure } from '@/lib/data/target-structures'
 import { resolveConstructionState } from '@/lib/systems/ConstructionSystem'
@@ -43,11 +41,6 @@ import { mergeSkyMaps } from '@/lib/research/sky-map'
 // where player fields are optional since older saves may be missing new fields.
 export type PartialSave = Omit<Partial<GameState>, 'player'> & { player?: Partial<Player> }
 
-const MISSION_CONTEXT_SCREENS = new Set<Screen>(['targets', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
-const TARGET_CONTEXT_SCREENS = new Set<Screen>(['rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
-// Runs built at runtime by buildRuntimeCatalog, so a saved flight to one is not a lost mission on reload.
-const RUNTIME_MISSION_IDS = new Set(['service-space-telescope', 'service-saturn-satellite', 'story-transit-telescope-launch', 'story-planet-scan-satellite-launch', 'story-deep-space-telescope-survey', 'story-saturn-imager-launch', ORIONIDS_NIGHT_RUN_ID, ...SHOWERS.map(shower => shower.runMissionId), RESOURCE_FOCUS_MISSION_ID])
-const RUNTIME_TARGET_IDS = new Set(['earth-orbit-transit-telescope', 'earth-orbit-planet-scan-satellite', 'earth-orbit-deep-space-telescope', 'earth-orbit-saturn-imager', ORIONIDS_SHOWER_TARGET_ID, ...SHOWERS.map(shower => shower.targetId)])
 
 export const DEFAULT_STATE: GameState = {
   screen: 'missions',
@@ -451,46 +444,9 @@ function restoreInFlightRunIds(input: GameState): GameState {
 
 function repairStateRoute(rawInput: GameState): GameState {
   const input = restoreInFlightRunIds(dropScrubbedRuns(dropSettledMissionRuns(dropRetiredOnboardingRun(rawInput))))
-  const mission = input.missionId
-    ? (MISSIONS.find(m => m.id === input.missionId)
-       ?? input.player.dailyClientPool?.missions.find(m => m.id === input.missionId)
-       ?? null)
-    : null
-  // SSL-674: a survey flight to a discovered world is built at runtime from the save, so a reload mid-run keeps it.
-  const discovered = { ...input.player.discoveredExoplanetTargets, ...Object.fromEntries(communityWorlds(input.player.agencyCommunity).map(target => [target.id, target])) }
-  const hasRuntimeMission = !!input.missionId && (!!input.player.missionPlans?.[input.missionId] || RUNTIME_MISSION_IDS.has(input.missionId)
-    || Object.keys(discovered).some(id => input.missionId === `exo-survey-${id}`)
-    // SSL-773: a survey probe launch is built at runtime per body.
-    || !!probeTargetForMission(input.missionId))
-  const target = input.targetId ? TARGETS.find(t => t.id === input.targetId) ?? null : null
-  const hasRuntimeTarget = !!input.targetId && (RUNTIME_TARGET_IDS.has(input.targetId) || input.targetId in discovered)
-  // A Exploration player's bare /game/fab (no mission, no target) is the Exploration
-  // Build objective screen, which owns that route (see canonicalGameRoute). It
-  // is not a lost mission context, so it must survive a cold load.
-  const isBareSelfDirectedBuild = input.screen === 'fab' && input.player.explorationUnlocked
-    && !input.missionId && !input.targetId
-  // A run in flight is always valid. Its mission and target may come from the live catalog (PocketBase rows
-  // and the daily pool), which this static check cannot see on a cold load. Clearing them stranded the
-  // flight: Resume then opened a screen with no target and only ever showed "details loading".
-  const isRunInFlight = !!input.missionId && input.player.activeMission?.id === input.missionId
-  if (!isBareSelfDirectedBuild && !isRunInFlight && MISSION_CONTEXT_SCREENS.has(input.screen) && !mission && !hasRuntimeMission) {
-    return { ...input, screen: 'missions', missionId: null, targetId: null }
-  }
-  if (!isBareSelfDirectedBuild && !isRunInFlight && TARGET_CONTEXT_SCREENS.has(input.screen) && !target && !hasRuntimeTarget) {
-    return { ...input, screen: mission ? 'targets' : 'missions', targetId: null }
-  }
-  // Do not turn a temporarily incomplete or locked route into a navigation
-  // command. The scene router decides which controls are visible; a stale
-  // mission/build route must never send the player to Hub during hydration.
-  if (input.screen === 'targets' && mission?.targetId) {
-    return { ...input, screen: 'rocket-buy', targetId: mission.targetId }
-  }
-  if (input.screen === 'tess-discovery' && !input.player.explorationUnlocked && currentTrainingTry(input.player.flightPlan) !== 'scan') {
-    return { ...input, screen: 'missions' }
-  }
-  if (input.screen === 'instrument-hub' && !input.player.explorationUnlocked) {
-    return { ...input, screen: 'hub' }
-  }
+  // Preserve the requested scene even if its mission, target or unlock data is
+  // temporarily unavailable. The scene renders its own empty/loading state;
+  // state repair must never become a navigation command.
   // Screens retired from the game (SSL-892, cycle 11): a save that rests on one lands on the Base. Saved fields stay.
   if ((RETIRED_SCREENS as readonly string[]).includes(input.screen)) return { ...input, screen: 'hub' }
   // Repair the tutorial flag: during agency training (before Exploration),
@@ -640,16 +596,20 @@ const INSTRUMENT_LAUNCH_FIELDS = ['transitSatelliteLaunchedAt', 'deepSpaceTelesc
 export function mergeRemoteState(current: GameState, remoteState: PartialSave): GameState {
   const merged: GameState = { ...current, ...remoteState } as GameState
 
+  const remoteMissionsDone = remoteState.player?.missionsDone ?? -1
   const localHasProgressed = current.screen !== DEFAULT_STATE.screen
     || current.missionId !== null
     || current.targetId !== null
+    // A newly completed run may leave the player on the default map with no
+    // mission context. A stale remote debrief must not pull them back into the
+    // run they just closed.
+    || current.player.missionsDone > remoteMissionsDone
   if (localHasProgressed) {
     merged.screen = current.screen
     merged.missionId = current.missionId
     merged.targetId = current.targetId
   }
 
-  const remoteMissionsDone = remoteState.player?.missionsDone ?? -1
   // SSL-559: once both sides carry the progress ledger, no side "wins" wholesale. Every
   // field goes through the per-field merge below and additive progress comes from the ledger.
   const bothLedgered = !!current.syncLedger && !!(remoteState as Partial<GameState>).syncLedger

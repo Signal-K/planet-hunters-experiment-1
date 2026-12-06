@@ -92,7 +92,19 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
     />
   }
 
-  if (!game.mission || !game.target) return null
+  if (!game.mission || !game.target) {
+    const copy = screen === 'targets'
+      ? 'Choose an available mission from the map to set its destination.'
+      : screen === 'rocket-buy'
+        ? 'Choose a mission and destination before preparing a rocket.'
+        : 'The selected mission or destination is not available yet.'
+    return <div className="game-screen theme-blueprint" data-testid="mission-context-recovery" role="status" style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
+      <div style={{ maxWidth: 520, padding: 24, color: 'var(--ln-blueprint-ink)', background: 'var(--ln-blueprint-paper)', border: '2px solid var(--ln-blueprint-ink)', textAlign: 'center' }}>
+        <p style={{ margin: '0 0 16px' }}>{copy}</p>
+        <button type="button" onClick={() => game.goToMissions()} style={{ minHeight: 44, padding: '0 16px', color: 'var(--ln-blueprint-paper)', background: 'var(--ln-blueprint-blue)', border: '2px solid var(--ln-blueprint-ink)', font: '800 14px var(--ln-font-display)', letterSpacing: '.08em', textTransform: 'uppercase' }}>Open mission map</button>
+      </div>
+    </div>
+  }
   const target = game.target
   const preparing = !selectedVehicle || selectedVehicle.location !== 'launchpad'
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own
