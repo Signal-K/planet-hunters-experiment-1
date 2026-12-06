@@ -377,19 +377,14 @@ function GameChrome({ children }: { children: ReactNode }) {
               </SceneErrorBoundary>
             )}
           </div>
-          {!game.authGateOpen && currentScreen !== 'mining' && (
+          {!game.authGateOpen && currentScreen !== 'mining' && currentScreen !== 'hub' && (
             <footer className="program-footer">
               <button onClick={() => programMenu.current?.showModal()}>Menu</button>
-              {currentScreen === 'hub' && <button className="program-new-mission" onClick={resumeOperations}>{game.player.activeMission ? 'Resume mission' : 'New mission'}</button>}
               <strong>{PROGRAM_PHASE[currentScreen]}</strong>
               <span>Missions completed · {game.player.missionsDone}</span>
               <dialog ref={programMenu} aria-label="Program menu">
                 <form method="dialog">
                   <button autoFocus>Resume</button>
-                  {currentScreen === 'hub' && <>
-                    <button onClick={resumeOperations}>{game.player.activeMission ? 'Resume mission' : 'Mission Board'}</button>
-                    <button onClick={() => game.go('mission-history')}>Mission history</button>
-                  </>}
                   <button onClick={() => setSettingsOpen(true)}>Settings</button>
                 </form>
               </dialog>

@@ -4982,11 +4982,7 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .agency-hangar img { max-height: 18vh; max-width: 100%; object-fit: contain; }
 .agency-hangar button { min-height: 44px; margin-right: 8px; }
 
-.program-footer .program-new-mission { min-height:52px; min-width:180px; color:#142840; background:#9de7ef; font-weight:800; border-radius:8px; }
 .game-stage [data-surface="cream"], .game-screen [data-surface="cream"] { color:#f4efe4; background:#173d56; border:1px solid #58758b; box-shadow:none; }
-.program-footer:has(.program-new-mission) > strong,
-.program-footer:has(.program-new-mission) > span { display:none; }
-.program-footer .program-new-mission { flex:1; max-width:480px; margin-left:12px; }
 .mining-menu-options { width:100%; border-top:1px solid #58758b; }
 .mining-menu-options summary { min-height:44px; padding:12px 0; cursor:pointer; font:700 14px/1.3 var(--ln-font-body); }
 .mining-menu-options[open] { display:flex; flex-direction:column; gap:10px; }

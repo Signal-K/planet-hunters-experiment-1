@@ -35,7 +35,6 @@ import { type HubPromptKey } from '@/lib/hub-prompts'
 import { openFriends, openSettings } from '@/lib/mining/openChrome'
 import layoutStyles from '@/components/game/hub/HubLayout.module.css'
 import { sceneXPercent } from '@/lib/scene/terrain-kit'
-import { missionResumeScreen } from '@/lib/mission-resume'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import SkyEventChip from '@/components/game/SkyEventChip'
 import PanHint from '../PanHint'
@@ -94,7 +93,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
   const [baseBiome, setBaseBiome] = useState(sanitizeEarthBiome(player.earthBiome))
-  const pendingChoices = Number(!player.agencyAccent) + Number(!player.earthBiomeChosenAt && !player.earthBiomeMoveUsed)
   const { grade: skyGrade } = useTimeOfDay()
   const skySeason = useBaseSeason()
   // Kit scale and strip width from the shared site map: the world is the 520-unit strip, the camera pans along it
@@ -255,28 +253,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   // The launchpad speaks only while the Base has no live run. Progression is
   // now exposed through contextual buildings and the persistent chrome rather
   // than a generic card laid over the landscape.
-  // One sky control for the craft: flying, arrived and waiting on the pad.
-  const skyCraft: { state: 'mining' | 'arrived' | 'transit' | 'waiting'; label: string; ariaLabel: string; onOpen: () => void } | null = (() => {
-    if (padLanding || homecoming) return null
-    if (player.activeMission) {
-      const resume = missionResumeScreen(player)
-      const arrived = (player.missionPhase ?? 'transit') === 'transit' && resume !== 'flight'
-      const state = player.missionPhase === 'mining' ? 'mining' : arrived ? 'arrived' : 'transit'
-      return {
-        state,
-        label: state === 'mining' ? 'MINING CRAFT' : state === 'arrived' ? 'CRAFT ARRIVED' : 'CRAFT IN TRANSIT',
-        ariaLabel: `Resume ${player.activeMission.label}`,
-        onOpen: () => onOpenScene(resume),
-      }
-    }
-    if (stagedRocketOnPad) {
-      return { state: 'waiting', label: 'CRAFT ON PAD', ariaLabel: 'Open the tower: craft waiting on the pad', onOpen: () => onOpenScene('launchpad') }
-    }
-    if (stagedRocketInHangar) {
-      return { state: 'waiting', label: 'CRAFT IN HANGAR', ariaLabel: 'Open Hangar: vehicle assigned to the mission', onOpen: () => onOpenScene('hangar') }
-    }
-    return null
-  })()
   const structureProps = (kind: string) => {
     if (kind === 'launchpad') {
       return {
@@ -350,6 +326,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   // The three things a player does from the base come first (build, fly, sell), then the places to look things up.
   const menuItems: BaseMenuItem[] = [
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Callsign, requests, gifts and visits', onSelect: openFriends },
+    ...(onUpdatePlayer ? [{ id: 'appearance', icon: 'settings' as const, label: 'Agency appearance', detail: 'Choose colours and base landscape', onSelect: () => { setAccent(player.agencyAccent?.id ?? 'blue'); setAgencyTray(true) } }] : []),
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },
   ]
 
@@ -386,21 +363,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
             operationsOnline={(player.placed ?? []).includes('launchpad')}
             onOpenSilo={() => onOpenScene('surface-silo')}
           />
-
-          {skyCraft && (
-            <button
-              type="button"
-              className="hub-sky-craft-control"
-              data-testid="hub-sky-craft"
-              data-craft-state={skyCraft.state}
-              aria-label={skyCraft.ariaLabel}
-              onClick={skyCraft.onOpen}
-            >
-              <span aria-hidden="true">◇</span>
-              <span>{skyCraft.label}</span>
-            </button>
-          )}
-
 
           {/* Authored structure sprites. DOM rendering keeps the Hub legible
               in both hardware WebGL and Docker/Electron screenshot runners. */}
@@ -488,7 +450,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
               <span className="scene-chip" data-testid="hub-francs-chip">{formatCurrency(player.francs, { compact: true })}</span>
             </div>
           )}
-          {onUpdatePlayer && <button className={layoutStyles.agencyTrayButton} onClick={() => { setAccent(player.agencyAccent?.id ?? 'blue'); setAgencyTray(true) }}>Your agency{pendingChoices > 0 ? ` · ${pendingChoices} to choose` : ''}</button>}
           {/* The signed-in inbox bell portals here so it shares the row's padding at every breakpoint (SSL-740). */}
           {<div id="hub-top-right" className={layoutStyles.topRight} />}
         </div>
@@ -523,7 +484,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
             <BaseDock
               onPrev={() => moveBase(-0.22)}
               onNext={() => moveBase(0.22)}
-              onMission={!player.activeMission && !player.pendingLaunch ? () => onOpenScene('missions') : undefined}
               onHub={() => setMenuOpen(true)}
               locationLabel="Earth"
               locationNavigationDisabled={false}

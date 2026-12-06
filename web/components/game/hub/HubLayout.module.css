@@ -264,7 +264,6 @@
   font: 700 14px var(--ln-font-display); cursor: pointer;
 }
 
-.agencyTrayButton { pointer-events:auto; min-height:44px; padding:8px 12px; border-radius:12px; border:1px solid var(--dusk-muted); background:var(--dusk-panel); color:var(--dusk-ink); font-size:14px; }
 .choiceBackdrop { position:absolute; inset:0; z-index:60; background:var(--ln-overlay); display:grid; place-items:center; padding:72px 16px 24px; }
 .choiceTray { width:min(680px,100%); max-height:100%; overflow-y:auto; background:var(--dusk-panel); color:var(--dusk-ink); border:1px solid var(--dusk-muted); border-radius:20px; padding:20px; display:grid; gap:16px; font-size:16px; }
 .choiceTray header { display:flex; align-items:center; justify-content:space-between; gap:16px; }
