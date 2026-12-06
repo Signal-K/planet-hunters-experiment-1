@@ -47,13 +47,20 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
     if (screen === 'fab' && game.mission && game.target && selectedVehicle?.location === 'hangar') onTransferToLaunchpad()
   }, [game.mission, game.target, onTransferToLaunchpad, screen, selectedVehicle?.location])
 
-  // Exploration has no setup screen of its own: with no mission picked, the launch route sends the player to the Mission Board,
-  // where own-program work and client contracts share the same launch review.
-  const goMissions = game.go
-  const noSetup = screen === 'fab' && (!game.mission || !game.target)
-  useEffect(() => { if (noSetup) goMissions('missions') }, [noSetup, goMissions])
-
-  if (screen === 'fab' && (!game.mission || !game.target)) return null
+  // A bare or temporarily incomplete build route must not force a trip to Hub
+  // or the map. Keep the player in place, explain what is missing, and let
+  // them choose the map when there is no mission context at all.
+  if (screen === 'fab' && (!game.mission || !game.target)) {
+    const loading = !!game.missionId || !!game.targetId
+    return (
+      <div className="game-screen theme-blueprint" data-testid="mission-context-recovery" role="status" style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
+        <div style={{ maxWidth: 520, padding: 24, color: 'var(--ln-blueprint-ink)', background: 'var(--ln-blueprint-paper)', border: '2px solid var(--ln-blueprint-ink)', textAlign: 'center' }}>
+          <p style={{ margin: '0 0 16px' }}>{loading ? 'Loading the selected mission…' : 'Choose an available mission before preparing a rocket.'}</p>
+          {!loading && <button type="button" onClick={() => game.goToMissions()} style={{ minHeight: 44, padding: '0 16px', color: 'var(--ln-blueprint-paper)', background: 'var(--ln-blueprint-blue)', border: '2px solid var(--ln-blueprint-ink)', font: '800 14px var(--ln-font-display)', letterSpacing: '.08em', textTransform: 'uppercase' }}>Open mission map</button>}
+        </div>
+      </div>
+    )
+  }
 
   if (screen === 'missions') {
     return <MissionBoard

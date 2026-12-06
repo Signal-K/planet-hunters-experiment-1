@@ -479,12 +479,9 @@ function repairStateRoute(rawInput: GameState): GameState {
   if (!isBareSelfDirectedBuild && !isRunInFlight && TARGET_CONTEXT_SCREENS.has(input.screen) && !target && !hasRuntimeTarget) {
     return { ...input, screen: mission ? 'targets' : 'missions', targetId: null }
   }
-  // A bare onboarding fab route is not a valid entry point. The Build tab is
-  // locked until Exploration; only a real selected mission may reach assembly
-  // during the coached onboarding flow.
-  if (input.screen === 'fab' && !input.player.explorationUnlocked && (!mission || !target)) {
-    return { ...input, screen: 'hub', missionId: null, targetId: null }
-  }
+  // Do not turn a temporarily incomplete or locked route into a navigation
+  // command. The scene router decides which controls are visible; a stale
+  // mission/build route must never send the player to Hub during hydration.
   if (input.screen === 'targets' && mission?.targetId) {
     return { ...input, screen: 'rocket-buy', targetId: mission.targetId }
   }

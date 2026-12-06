@@ -32,7 +32,7 @@ import { addStamp } from '@/lib/research/stamps'
 import { applyFriendGiftToPlayer, friendGiftToastMessage } from '@/lib/friends/applyGift'
 import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { GAME_STATE_STORAGE_KEY, gameStateStorageKey } from '@/lib/game-state-storage'
-import { canonicalGamePath, entryScreenForPath } from '@/lib/game-route'
+import { canonicalGamePath, entryScreenForPath, isMissionSetupInternalScreen } from '@/lib/game-route'
 import { pushScreenPath, screenForPath } from '@/lib/offline/offlineNav'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import { PROBE_FIXTURE_KEY, mergeProbeObservations } from '@/lib/probes/field-probe'
@@ -184,7 +184,14 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       // the saved Hub screen cannot push the browser away before the route
       // bridge has a chance to synchronize state.
       const followsEditor = process.env.NODE_ENV !== 'production' && params.get('follow') === '1'
-      const entryScreen = entryScreenForPath(window.location.pathname, loadedState.player.placed, followsEditor)
+      const path = window.location.pathname
+      const savedMissionSetup = path === '/game/missions'
+        && isMissionSetupInternalScreen(loadedState.screen)
+        && !!loadedState.missionId
+        && !!loadedState.targetId
+      const entryScreen = savedMissionSetup
+        ? loadedState.screen
+        : entryScreenForPath(path, loadedState.player.placed, followsEditor)
       const entryState = entryScreen ? { ...loadedState, screen: entryScreen } : loadedState
       setState(entryState)
       setHydrated(true)

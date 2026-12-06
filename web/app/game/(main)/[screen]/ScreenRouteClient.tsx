@@ -6,6 +6,7 @@ import { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
 import { VALID_SCREENS } from '@/lib/game-screens'
 import { isMissionSetupInternalScreen } from '@/lib/game-route'
+import { screenForPath } from '@/lib/offline/offlineNav'
 
 export default function ScreenRouteClient({ params }: { params: Promise<{ screen: string }> }) {
   const { screen } = use(params)
@@ -17,6 +18,11 @@ export default function ScreenRouteClient({ params }: { params: Promise<{ screen
   // plain-value setState and would otherwise silently clobber this sync.
   useEffect(() => {
     if (!game.hydrated) return
+    // Next keeps the initial dynamic route params while the game uses native
+    // history.pushState for screen changes. A stale `/game/hub` param must not
+    // overwrite the newer `/game/missions` state (especially as auth resolves).
+    const activePathScreen = screenForPath(window.location.pathname)
+    if (activePathScreen && activePathScreen !== screen) return
     // A push the game issued is still in flight. Params from earlier, slower
     // navigations are stale; only the awaited path may land.
     if (game.isStaleRoute(screen)) return

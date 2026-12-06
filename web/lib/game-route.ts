@@ -27,20 +27,20 @@ export function trayScreenFromPath(pathname: string): Screen | null {
 }
 
 /** SSL-476/KES-226: the screen a cold load of `pathname` must open, regardless of the saved screen. null = keep the saved one. */
-export function entryScreenForPath(pathname: string, placed: readonly string[], preferExplicitRoute = false): Screen | null {
+export function entryScreenForPath(pathname: string, _placed: readonly string[], preferExplicitRoute = false): Screen | null {
   if (pathname === '/game/mission-planner') return 'missions'
   if (pathname === '/game/narrative-ledger') return 'hub'
   if (pathname === '/game/rocket-workshop') return 'hangar'
   // The retired agency setup/tutorial screen now opens the map-first flow.
   if (pathname === '/game/intro') return 'missions'
-  if (preferExplicitRoute) {
+  // Every valid /game/<screen> path is a player-selected destination. The
+  // route must not silently fall back to the saved Hub screen just because
+  // the selected feature is still locked; its UI can hide unavailable work.
+  if (preferExplicitRoute || pathname.startsWith('/game/')) {
     const match = /^\/game\/([^/]+)\/?$/.exec(pathname)
     const explicit = match?.[1] as Screen | undefined
     if (explicit && VALID_SCREENS.has(explicit)) return explicit
   }
-  if (pathname === '/game/hub') return 'hub'
-  if (pathname === '/game/launchpad' && placed.includes('launchpad')) return 'launchpad'
-  if (pathname === '/game/surface-silo' && placed.includes('surface-silo')) return 'surface-silo'
   return trayScreenFromPath(pathname)
 }
 

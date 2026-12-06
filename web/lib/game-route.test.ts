@@ -45,12 +45,12 @@ describe('entryScreenForPath (SSL-476)', () => {
   it('a cold load of /game/launchpad opens the Launchpad, never the saved underground', () => {
     expect(entryScreenForPath('/game/launchpad', ['launchpad'])).toBe('launchpad')
   })
-  it('does not open a Launchpad the player has not built', () => {
-    expect(entryScreenForPath('/game/launchpad', [])).toBeNull()
+  it('keeps a valid route selected even if that scene is not unlocked yet', () => {
+    expect(entryScreenForPath('/game/launchpad', [])).toBe('launchpad')
   })
-  it('opens the full silo page on a cold link only when that silo is built', () => {
+  it('keeps the selected silo route regardless of build state', () => {
     expect(entryScreenForPath('/game/surface-silo', ['surface-silo'])).toBe('surface-silo')
-    expect(entryScreenForPath('/game/surface-silo', [])).toBeNull()
+    expect(entryScreenForPath('/game/surface-silo', [])).toBe('surface-silo')
   })
   it('folds retired utility pages into common scenes', () => {
     expect(entryScreenForPath('/game/mission-planner', ['launchpad'])).toBe('missions')
@@ -59,7 +59,7 @@ describe('entryScreenForPath (SSL-476)', () => {
   it('keeps Base and the tray routes pinned', () => {
     expect(entryScreenForPath('/game/hub', [])).toBe('hub')
     expect(entryScreenForPath('/game/hub-subsurface', [])).not.toBe('hub-subsurface')
-    expect(entryScreenForPath('/game/missions', ['launchpad'])).toBeNull()
+    expect(entryScreenForPath('/game/missions', ['launchpad'])).toBe('missions')
   })
   it('lets the development follow route override the saved gameplay screen', () => {
     expect(entryScreenForPath('/game/missions', ['launchpad'], true)).toBe('missions')

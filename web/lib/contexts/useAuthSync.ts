@@ -22,7 +22,7 @@ import {
   type GameStateLoadDecision,
 } from '@/lib/game-state-sync'
 import { accountGameStateStorageKey, gameStateStorageKey } from '@/lib/game-state-storage'
-import { isResumableMissionScreen } from '@/lib/initial-route'
+import { screenForPath } from '@/lib/offline/offlineNav'
 import type { GameState } from '@/lib/game-types'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
@@ -806,16 +806,14 @@ export function useAuthSync({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [authUserId, backendReady, isPreview, persistRemoteState, stateRef])
 
-  // Signing in lands the player on the solar system, never wherever the
-  // auth gate happened to be sitting on top of (e.g. a deep-linked or
-  // bookmarked /game/missions). The one exception is a genuinely resumable
-  // in-flight mission, matching returningScreen's rule for the root /game
-  // bridge — see isResumableMissionScreen.
-  const landOnHubUnlessResumable = useCallback((next?: GameState) => {
+  // Auth restoration adopts the save without choosing a new screen. The
+  // route the player opened remains authoritative; only the retired intro
+  // URL is migrated to the current map-first entry point.
+  const preserveRequestedRoute = useCallback((next?: GameState) => {
     const current = next ?? stateRef.current
     // Cursor's live-follow route is an explicit development destination. Auth
     // restoration may merge the real account state, but it must not replace
-    // that route with Hub or the preview appears to disconnect after every
+    // that route or the preview appears to disconnect after every
     // refresh/container restart.
     const followsEditor = process.env.NODE_ENV !== 'production'
       && (new URLSearchParams(window.location.search).get('follow') === '1'
@@ -832,18 +830,21 @@ export function useAuthSync({
       router.replace('/game/missions')
       return
     }
-    if (isResumableMissionScreen(current.screen, current.missionId, current.targetId)) return
-    // Auth can complete while the route page is still rendering the old
-    // deep-linked screen. Replace the URL here as well as the game state so
-    // that the route's URL -> state effect cannot put the player straight
-    // back onto Contracts after the gate closes (especially on mobile).
-    //
-    // Provision the standard starting pad during first-run hydration and
-    // send the player straight into the guided Moon-first exploration path.
+    const requestedScreen = screenForPath(window.location.pathname)
+    if (requestedScreen) {
+      const missionSetupInProgress = requestedScreen === 'missions'
+        && ['targets', 'rocket-buy', 'fab'].includes(current.screen)
+        && !!current.missionId
+        && !!current.targetId
+      if (!missionSetupInProgress && current.screen !== requestedScreen) {
+        setState(s => ({ ...s, screen: requestedScreen }))
+      }
+    }
+    // Provision the standard starting pad during first-run hydration without
+    // changing the player's requested destination.
     if (current.player.placed.length === 0 && !current.player.explorationUnlocked) {
       setState(s => ({
         ...s,
-        screen: 'missions',
         player: {
           ...s.player,
           placed: [...STARTER_BASE_PLACED],
@@ -853,10 +854,8 @@ export function useAuthSync({
         },
       }))
     }
-    if (current.screen !== 'missions') setState(s => ({ ...s, screen: 'missions' }))
-    router.replace('/game/missions')
   }, [authUserId, router, setState, stateRef])
-  routeLoadedState.current = landOnHubUnlessResumable
+  routeLoadedState.current = preserveRequestedRoute
 
   const noteWarming = useCallback(() => setAuthGateError(WARMING_STATUS), [])
 
@@ -892,13 +891,13 @@ export function useAuthSync({
       }
       await openSession(userId)
       setAuthGateOpen(false)
-      landOnHubUnlessResumable()
+      preserveRequestedRoute()
     } catch (e) {
       const msg = clerkErrorMessage(e) ?? signInGateMessage(authErrorMessage(e, 'Sign in failed'), e)
       setAuthGateError(msg)
       throw new Error(msg)
     }
-  }, [landOnHubUnlessResumable, noteWarming, openSession])
+  }, [preserveRequestedRoute, noteWarming, openSession])
 
   // Set while a Clerk reset code is out, so the confirm step uses it rather
   // than a PocketBase reset-link token.
@@ -936,7 +935,7 @@ export function useAuthSync({
         clerkResetPending.current = false
         await openSession(record.id)
         setAuthGateOpen(false)
-        landOnHubUnlessResumable()
+        preserveRequestedRoute()
       } catch (e) {
         const msg = clerkErrorMessage(e) ?? (isTransientAuthFailure(e) ? WARMING_GAVE_UP : 'Could not set the new password. Try again.')
         setAuthGateError(msg)
@@ -958,7 +957,7 @@ export function useAuthSync({
       setAuthGateError(msg)
       throw new Error(msg)
     }
-  }, [landOnHubUnlessResumable, noteWarming, openSession])
+  }, [preserveRequestedRoute, noteWarming, openSession])
 
   // Everything a brand-new account needs once its shared auth exists.
   const finishNewAccount = useCallback(async (userId: string) => {

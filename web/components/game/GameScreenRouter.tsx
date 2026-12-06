@@ -204,10 +204,6 @@ function ScreenBody({
   const trainingMiningTry = false
 
   useEffect(() => {
-    // The Build tab is a Exploration entry point. Keep the onboarding assembly
-    // flow reachable only when it has a real mission context; a bare/deep
-    // linked fab route must never show a prefilled rocket.
-    if (screen === 'fab' && !game.player.explorationUnlocked && (!game.mission || !game.target)) game.go('hub')
     // First run starts on the map with the Moon as the only unlocked body.
     // Older fresh accounts may have persisted the previous eager unlock, so
     // repair that state until they have actually flown or charted something.
@@ -227,7 +223,6 @@ function ScreenBody({
         placed: current.placed.length ? current.placed : [...STARTER_BASE_PLACED],
         placementPlots: Object.keys(current.placementPlots ?? {}).length ? current.placementPlots : { ...STARTER_BASE_PLOTS },
       }))
-      if (screen !== 'missions' && !game.mission) game.go('missions')
     }
     // Build placement is a valid destination from Hub, Academy, instrument
     // screens, and the Launchpad availability panel. It has its own back
