@@ -10,14 +10,11 @@ import dynamic from 'next/dynamic'
 import { useGame } from '@/game-context'
 import { ROCKET_MODELS, rocketDisplayForConfig, rocketModelForConfig, } from '@/lib/data'
 import { agencyRocket } from '@/lib/rockets'
-import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import type { Screen } from '@/lib/game-types'
-// IntroScreen and HubScreen are the two most likely first paints (cold start
-// and post-onboarding default), so they stay in the main bundle. Every other
+// HubScreen stays in the main bundle. Every other
 // screen below is code-split with next/dynamic — the switch below only ever
 // renders one of them at a time, so there's no reason to ship all ~20
 // screens' JS on the very first load.
-import IntroScreen from '@/components/game/screens/IntroScreen'
 import { FLIGHT_ASSET_URLS } from '@/lib/offline/flight-assets'
 import { SurfaceSiloPanel } from '@/components/game/hub/SurfaceSiloPanel'
 import BaseNextFlight from '@/components/game/hub/BaseNextFlight'
@@ -32,27 +29,22 @@ const ScreenLoading = () => (
 
 const loadMissionSetupRoutes = () => import('@/components/game/MissionSetupRoutes')
 const loadMissionOperationRoutes = () => import('@/components/game/MissionOperationRoutes')
-const loadMissionPlannerScreen = () => import('@/components/game/screens/MissionPlannerScreen')
 const loadLaunchpadScreen = () => import('@/components/game/screens/LaunchpadScreen')
 const loadMissionHistoryScreen = () => import('@/components/game/screens/MissionHistoryScreen')
-const loadNarrativeLedgerScreen = () => import('@/components/game/screens/NarrativeLedgerScreen')
 
 // Every lazy screen chunk. The hub imports all of them once while online so
 // the service worker can keep them; otherwise a screen first opened offline
 // has no script to load and renders blank.
 const ALL_SCREEN_LOADERS = [
-  loadMissionSetupRoutes, loadMissionOperationRoutes, loadMissionPlannerScreen, loadLaunchpadScreen,
-  loadMissionHistoryScreen, loadNarrativeLedgerScreen,
+  loadMissionSetupRoutes, loadMissionOperationRoutes, loadLaunchpadScreen, loadMissionHistoryScreen,
 ]
 
 const MissionSetupRoutes = dynamic(loadMissionSetupRoutes, { loading: ScreenLoading })
 const MissionOperationRoutes = dynamic(loadMissionOperationRoutes, { loading: ScreenLoading })
-const MissionPlannerScreen = dynamic(loadMissionPlannerScreen, { loading: ScreenLoading })
 const LaunchpadScreen = dynamic(loadLaunchpadScreen, { loading: ScreenLoading })
 const MissionHistoryScreen = dynamic(loadMissionHistoryScreen, { loading: ScreenLoading })
-const NarrativeLedgerScreen = dynamic(loadNarrativeLedgerScreen, { loading: ScreenLoading })
 import { enqueueSurvey } from '@/lib/surveys'
-import { requestMissionBoardEvent, requestMissionBoardSite, requestMissionBoardTab } from '@/lib/mission-board-nav'
+import { requestMissionBoardEvent, requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { captureGameEvent } from '@/lib/posthog'
 import { dismissHubPrompt } from '@/lib/hub-prompts'
 import { missionResumeScreen } from '@/lib/mission-resume'
@@ -207,48 +199,57 @@ function ScreenBody({
     ? game.catalog.targets.find(t => t.id === game.mission!.targetId)?.name
     : undefined
 
-  // Flight Plan supersedes the retired coach sequence. Keep the contextual
-  // mining seam tied to the active try rather than the legacy coach state.
-  const trainingMiningTry = currentTrainingTry(game.player.flightPlan) === 'mining'
+  // The retired agency tutorial no longer changes mining costs or adds
+  // tutorial-only targeting cues to the new exploration flow.
+  const trainingMiningTry = false
 
   useEffect(() => {
-    // The Build tab is a Free Ops entry point. Keep the onboarding assembly
+    // The Build tab is a Exploration entry point. Keep the onboarding assembly
     // flow reachable only when it has a real mission context; a bare/deep
     // linked fab route must never show a prefilled rocket.
-    if (screen === 'fab' && !game.player.freeOperations && (!game.mission || !game.target)) game.go('hub')
-    // A brand-new account has no base yet: send it to the intro (choose a site, then place the launchpad) instead of an empty field
-    // whose coach says "Tap the tower". Wait for the remote save first so a returning player on a new device is not sent back.
-    if (screen === 'hub' && game.hydrated && game.player.placed.length === 0 && game.player.missionsDone === 0 && !game.player.freeOperations) game.go('intro')
+    if (screen === 'fab' && !game.player.explorationUnlocked && (!game.mission || !game.target)) game.go('hub')
+    // First run starts on the map with the Moon as the only unlocked body.
+    // Older fresh accounts may have persisted the previous eager unlock, so
+    // repair that state until they have actually flown or charted something.
+    const untouchedStart = game.player.missionsDone === 0
+      && (game.player.completedMissions?.length ?? 0) === 0
+      && !game.player.hasLanded
+      && !game.player.planetScanSatelliteLaunchedAt
+      && !game.player.activeMission
+      && !game.player.activeScan
+      && Object.keys(game.player.chartedBodies ?? {}).length === 0
+      && Object.keys(game.player.probes ?? {}).length === 0
+    if (game.hydrated && untouchedStart && (game.player.explorationUnlocked || game.player.placed.length === 0)) {
+      game.setPlayer(current => ({
+        ...current,
+        explorationUnlocked: false,
+        agencyUnlocks: mergeAgencyUnlocks(current.agencyUnlocks, constructionUnlocks({ ...current, placed: [...STARTER_BASE_PLACED] })),
+        placed: current.placed.length ? current.placed : [...STARTER_BASE_PLACED],
+        placementPlots: Object.keys(current.placementPlots ?? {}).length ? current.placementPlots : { ...STARTER_BASE_PLOTS },
+      }))
+      if (screen !== 'missions' && !game.mission) game.go('missions')
+    }
     // Build placement is a valid destination from Hub, Academy, instrument
     // screens, and the Launchpad availability panel. It has its own back
     // action, so a returning player must be allowed to open it and place a
     // newly unlocked structure.
-  }, [screen, game.hydrated, game.player.placed.length, game.player.missionsDone, game.player.freeOperations, game.player.hasLanded, game.mission, game.target, game.go])
+  }, [screen, game.hydrated, game.player.placed.length, game.player.missionsDone, game.player.explorationUnlocked, game.player.hasLanded, game.player.planetScanSatelliteLaunchedAt, game.player.activeMission, game.player.activeScan, game.player.completedMissions?.length, game.player.chartedBodies, game.player.probes, game.mission, game.target, game.go, game.setPlayer])
 
 
   switch (screen) {
-    case 'intro':
+    case 'missions':
       return (
-        <IntroScreen
-          onBegin={(biome, accent) => {
-            // A game with no base yet (an old empty save) gets the starter Base now. Nobody places buildings.
-            game.setPlayer(current => ({
-              ...current,
-              ...(biome ? { earthBiome: biome, earthBiomeChosenAt: Date.now() } : {}),
-              ...(accent ? { agencyAccent: { id: accent, updatedAt: Date.now() } } : {}),
-              ...(current.placed.length === 0 ? { freeOperations: true, agencyUnlocks: mergeAgencyUnlocks(current.agencyUnlocks, constructionUnlocks({ ...current, placed: [...STARTER_BASE_PLACED] })), placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } } : {}),
-            }))
-            // The solar system is the agency's home; Earth opens the Base.
-            game.go('missions')
-          }}
-          returning={game.player.missionsDone > 0 || game.player.placed.length > 0}
-          missionsDone={game.player.missionsDone}
-          totalEarned={game.player.francs}
-          awaitingRemoteState={!game.hydrated || game.awaitingRemoteState}
-          savedBiome={game.player.earthBiome}
+        <MissionSetupRoutes
+          screen="missions"
+          game={game}
+          onMapSceneChange={onMapSceneChange}
+          rocketDisplay={rocketDisplay}
+          launchPending={launchPending}
+          onTransferToLaunchpad={game.onTransferToLaunchpad}
+          onLaunch={handleLaunch}
+          onLaunchComplete={handleLaunchComplete}
         />
       )
-
     case 'hub': {
       const hub = (
         <HubScreen
@@ -325,7 +326,6 @@ function ScreenBody({
           />
       )
 
-    case 'missions':
     case 'targets':
     case 'rocket-buy':
     case 'fab':
@@ -370,13 +370,6 @@ function ScreenBody({
         />
       )
 
-    case 'mission-planner':
-      return <MissionPlannerScreen
-          onScan={id => { requestMissionBoardSite('free', id); game.go('missions') }} player={game.player} catalog={game.catalog} initialPlan={game.mission?.customPlan}
-        onBack={() => game.go('missions')}
-        onSave={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
-        onReview={id => game.onPickMission(id)} />
-    case 'rocket-workshop':
     case 'hangar': {
       const rocket = agencyRocket(game.player)
       const next = ROCKET_MODELS.find(model => !model.locked && model.tier > rocket.tier)
@@ -393,8 +386,6 @@ function ScreenBody({
       </section>
     }
 
-    case 'narrative-ledger':
-      return <NarrativeLedgerScreen onBack={() => game.goBack()} />
 
     case 'launchpad':
       {
@@ -453,7 +444,7 @@ function ScreenBody({
           onOpenSiloBuild={() => game.go('hub')}
           onAbandonMission={game.player.activeMission && !activeSettled ? () => game.abandonMission({ confirmed: true }) : undefined}
           missionsDone={game.player.missionsDone}
-          freeOperations={game.player.freeOperations}
+          explorationUnlocked={game.player.explorationUnlocked}
           hydrated={game.hydrated}
           catalog={game.catalog}
           player={game.player}

@@ -3,7 +3,7 @@ import { completeChainRadio, getShowerChain } from '@/lib/orionids/chain'
 import { VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
 import { rocketConfigForModel } from '@/lib/data/rockets'
 import { weekKey } from '@/lib/research/paths'
-import { ROCKET_PRICES, STARTING_FRANCS } from '@/lib/data/economy'
+import { ROCKET_PRICES } from '@/lib/data/economy'
 import type { GameState, Player } from '@/game-context'
 import { MISSIONS, ROCKET_IDS, TARGETS } from '@/lib/data'
 import { sectorDeposits, sectorIds } from '@/lib/probes/survey-probe'
@@ -29,7 +29,7 @@ const BASE_PLAYER: Player = {
   placementPlots: { launchpad: 0 },
   controlBuilt: false,
   missionsDone: 0,
-  freeOperations: false,
+  explorationUnlocked: false,
   clientMissions: {},
   clientStreaks: {},
   clientCooldowns: {},
@@ -43,7 +43,7 @@ const EXTRACTION_DONE: Record<number, boolean> = { 0: true, 1: true, 2: true, 3:
 const TRANSPORT_DONE: Record<number, boolean> = { ...EXTRACTION_DONE, 30: true, 31: true, 32: true, 33: true }
 const TRAINING_DONE: Record<number, boolean> = { ...TRANSPORT_DONE, 40: true, 41: true }
 
-// Story mission synthesized at runtime in game-context.tsx once free ops +
+// Story mission synthesized at runtime in game-context.tsx once self-directed +
 // the space telescope are unlocked — not in MISSIONS, so these
 // presets set the ids directly rather than looking a mission up by sequence.
 const TRANSIT_TELESCOPE_TARGET_ID = 'earth-orbit-transit-telescope'
@@ -54,7 +54,7 @@ const POST_ONBOARDING_PLAYER: Player = {
   missionsDone: 3,
   placed: ['launchpad', 'transit-telescope'],
   placementPlots: { launchpad: 0, 'transit-telescope': 1 },
-  freeOperations: true,
+  explorationUnlocked: true,
   transitSatelliteLevel: 1,
   transitSatelliteLaunchedAt: null,
 }
@@ -76,12 +76,12 @@ export interface DevShot {
   key: string
   label: string
   hint: string
-  // Whether this preset's player.freeOperations is true (Free Ops / fully
+  // Whether this preset's player.explorationUnlocked is true (Exploration / fully
   // post-tutorial) or false (still mid-onboarding, tutorial coach active) —
   // set explicitly per-shot from the actual resolvePreset() player state so
   // the DEV panel can't be misread as "tutorial fully finished" when a
   // preset is really mid-mission (see STS-635). Source of truth is each
-  // preset's player.freeOperations below, not the group it lives in — some
+  // preset's player.explorationUnlocked below, not the group it lives in — some
   // groups (Recent UI) mix both stages.
   stage: 'tutorial' | 'free-ops'
 }
@@ -105,7 +105,8 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-discovery-follow-up', label: 'Discovery follow-up', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-discovery-follow-up-readings', label: 'Discovery readings', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-agency-gradient', label: 'Agency gradient', hint: 'Earned Mars finish and base choices', stage: 'free-ops' },
-      { key: 'm1-intro',  label: 'Intro',   hint: 'Fresh start, no progress', stage: 'tutorial' },
+      { key: 'solar-system-onboarding', label: 'Solar system start', hint: 'Fresh agency, Moon selected, scanning satellite is the first objective', stage: 'tutorial' },
+      { key: 'solar-system-moon-charted', label: 'Moon expedition start', hint: 'Satellite online, Moon charted, plan a lunar expedition', stage: 'free-ops' },
       { key: 'm1-hub',    label: 'Hub',     hint: 'Launchpad built, Extraction coach active', stage: 'tutorial' },
       { key: 'm1-fab',    label: 'Fab',     hint: 'First generated mission + Eros picked, at fab', stage: 'tutorial' },
       { key: 'm1-mining', label: 'Mining',  hint: 'In mining with iron target', stage: 'tutorial' },
@@ -144,49 +145,48 @@ export const DEV_GROUPS: DevGroup[] = [
     // "transit-photometry" naming note in TransitScreen.tsx and the ZenNotes
     // decision doc for why these are two unrelated screens sharing a word.
     shots: [
-      { key: 'telescope-hub',      label: 'Hub',      hint: 'Post-onboarding, Free Ops unlocked, telescope built, story mission on the board', stage: 'free-ops' },
-      { key: 'telescope-fab',      label: 'Fab',      hint: 'Space telescope mission accepted, at fab — post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'telescope-hub',      label: 'Hub',      hint: 'Post-onboarding, Exploration unlocked, telescope built, story mission on the board', stage: 'free-ops' },
+      { key: 'telescope-fab',      label: 'Fab',      hint: 'Space telescope mission accepted, at fab — post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'ui-flight-return', label: '3D return flight', hint: 'SSL-847: timed cruise home, painted blue from the workshop, long enough to inspect every viewport and offline rendering', stage: 'free-ops' },
-      { key: 'telescope-transit',  label: 'Transit',  hint: 'Rocket physically en route to Earth orbit to deploy the telescope — dev "Skip ▸" button fast-forwards this. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'telescope-debrief',  label: 'Debrief',  hint: 'Telescope deployed, satellite launched — post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'telescope-transit',  label: 'Transit',  hint: 'Rocket physically en route to Earth orbit to deploy the telescope — dev "Skip ▸" button fast-forwards this. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'telescope-debrief',  label: 'Debrief',  hint: 'Telescope deployed, satellite launched — post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'ui-tess-training', label: 'Telescope training', hint: 'Training try 2 of 3: mark the dip in the training light curve and Submit · Transit to see the result card', stage: 'free-ops' },
       { key: 'ui-tess-receipt', label: 'TESS contribution receipt', hint: 'Confirmed research and existing fragments after classification', stage: 'free-ops' },
-      { key: 'ui-tess-discovery',  label: 'Console',  hint: 'Satellite already in orbit — point it (star map) and review the daily transit-photometry candidate. Stationary, no travel. Use the on-screen dev "+1 DAY" control to preview future days without waiting. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-tess-discovery',  label: 'Console',  hint: 'Satellite already in orbit — point it (star map) and review the daily transit-photometry candidate. Stationary, no travel. Use the on-screen dev "+1 DAY" control to preview future days without waiting. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
     ],
   },
   {
     label: 'Recent UI',
     color: '#9b8cf0',
     shots: [
-      { key: 'ui-free-ops-fab', label: 'Free Ops launch', hint: 'Free Ops with no mission opens the launch route and lands on the Mission Board', stage: 'free-ops' },
+      { key: 'ui-free-ops-fab', label: 'Exploration launch', hint: 'Exploration with no mission opens the launch route and lands on the Mission Board', stage: 'free-ops' },
       { key: 'ui-location-scan', label: 'Satellite location scan', hint: 'Three orbital readings unlock the selected location', stage: 'free-ops' },
-      { key: 'ui-mission-board', label: 'Mission Board', hint: 'Recent OD layout restyle with client cards — Free Ops unlocked, tutorial off', stage: 'free-ops' },
-      { key: 'ui-target-picker', label: 'Launch Review', hint: 'Launch review (the target picker is folded in) with the Transport mission loaded — missionsDone: 1, Free Ops NOT unlocked', stage: 'tutorial' },
-      { key: 'ship-customizer', label: 'Ship Customiser', hint: 'Unlocked hangar interior view with Explorer room slots — missionsDone: 1, Free Ops NOT unlocked', stage: 'tutorial' },
+      { key: 'ui-mission-board', label: 'Mission Board', hint: 'Recent OD layout restyle with client cards — Exploration unlocked, tutorial off', stage: 'free-ops' },
+      { key: 'ui-target-picker', label: 'Launch Review', hint: 'Launch review (the target picker is folded in) with the Transport mission loaded — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
+      { key: 'ship-customizer', label: 'Ship Customiser', hint: 'Unlocked hangar interior view with Explorer room slots — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
       { key: 'ui-hangar-assembly', label: 'Hangar Assembly', hint: 'Prospector shipment fitting in the hangar before launchpad transfer — missionsDone: 1', stage: 'tutorial' },
       { key: 'ui-research-calendar-empty', label: 'Research calendar, empty', hint: 'Control Station with no stamps yet', stage: 'free-ops' },
       { key: 'ui-research-calendar-month-half', label: 'Research calendar, half month', hint: 'Control Station with stamps on most days so far this month', stage: 'free-ops' },
-      { key: 'ui-agency-programme', label: 'Agency programme', hint: 'SSL-852: two orbital telescopes, donated spare capacity, shared findings and a completed Community Site licence', stage: 'free-ops' },
+      { key: 'ui-agency-programme', label: 'Agency programme', hint: 'SSL-852: two orbital instruments, shared findings and serviceable craft', stage: 'free-ops' },
       { key: 'ui-agency-research', label: 'Agency research', hint: 'SSL-852: Agency path and shared frontier, behind the weekly passport', stage: 'free-ops' },
       { key: 'ui-craft-service', label: 'Data hub, worn craft', hint: 'SSL-852: the space telescope is worn by use and a solar storm, the Saturn satellite has failed; both offer servicing', stage: 'free-ops' },
-      { key: 'ui-instrument-hub', label: 'Control Station', hint: 'One hub for telescopes and satellites. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-radio-meteors', label: 'Meteor radio', hint: 'Real BRAMS radio spectrograms from Radio Meteor Zoo (live Panoptes queue): box the meteor echoes. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-saturn-storm-search', label: 'Saturn Storm Search', hint: 'Saturn satellite launched — Cassini frame classify screen. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-asteroid-discovery', label: 'Asteroid Discovery', hint: 'Space Telescope built (STS-622) — live NEOCP candidate review, requires seeded asteroid_candidates on the shared backend. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-instrument-hub', label: 'Control Station', hint: 'One hub for telescopes and satellites. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'ui-radio-meteors', label: 'Meteor radio', hint: 'Real BRAMS radio spectrograms from Radio Meteor Zoo (live Panoptes queue): box the meteor echoes. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'ui-saturn-storm-search', label: 'Saturn Storm Search', hint: 'Saturn satellite launched — Cassini frame classify screen. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'ui-asteroid-discovery', label: 'Asteroid Discovery', hint: 'Space Telescope built (STS-622) — live NEOCP candidate review, requires seeded asteroid_candidates on the shared backend. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'ui-orionids-events-stage2', label: 'Orionids: radio step', hint: 'Mission board at event stage 2: the Orionids card opens mission 2 on ORI-1', stage: 'free-ops' },
       { key: 'ui-radio-meteors-last', label: 'Meteor radio: last check', hint: 'Orionids mission 2 with 2 of 3 recordings checked: the next send completes the chain and grades the badge', stage: 'free-ops' },
       { key: 'ui-orionids-ready', label: 'Orionids: ready', hint: 'Field guide complete, Orionids event focused, ready to choose the shower mission', stage: 'free-ops' },
-      { key: 'ui-free-mining-silo-full', label: 'Free mining run, silo full', hint: 'Free run with the 40-unit Surface Silo already full (iron, cobalt, nickel). Free mining only stores, so what does not fit is left behind. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'loop-base', label: 'Core loop start', hint: 'Starter Base (launchpad, hangar, control station, Surface Silo) with Free Ops unlocked: the start of the map → launch → mine → debrief loop', stage: 'free-ops' },
-      { key: 'ui-free-mining', label: 'Free mining run', hint: 'Self-directed Free Ops run at Itokawa: mine anything; the haul goes into the Earth silo (silo built). Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-free-mining-silo-full', label: 'Free mining run, silo full', hint: 'Free run with the 40-unit Surface Silo already full (iron, cobalt, nickel). Free mining only stores, so what does not fit is left behind. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'loop-base', label: 'Core loop start', hint: 'Starter Base (launchpad, hangar, control station, Surface Silo) with Exploration unlocked: the start of the map → launch → mine → debrief loop', stage: 'free-ops' },
+      { key: 'ui-free-mining', label: 'Free mining run', hint: 'Self-directed Exploration run at Itokawa: mine anything; the haul goes into the Earth silo (silo built). Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'ui-focus-run', label: 'Materials focus run', hint: 'SSL-840: a Mineral Vault focus (15 aluminium, 8 copper) with 6 aluminium already stored, mining at Itokawa in a 6-unit hull. Return with whatever the hold carries; the next trip asks only for what is still missing', stage: 'free-ops' },
-      { key: 'ui-orionids-shower-mining-fresh', label: 'Shower run: mining, fresh', hint: 'Orionids shower run on Eros at 0 of 20. Fragments fall and collect on landing. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-leonids-shower-mining-fresh', label: 'Leonids run: mining, fresh', hint: 'Leonids shower run near Earth at 0 of 20, with 40 Orionid catches in the save. Only Leonid fragments count. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-orionids-shower-mining', label: 'Shower run: mining', hint: 'Orionids shower run on Eros with the order filled (20 caught since accept, 25 in the ledger). Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-orionids-shower-debrief', label: 'Shower run: debrief', hint: 'Filled shower run back home: run payout card, fragments kept, haul to sell. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-launch-review', label: 'Launch review (single rocket)', hint: 'Single-rocket launch review reached from the solar map: place, work, cargo, rocket, Launch. Starter Base, Free Ops', stage: 'free-ops' },
-      { key: 'ui-mission-log', label: 'Mission Log', hint: 'Mission Log tray over Base. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
-      { key: 'ui-ledger', label: 'Ledger', hint: 'Narrative ledger. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-orionids-shower-mining-fresh', label: 'Shower run: mining, fresh', hint: 'Orionids shower run on Eros at 0 of 20. Fragments fall and collect on landing. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'ui-leonids-shower-mining-fresh', label: 'Leonids run: mining, fresh', hint: 'Leonids shower run near Earth at 0 of 20, with 40 Orionid catches in the save. Only Leonid fragments count. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'ui-orionids-shower-mining', label: 'Shower run: mining', hint: 'Orionids shower run on Eros with the order filled (20 caught since accept, 25 in the ledger). Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'ui-orionids-shower-debrief', label: 'Shower run: debrief', hint: 'Filled shower run back home: run payout card, fragments kept, haul to sell. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
+      { key: 'ui-launch-review', label: 'Launch review (single rocket)', hint: 'Single-rocket launch review reached from the solar map: place, work, cargo, rocket, Launch. Starter Base, Exploration', stage: 'free-ops' },
+      { key: 'ui-mission-log', label: 'Mission Log', hint: 'Mission Log tray over Base. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'ui-community-research-leonids', label: 'Community research: Leonids', hint: 'Explorer path in the Leonids week, pinned to 16 Nov 09:00 UTC (override with &at=). The event panel counts down to the peak and the event step leads the path', stage: 'free-ops' },
       { key: 'ui-clients-surplus', label: 'Clients: sell surplus', hint: 'SSL-734: Helios at affinity level 3 with platinum in the silo: its card sells surplus straight to Helios, 10% over the Exchange, up to 10 units today. Lumen (level 1) says what unlocks it. Open the Clients tab', stage: 'free-ops' },
       { key: 'ui-events-specials-gold', label: 'Events: special missions, gold', hint: 'SSL-657: Orionids and Leonids done in the window (gold), a gold Orionids find voucher and Meteorite Mastery 1. Every special is open, with Mastery +10%', stage: 'free-ops' },
@@ -198,7 +198,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-radio-receipt', label: 'Event contribution receipt', hint: 'Saved LEO-1 result, confirmed research and preserved fragment ledger', stage: 'free-ops' },
       { key: 'ui-radio-meteors-leo1', label: 'Meteor radio: LEO-1 last check', hint: 'SSL-831: Leonids mission 2 on LEO-1 with 2 of 3 recordings checked since the run (and older ORI-1 checks that do not count). The next send grades the badge', stage: 'free-ops' },
       { key: 'ui-community-research-leonids-leo1', label: 'Community research: Leonids LEO-1', hint: 'SSL-831: Explorer path in the Leonids week, run done, 1 of 3 LEO-1 recordings: the event step names LEO-1 and the history shows the fragment sample', stage: 'free-ops' },
-      { key: 'ui-probe-launch', label: 'Survey probe: launch', hint: 'SSL-773: control station built, Free Ops. The Program tab offers survey probes to the two nearest bodies without one', stage: 'free-ops' },
+      { key: 'ui-probe-launch', label: 'Survey probe: launch', hint: 'SSL-773: control station built, Exploration. The Program tab offers survey probes to the two nearest bodies without one', stage: 'free-ops' },
       { key: 'ui-probe-debrief', label: 'Survey probe: debrief', hint: 'SSL-773: probe released into orbit at Eros; it waits for SCAN at the Data hub', stage: 'free-ops' },
       { key: 'ui-probe-watch', label: 'Field probe: watch the shower', hint: 'SSL-772: stationary lunar camera at the Leonids peak; confirm impacts. Observations survive reload in an isolated fixture save.', stage: 'free-ops' },
       { key: 'ui-probe-mars', label: 'Mars probe readings', hint: 'Survey deposits on Mars', stage: 'free-ops' },
@@ -209,7 +209,6 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-probe-science', label: 'Survey probe: citizen science', hint: 'Level 4 spectrum marking and logged readings', stage: 'free-ops' },
       { key: 'ui-second-ground-telescope', label: 'Control Station: second ground telescope', hint: 'SSL-802: one ground telescope standing on the West annex and ₣6M in hand: Add a telescope buys the second one (₣2M) into the Unplaced tray', stage: 'free-ops' },
       { key: 'ui-probe-hub', label: 'Survey probe: data hub', hint: 'SSL-773: the data hub with the space telescope, the Saturn satellite and a survey probe at Eros with new sectors mapped', stage: 'free-ops' },
-      { key: 'ui-community-research-site', label: 'Community research: Community Site', hint: 'SSL-758: a late joiner. The Community Spaceport is at Frame, this player has a small share, and last month\'s Observatory is archived. Open Rewards', stage: 'free-ops' },
       { key: 'ui-community-research-event-before', label: 'Community research: before a shower', hint: 'SSL-775: pinned to 20 Sep. The event panel previews the Orionids: when they start, what to do, the badge tiers', stage: 'free-ops' },
       { key: 'ui-community-research-event-after', label: 'Community research: after a shower', hint: 'SSL-775: pinned to 3 Dec. The Leonids ended on 30 Nov; the panel keeps the finished record and names the Geminids next', stage: 'free-ops' },
       { key: 'ui-community-research-geminids', label: 'Community research: Geminids', hint: 'Explorer path in the Geminids week. Open the stage with &at=2026-12-14T00:00:00Z so the shower is live', stage: 'free-ops' },
@@ -221,7 +220,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-research-passport-unconfirmed', label: 'This week: waiting to sync', hint: 'Local stamp fills the bar but does not grant an unconfirmed part', stage: 'free-ops' },
       { key: 'ui-research-passport-missed', label: 'This week: no contribution', hint: 'Shared goal reached; player must contribute before earning the weekly part', stage: 'free-ops' },
       { key: 'ui-research-passport-empty', label: 'This week: open page', hint: 'No stamps yet; shared weekly progress below the goal', stage: 'free-ops' },
-      { key: 'ui-community-research', label: 'Community research', hint: 'Community research: the Week, Step, Rewards and Votes tabs, the live event and the weekly path. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-community-research', label: 'Community research', hint: 'Community research: the Week, Step, Rewards and Votes tabs, the live event and the weekly path. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'constellation-hub', label: 'Constellation Base', hint: 'Base after a completed mission, with the authored sky constellations visible', stage: 'free-ops' },
       { key: 'hub-pad-l2', label: 'Base: launchpad level 2', hint: 'Launchpad upgraded once: taller tower, five arms, flame trench (SSL-693)', stage: 'free-ops' },
       { key: 'hub-telescope-upgrades', label: 'Ground telescope upgrades', hint: 'SSL-855: owned unplaced telescope, 3 U iron for levels 2 and 3; open Build in Menu', stage: 'free-ops' },
@@ -238,7 +237,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-mission-planner-survey', label: 'Planner: survey coverage', hint: 'A six-sector survey probe plan', stage: 'free-ops' },
       { key: 'ui-mission-planner-delivery', label: 'Planner: delivery', hint: 'Ore from Earth to Mercury; a vehicle is staged for this saved plan', stage: 'free-ops' },
       { key: 'ui-rocket-workshop', label: 'Rocket workshop', hint: 'SSL-850: weekly parts, livery and mission limits', stage: 'free-ops' },
-      { key: 'ui-launchpad', label: 'Launchpad', hint: 'Launchpad with the contract board. Post-onboarding, Free Ops unlocked', stage: 'free-ops' },
+      { key: 'ui-launchpad', label: 'Launchpad', hint: 'Launchpad with the contract board. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
     ],
   },
   {
@@ -249,7 +248,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-landing-ascend', label: 'Landing: ascent', hint: 'Lift-off from Eros back to the orbiter, mid-mission', stage: 'tutorial' },
       { key: 'ui-rocket-buy', label: 'Rocket buy', hint: 'Rocket purchase list, post-onboarding with funds', stage: 'free-ops' },
       { key: 'ui-hangar-surveyor', label: 'Hangar: Surveyor', hint: 'Six missions done and funds in hand, so the tier 3 Surveyor is open in the hangar', stage: 'free-ops' },
-      { key: 'cp-early', label: 'Checkpoint: early', hint: 'About 15 min in: 3 missions done, Free Ops unlocked, tier 2 parts', stage: 'free-ops' },
+      { key: 'cp-early', label: 'Checkpoint: early', hint: 'About 15 min in: 3 missions done, Exploration unlocked, tier 2 parts', stage: 'free-ops' },
       { key: 'cp-mid', label: 'Checkpoint: mid', hint: 'About 35 min in: 8 missions done, silo and refinery built, tier 2 rocket', stage: 'free-ops' },
       { key: 'cp-late', label: 'Checkpoint: late', hint: 'About 55 min in: 20 missions done, tier 3 rocket, all buildings, rich stash', stage: 'free-ops' },
     ],
@@ -337,7 +336,7 @@ function fixture(name: string): Partial<GameState> | null {
     case 'sandbox-hub':
       return {
         screen: 'hub',
-        player: { ...BASE_PLAYER, missionsDone: 3, placed: [], placementPlots: {}, freeOperations: true },
+        player: { ...BASE_PLAYER, missionsDone: 3, placed: [], placementPlots: {}, explorationUnlocked: true },
         tutorial: false, doneSteps: TRAINING_DONE,
         missionId: null, targetId: null,
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
@@ -350,7 +349,7 @@ function fixture(name: string): Partial<GameState> | null {
       return {
         screen: 'flight',
         player: {
-          ...BASE_PLAYER, missionsDone: 3, freeOperations: true,
+          ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true,
           activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'transit',
           transitStartedAt, arrivalAt: transitStartedAt + 60 * 60_000,
         },
@@ -362,11 +361,28 @@ function fixture(name: string): Partial<GameState> | null {
     }
 
     // ── Mission 1 ──
-    case 'm1-intro':
+    case 'solar-system-onboarding':
       return {
-        screen: 'intro',
-        player: { ...BASE_PLAYER, placed: [], placementPlots: {}, francs: STARTING_FRANCS },
-        tutorial: true, doneSteps: {},
+        screen: 'missions',
+        player: { ...BASE_PLAYER, placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS }, explorationUnlocked: false, planetScanSatelliteLaunchedAt: null },
+        tutorial: false, doneSteps: {},
+        missionId: null, targetId: null,
+        rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
+        lastCargo: null, popup: null,
+      }
+
+    case 'solar-system-moon-charted':
+      return {
+        screen: 'missions',
+        player: {
+          ...BASE_PLAYER,
+          placed: [...STARTER_BASE_PLACED],
+          placementPlots: { ...STARTER_BASE_PLOTS },
+          explorationUnlocked: true,
+          planetScanSatelliteLaunchedAt: Date.now() - 60_000,
+          chartedBodies: { moon: { chartedAt: Date.now() - 30_000, researchXpAwarded: 12 } },
+        },
+        tutorial: false, doneSteps: TRAINING_DONE,
         missionId: null, targetId: null,
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
@@ -535,7 +551,7 @@ function fixture(name: string): Partial<GameState> | null {
     case 'ui-flight-return': {
       const base = resolvePresetState('m1-return')!
       const now = Date.now()
-      return { ...base, tutorial: false, player: { ...base.player!, missionsDone: 3, freeOperations: true, transitStartedAt: now - 2 * 60_000, arrivalAt: now + 10 * 60_000, rocketLivery: { hull: 'blue', trim: 'cream', decal: 'none', updatedAt: now } } }
+      return { ...base, tutorial: false, player: { ...base.player!, missionsDone: 3, explorationUnlocked: true, transitStartedAt: now - 2 * 60_000, arrivalAt: now + 10 * 60_000, rocketLivery: { hull: 'blue', trim: 'cream', decal: 'none', updatedAt: now } } }
     }
 
     case 'm1-return':
@@ -643,7 +659,7 @@ function fixture(name: string): Partial<GameState> | null {
         lastCargo: TRANSPORT_MISSION.requires.minerals, popup: null,
       }
 
-    // ── Storage Silo (last training step; placing it opens Free Ops) ──
+    // ── Storage Silo (last training step; placing it opens Exploration) ──
     case 'telescope-hub':
       return {
         screen: 'hub',
@@ -722,7 +738,7 @@ function fixture(name: string): Partial<GameState> | null {
 
     // ── Recently overhauled UI surfaces ──
     case 'ui-free-ops-fab':
-      // Free Ops opens the launch route with no mission picked; it must hand over to the Mission Board.
+      // Exploration opens the launch route with no mission picked; it must hand over to the Mission Board.
       return { ...fixture('ui-mission-board'), screen: 'fab' }
     case 'ui-orionids-events-stage2':
       // Shower run done (event stage 2): the Orionids card opens mission 2 on ORI-1.
@@ -745,7 +761,7 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
     case 'ui-location-scan':
-      return { ...fixture('ui-mission-board')!, player: { ...POST_ONBOARDING_PLAYER, transitSatelliteLaunchedAt: 1 } }
+      return { ...fixture('ui-mission-board')!, player: { ...POST_ONBOARDING_PLAYER, planetScanSatelliteLaunchedAt: 1 } }
     case 'ui-timed-asteroid':
     case 'ui-timed-comet':
       return { ...fixture('ui-mission-board')!, player: { ...POST_ONBOARDING_PLAYER, transitSatelliteLaunchedAt: 1 } }
@@ -757,7 +773,7 @@ function fixture(name: string): Partial<GameState> | null {
           missionsDone: 2,
           placed: ['launchpad', 'surface-silo'],
           placementPlots: { launchpad: 0, 'surface-silo': 1 },
-          freeOperations: true,
+          explorationUnlocked: true,
           clientMissions: { 'helios-propulsion-depot': 2, 'lumen-research': 1 },
           lastClient: 'helios-propulsion-depot',
         },
@@ -884,7 +900,7 @@ function fixture(name: string): Partial<GameState> | null {
         transitSatelliteLaunchedAt: now - 86400000, saturnImagerLaunchedAt: now - 86400000,
         telescopeAim: { transit: { week: weekKey(now) }, 'deep-space': { week: weekKey(now) }, saturn: { week: weekKey(now) } },
         agencyLaunches: { 'fixture-1': { craft: 'space-telescope', at: now - 86400000 }, 'fixture-2': { craft: 'space-telescope', at: now - 3600000 } }, agencyDonations: { 'space-telescope': true },
-        agencyCommunity: { projects: { 'exoplanet-hunters': { contributions: 42, donatedPerDay: 1 }, 'asteroid-discovery': { contributions: 18, donatedPerDay: 1 }, 'saturn-storms': { contributions: 7, donatedPerDay: 0 }, 'deposit-survey': { contributions: 6, donatedPerDay: 0 }, 'meteor-echoes': { contributions: 9, donatedPerDay: 0 } }, surveys: { eros: ['0_0', '1_0'], [world.id]: ['0_0', '1_0', '2_0', '3_0'] }, worlds: { [world.id]: world }, siteUnlocks: ['community-site-2026-10:observatory-instrument'] },
+        agencyCommunity: { projects: { 'exoplanet-hunters': { contributions: 42, donatedPerDay: 1 }, 'asteroid-discovery': { contributions: 18, donatedPerDay: 1 }, 'saturn-storms': { contributions: 7, donatedPerDay: 0 }, 'deposit-survey': { contributions: 6, donatedPerDay: 0 }, 'meteor-echoes': { contributions: 9, donatedPerDay: 0 } }, surveys: { eros: ['0_0', '1_0'], [world.id]: ['0_0', '1_0', '2_0', '3_0'] }, worlds: { [world.id]: world } },
         stagedRockets: [{ id: 'qa-agency-vehicle', rocketId: 'explorer', location: 'launchpad', source: 'fabricated', rocket: rocketConfigForModel({ id: ROCKET_IDS.explorer }), missionId: '', targetId: '' }], selectedStagedRocketId: 'qa-agency-vehicle',
       } }
     }
@@ -1277,19 +1293,6 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
 
-    case 'ui-ledger':
-      return {
-        screen: 'narrative-ledger',
-        player: { ...POST_ONBOARDING_PLAYER, },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
     case 'ui-research-passport':
     case 'ui-research-passport-unconfirmed':
     case 'ui-research-passport-missed':
@@ -1353,7 +1356,7 @@ function fixture(name: string): Partial<GameState> | null {
           ...base.player,
           placed: ['launchpad', 'hangar', 'control-station'],
           placementPlots: { launchpad: 0, market: 1, hangar: 2, 'control-station': 3 },
-          freeOperations: true,
+          explorationUnlocked: true,
           transitSatelliteLaunchedAt: Date.now() - 86_400_000,
           transitSatelliteLevel: 1,
           telescopeAim: undefined,
@@ -1376,7 +1379,6 @@ function fixture(name: string): Partial<GameState> | null {
         },
       }
     }
-    case 'ui-community-research-site':
     case 'ui-community-research-event-before':
     case 'ui-community-research-leonids':
     case 'ui-community-research-geminids': {
@@ -1434,7 +1436,7 @@ function fixture(name: string): Partial<GameState> | null {
       const plan = { id: `self-plan-fixture-${work}`, work, targetId: work === 'deliver' ? 'mercury' : 'eros', mineral: work === 'deliver' ? 'iron' : 'nickel', amount: work === 'survey' ? 6 : 3, createdAt: Date.now() }
       const rocket = { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' }
       return {
-        screen: 'mission-planner', missionId: plan.id, targetId: plan.targetId, rocket,
+        screen: 'missions', missionId: plan.id, targetId: plan.targetId, rocket,
         player: { ...POST_ONBOARDING_PLAYER, francs: 150_000_000, stash: { iron: 12, nickel: 6 }, placed: [...POST_ONBOARDING_PLAYER.placed, 'control-station'], missionPlans: { [plan.id]: plan },
           ...(work === 'mine' ? { probes: { eros: { launchedAt: Date.now() - 12 * 3_600_000, readings: Object.fromEntries(['0_0', '1_0'].map(id => [id, { at: Date.now(), marked: [], deposits: sectorDeposits(TARGETS.find(target => target.id === 'eros')!, id) }])) } } } : {}),
           ...(work === 'deliver' ? { pendingLaunch: true, selectedStagedRocketId: 'planner-fixture-rocket', stagedRockets: [{ id: 'planner-fixture-rocket', rocketId: ROCKET_IDS.explorer, rocket, location: 'launchpad' as const, source: 'company' as const, missionId: plan.id, targetId: plan.targetId }] } : {}) },
@@ -1443,7 +1445,7 @@ function fixture(name: string): Partial<GameState> | null {
     }
     case 'ui-rocket-workshop':
       return {
-        screen: 'rocket-workshop',
+        screen: 'hangar',
         player: { ...POST_ONBOARDING_PLAYER, francs: 12_000_000, missionsDone: 2,
           researchPath: { week: '2026-11-16', path: 'explorer', claimedSteps: [2, 4, 5] },
           researchRocketParts: ['storage-silo-t2', 'fusion-thruster-t2', 'ringed-laser-t3'],

@@ -32,7 +32,7 @@ export default function DevShortcuts() {
 
   function jump(key: string) {
     const preset = resolvePreset(key)
-    const url = new URL(`/game/${preset?.screen ?? 'intro'}`, window.location.origin)
+    const url = new URL(`/game/${preset?.screen ?? 'missions'}`, window.location.origin)
     url.searchParams.set('preset', key)
     window.location.href = url.toString()
   }
@@ -214,7 +214,7 @@ export default function DevShortcuts() {
                   >
                     {shot.label}
                     {/* STS-635: stage badge — distinguishes still-mid-tutorial presets
-                        (Free Ops not unlocked) from post-tutorial/Free-Ops presets,
+                        (Exploration not unlocked) from post-tutorial/Free-Ops presets,
                         since the preset key/group alone doesn't signal this reliably. */}
                     <span
                       style={{
@@ -228,7 +228,7 @@ export default function DevShortcuts() {
                         opacity: 0.9,
                       }}
                     >
-                      {shot.stage === 'free-ops' ? 'FREE OPS' : 'TUTORIAL'}
+                      {shot.stage === 'free-ops' ? 'SELF-DIRECTED' : 'TUTORIAL'}
                     </span>
                   </button>
                 ))}

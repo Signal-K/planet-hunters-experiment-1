@@ -3,22 +3,16 @@
 import { requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { missionResumeScreen } from '@/lib/mission-resume'
 
-import { type ReactNode, useMemo, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { GameProvider, useGame } from '@/game-context'
-import { trainingStepOnPath, trainingTryStep } from '@/lib/data'
-import FlightPlan from '@/components/game/FlightPlan'
 import UnlockPopup from '@/components/game/UnlockPopup'
-import { TutorialCompleteSheet } from '@/components/game/TutorialCompleteSheet'
 import { resolveShortcut } from '@/lib/game-shortcuts'
-import { AGENCY_TRAINING_POPUP, agencyTrainingStage, agencyTrainingTrack, freeOpsActivities } from '@/lib/systems/AgencyOnboardingSystem'
-import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import BackendStatus from '@/components/game/BackendStatus'
 import LandnamSyncStatus from '@/components/game/LandnamSyncStatus'
-import BlankSceneDiagnostics from '@/components/game/BlankSceneDiagnostics'
 import SceneErrorBoundary from '@/components/game/SceneErrorBoundary'
 import SurveySheet from '@/components/ui/SurveySheet'
 import ToastLayer from '@/components/ui/ToastLayer'
-import { captureGameEvent, captureScreenView, captureTutorialStepStarted, initPostHog } from '@/lib/posthog'
+import { captureGameEvent, captureScreenView, initPostHog } from '@/lib/posthog'
 import { scheduleOrionidsPeakReminder } from '@/lib/orionids/peak-reminder'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { installChunkRecovery } from '@/lib/chunk-recovery'
@@ -37,24 +31,20 @@ import { LOCATION_SCREENS, type Screen } from '@/lib/game-types'
 import { HubWorldBackground } from '@/components/game/hub/HubWorldBackground'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { ScreenContent } from '@/components/game/GameScreenRouter'
-import { useHelpOpen } from '@/lib/help/open-state'
 import { useCoreLoopAnalytics } from '@/lib/hooks/useCoreLoopAnalytics'
 import { OPEN_FRIENDS_EVENT, OPEN_SETTINGS_EVENT } from '@/lib/mining/openChrome'
 import { heartbeatFriendPresence } from '@/lib/friends/client'
 import OrionidsShowerChrome from '@/components/game/orionids/OrionidsShowerChrome'
 
 const PROGRAM_PHASE = {
-  'intro': 'Base',
   'hub': 'Base',
   'surface-silo': 'Base',
   'missions': 'Plan',
   'targets': 'Plan',
-  'mission-planner': 'Plan',
   'fab': 'Prepare',
   'hangar': 'Prepare',
   'rocket-buy': 'Prepare',
   'launchpad': 'Prepare',
-  'rocket-workshop': 'Prepare',
   'flight': 'Operate',
   'landing': 'Operate',
   'mining': 'Operate',
@@ -70,13 +60,10 @@ const PROGRAM_PHASE = {
   'sky-pointing': 'Base',
   'debrief': 'Review',
   'mission-history': 'Review',
-  'narrative-ledger': 'Review',
 } satisfies Record<import('@/lib/game-types').Screen, string>
 
 function GameChrome({ children }: { children: ReactNode }) {
   const game = useGame()
-  // Opened directly on /game/intro: watch it even if state moves to another screen.
-  const [coldIntro] = useState(() => typeof window !== 'undefined' && window.location.pathname === '/game/intro')
   const arrivalScheduledFor = useRef<number | null>(null)
   const returnScheduledKey = useRef<string | null>(null)
   const programMenu = useRef<HTMLDialogElement>(null)
@@ -281,38 +268,14 @@ function GameChrome({ children }: { children: ReactNode }) {
   // navigation. Render the persistent scene from that state so route segment
   // replacement cannot tear down and recreate the background between steps.
   const currentScreen = game.screen
-  const eventMissionActive = game.missionId === 'self-directed-orionids-night-run' || game.player.activeMission?.id === 'self-directed-orionids-night-run'
-  const activeTry = currentTrainingTry(game.player.flightPlan)
-  const flightStep = activeTry
-    ? trainingTryStep(activeTry, currentScreen)
-    : undefined
-  const coach = useMemo(() => {
-    // A Menu Replay re-arms its try even after Free Ops, when the tutorial flag is off.
-    // The training tries stay on offer as an optional guide after Free Ops opens (SSL-611: no required path) until done or skipped.
-    const guideOffered = agencyTrainingStage(game.player) !== 'free-ops'
-    const routeCoach = (!game.player.freeOperations && game.tutorial) || game.player.flightPlan?.replayTry || guideOffered ? flightStep ?? null : null
-    if (currentScreen === 'hub' && game.subsurfaceView) return null
-    // The Launchpad mission chooser is a modal owned by the current scene.
-    // Hide the coach while it is open so onboarding copy never sits over, or
-    // points back at, the control the player is already using.
-    if (orionidsEntryActive || eventMissionActive || settingsOpen || friendsOpen || game.popup || game.authGateOpen || (currentScreen === 'launchpad' && game.launchpadMissionMenuOpen)) return null
-    return routeCoach
-  }, [eventMissionActive, flightStep, game.authGateOpen, game.launchpadMissionMenuOpen, game.player, game.player.flightPlan?.replayTry, game.player.freeOperations, game.popup, game.subsurfaceView, game.tutorial, friendsOpen, orionidsEntryActive, settingsOpen])
+  // The old guided mining/part coach is retired. First-run guidance now lives
+  // in the location missions on the solar-system map.
+  const coach = null
+  const onboardingActive = false
 
-  const coachIndex = flightStep ? ['mining', 'scan', 'part'].indexOf(flightStep.try) : -1
-  // Only the required-looking onboarding (not the optional guide) changes the hub's own copy.
-  const onboardingActive = !!coach && (!game.player.freeOperations || !!game.player.flightPlan?.replayTry)
-
-  // SSL-432: the 8s hint waits while a help sheet or "Show me" run is open and
-  // restarts its clock when help closes.
-  const helpOpen = useHelpOpen()
   useEffect(() => {
-    if (!coach) return
-    game.startFlightPlan()
-    if (helpOpen) return
-    const timer = window.setTimeout(() => game.showFlightPlanHint(), 8_000)
-    return () => window.clearTimeout(timer)
-  }, [coach?.id, currentScreen, helpOpen])
+    if (game.popup === 'tutorial-complete' || game.popup === 'agency-training') game.setPopup(null)
+  }, [game.popup, game.setPopup])
 
   // A deploy replaces CSS/JS chunk files, so a tab opened before it fails to load the
   // next route's chunk ("No link element found for chunk"). Reload once to pick up the new build.
@@ -336,18 +299,6 @@ function GameChrome({ children }: { children: ReactNode }) {
       window.removeEventListener('unhandledrejection', onRejection)
     }
   }, [])
-
-  // SSL-342: per-step training analytics for the live shell (mirrors GameApp).
-  // Fires only when the active step itself changes.
-  useEffect(() => {
-    if (!coach) return
-    captureTutorialStepStarted(coach.id, {
-      screen: coach.screen,
-      step_index: coachIndex,
-      total_steps: 3,
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coach?.id])
 
   const resumeOperations = () => {
     if (game.player.activeMission) {
@@ -411,10 +362,6 @@ function GameChrome({ children }: { children: ReactNode }) {
         <div className="game-stage-main">
           <OrionidsShowerChrome />
           <LandnamSyncStatus />
-          <BlankSceneDiagnostics
-            active={!game.authGateOpen && (game.screen === 'intro' || coldIntro)}
-            state={{ screen: game.screen, hydrated: game.hydrated, authGateOpen: game.authGateOpen, signedIn: !!game.authUserId, missionsDone: game.player.missionsDone, placed: game.player.placed.length }}
-          />
           <DevShortcuts />
           {/* Suite return rail (SSL-296): hop back to the SSC garden / Spectra. */}
           {currentScreen === 'launchpad' && !game.launchpadMissionMenuOpen && !game.subsurfaceView && !game.authGateOpen && (
@@ -450,33 +397,6 @@ function GameChrome({ children }: { children: ReactNode }) {
           )}
         <BackendStatus />
         <div className="flight-plan-slot" data-testid="flight-plan-slot">
-        {/* The intro's own heading already says what to do; the strip would sit over it. */}
-        {coach && !game.popup && !game.authGateOpen && game.screen !== 'intro' && game.screen !== 'mining' && (
-          <FlightPlan
-            key={coach.id}
-            stepIndex={coachIndex}
-              step={coach}
-            total={3}
-            hidden={game.player.flightPlan?.hidden}
-            onHiddenChange={hidden => game.setPlayer(player => ({ ...player, flightPlan: { ...(player.flightPlan ?? { completed: {} }), hidden } }))}
-            screen={currentScreen}
-            offPath={'try' in coach && !trainingStepOnPath(coach, currentScreen)}
-            hint={activeTry && game.player.flightPlan?.hintShownFor === activeTry ? coach.hint : undefined}
-            go={'try' in coach && coach.screen === '*' && game.screen === 'hub'
-              ? (coach.try === 'part' ? { label: 'Open Hangar', run: () => game.go('hangar') }
-                : coach.try === 'scan' ? { label: 'Open map', run: () => game.go('missions') } : undefined)
-              : undefined}
-            onSkip={() => {
-              captureGameEvent('tutorial_skipped', {
-                step_id: coach.id,
-                screen: coach.screen,
-                step_index: coachIndex,
-                total_steps: 3,
-              })
-              game.skipFlightPlan()
-            }}
-          />
-        )}
         </div>
           {children}
 
@@ -485,26 +405,7 @@ function GameChrome({ children }: { children: ReactNode }) {
 
         </div>
 
-        {(game.popup === 'tutorial-complete' || game.popup === AGENCY_TRAINING_POPUP) && !game.authGateOpen && (
-          <TutorialCompleteSheet
-            track={agencyTrainingTrack(game.player)}
-            activities={freeOpsActivities(game.player)}
-            mode={game.popup === AGENCY_TRAINING_POPUP ? 'review' : 'handoff'}
-            onChoose={activity => {
-              captureGameEvent('free_ops_activity_chosen', { activity: activity.id, source: game.popup })
-              // SSL-342: the handoff sheet shows once, when Free Ops opens, so a
-              // choice made from it (not the later 'review' replay) is the
-              // player's first exercise of agency.
-              if (game.popup === 'tutorial-complete') captureGameEvent('free_ops_first_choice', { activity: activity.id })
-              game.setPopup(null)
-              if (activity.screen === 'missions') game.goToMissions()
-              else if (activity.screen === 'launchpad') game.openLaunchpad()
-              else game.go(activity.screen)
-            }}
-            onClose={() => game.setPopup(null)}
-          />
-        )}
-        {game.popup && game.popup !== 'tutorial-complete' && game.popup !== AGENCY_TRAINING_POPUP && !game.authGateOpen && (
+        {game.popup && game.popup !== 'tutorial-complete' && game.popup !== 'agency-training' && !game.authGateOpen && (
           <UnlockPopup
             kind={game.popup}
             onClose={() => {

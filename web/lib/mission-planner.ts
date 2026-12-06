@@ -70,7 +70,7 @@ export function plannerMinerals(player: Player, target: Target | undefined, cata
 export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   const target = plannerTargets(player, catalog, plan.work).find(target => target.id === plan.targetId)
   const issues: string[] = []
-  if (!player.freeOperations) issues.push('Finish training to plan your own mission.')
+  if (!player.explorationUnlocked) issues.push('Finish training to plan your own mission.')
   if (!target) issues.push('Choose a reachable destination for this work.')
   if (target && plan.work !== 'survey' && !locationScanned(player, target.id)) issues.push('Scan this location from the map first.')
   if (plan.zone !== undefined && (plan.work === 'survey' || !supportsSolarField(plan.targetId))) issues.push('This landing site is only available for supported surface destinations.')
@@ -90,7 +90,7 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
 export function loadPlannedCargo(state: GameState, mission: Mission): GameState | null {
   const plan = mission.customPlan
   if (!plan) return state
-  if (!state.player.freeOperations || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
+  if (!state.player.explorationUnlocked || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
   if (plan.work !== 'survey' && !locationScanned(state.player, plan.targetId)) return null
   if (plan.work === 'survey' && !hasAgencyUnlock(state.player, 'data-hub')) return null
   if (plan.work === 'survey' && state.player.probes?.[plan.targetId]) return null

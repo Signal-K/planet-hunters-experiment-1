@@ -1,5 +1,5 @@
 'use client'
-import { AgencyColourPicker } from './IntroScreen'
+import { AgencyColourPicker } from './AgencyColourPicker'
 import { BIOME_PITCH } from '@/lib/scene/biome-pitch'
 import type { Target } from '@/lib/data'
 
@@ -35,7 +35,6 @@ import { type HubPromptKey } from '@/lib/hub-prompts'
 import { openFriends, openSettings } from '@/lib/mining/openChrome'
 import layoutStyles from '@/components/game/hub/HubLayout.module.css'
 import { sceneXPercent } from '@/lib/scene/terrain-kit'
-import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import SkyEventChip from '@/components/game/SkyEventChip'
@@ -349,7 +348,6 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
 
   // The three things a player does from the base come first (build, fly, sell), then the places to look things up.
   const menuItems: BaseMenuItem[] = [
-    { id: 'ledger', icon: 'log', label: 'Narrative ledger', detail: 'What is live, adapting and planned', onSelect: () => onOpenScene('narrative-ledger') },
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Callsign, requests, gifts and visits', onSelect: openFriends },
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },
   ]
@@ -507,7 +505,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
         />
       )}
 
-      {!homecoming && !menuOpen && !servicingPad && (!coachVisible || currentTrainingTry(player.flightPlan) === 'mining')
+      {!homecoming && !menuOpen && !servicingPad
         && (
         <div className={layoutStyles.nextFlightSlot}>{nextFlight?.(() => setServicingPad(true))}</div>
       )}

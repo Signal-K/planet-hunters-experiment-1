@@ -6,8 +6,8 @@ import { mergeRemoteState, normalizeAndRepair, type PartialSave } from '@/lib/ga
  * Decides what an account-state fetch may change, and whether that result may
  * be written back to PocketBase `game_states`.
  *
- * A newly authenticated browser renders DEFAULT_STATE (screen `intro`,
- * `placed: []`) before its account row can be fetched, and the local persist
+ * A newly authenticated browser renders DEFAULT_STATE (screen `missions`,
+ * starter launch site) before its account row can be fetched, and the local persist
  * effect then writes that placeholder into the account slot. Neither the
  * in-memory placeholder nor that automatic slot is a local save. Merging it
  * into a server record, or writing it back, wipes a web or native save.
@@ -35,16 +35,15 @@ function onlyStarterBase(placed: unknown): boolean {
 
 export function isSignInPlaceholder(state: PartialSave | null | undefined): boolean {
   if (!state) return true
-  const screen = state.screen ?? 'intro'
+  const screen = state.screen ?? 'missions'
   const player = state.player
   const placed = player?.placed
   const completed = player?.completedMissions
   const missionsDone = typeof player?.missionsDone === 'number' && Number.isFinite(player.missionsDone)
     ? player.missionsDone
     : 0
-  return screen === 'intro'
+  return (screen === 'missions' || (screen as string) === 'intro')
     && missionsDone <= 0
-    && player?.freeOperations !== true
     && onlyStarterBase(placed)
     && (!Array.isArray(completed) || completed.length === 0)
 }

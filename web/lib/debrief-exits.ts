@@ -22,20 +22,20 @@ interface ExitInput {
   programOperation: boolean
   /** The player has at least one telescope or satellite online. */
   hasInstrument: boolean
-  /** Own-flight planning appears when Free Ops is available, independently of the optional coach. */
+  /** Own-flight planning appears when Exploration is available, independently of the optional coach. */
   guided: boolean
 }
 
 export function debriefExits({ guided }: ExitInput): DebriefExit[] {
   const exits: DebriefExit[] = []
   exits.push({ id: 'again', label: 'Choose next flight', screen: 'missions' })
-  if (!guided) exits.push({ id: 'plan', label: 'Plan my own flight', screen: 'mission-planner' })
+  if (!guided) exits.push({ id: 'plan', label: 'Plan my own flight', screen: 'missions' })
   return exits
 }
 
 export function debriefExitScreen(id: DebriefExitId | undefined, input: Omit<ExitInput, 'guided'>): Screen | null {
   if (id === 'base') return 'hub'
-  if (id === 'plan') return 'mission-planner' // Preserve previously saved handoffs.
+  if (id === 'plan') return 'missions'
   if (id === 'community' || id === 'probe' || id === 'explore' || id === 'reposition') return 'hub'
   if (!id) return null
   return debriefExits({ ...input, guided: false }).find(exit => exit.id === id)?.screen ?? null

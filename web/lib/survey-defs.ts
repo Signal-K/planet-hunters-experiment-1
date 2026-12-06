@@ -249,10 +249,10 @@ export const SURVEY_DEFS: Record<string, Survey> = {
   },
   lnm_free_ops_first: {
     id: '01a11f9f-21df-0000-c2f8-2a865d9e47ad',
-    name: '[Landnam / Free Ops] Free Ops First Run Clarity',
+    name: '[Landnam / Exploration] Exploration First Run Clarity',
     posthogUrl: 'https://us.posthog.com/project/199773/surveys/01a11f9f-21df-0000-c2f8-2a865d9e47ad',
     questions: [
-      { id: '37052455-2168-4802-9b5f-aa13215923e4', type: 'multiple_choice', question: 'How clear was it what to do in Free Ops without a contract?', choices: ['Very clear', 'Mostly clear', 'A bit confusing', 'I did not know what to do'] },
+      { id: '37052455-2168-4802-9b5f-aa13215923e4', type: 'multiple_choice', question: 'How clear was it what to do in Exploration without a contract?', choices: ['Very clear', 'Mostly clear', 'A bit confusing', 'I did not know what to do'] },
     ],
   },
 }

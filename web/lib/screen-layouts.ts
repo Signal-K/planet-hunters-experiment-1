@@ -50,14 +50,13 @@ export const GAME_ROUTES = [
   // Planet surface
   { path: '/', surface: 'planet-surface' },
   { path: '/game', surface: 'planet-surface', redirectTo: '/game/<saved screen>' },
-  { path: '/game/intro', screen: 'intro', surface: 'planet-surface' },
+  { path: '/game/intro', surface: 'solar-system-map', redirectTo: '/game/missions' },
 
   // Home
   { path: '/game/hub', screen: 'hub', surface: 'planet-surface' },
   { path: '/game/surface-silo', screen: 'surface-silo', surface: 'planet-surface' },
 
   // Mission setup
-  { path: '/game/mission-planner', screen: 'mission-planner', surface: 'solar-system-map' },
   { path: '/game/missions', screen: 'missions', surface: 'solar-system-map' },
   { path: '/game/rocket-buy', screen: 'rocket-buy', surface: 'solar-system-map' },
   { path: '/game/fab', screen: 'fab', surface: 'solar-system-map' },
@@ -86,11 +85,9 @@ export const GAME_ROUTES = [
   { path: '/game/radio-meteors', screen: 'radio-meteors', surface: 'planet-surface' },
   { path: '/game/probe-scan', screen: 'probe-scan', surface: 'planet-surface' },
   { path: '/game/probe-watch', screen: 'probe-watch', surface: 'planet-surface' },
-  { path: '/game/rocket-workshop', screen: 'rocket-workshop', surface: 'planet-surface' },
   { path: '/game/hangar', screen: 'hangar', surface: 'planet-surface' },
   { path: '/game/launchpad', screen: 'launchpad', surface: 'planet-surface' },
   { path: '/game/mission-history', screen: 'mission-history', surface: 'planet-surface' },
-  { path: '/game/narrative-ledger', screen: 'narrative-ledger', surface: 'planet-surface' },
   { path: '/game/community-research', screen: 'community-research', surface: 'planet-surface' },
   { path: '/game/sky-pointing', screen: 'sky-pointing', surface: 'planet-surface' },
 

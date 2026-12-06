@@ -9,6 +9,7 @@ import { MiningDPad, MiningFireButton } from '@/components/game/screens/MiningCo
 import { DEFAULT_LIVERY, flightCraftLook, flightDestinationLook, seedFromText, type RocketLivery as FlightLivery } from '@/lib/flight/looks'
 import { LIVERY_COLORS, sanitizeLivery, type RocketLivery } from '@/lib/launchpad/workshop'
 import styles from './FlightScene.module.css'
+import Transit3DScene from './Transit3DScene'
 
 const FAKE_PROGRESS_START = 12
 // An un-timed hop is still a flight the player steers: long enough to nudge, collect a ring and fire the boost.
@@ -190,18 +191,23 @@ export default function TransitScreen({
 
   return (
     <div ref={rootRef} className={styles.screen} data-screen="transit" data-testid="transit-screen" data-phase={snapshot?.phase ?? 'departure'} aria-label="Flight">
-      <TakeOnFlight
-        ref={flightRef}
-        className={styles.canvas}
-        testId="transit-flight"
-        config={config}
-        destination={destination}
-        craft={craft}
-        livery={paint}
-        progress={exact / 100}
-        onEvent={onFlightEvent}
-        onSnapshot={setSnapshot}
-      />
+      <Transit3DScene target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} />
+      {/* Takeon's flight engine still owns steering and travel timing. Its legacy canvas is kept offscreen as the
+          simulation host; every visible travel object is rendered as 3D WebGL geometry by Transit3DScene. */}
+      <div className={styles.simulationHost} aria-hidden="true">
+        <TakeOnFlight
+          ref={flightRef}
+          className={styles.simulationCanvas}
+          testId="transit-flight-engine"
+          config={config}
+          destination={destination}
+          craft={craft}
+          livery={paint}
+          progress={exact / 100}
+          onEvent={onFlightEvent}
+          onSnapshot={setSnapshot}
+        />
+      </div>
 
       <div className={styles.top}>
         <button type="button" className={styles.exit} data-testid="transit-base-btn" onClick={onBack}>View Base</button>

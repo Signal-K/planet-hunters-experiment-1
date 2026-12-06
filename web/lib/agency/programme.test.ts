@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { agencyProgramme, agencySummary, isAgencyLaunch, projectContributions, type ProgrammePlayer } from './programme'
 import { agencySteps, claimResearchReward, weeklyRewardKey, type ResearchPathChoice } from '@/lib/research/paths'
 
-const empty: ProgrammePlayer = { freeOperations: true, placed: [] }
+const empty: ProgrammePlayer = { explorationUnlocked: true, placed: [] }
 
 describe('agency programme', () => {
   it('lists every craft and offers the first one a new agency lacks', () => {

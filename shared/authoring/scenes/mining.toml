@@ -17,7 +17,7 @@ engine = ["web/public/game/scenes/mining.scene.json"]
 
 [preview]
 route = "mining"
-state = "m1-mining"
+state = "solar-site-mining"
 
 
 # Source-backed hierarchy. Host-owned nodes are inspectable contracts, not migrated layouts.

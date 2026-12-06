@@ -89,7 +89,7 @@ describe('MiningScreen guide', () => {
 
   it('lets a construction focus return a partial haul when the hold is smaller than the goal', async () => {
     const player = { ...DEFAULT_STATE.player, resourceFocus: { label: 'Vault', minerals: { aluminium: 12 } } }
-    const mission = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player }).missions.find(m => m.id === 'focus-resource-mining')!
+    const mission = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player }).missions.find(m => m.id === 'focus-resource-mining')!
     const onComplete = vi.fn()
     const host = document.createElement('div')
     const root = createRoot(host)

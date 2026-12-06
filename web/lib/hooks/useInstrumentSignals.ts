@@ -23,9 +23,9 @@ export function useInstrumentSignals(player: Player): {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    const transitOnline = !!player.freeOperations && !!(player.transitSatelliteLaunchedAt || sharedDaily(player, 'exoplanet-hunters'))
+    const transitOnline = !!player.explorationUnlocked && !!(player.transitSatelliteLaunchedAt || sharedDaily(player, 'exoplanet-hunters'))
     const deepSpaceOnline = asteroidFeedOnline(player)
-    const saturnOnline = !!player.freeOperations && !!(player.saturnImagerLaunchedAt || sharedDaily(player, 'saturn-storms'))
+    const saturnOnline = !!player.explorationUnlocked && !!(player.saturnImagerLaunchedAt || sharedDaily(player, 'saturn-storms'))
     if (!transitOnline && !deepSpaceOnline && !saturnOnline) {
       setSignals([])
       setLoading(false)
@@ -60,7 +60,7 @@ export function useInstrumentSignals(player: Player): {
 
     return () => { cancelled = true }
   }, [
-    player.freeOperations,
+    player.explorationUnlocked,
     player.transitSatelliteLaunchedAt,
     player.deepSpaceTelescopeBuilt,
     player.placed,

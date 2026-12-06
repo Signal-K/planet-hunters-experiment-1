@@ -19,7 +19,7 @@ it('the first completed flight can go straight to another flight without offerin
 it('players can choose their own flight after any kind of completed run', () => {
   const input = { showerRun: false, programOperation: true, hasInstrument: true }
   expect(debriefExitScreen('again', input)).toBe('missions')
-  expect(debriefExitScreen('plan', input)).toBe('mission-planner')
+  expect(debriefExitScreen('plan', input)).toBe('missions')
   expect(debriefExitScreen('base', input)).toBe('hub')
   expect(debriefExits({ ...input, guided: false }).map(exit => exit.screen)).not.toContain('instrument-hub')
 })

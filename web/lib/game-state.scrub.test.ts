@@ -17,7 +17,7 @@ function stateWithRun(runId: string | undefined): GameState {
       ...DEFAULT_STATE.player,
       placed: ['launchpad'],
       missionsDone: 3,
-      freeOperations: true,
+      explorationUnlocked: true,
       activeMission: { id: mission.id, label: `Run → ${target.name}` },
       missionRunId: runId,
       missionPhase: 'mining',

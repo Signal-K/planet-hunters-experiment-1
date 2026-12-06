@@ -7,7 +7,7 @@ import { buildRuntimeCatalog } from '@/lib/runtimeCatalog'
 export function useRuntimeCatalog(catalog: Catalog, state: GameState): Catalog {
   const { player, missionId, targetId } = state
   const {
-    discoveredExoplanetTargets, freeOperations, transitSatelliteLaunchedAt, missionsDone,
+    discoveredExoplanetTargets, explorationUnlocked, transitSatelliteLaunchedAt, missionsDone,
     deepSpaceTelescopeLaunchedAt, deepSpaceTelescopeBuilt, placed, saturnImagerLaunchedAt,
     missionPlans, resourceFocus, stash, orionidsEventStage, probes, completedMissions, badges, meteoriteMastery, orionidsFinds,
     craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches, agencyUnlocks,
@@ -19,8 +19,8 @@ export function useRuntimeCatalog(catalog: Catalog, state: GameState): Catalog {
     transitSatelliteLaunchedAt, craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches, agencyUnlocks,
   }), [deepSpaceTelescopeLaunchedAt, deepSpaceTelescopeBuilt, placed, saturnImagerLaunchedAt, missionPlans, resourceFocus, stash, orionidsEventStage, probes, completedMissions, badges, meteoriteMastery, orionidsFinds, transitSatelliteLaunchedAt, craftServicedAt, spaceStorms, agencyCommunity, agencyLaunches, agencyUnlocks])
   return useMemo(() => buildRuntimeCatalog({
-    catalog, discoveredTargets: discoveredExoplanetTargets, freeOperations,
+    catalog, discoveredTargets: discoveredExoplanetTargets, explorationUnlocked,
     transitSatelliteLaunchedAt, missionId, targetId, missionsDone, player: catalogPlayer,
-  }), [catalog, discoveredExoplanetTargets, freeOperations, transitSatelliteLaunchedAt,
+  }), [catalog, discoveredExoplanetTargets, explorationUnlocked, transitSatelliteLaunchedAt,
     missionId, targetId, missionsDone, catalogPlayer])
 }

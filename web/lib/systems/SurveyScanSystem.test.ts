@@ -7,7 +7,7 @@ const state = (player: object) => ({ player } as unknown as GameState)
 
 it('requires three aligned manual captures; waiting alone never charts a location', () => {
   const start = 1000
-  let scanning = applyStartScan(state({ freeOperations: true, transitSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
+  let scanning = applyStartScan(state({ explorationUnlocked: true, transitSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
   expect(SURVEY_SCAN_DURATION_MS).toBe(16_000)
   expect(applyResolveScan(scanning, start + 240_000)).toBe(scanning)
   expect(applyCaptureScan(scanning, 'mars', start + 2000)).toBe(scanning)
@@ -25,8 +25,8 @@ it('requires three aligned manual captures; waiting alone never charts a locatio
   expect(applyStartScan(done, 'mercury', start + 240_000)).toBe(done)
 })
 
-it('gates every mission family on the chosen body, with a deployment bootstrap', () => {
-  const player = { freeOperations: true, chartedBodies: {}, probes: {} }
+it('gates every mission family on the chosen body for new and established players', () => {
+  const player = { explorationUnlocked: true, chartedBodies: {}, probes: {} }
   const missions = [
     {}, { payload: { type: 'rover' as const, name: 'Rover', cargoCost: 0 } },
     { payload: { type: 'satellite' as const, name: 'Imager', cargoCost: 0 } },
@@ -40,7 +40,8 @@ it('gates every mission family on the chosen body, with a deployment bootstrap',
     expect(missionNeedsScan(player, mission, 'leonids-shower-field')).toBe(false)
   }
   expect(missionNeedsScan(player, { payload: { type: 'satellite', name: 'Probe', cargoCost: 0, instrumentId: 'survey-probe' } }, 'mars')).toBe(false)
-  expect(missionNeedsScan({ ...player, freeOperations: false }, {}, 'mars')).toBe(false)
+  expect(missionNeedsScan(player, { payload: { type: 'satellite', name: 'Scanning satellite', cargoCost: 0, instrumentId: 'planet-scan-satellite' } }, 'mars')).toBe(false)
+  expect(missionNeedsScan({ ...player, explorationUnlocked: false }, {}, 'mars')).toBe(true)
   expect(locationScanned({ probes: { mars: { launchedAt: 1, readings: { '0,0': { readAt: 2 } } } } } as never, 'mars')).toBe(true)
 })
 
@@ -64,7 +65,7 @@ describe('scan follow-up', () => {
 })
 
 it('preserves captured readings and completed location unlocks across save reload and stale cloud state', () => {
-  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), freeOperations: true, transitSatelliteLaunchedAt: 1 } }
+  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, transitSatelliteLaunchedAt: 1 } }
   const scanning = applyCaptureScan(applyStartScan(base, 'mars', 1000), 'mars', 3667)
   const reloaded = normalizeAndRepair(JSON.parse(JSON.stringify(scanning)))
   expect(reloaded.player.activeScan?.readings).toBe(1)

@@ -48,12 +48,18 @@ function readUrl(configured: string | undefined, devFallback: string, deployed: 
   })
 }
 
+function cloudDevProxy(service: 'shared' | 'landnam'): string | null {
+  if (typeof window === 'undefined' || process.env.NODE_ENV !== 'development') return null
+  if (isLoopbackPbUrl(window.location.origin)) return null
+  return `${window.location.origin}/_dev/pb/${service}`
+}
+
 export function sharedPbUrl(): string {
-  return readUrl(process.env.NEXT_PUBLIC_SHARED_PB_URL, DEV_SHARED_PB_URL, DEPLOYED_SHARED_PB_URL)
+  return cloudDevProxy('shared') ?? readUrl(process.env.NEXT_PUBLIC_SHARED_PB_URL, DEV_SHARED_PB_URL, DEPLOYED_SHARED_PB_URL)
 }
 
 export function landnamPbUrl(): string {
-  return readUrl(process.env.NEXT_PUBLIC_LANDNAM_PB_URL, DEV_LANDNAM_PB_URL, DEPLOYED_LANDNAM_PB_URL)
+  return cloudDevProxy('landnam') ?? readUrl(process.env.NEXT_PUBLIC_LANDNAM_PB_URL, DEV_LANDNAM_PB_URL, DEPLOYED_LANDNAM_PB_URL)
 }
 
 function isDeployedOrigin(): boolean {

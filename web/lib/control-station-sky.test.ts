@@ -11,7 +11,7 @@ const signals: InstrumentSignal[] = [
   { id: 'frame-1', kind: 'saturn', instrumentId: 'saturn-imager', title: 'F1', subtitle: '', inspectorScreen: 'saturn-storm-search' },
 ]
 const player = {
-  freeOperations: true,
+  explorationUnlocked: true,
   transitSatelliteLaunchedAt: 1,
   deepSpaceTelescopeBuilt: true,
   saturnImagerLaunchedAt: 1,

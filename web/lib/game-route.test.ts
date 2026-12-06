@@ -15,7 +15,7 @@ describe('canonical mission setup route', () => {
       .toBe('missions')
   })
 
-  it('preserves the separate bare Free Ops build route', () => {
+  it('preserves the separate bare Exploration build route', () => {
     expect(canonicalGameRoute({ screen: 'fab', missionId: null, targetId: null }))
       .toBe('fab')
   })
@@ -38,8 +38,8 @@ describe('trayScreenFromPath', () => {
 })
 
 describe('entryScreenForPath (SSL-476)', () => {
-  it('opens the intro on a cold load of /game/intro', () => {
-    expect(entryScreenForPath('/game/intro', ['launchpad'])).toBe('intro')
+  it('routes the retired intro link to solar-system exploration', () => {
+    expect(entryScreenForPath('/game/intro', ['launchpad'])).toBe('missions')
   })
 
   it('a cold load of /game/launchpad opens the Launchpad, never the saved underground', () => {
@@ -51,6 +51,10 @@ describe('entryScreenForPath (SSL-476)', () => {
   it('opens the full silo page on a cold link only when that silo is built', () => {
     expect(entryScreenForPath('/game/surface-silo', ['surface-silo'])).toBe('surface-silo')
     expect(entryScreenForPath('/game/surface-silo', [])).toBeNull()
+  })
+  it('folds retired utility pages into common scenes', () => {
+    expect(entryScreenForPath('/game/mission-planner', ['launchpad'])).toBe('missions')
+    expect(entryScreenForPath('/game/narrative-ledger', ['launchpad'])).toBe('hub')
   })
   it('keeps Base and the tray routes pinned', () => {
     expect(entryScreenForPath('/game/hub', [])).toBe('hub')

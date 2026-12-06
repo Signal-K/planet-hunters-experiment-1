@@ -2,7 +2,7 @@ import type { Mission, RocketConfig } from '@/lib/data'
 import { ORIONIDS_FRAGMENT_GOAL } from '@/lib/data/missions'
 import { showerForRunMission } from '@/lib/data/showers'
 import { frontmatter as clientContractFrontmatter, type ClientContractParameters } from './ClientContractMission'
-import { frontmatter as freeOperationsFrontmatter, type FreeOperationsParameters } from './FreeOperationsMission'
+import { frontmatter as explorationUnlockedFrontmatter, type SelfDirectedParameters } from './SelfDirectedMission'
 import { frontmatter as deliveryFrontmatter, type DeliveryMissionParameters } from './DeliveryMission'
 import { frontmatter as constructionFrontmatter, type ConstructionMissionParameters } from './ConstructionMission'
 import { frontmatter as payloadFrontmatter, type PayloadMissionParameters } from './PayloadMission'
@@ -132,7 +132,7 @@ export function missionInstanceDefinition(
     return defineInstance(clientContractFrontmatter, mission, parameters)
   }
 
-  const parameters: FreeOperationsParameters = {
+  const parameters: SelfDirectedParameters = {
     originId: 'earth',
     destinationId: targetId,
     work: operationFor(mission),
@@ -142,9 +142,9 @@ export function missionInstanceDefinition(
     drillTier: mission.requires.drill_tier,
     rocket: state.rocket,
   }
-  const definition: MissionFrontmatter<FreeOperationsParameters> = Object.keys(parameters.requiredCargo).length
-    ? { ...freeOperationsFrontmatter, review: [...freeOperationsFrontmatter.review, { label: 'Cargo', format: 'cargo', parameters: ['requiredCargo'] }] }
-    : freeOperationsFrontmatter
+  const definition: MissionFrontmatter<SelfDirectedParameters> = Object.keys(parameters.requiredCargo).length
+    ? { ...explorationUnlockedFrontmatter, review: [...explorationUnlockedFrontmatter.review, { label: 'Cargo', format: 'cargo', parameters: ['requiredCargo'] }] }
+    : explorationUnlockedFrontmatter
   return defineInstance(definition, mission, parameters)
 }
 
@@ -187,7 +187,7 @@ function defineInstance<Parameters extends object>(
   }
 }
 
-function operationFor(mission: Mission): FreeOperationsParameters['work'] {
+function operationFor(mission: Mission): SelfDirectedParameters['work'] {
   if (mission.payload) return 'scan'
   const work = mission.customPlan?.work
   if (work === 'survey') return 'scan'
@@ -221,6 +221,6 @@ function formatReviewField(
     case 'location':
       return locationName(values[0])
     case 'operation':
-      return ({ mining: 'Mine materials', scan: 'Scan a location', orbit: 'Enter orbit', land: 'Land at destination', deliver: 'Deliver cargo', flyby: 'Close flyby' } as const)[String(values[0]) as FreeOperationsParameters['work'] | 'deliver' | 'flyby'] ?? String(values[0] ?? '')
+      return ({ mining: 'Mine materials', scan: 'Scan a location', orbit: 'Enter orbit', land: 'Land at destination', deliver: 'Deliver cargo', flyby: 'Close flyby' } as const)[String(values[0]) as SelfDirectedParameters['work'] | 'deliver' | 'flyby'] ?? String(values[0] ?? '')
   }
 }

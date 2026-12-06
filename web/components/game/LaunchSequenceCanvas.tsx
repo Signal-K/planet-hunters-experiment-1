@@ -10,53 +10,91 @@ interface Props {
 }
 export const LAUNCH_COMPLETE_MS = 4_600
 const FADE_FROM_MS = 3_300
-const FAILSAFE_MS = 18_000
 
+/** Launch is an action the player holds through the full ascent. Releasing early resets ignition. */
 export function LaunchSequenceCanvas({ rocketName, targetName, onComplete }: Props) {
   const [elapsed, setElapsed] = useState(0)
+  const [holding, setHolding] = useState(false)
   const completeRef = useRef(onComplete)
   const firedRef = useRef(false)
+  const heldRef = useRef(false)
   completeRef.current = onComplete
 
-  const finish = useRef(() => {
-    if (firedRef.current) return
-    firedRef.current = true
-    completeRef.current()
-  }).current
-
   useEffect(() => {
-    const started = performance.now()
     let frame = 0
+    let last = 0
     const tick = (now: number) => {
-      const next = Math.min(LAUNCH_COMPLETE_MS, now - started)
-      setElapsed(next)
-      if (next >= LAUNCH_COMPLETE_MS) finish()
-      else frame = requestAnimationFrame(tick)
+      const dt = last ? now - last : 0
+      last = now
+      if (heldRef.current && !firedRef.current) {
+        setElapsed(current => {
+          const next = Math.min(LAUNCH_COMPLETE_MS, current + dt)
+          if (next >= LAUNCH_COMPLETE_MS && !firedRef.current) {
+            firedRef.current = true
+            completeRef.current()
+          }
+          return next
+        })
+      }
+      frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
-    const failsafe = window.setTimeout(finish, FAILSAFE_MS)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(failsafe)
-    }
-  }, [finish])
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
+  const start = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault()
+    if (firedRef.current) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    heldRef.current = true
+    setHolding(true)
+  }
+  const release = () => {
+    if (!heldRef.current || firedRef.current) return
+    heldRef.current = false
+    setHolding(false)
+    setElapsed(0)
+  }
+  const keyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return
+    event.preventDefault()
+    if (firedRef.current) return
+    heldRef.current = true
+    setHolding(true)
+  }
+  const keyUp = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === ' ' || event.key === 'Enter') release()
+  }
+
+  const progress = elapsed / LAUNCH_COMPLETE_MS
   const fade = Math.max(0, Math.min(1, (elapsed - FADE_FROM_MS) / (LAUNCH_COMPLETE_MS - FADE_FROM_MS)))
-  const phase = elapsed < LAUNCH_IGNITION_MS ? 'Countdown · guidance locked' : elapsed < 2_000 ? 'Ignition · engines nominal' : 'Lift-off · clear of the tower'
+  const phase = elapsed < 900 ? 'Ignition · hold to light engines' : elapsed < 2_000 ? 'Liftoff · keep holding' : elapsed < FADE_FROM_MS ? 'Ascent · climbing to orbit' : 'Orbit insertion · keep holding'
 
   return (
-    <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < LAUNCH_IGNITION_MS ? 'countdown' : 'ascent'}>
+    <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < 900 ? 'countdown' : 'ascent'}>
       <div aria-hidden="true" className={styles.fade} data-testid="launch-fade" style={{ opacity: fade }} />
       <p className={styles.caption} role="status"><span>{rocketName}</span><span>{phase}</span></p>
-      <p className={styles.route}>Transit → {targetName}</p>
-      {process.env.NODE_ENV === 'development' && <button type="button" className={styles.skip} data-testid="launch-sequence-skip-btn" onClick={finish}>Skip ▸</button>}
+      <p className={styles.route}>Orbit → {targetName}</p>
+      <button
+        type="button"
+        className={styles.ignition}
+        aria-label="Hold ignition until the rocket reaches orbit"
+        aria-pressed={holding}
+        data-testid="hold-ignition"
+        data-holding={holding}
+        disabled={firedRef.current}
+        style={{ '--ignition-progress': progress } as React.CSSProperties}
+        onPointerDown={start}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
+        onKeyDown={keyDown}
+        onKeyUp={keyUp}
+        onBlur={release}
+      >
+        <span>{holding ? `${Math.ceil((LAUNCH_COMPLETE_MS - elapsed) / 1000)}s · HOLD` : elapsed ? 'Hold to resume ignition' : 'HOLD TO IGNITE'}</span>
+        <i aria-hidden="true" />
+      </button>
     </div>
   )
 }
-
-// The launch plays on the launchpad the player is already looking at: the
-// rocket they built lifts off its own mount (the host animates it from
-// `data-launching`), and the sky closes into the black the flight scene opens
-// on. This layer only keeps time, captions the ascent and fades. It draws no
-// second pad and no second rocket (SSL-848).
-const LAUNCH_IGNITION_MS = 900

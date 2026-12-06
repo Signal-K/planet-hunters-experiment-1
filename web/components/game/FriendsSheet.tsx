@@ -407,7 +407,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
           <div style={{ display: 'grid', gap: 1, background: 'var(--ln-divider)', borderRadius: 10, overflow: 'hidden' }}>
             <StatRow label="Missions Complete" value={String(baseView.snapshot.missionsDone ?? 0)} />
             <StatRow label="Structures Built" value={String(baseView.snapshot.placed?.length ?? 0)} />
-            <StatRow label="Free Operations" value={baseView.snapshot.freeOperations ? 'Unlocked' : 'Locked'} />
+            <StatRow label="Free Operations" value={baseView.snapshot.explorationUnlocked ? 'Unlocked' : 'Locked'} />
             <StatRow label="Blueprints" value={String(baseView.snapshot.unlockedBlueprints?.length ?? 0)} />
           </div>
         </div>

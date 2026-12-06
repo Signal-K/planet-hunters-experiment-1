@@ -267,7 +267,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [setState])
   const { catalog } = useCatalogSync(state, setState, hydrated, isPreview.current, ui.addToast)
   useDailyEconomySync(setState, hydrated, isPreview.current)
-  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.freeOperations, state.player.missionsDone, state.player.clientMissions)
+  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.explorationUnlocked, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
     document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
@@ -309,7 +309,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   // /game/missions; its target, vehicle, and preflight steps stay in React
   // state and never trigger a Next route transition.
   useEffect(() => {
-    // Before hydration resolves, state.screen is still DEFAULT_STATE's 'intro'
+    // Before hydration resolves, state.screen is still DEFAULT_STATE's map
     // regardless of route (preview/preset routes included) — pushing here races
     // the hydration effect's setState and can leave the URL on /game/intro
     // (dropping preview/isPreview routing) before the real screen lands a tick
@@ -391,8 +391,20 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     : null
   // Free mining: the player's own ore and amount replace the authored placeholder (nickel x1).
   const mission = useMemo(
-    () => baseMission ? applyFreeRunGoal(baseMission, state.player.freeRunGoal, runtimeCatalog.minerals) : null,
-    [baseMission, state.player.freeRunGoal, runtimeCatalog.minerals],
+    () => {
+      if (!baseMission) return null
+      const planned = applyFreeRunGoal(baseMission, state.player.freeRunGoal, runtimeCatalog.minerals)
+      if (planned.payload?.instrumentId !== 'planet-scan-satellite' || !state.targetId) return planned
+      const destination = runtimeCatalog.targets.find(target => target.id === state.targetId)
+      return destination ? {
+        ...planned,
+        targetId: destination.id,
+        title: `Launch scanning satellite to ${destination.name}`,
+        brief: `Deploy the scanning satellite in orbit around ${destination.name}. Complete its orbital scan to chart the location.`,
+        programReward: planned.programReward ? { ...planned.programReward, outcome: `Orbital survey of ${destination.name} complete. The scanning satellite remains in orbit.` } : planned.programReward,
+      } : planned
+    },
+    [baseMission, state.player.freeRunGoal, state.targetId, runtimeCatalog.minerals, runtimeCatalog.targets],
   )
   const target = state.targetId
     ? runtimeCatalog.targets.find(t => t.id === state.targetId)

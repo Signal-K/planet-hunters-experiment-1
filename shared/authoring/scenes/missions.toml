@@ -4,14 +4,14 @@
 format = 1
 id = "missions"
 type = "menu"
-name = "Mission Board"
-summary = "The live list of client contracts and Free Ops work to choose from."
+name = "Solar system map"
+summary = "Explore planets, moons, events and missions. New agencies begin with a lunar satellite survey."
 tickets = ["SSL-425", "SSL-876", "SSL-890", "SSL-870"]
-qa = ["location-scan", "mission-board", "map-live-event", "map-event-expired"]
+qa = ["location-scan", "mission-board", "solar-system-onboarding", "map-live-event", "map-event-expired"]
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/MissionBoard.tsx", "web/components/game/MissionSetupRoutes.tsx"]
+web = ["web/components/game/MissionBoard.tsx", "web/components/game/MissionSetupRoutes.tsx", "web/components/game/screens/MissionPlannerScreen.tsx"]
 native = ["native/App/Screens/CoreLoop.swift"]
 
 [preview]
@@ -27,6 +27,14 @@ kind = "panel"
 layout = "host"
 mechanics = ["mission-planning"]
 note = "Optional contracts and self-directed operations, sourced from the live catalog."
+
+[[objects]]
+id = "location-planning"
+kind = "panel"
+parent = "mission-board"
+layout = "host"
+mechanics = ["mission-planning"]
+note = "When a location is selected, the player can open the custom mining or delivery planner in this panel. The map remains the scene, and Review enters the shared rocket and launch flow."
 
 [[objects]]
 id = "client-contracts"

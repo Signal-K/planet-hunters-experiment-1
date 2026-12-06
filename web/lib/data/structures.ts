@@ -10,7 +10,7 @@ export const STRUCTURES: StructureBlueprint[] = [
     name: 'Surface Silo',
     kind: 'surface-silo',
     cost: SURFACE_SILO_PRICE,
-    // SSL-332: building it is the last guided step, and it is what opens Free Ops.
+    // SSL-332: building it is the last guided step, and it is what opens Exploration.
     unlocksAt: 'Fly both guided missions first',
     unlockTrigger: 'onboarding-missions',
     description: 'Small Earth-side mineral storage. Keep ore for construction; overflow is sold when a flight returns.',
@@ -38,5 +38,5 @@ export const STRUCTURES: StructureBlueprint[] = [
 ]
 
 /** Silo and Exchange appear once one run has been flown: before that there is no ore to store or sell, and they cost
- *  a fifth of the starting francs. (Free Ops itself opens with the launchpad.) */
+ *  a fifth of the starting francs. (Exploration itself opens with the launchpad.) */
 const FIRST_STORAGE_MISSIONS_DONE = 1

@@ -14,7 +14,7 @@ import {
   orionidsLocalStartMs,
   type PlayerBadge,
 } from '@/lib/data/sky-events'
-import { FREE_OPS_START_MISSIONS_DONE } from '@/lib/data/mission-generator'
+import { SELF_DIRECTED_START_MISSIONS_DONE } from '@/lib/data/mission-generator'
 import { SPACETOBER_PEAK_BADGE, SPACETOBER_WEEK_BADGE, type OrionidsFind } from '@/lib/orionids/finds'
 import { chainInstrument, chainRecordings, chainStage, getShowerChain, type TwoStepChain } from '@/lib/orionids/chain'
 import { showerPreset } from '@/lib/data/showers'
@@ -93,8 +93,8 @@ function plural(n: number, word: string): string {
 function gateProgress(step: Omit<ProgramStep, 'progress'> & { progress?: ProgramStep['progress'] }, player: Player): ProgramStep['progress'] {
   if (step.state !== 'locked' || !step.lockLine || !/free operations/i.test(step.lockLine)) return null
   return {
-    have: Math.min(player.missionsDone, FREE_OPS_START_MISSIONS_DONE),
-    need: FREE_OPS_START_MISSIONS_DONE,
+    have: Math.min(player.missionsDone, SELF_DIRECTED_START_MISSIONS_DONE),
+    need: SELF_DIRECTED_START_MISSIONS_DONE,
     label: 'Guided missions flown',
   }
 }
@@ -104,7 +104,7 @@ function gateProgress(step: Omit<ProgramStep, 'progress'> & { progress?: Program
  * current; later open steps stay available. Repeatable mining is never current.
  */
 export function programChain(catalog: Catalog, player: Player, now = Date.now()): ProgramStep[] {
-  const free = !!player.freeOperations
+  const free = !!player.explorationUnlocked
   const steps: Array<Omit<ProgramStep, 'progress'> & { progress?: ProgramStep['progress'] }> = []
 
   for (const mission of catalog.missions.filter(item => item.id.startsWith('flyby-'))) {

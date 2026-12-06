@@ -86,7 +86,7 @@ function Stage() {
       game.setPlayer(player => ({
         ...player,
         missionsDone: Math.max(player.missionsDone, 3),
-        freeOperations: true,
+        explorationUnlocked: true,
         fireballSpotter: { readAt: 1, passedAt: 1 },
         orionidsEventStage: 0,
       }))

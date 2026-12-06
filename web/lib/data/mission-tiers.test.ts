@@ -32,7 +32,7 @@ describe('missionPayoutTier', () => {
   })
 
   it('takes the strongest template when a tag maps to several', () => {
-    // BULK spans 1.15 (freeops-bulk-run) and 1.35 (volatile-bulk) — neither
+    // BULK spans 1.15 (self-directed-bulk-run) and 1.35 (volatile-bulk) — neither
     // crosses 1.5, so the tier must stay Standard rather than flip on which
     // template happened to be found first.
     expect(missionPayoutTier({ ...base, tag: 'BULK' })).toBe('Standard')

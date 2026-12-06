@@ -20,7 +20,7 @@
 import { type MissionFrontmatter } from './MissionDefinition'
 import type { RocketConfig } from '@/lib/data'
 
-export interface FreeOperationsParameters {
+export interface SelfDirectedParameters {
   originId: string
   destinationId: string
   work: 'mining' | 'scan' | 'orbit' | 'land'
@@ -31,7 +31,7 @@ export interface FreeOperationsParameters {
   rocket: RocketConfig
 }
 
-export const frontmatter: MissionFrontmatter<FreeOperationsParameters> = {
+export const frontmatter: MissionFrontmatter<SelfDirectedParameters> = {
   id: 'free-operations',
   title: 'Free operations',
   scenes: ['solar-system-map', 'rocket-travel', 'planet-surface'],

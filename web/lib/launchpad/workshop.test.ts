@@ -17,7 +17,7 @@ describe('rocket workshop', () => {
     expect(validateBuild({ mission, target, rocket }).holds?.map(hold => hold.kind)).toEqual(['orbit', 'cargo', 'drill'])
     const loadout = { engine: 'fusion-thruster-t2', payload: 'storage-silo-t2', 'mining-laser': 'ringed-laser-t3' }
     expect(validateBuild({ mission, target, rocket, loadoutBonus: loadoutBonuses(loadout) }).ok).toBe(true)
-    expect(normalizeAndRepair({ ...structuredClone(DEFAULT_STATE), screen: 'rocket-workshop' }).screen).toBe('rocket-workshop')
+    expect(normalizeAndRepair({ ...structuredClone(DEFAULT_STATE), screen: 'rocket-workshop' as never }).screen).toBe('hangar')
   })
   it('keeps previously stored research parts free to fit below their mission unlock', () => {
     const state = structuredClone(DEFAULT_STATE)

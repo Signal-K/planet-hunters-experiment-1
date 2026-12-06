@@ -2,7 +2,7 @@
 
 import { useRef, useState, useCallback, useEffect } from 'react'
 import type { Mission, Target, MineralMeta } from '@/lib/data'
-import { FREE_OPS_START_MISSIONS_DONE } from '@/lib/data'
+import { SELF_DIRECTED_START_MISSIONS_DONE } from '@/lib/data'
 import { miningNeedsRecharge, unitsStillNeeded, rechargeCost } from '@/lib/systems/mining-charges'
 import { useHelp } from '@/components/ui/useHelp'
 import Panel from '@/components/ui/Panel'
@@ -26,15 +26,15 @@ import type { Player } from '@/lib/game-types'
 import { miningSeamPool } from '@/lib/probes/mining-intelligence'
 
 // SSL-711: the no-client explanation lives in the start card (centre of the scene, fades), not a panel across the top.
-const FREE_OPS_FIRST_SUCCESS_ACK_KEY = 'ln_mining_freeops_first_success_ack'
+const SELF_DIRECTED_FIRST_SUCCESS_ACK_KEY = 'ln_mining_self-directed_first_success_ack'
 
-function useFreeOpsFirstSuccessAck() {
+function useSelfDirectedFirstSuccessAck() {
   const [dismissed, setDismissed] = useState(false)
   useEffect(() => {
-    setDismissed(!!localStorage.getItem(FREE_OPS_FIRST_SUCCESS_ACK_KEY))
+    setDismissed(!!localStorage.getItem(SELF_DIRECTED_FIRST_SUCCESS_ACK_KEY))
   }, [])
   const dismiss = () => {
-    localStorage.setItem(FREE_OPS_FIRST_SUCCESS_ACK_KEY, '1')
+    localStorage.setItem(SELF_DIRECTED_FIRST_SUCCESS_ACK_KEY, '1')
     setDismissed(true)
   }
   return { dismissed, dismiss }
@@ -57,7 +57,7 @@ function miningGuide(hasDelivery: boolean, action: MiningSecondaryAction | null)
 }
 
 
-export default function MiningScreen({ mission, target, rocketImageSrc, onComplete, onBack, onSwitchMission, onPersist, onAbandon, minerals, probeEvidence = {}, laserChargeCap, laserBonusCharges = 0, laserTier, trainingMiningTry = false, addToast, deliveryTargetName, hasPriorFreeOpsExperience, initialCargo, initialCharges, francs = 0, onSpendFrancs, isFreeHaulEligible, storageFree, onDebrisMined, onEventProof, fragmentCatches = 0, cargoCapacity, orionidsBadgeTier = null, fireballCaughtAt = null, onFireballCaught, skyEventLocation = null }: {
+export default function MiningScreen({ mission, target, rocketImageSrc, onComplete, onBack, onSwitchMission, onPersist, onAbandon, minerals, probeEvidence = {}, laserChargeCap, laserBonusCharges = 0, laserTier, trainingMiningTry = false, addToast, deliveryTargetName, hasPriorSelfDirectedExperience, initialCargo, initialCharges, francs = 0, onSpendFrancs, isFreeHaulEligible, storageFree, onDebrisMined, onEventProof, fragmentCatches = 0, cargoCapacity, orionidsBadgeTier = null, fireballCaughtAt = null, onFireballCaught, skyEventLocation = null }: {
   mission: Mission
   target: Target
   probeEvidence?: Pick<Player, 'probes' | 'agencyCommunity'>
@@ -86,8 +86,8 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   addToast?: (message: string, kind?: 'info' | 'ok' | 'warn') => void
   /** Set for two-leg "mine then deliver" missions (mission.deliveryTargetId) — swaps the return button's copy from "Return to Earth" to "Deliver to {name}" since the ship isn't heading home yet. */
   deliveryTargetName?: string
-  /** True once the player has completed any client mission — suppresses the Free Ops first-entry explainer for players who reached self-directed mining before this ack tracking existed. */
-  hasPriorFreeOpsExperience?: boolean
+  /** True once the player has completed any client mission — suppresses the Exploration first-entry explainer for players who reached self-directed mining before this ack tracking existed. */
+  hasPriorSelfDirectedExperience?: boolean
   /** Cargo already collected before a prior "Back to hub" pause on this same mission, restored so the player doesn't lose it on resume. */
   initialCargo?: Record<string, number>
   /** Operational player-owned silo at this target; enables arrival settlement. */
@@ -121,7 +121,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   const fragmentId = runShower?.resourceId ?? 'orionid_debris'
   const showerName = runShower?.name ?? 'Orionids'
   // Charge count is mission-aware, not coach-aware.
-  // During onboarding (sequence <= FREE_OPS_START_MISSIONS_DONE): always 16× the ore required,
+  // During onboarding (sequence <= SELF_DIRECTED_START_MISSIONS_DONE): always 16× the ore required,
   // minimum 80, so the player can never be softlocked by low charges regardless of coach state.
   // Ore only sits in the firing zone briefly as it scrolls through (organic gaps average
   // ~1 ore every few seconds), so most shots miss even with good aim — a tight multiplier
@@ -137,12 +137,12 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   // 16x/80 gives ~2.7x the prior margin; still finite, not a difficulty-removing bump.
   // Post-onboarding: respect laserChargeCap from skill nodes, but never let it drop below
   // 4× the ore required — laserChargeCap is a flat 5-7 from skill nodes regardless of mission
-  // size, so a harder Free Ops order (e.g. 8 units of one mineral) could demand more hits than
+  // size, so a harder Exploration order (e.g. 8 units of one mineral) could demand more hits than
   // the skill-based cap could ever supply, making the mission mathematically unwinnable.
   const mineralNeed = Object.values(mission.requires.minerals).reduce((sum, v) => sum + v, 0)
   const nightRun = !!runShower
   const totalOreNeeded = nightRun ? Math.max(mineralNeed, ORIONIDS_FRAGMENT_GOAL) : mineralNeed
-  const isOnboarding = typeof mission.sequence === 'number' && mission.sequence <= FREE_OPS_START_MISSIONS_DONE
+  const isOnboarding = typeof mission.sequence === 'number' && mission.sequence <= SELF_DIRECTED_START_MISSIONS_DONE
   // A full charge lasts about twice as long as before (SSL-538).
   const MAX_CHARGES = ((isOnboarding
     ? Math.max(80, totalOreNeeded * 16)
@@ -476,14 +476,14 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   const palette = paletteById(paletteOverride) ?? paletteForTarget(target)
 
 
-  const isFreeOps = !!isFreeHaulEligible
-  const { dismissed: freeOpsFirstSuccessDismissed, dismiss: dismissFreeOpsFirstSuccess } = useFreeOpsFirstSuccessAck()
-  const freeOpsCargoUnits = Object.values(cargo).reduce((sum, amount) => sum + Math.max(0, amount), 0)
-  const freeOpsDebrisReadout = Object.entries(cargo)
+  const isSelfDirected = !!isFreeHaulEligible
+  const { dismissed: selfDirectedFirstSuccessDismissed, dismiss: dismissSelfDirectedFirstSuccess } = useSelfDirectedFirstSuccessAck()
+  const selfDirectedCargoUnits = Object.values(cargo).reduce((sum, amount) => sum + Math.max(0, amount), 0)
+  const selfDirectedDebrisReadout = Object.entries(cargo)
     .filter(([id, amount]) => DEBRIS_RESOURCE_IDS.includes(id) && amount > 0)
     .map(([id, amount]) => `${minerals[id]?.name ?? id} ${amount} U`)
     .join(' · ')
-  const showFreeOpsSuccessPopup = isFreeOps && freeOpsCargoUnits > 0 && !freeOpsFirstSuccessDismissed
+  const showSelfDirectedSuccessPopup = isSelfDirected && selfDirectedCargoUnits > 0 && !selfDirectedFirstSuccessDismissed
 
   // KES-282: a first-time player could previously face up to 4 stacked overlays at
   // once (first-entry explainer, guide flyout, first-success popup, low-charge
@@ -494,7 +494,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   // initiated, wins that last tier over the passive first-entry explainer).
   const activeOverlay: 'failure' | 'success' | 'warning' | 'guide' | null =
     runFailed ? 'failure'
-      : showFreeOpsSuccessPopup ? 'success'
+      : showSelfDirectedSuccessPopup ? 'success'
       : chargesLow ? 'warning'
       : guideOpen ? 'guide'
       : null
@@ -509,10 +509,10 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   }, [startBrief, sceneStatus])
   const briefGoal = nightRun
     ? `Catch ${ORIONIDS_FRAGMENT_GOAL} fragments`
-    : isFreeOps ? 'Mine any seam, then head home'
+    : isSelfDirected ? 'Mine any seam, then head home'
     : `Collect ${orderLines.map(([id, amount]) => `${amount} ${minerals[id]?.name ?? id}`).join(', ')}`
   const returnLabel = mission.deliveryTargetId ? `Fly to ${deliveryTargetName ?? 'delivery site'}` : 'Return to Earth'
-  const rechargeAction = !isFreeOps && needsRecharge && !orderFilled
+  const rechargeAction = !isSelfDirected && needsRecharge && !orderFilled
 
   return (
     <div className="game-screen mining-screen theme-blueprint" data-training-active={trainingMiningTry ? 'true' : 'false'} data-palette={palette.id} data-scroll={pinScroll ? String(scrollScreens) : undefined} style={{ background: palette.skyCss }}>
@@ -529,10 +529,10 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
       )}
 
       {activeOverlay === 'success' && (
-        <div className="mining-success-overlay" data-testid="freeops-first-success-popup" style={{ position: 'absolute', inset: 0, zIndex: 75, display: 'flex', alignItems: 'flex-start', padding: '72px 16px 16px', pointerEvents: 'none' }}>
+        <div className="mining-success-overlay" data-testid="self-directed-first-success-popup" style={{ position: 'absolute', inset: 0, zIndex: 75, display: 'flex', alignItems: 'flex-start', padding: '72px 16px 16px', pointerEvents: 'none' }}>
           <Panel className="mining-success-panel" accent="var(--ln-cyan)" surface="glass" style={{ padding: 14, width: '100%', maxWidth: 520, margin: '0 auto', pointerEvents: 'auto' }}>
             <div style={{ fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800, letterSpacing: '0.22em', color: 'var(--ln-text)', textTransform: 'uppercase', marginBottom: 6 }}>
-              First Free Ops Haul Secured · {totalCollected}/{totalNeeded}
+              First Exploration Haul Secured · {totalCollected}/{totalNeeded}
             </div>
             <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-dim)', lineHeight: 1.45 }}>
               This cargo is yours. Return to Earth and it goes into your silo, ready to craft with.
@@ -540,13 +540,13 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
               <button
-                onClick={dismissFreeOpsFirstSuccess}
+                onClick={dismissSelfDirectedFirstSuccess}
                 className="mining-success-secondary"
               >
                 Review Cargo
               </button>
               <button
-                onClick={() => { dismissFreeOpsFirstSuccess(); handleReturn() }}
+                onClick={() => { dismissSelfDirectedFirstSuccess(); handleReturn() }}
                 className="mining-success-primary"
               >
                 Return to Earth
@@ -590,10 +590,10 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
       <MiningBackButton open={guideOpen} onClick={() => setGuideOpen(o => !o)} />
       {startBrief && sceneStatus === 'ready' && activeOverlay == null && (
         <button type="button" className="mining-start-brief" data-testid="mining-start-brief" onClick={() => setStartBrief(false)}>
-          <span className="mining-start-brief__eyebrow">{nightRun ? `${showerName} shower` : isFreeOps ? 'Free mining · no client' : mission.title}</span>
+          <span className="mining-start-brief__eyebrow">{nightRun ? `${showerName} shower` : isSelfDirected ? 'Free mining · no client' : mission.title}</span>
           <strong>{briefGoal}</strong>
           <span>{secondaryAction ? secondaryAction.brief
-            : isFreeOps ? (storageFree !== undefined ? `Steer over any seam and fire. The haul goes into your Earth silo · ${storageFree} free.` : 'Steer over any seam and fire. The haul goes into your Earth silo.')
+            : isSelfDirected ? (storageFree !== undefined ? `Steer over any seam and fire. The haul goes into your Earth silo · ${storageFree} free.` : 'Steer over any seam and fire. The haul goes into your Earth silo.')
             : 'Steer over a labelled seam, then press Fire.'}</span>
         </button>
       )}
@@ -679,9 +679,9 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
         <div className="mining-guide-dock" role="region" aria-label="Mission menu" data-testid="mining-menu">
           <div className="mining-guide-top">
             <div className="mining-menu-head">
-              <span className="mining-menu-eyebrow">{nightRun ? `${showerName} shower` : isFreeOps ? 'Free mining' : 'Mission'}</span>
+              <span className="mining-menu-eyebrow">{nightRun ? `${showerName} shower` : isSelfDirected ? 'Free mining' : 'Mission'}</span>
               <strong>{nightRun ? `Catch ${ORIONIDS_FRAGMENT_GOAL} fragments` : mission.title}</strong>
-              <span>{nightRun ? `${Math.min(shownCatches, ORIONIDS_FRAGMENT_GOAL)} of ${ORIONIDS_FRAGMENT_GOAL} caught` : isFreeOps ? `${freeOpsCargoUnits} in the hold` : `${totalCollected} of ${totalNeeded} collected`} · Laser {laserCharges}/{MAX_CHARGES}</span>
+              <span>{nightRun ? `${Math.min(shownCatches, ORIONIDS_FRAGMENT_GOAL)} of ${ORIONIDS_FRAGMENT_GOAL} caught` : isSelfDirected ? `${selfDirectedCargoUnits} in the hold` : `${totalCollected} of ${totalNeeded} collected`} · Laser {laserCharges}/{MAX_CHARGES}</span>
               {!nightRun && <details><summary>Survey details</summary><span data-testid="mining-survey-source">{seamPool.source === 'probe' ? `Seam mix from ${seamPool.coverage}/24 downloaded or shared sectors. Required job ore is included.` : 'No mapped deposits on file: seam mix uses the body’s composition.'}</span></details>}
             </div>
           </div>
@@ -703,10 +703,10 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
           </div>
           <div className="mining-guide-scroll">
             <div className="mining-guide-column">
-              {!nightRun && freeOpsCargoUnits > 0 && <details className="mining-menu-options"><summary>Cargo hold</summary>
-              {!nightRun && freeOpsCargoUnits > 0 && (
+              {!nightRun && selfDirectedCargoUnits > 0 && <details className="mining-menu-options"><summary>Cargo hold</summary>
+              {!nightRun && selfDirectedCargoUnits > 0 && (
                 <div className="mining-hold" role="region" aria-label="Cargo hold" data-testid="mining-hold">
-                  <div className="mining-hold__title">Hold · {freeOpsCargoUnits}</div>
+                  <div className="mining-hold__title">Hold · {selfDirectedCargoUnits}</div>
                   {Object.entries(cargo).filter(([, n]) => n > 0).map(([id, n]) => (
                     <div className="mining-hold__row" key={id}>
                       <span>{minerals[id]?.name ?? id} ×{n}</span>
@@ -772,13 +772,13 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
           aria-label={rechargeAction ? 'Recharge laser' : returnLabel}
           onClick={rechargeAction ? handleRecharge : handleReturn}
         >
-          <span data-testid={isFreeOps ? 'freeops-cargo-progress' : 'mining-order-progress'}>
-            {orderFilled ? (nightRun ? 'Run complete' : isFreeOps ? `Cargo ${freeOpsCargoUnits}` : 'Order filled')
+          <span data-testid={isSelfDirected ? 'self-directed-cargo-progress' : 'mining-order-progress'}>
+            {orderFilled ? (nightRun ? 'Run complete' : isSelfDirected ? `Cargo ${selfDirectedCargoUnits}` : 'Order filled')
               : nightRun ? `Fragments ${Math.min(shownCatches, ORIONIDS_FRAGMENT_GOAL)}/${ORIONIDS_FRAGMENT_GOAL}`
-              : isFreeOps ? `Cargo ${freeOpsCargoUnits}`
+              : isSelfDirected ? `Cargo ${selfDirectedCargoUnits}`
               : orderLines.map(([id, amount]) => `${minerals[id]?.name ?? id} ${Math.min(cargo[id] ?? 0, amount)}/${amount}`).join(' · ')}
           </span>
-          {(orderFilled || isFreeOps) && <span>{returnLabel}</span>}
+          {(orderFilled || isSelfDirected) && <span>{returnLabel}</span>}
           {!orderFilled && !nightRun && targetCue ? (
             <span className={`${controlStyles.progressCue} ${styles.targetCueStatus}`} data-testid="mining-target-cue">
               {targetCue.mineral === FIREBALL_FRAGMENT_ID ? 'Fireball' : (minerals[targetCue.mineral]?.name ?? targetCue.mineral)} · {targetCue.inRange ? 'Fire now' : 'Line up'}
@@ -807,7 +807,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
             onPress={catchFragment}
           />
         ) : null}
-        {isFreeOps && freeOpsDebrisReadout ? <span className="laser-dock__debris" data-testid="freeops-event-debris">{freeOpsDebrisReadout}</span> : null}
+        {isSelfDirected && selfDirectedDebrisReadout ? <span className="laser-dock__debris" data-testid="self-directed-event-debris">{selfDirectedDebrisReadout}</span> : null}
       </div>
 
       {confirmingRecharge && (

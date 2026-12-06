@@ -26,7 +26,7 @@ export type RocketTravelSceneParameters = {
 export type RocketTravelScreen = Extract<Screen, 'flight' | 'landing' | 'mining' | 'delivery' | 'debrief'>
 
 export function sceneKindForScreen(screen: Screen): ScreenLayoutType {
-  if (['missions', 'targets', 'mission-planner', 'rocket-buy', 'fab'].includes(screen)) return 'solar-system-map'
+  if (['missions', 'targets', 'rocket-buy', 'fab'].includes(screen)) return 'solar-system-map'
   if (['flight', 'landing', 'mining', 'delivery', 'debrief'].includes(screen)) return 'rocket-travel'
   return 'planet-surface'
 }
@@ -47,7 +47,7 @@ export function sceneParametersForScreen(
   if (kind === 'rocket-travel') return travelSceneParametersForScreen(screen as RocketTravelScreen, state)
   return {
     kind,
-    locationId: screen === 'hub' || screen === 'intro' ? 'earth' : (state.targetId ?? 'earth'),
+    locationId: screen === 'hub' ? 'earth' : (state.targetId ?? 'earth'),
     structureIds: state.player.placed,
   }
 }

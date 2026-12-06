@@ -44,7 +44,7 @@ const LAUNCH_HELP: HelpTopic = {
     { title: 'Map and destination', body: 'The map shows where each body sits. Lit bodies are in reach of this rocket. Tap one to pick it, or use the arrows. Check the minerals and the distance before you commit.' },
     { title: 'Rocket and cargo', body: 'Each rocket class has its own cargo space and range. Pick one that carries the cargo this run needs and reaches the body. A contract shows its payout, so compare it with what the rocket costs.' },
     { title: 'Fit checks', body: 'Clearance reads ALL PARAMETERS PASS when the rocket, fuel and cargo fit the trip. If it says BUILD HOLD, the line under it names what is missing. Change the rocket or the target to clear it.' },
-    { title: 'What Launch commits', body: 'Prepare rolls the rocket from the Workshop to the pad and spends its build cost. LAUNCH then starts the flight. A Free Ops haul and a client contract both leave from here.' },
+    { title: 'What Launch commits', body: 'Prepare rolls the rocket from the Workshop to the pad and spends its build cost. LAUNCH then starts the flight. A Exploration haul and a client contract both leave from here.' },
   ],
 }
 
@@ -54,7 +54,7 @@ export const HELP_TOPICS: Partial<Record<Screen, HelpTopic>> = {
     title: 'Between flights',
     cards: [
       { title: 'Home of the program', body: 'You stand here between flights. Buildings and the launch tower are on this ground. After training, you do not need a client contract to keep playing.' },
-      { title: 'Free Ops or a contract', body: 'Open the launch tower. Launch your own instrument, scan a body, or mine for yourself. Available Contracts is the other branch from the same pad.' },
+      { title: 'Exploration or a contract', body: 'Open the launch tower. Launch your own instrument, scan a body, or mine for yourself. Available Contracts is the other branch from the same pad.' },
       { title: 'Ops list', body: 'Buildings on the ground open their own work. The dock switches operation, opens Build, or opens Hub.' },
     ],
   },
@@ -62,7 +62,7 @@ export const HELP_TOPICS: Partial<Record<Screen, HelpTopic>> = {
     id: 'launchpad',
     title: 'Start a run',
     cards: [
-      { title: 'Start a run', body: 'The launch tower opens Free Ops: your own satellite, a mining haul, or a build. No client is required.' },
+      { title: 'Start a run', body: 'The launch tower opens Exploration: your own satellite, a mining haul, or a build. No client is required.' },
       { title: 'Contracts stay optional', body: 'AVAILABLE CONTRACTS lists client work. Taking one is a choice. The pad still flies your own missions if you skip it.' },
       { title: 'A run already out', body: 'RESUME jumps back in. SCRUB abandons that run after you confirm. Cargo and laser charges from it are cleared.' },
     ],
@@ -85,7 +85,7 @@ export const HELP_TOPICS: Partial<Record<Screen, HelpTopic>> = {
     cards: [
       { title: 'Hit the requested ore', body: 'The first rocks in the seam are the mineral this run asked for. Fire when one sits under the ship.' },
       { title: 'Charges and cargo stay', body: 'Shots spend laser charges. Leaving or reloading keeps the cargo and the charges you have left. Recharge spends francs.' },
-      { title: 'Bring it home', body: 'Return when you are ready on a Free Ops haul. A client order waits until the requested ore is in the hold.' },
+      { title: 'Bring it home', body: 'Return when you are ready on a Exploration haul. A client order waits until the requested ore is in the hold.' },
     ],
     coach: [
       { id: 'laser', targets: ['mining-fire-laser'], anchor: 'mining-fire-laser', hint: 'Wait for a coloured seam to pass the fixed laser line, then fire.', completeOn: 'fire' },

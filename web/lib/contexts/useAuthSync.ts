@@ -24,6 +24,8 @@ import {
 import { accountGameStateStorageKey, gameStateStorageKey } from '@/lib/game-state-storage'
 import { isResumableMissionScreen } from '@/lib/initial-route'
 import type { GameState } from '@/lib/game-types'
+import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
+import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
 import type { Toast } from '@/components/ui/ToastLayer'
 import { MISSIONS, TARGETS, travelDurationMs } from '@/lib/data'
 import {
@@ -620,7 +622,7 @@ export function useAuthSync({
               return dropSettledMissionRuns(current)
             }
             if (current.player.activeMission) return current
-            const arrivalAt = phase === 'transit' && target && transitStartedAt !== null && current.player.freeOperations
+            const arrivalAt = phase === 'transit' && target && transitStartedAt !== null && current.player.explorationUnlocked
               ? transitStartedAt + travelDurationMs(target, 42 * 1000)
               : null
             const label = `${mission?.title ?? 'Active mission'} → ${target?.name ?? targetId}`
@@ -705,7 +707,7 @@ export function useAuthSync({
       // Only unblock persisting if the device already has a real local save.
       // The sign-in placeholder is written into the account slot before this
       // fetch returns, and treating that string as a save overwrites a native
-      // or web record with screen 'intro' and placed [].
+      // or web record with the uninitialized map state and no buildings.
       const hasLocalState = localAccountSlotIsRealSave(localStorage.getItem(localStateKey))
       if (hasLocalState) {
         backendLoadedFor.current = authUserId!
@@ -823,10 +825,11 @@ export function useAuthSync({
     // adopted or confirmed missing, and never let a stale placeholder steer
     // the URL after a native/web save has already been protected.
     if (isSignInPlaceholder(current) && (remoteSaveProtected.current || backendLoadedFor.current !== authUserId)) return
-    // An explicit /game/intro stays on the intro: a returning player sees Resume operations
-    // there, and it takes them to the Base. The Orionids handoff has its own landing below.
+    // /game/intro is a legacy link. The new first-run destination is the
+    // solar-system map, while the Orionids handoff keeps its own landing.
     if (window.location.pathname === '/game/intro' && window.sessionStorage.getItem('landnam-entry') !== 'orionids') {
-      if (current.screen !== 'intro') setState(s => ({ ...s, screen: 'intro' }))
+      if (current.screen !== 'missions') setState(s => ({ ...s, screen: 'missions' }))
+      router.replace('/game/missions')
       return
     }
     if (isResumableMissionScreen(current.screen, current.missionId, current.targetId)) return
@@ -835,14 +838,20 @@ export function useAuthSync({
     // that the route's URL -> state effect cannot put the player straight
     // back onto Contracts after the gate closes (especially on mobile).
     //
-    // A player with no launchpad yet has not finished first-time placement:
-    // Base would show the "Tap the Launchpad" coach over an empty scene. Keep
-    // them on the intro/build flow instead (SSL-365).
-    if (current.player.placed.length === 0 && !current.player.freeOperations) {
-      const firstTimeScreen = 'intro'
-      if (current.screen !== firstTimeScreen) setState(s => ({ ...s, screen: firstTimeScreen }))
-      router.replace(`/game/${firstTimeScreen}`)
-      return
+    // Provision the standard starting pad during first-run hydration and
+    // send the player straight into the guided Moon-first exploration path.
+    if (current.player.placed.length === 0 && !current.player.explorationUnlocked) {
+      setState(s => ({
+        ...s,
+        screen: 'missions',
+        player: {
+          ...s.player,
+          placed: [...STARTER_BASE_PLACED],
+          placementPlots: { ...STARTER_BASE_PLOTS },
+          agencyUnlocks: mergeAgencyUnlocks(s.player.agencyUnlocks, constructionUnlocks({ ...s.player, placed: [...STARTER_BASE_PLACED] })),
+          explorationUnlocked: false,
+        },
+      }))
     }
     if (current.screen !== 'missions') setState(s => ({ ...s, screen: 'missions' }))
     router.replace('/game/missions')
@@ -954,7 +963,7 @@ export function useAuthSync({
   // Everything a brand-new account needs once its shared auth exists.
   const finishNewAccount = useCallback(async (userId: string) => {
     // Brand-new account: discard any local guest/dev state so the player
-    // starts from scratch with the intro tutorial.
+    // starts at the solar-system map with the scanning satellite objective.
     localStorage.removeItem(storageKey)
     localStorage.removeItem(accountGameStateStorageKey(storageKey, userId))
     setState(DEFAULT_STATE)

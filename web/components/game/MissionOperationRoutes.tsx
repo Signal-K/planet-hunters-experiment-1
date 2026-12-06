@@ -218,6 +218,19 @@ export default function MissionOperationRoutes({
             }
             const hasLander = !!game.player.shipCustomizerParts?.lander
             if (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet') {
+              if (game.mission?.payload?.instrumentId === 'planet-scan-satellite' && game.target) {
+                // The payload stays aboard until the destination orbit. The run completes only after its three
+                // orbital readings have charted this body; arrival itself is not a debrief.
+                game.setPlayer(player => ({
+                  ...player,
+                  missionPhase: 'scanning',
+                  planetScanSatelliteLaunchedAt: player.planetScanSatelliteLaunchedAt ?? Date.now(),
+                }))
+                game.setLastCargo({})
+                game.startSurveyScan(game.target.id)
+                game.go('missions')
+                return
+              }
               // SSL-773: a survey probe is released into orbit at the body and stays there.
               const probeAt = game.mission?.payload?.instrumentId === 'survey-probe' ? game.mission.targetId : null
               if (probeAt) game.setPlayer(current => placeProbe(current, probeAt, Date.now(), game.mission?.customPlan?.amount))
@@ -375,7 +388,7 @@ export default function MissionOperationRoutes({
           deliveryTargetName={deliveryTargetName}
           onAbandon={game.abandonMission}
           addToast={game.addToast}
-          hasPriorFreeOpsExperience={
+          hasPriorSelfDirectedExperience={
             Object.keys(game.player.clientMissions ?? {}).length > 0
             || (game.player.dailyClientPool?.completedIds.length ?? 0) > 0
           }
@@ -486,11 +499,10 @@ export default function MissionOperationRoutes({
           onDone={game.onDebriefDone}
           homeSettlement={game.player.homeSettlement}
           stashUnits={storedUnits(game.player.stash)}
-          badges={game.player.badges}
           minerals={game.catalog.minerals}
           clients={game.catalog.clients}
           clientMissions={game.player.clientMissions}
-          freeOperations={game.player.freeOperations}
+          explorationUnlocked={game.player.explorationUnlocked}
           annotations={game.player.researchAnnotations}
           missionsDone={game.player.missionsDone}
           shipDestroyed={!!game.player.shipDestroyed}
@@ -505,7 +517,7 @@ export default function MissionOperationRoutes({
             showerRun: !!showerRun,
             programOperation: isOwnProgramMission(game.mission),
             hasInstrument: onlineTelescopes(game.player).length > 0,
-            guided: !game.player.freeOperations,
+            guided: !game.player.explorationUnlocked,
           })}
         />
       )

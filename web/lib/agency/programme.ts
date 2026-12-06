@@ -59,7 +59,7 @@ export interface AgencyCraft {
 }
 
 export type ProgrammePlayer = Pick<Player,
-  | 'freeOperations' | 'placed' | 'transitSatelliteLaunchedAt' | 'transitSatelliteLevel' | 'deepSpaceTelescopeBuilt'
+  | 'explorationUnlocked' | 'placed' | 'transitSatelliteLaunchedAt' | 'transitSatelliteLevel' | 'deepSpaceTelescopeBuilt'
   | 'deepSpaceTelescopeLevel' | 'saturnImagerLaunchedAt' | 'probes' | 'tessClassifications' | 'asteroidClassifications'
   | 'saturnClassifications'
 > & Partial<Pick<Player, 'placementPlots' | 'groundTelescopeGrandfathered' | 'satelliteTargetId' | 'instrumentDigestNotifiedOn' | 'craftServicedAt' | 'spaceStorms' | 'groundTelescopeLevels' | 'agencyLaunches' | 'agencyDonations'>>

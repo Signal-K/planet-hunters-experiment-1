@@ -2,7 +2,7 @@ import type { Screen } from '@/lib/game-types'
 import { migrateScreenId } from '@/lib/game-screens'
 
 const VALID_SCREENS = new Set<Screen>([
-  'intro', 'hub', 'missions', 'tess-discovery', 'targets', 'fab',
+  'hub', 'missions', 'tess-discovery', 'targets', 'fab',
   'flight', 'landing', 'mining', 'delivery', 'debrief',
   'hangar', 'rocket-buy',
   'launchpad',

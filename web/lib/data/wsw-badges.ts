@@ -49,12 +49,12 @@ export function wswBadgeFor(type: WswMissionType): WswBadgeDef {
 }
 
 /** Classifies a completed mission into one of our six WSW categories. */
-export function wswMissionTypeFor(mission: Mission | null | undefined, freeOperations: boolean): WswMissionType {
+export function wswMissionTypeFor(mission: Mission | null | undefined, explorationUnlocked: boolean): WswMissionType {
   if (mission?.construction) return 'construction-launch'
   const payload = mission?.payload?.type
   if (payload === 'rover') return 'rover-surface-ops'
   if (payload === 'satellite' || payload === 'deep-space-survey') return 'satellite-survey'
-  return freeOperations ? 'mining-free-ops' : 'onboarding-relay'
+  return explorationUnlocked ? 'mining-free-ops' : 'onboarding-relay'
 }
 
 /** Idempotent grant; never downgrades gold, upgrades silver to gold. */

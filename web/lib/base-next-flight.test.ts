@@ -33,15 +33,17 @@ describe('Base next flight', () => {
   })
 
   it('starts with a scanning instrument and then the location scan before preparing a mining job', () => {
-    expect(baseNextFlight({ ...player, freeOperations: true, transitSatelliteLaunchedAt: null, probes: {} }, null, null, next).cta).toBe('Launch satellite')
-    expect(baseNextFlight({ ...player, freeOperations: true, planetScanSatelliteLaunchedAt: 1, chartedBodies: {}, probes: {} }, null, null, next).cta).toBe('Open map')
+    expect(baseNextFlight({ ...player, explorationUnlocked: true, transitSatelliteLaunchedAt: null, probes: {} }, null, null, next).cta).toBe('Launch satellite')
+    expect(baseNextFlight({ ...player, explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, chartedBodies: {}, probes: {} }, null, null, next).cta).toBe('Open map')
   })
 
-  it('keeps the opening flight ahead of the satellite launch during onboarding', () => {
-    const onboardingPlayer = { ...player, freeOperations: false, transitSatelliteLaunchedAt: null, probes: {} }
+  it('guides a new player to the Moon before showing other missions', () => {
+    const onboardingPlayer = { ...player, explorationUnlocked: false, transitSatelliteLaunchedAt: null, probes: {} }
     const activity = baseNextFlight(onboardingPlayer, null, null, next)
-    expect(activity.cta).not.toBe('Launch satellite')
-    expect(activity.prepare).toEqual({ missionId: mission.id, targetId: target.id })
+    expect(activity.title).toBe('Your first destination: the Moon')
+    expect(activity.cta).toBe('Open Moon map')
+    expect(activity.screen).toBe('missions')
+    expect(activity.prepare).toBeUndefined()
   })
 
   it('preserves an unfinished setup or prepared rocket instead of replacing it', () => {

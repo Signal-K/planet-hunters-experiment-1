@@ -60,7 +60,7 @@ function player(overrides: Partial<Player> = {}): Player {
     placementPlots: {},
     controlBuilt: false,
     missionsDone: 4,
-    freeOperations: true,
+    explorationUnlocked: true,
     clientMissions: {},
     clientCooldowns: {},
     researchAnnotations: 0,
@@ -189,7 +189,7 @@ describe('InstrumentFeedSystem', () => {
       tess: candidates,
       asteroids: ['neo-a', 'neo-b'].map(asteroidCandidate),
       player: player({
-        freeOperations: true,
+        explorationUnlocked: true,
         transitSatelliteLaunchedAt: 1,
         deepSpaceTelescopeBuilt: true,
         transitSatelliteLevel: 1,
@@ -225,7 +225,7 @@ describe('ground telescope (Liam, 31.10)', () => {
     expect(deepSpaceInstrumentDigest(asteroids, { deepSpaceTelescopeBuilt: false, placed: both, placementPlots: { 'ground-telescope': 10, 'ground-telescope-2': 11 } }, '2026-07-30')).toHaveLength(2)
     expect(deepSpaceInstrumentDigest(asteroids, { deepSpaceTelescopeBuilt: true, placed: both, placementPlots: { 'ground-telescope': 10 } }, '2026-07-30')).toHaveLength(2)
     expect(observingGroundTelescopes({ placed: both, placementPlots: {} })).toBe(0)
-    expect(asteroidFeedOnline({ freeOperations: true, deepSpaceTelescopeBuilt: false, placed: ['ground-telescope'], placementPlots: {} })).toBe(false)
+    expect(asteroidFeedOnline({ explorationUnlocked: true, deepSpaceTelescopeBuilt: false, placed: ['ground-telescope'], placementPlots: {} })).toBe(false)
   })
 
   it('the telescope built before the rule observes from the tray; a second one bought later does not', () => {

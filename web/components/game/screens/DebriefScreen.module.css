@@ -4,6 +4,11 @@
   background: #0f1426 !important;
 }
 
+@media (max-width: 760px) {
+  .objectState { min-height: 190px; }
+  .objectRender { width: min(100%, 210px); }
+}
+
 .screen {
   --db-paper: #f4efe4;
   --db-muted: #c9d0c2;
@@ -21,13 +26,22 @@
   background: #0f1426;
 }
 
-.vista {
+.terrainBackdrop {
   position: absolute;
   inset: 0;
   z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 54% 60%, #43556b 0, #1b2a40 38%, #0c1425 78%);
+}
+.terrainBackdrop :global([data-testid='solar-surface']) {
+  opacity: .82 !important;
+  filter: saturate(.72) brightness(.72);
+}
+.terrainShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 14, 32, .14), rgba(8, 18, 35, .34)), linear-gradient(0deg, rgba(5, 13, 28, .8), transparent 68%);
+  pointer-events: none;
 }
 
 .hud {
@@ -102,6 +116,24 @@
   color: var(--db-paper) !important;
   box-shadow: none;
 }
+
+.objectState {
+  box-sizing: border-box;
+  position: relative;
+  min-height: 240px;
+  padding: 14px 16px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(116, 220, 240, .38);
+  border-radius: 24px 10px 24px 10px;
+  background: radial-gradient(ellipse at 50% 80%, rgba(46, 116, 166, .35), rgba(5, 16, 32, .58) 70%);
+  box-shadow: inset 0 1px rgba(222, 249, 255, .12), 0 14px 40px rgba(0, 0, 0, .22);
+}
+.settle > .objectState { margin-top: 0; }
+.objectState > header { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.objectState > header span { color: var(--db-accent); font: 750 11px/1.2 var(--ln-font-body); letter-spacing: .12em; text-transform: uppercase; }
+.objectState > header strong { color: #a8e9ef; font: 600 12px/1.25 var(--ln-font-body); text-align: right; }
+.objectRender { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: -14px auto -52px; }
+.objectState > p { position: relative; z-index: 2; margin: 0; color: var(--db-muted); font: 600 13px/1.35 var(--ln-font-body); text-align: center; }
 
 .link {
   display: inline-flex;

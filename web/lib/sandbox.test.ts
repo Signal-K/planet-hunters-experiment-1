@@ -11,7 +11,7 @@ const campaign = {
   menuOpen: true,
   missionId: 'm-1',
   targetId: 'eros',
-  player: { francs: 12, missionsDone: 0, freeOperations: false, placed: ['launchpad'], placementPlots: { launchpad: 0 }, dismissedHubPrompts: { other: 4 } },
+  player: { francs: 12, missionsDone: 0, explorationUnlocked: false, placed: ['launchpad'], placementPlots: { launchpad: 0 }, dismissedHubPrompts: { other: 4 } },
 } as unknown as Partial<GameState>
 
 describe('sandboxify', () => {
@@ -22,7 +22,7 @@ describe('sandboxify', () => {
     expect(state.menuOpen).toBe(false)
     expect(Object.keys(state.doneSteps ?? {}).length).toBeGreaterThan(10)
     expect(state.player?.francs).toBe(SANDBOX_FRANCS)
-    expect(state.player?.freeOperations).toBe(true)
+    expect(state.player?.explorationUnlocked).toBe(true)
     const player = state.player!
     expect(isHubPromptDismissed(player, 'transit-telescope')).toBe(true)
   })

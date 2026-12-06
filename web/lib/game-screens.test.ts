@@ -8,12 +8,16 @@ describe('renamed screens (SSL-817)', () => {
     expect(migrateScreenId('galaxy')).toBe('hub')
     for (const screen of ['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research']) expect(migrateScreenId(screen)).toBe('hub')
     expect(migrateScreenId('transit')).toBe('flight')
+    expect(migrateScreenId('mission-planner')).toBe('missions')
+    expect(migrateScreenId('intro')).toBe('missions')
+    expect(migrateScreenId('narrative-ledger')).toBe('hub')
     expect(migrateScreenId('hub')).toBe('hub')
     expect(VALID_SCREENS.has('galaxy' as never)).toBe(false)
   })
 
   it('loads a save written with an old screen id', () => {
     expect(normalizeState({ screen: 'galaxy' as never }).screen).toBe('hub')
+    expect(normalizeState({ screen: 'intro' as never }).screen).toBe('missions')
     expect(normalizeState({ screen: 'transit' as never }).screen).toBe('flight')
   })
 

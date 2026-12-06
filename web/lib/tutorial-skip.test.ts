@@ -13,7 +13,7 @@ const baseState: GameState = {
     placementPlots: {},
     controlBuilt: false,
     missionsDone: 0,
-    freeOperations: false,
+    explorationUnlocked: false,
     clientMissions: {},
     clientStreaks: {},
     clientCooldowns: {},

@@ -17,7 +17,7 @@ const NOW = Date.parse('2026-10-12T12:00:00Z')
 function player(patch: Partial<Player> = {}): Player {
   return {
     ...DEFAULT_STATE.player,
-    freeOperations: true,
+    explorationUnlocked: true,
     missionsDone: 3,
     placed: ['launchpad', 'surface-silo', 'control-station'], agencyUnlocks: ['launch', 'ore-storage', 'data-hub'],
     ...patch,
@@ -27,7 +27,7 @@ function player(patch: Partial<Player> = {}): Player {
 describe('mission board view', () => {
   it('offers flybys while retiring probe surveys and preserving completed progress', () => {
     const current = player({ completedMissions: [{ id: 'flyby-mars' }] as Player['completedMissions'] })
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current })
     const steps = programChain(catalog, current, NOW)
     expect(catalog.missions.find(mission => mission.id === 'flyby-mars')?.targetId).toBe('mars')
     expect(catalog.missions.find(mission => mission.id === 'flyby-jupiter')?.payload?.type).toBe('deep-space-survey')
@@ -39,7 +39,7 @@ describe('mission board view', () => {
   })
   it('retains an active science flight for recovery without offering another launch', () => {
     const current = player({ transitSatelliteLaunchedAt: 1 })
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: current, missionId: TRANSIT_TELESCOPE_MISSION_ID })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current, missionId: TRANSIT_TELESCOPE_MISSION_ID })
     const steps = programChain(catalog, current, NOW)
     expect(catalog.missions.find(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBeDefined()
     expect(steps.find(step => step.id === TRANSIT_TELESCOPE_MISSION_ID)).toBeUndefined()
@@ -49,7 +49,7 @@ describe('mission board view', () => {
   })
 
   it('reconstructs a legacy deep-space survey only while it is selected', () => {
-    const build = (missionId?: string) => buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: player(), missionId })
+    const build = (missionId?: string) => buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: player(), missionId })
     expect(build().missions.some(mission => mission.id === DEEP_SPACE_TELESCOPE_MISSION_ID)).toBe(false)
     const active = build(DEEP_SPACE_TELESCOPE_MISSION_ID)
     expect(active.missions.find(mission => mission.id === DEEP_SPACE_TELESCOPE_MISSION_ID)?.targetId).toBe(DEEP_SPACE_TELESCOPE_TARGET_ID)
@@ -58,7 +58,7 @@ describe('mission board view', () => {
 
   it('keeps a resource-focus haul available without making it the current step', () => {
     const focused = player({ resourceFocus: { label: 'Mineral Vault', minerals: { aluminium: 15 } } })
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: focused })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: focused })
     const steps = programChain(catalog, focused, NOW)
     const focus = steps.find(step => step.id === RESOURCE_FOCUS_MISSION_ID)
     expect(focus?.state).toBe('available')

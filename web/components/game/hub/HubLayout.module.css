@@ -213,7 +213,9 @@
   width: min(330px, calc(100vw - 32px));
 }
 @media (max-width: 600px) and (min-height: 650px) {
-  .nextFlightSlot { top: 30%; width: calc(100vw - 32px); }
+  /* Keep the opening objective in the clear sky below the HUD instead of
+     covering the shoreline and first building row on portrait phones. */
+  .nextFlightSlot { top: 76px; width: calc(100vw - 32px); }
 }
 .nextFlight {
   pointer-events: auto;

@@ -44,14 +44,14 @@ export function saturnSectorName(player: { telescopeAim?: TelescopeAim }, now: n
   return aim && aim.week === weekKey(now) && aim.sector ? (SATURN_SECTOR_NAMES[aim.sector] ?? null) : null
 }
 
-export interface TelescopeOwner { freeOperations?: boolean; transitSatelliteLaunchedAt?: number | null; saturnImagerLaunchedAt?: number | null; deepSpaceTelescopeBuilt?: boolean; placed?: readonly string[]; telescopeAim?: TelescopeAim }
+export interface TelescopeOwner { explorationUnlocked?: boolean; transitSatelliteLaunchedAt?: number | null; saturnImagerLaunchedAt?: number | null; deepSpaceTelescopeBuilt?: boolean; placed?: readonly string[]; telescopeAim?: TelescopeAim }
 
 /** Telescopes the player has launched or built, in the order they are offered. */
 export function onlineTelescopes(player: TelescopeOwner): InstrumentPointing[] {
   return [
-    ...(player.freeOperations && player.transitSatelliteLaunchedAt ? ['transit' as const] : []),
+    ...(player.explorationUnlocked && player.transitSatelliteLaunchedAt ? ['transit' as const] : []),
     ...(asteroidFeedOnline(player) ? ['deep-space' as const] : []),
-    ...(player.freeOperations && player.saturnImagerLaunchedAt ? ['saturn' as const] : []),
+    ...(player.explorationUnlocked && player.saturnImagerLaunchedAt ? ['saturn' as const] : []),
   ]
 }
 

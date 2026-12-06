@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useGame } from '@/game-context'
 import { UI_ZONES } from '@/lib/ui-zones'
@@ -8,6 +8,7 @@ import { getOutbox, getSolarFieldOutbox } from '@/lib/offline/pbOutbox'
 import type { OutboxSnapshot } from '@/lib/offline/outbox'
 import { syncState } from '@/lib/offline/syncTray'
 import SyncTray from './SyncTray'
+import { captureGameEvent, isPostHogConfigured } from '@/lib/posthog'
 
 const LAST_UPLOAD_KEY = 'ln-last-upload'
 
@@ -28,7 +29,7 @@ export function syncLabel(landnamSynced: boolean, outbox: OutboxSnapshot, online
 // its ability to persist progress server-side for as long as it stays
 // unsynced, so this stays visible the whole time rather than firing once.
 /** `preview`: the account-free stage shows the chip with `?signed=1` so its place on a scene can be checked (SSL-748). */
-export default function LandnamSyncStatus({ preview = false }: { preview?: boolean } = {}) {
+export default function LandnamSyncStatus({ preview = false, settings = false }: { preview?: boolean; settings?: boolean } = {}) {
   const game = useGame()
   // pbShared's authStore initializes synchronously from localStorage, so a
   // returning player with a stored session already has authUserId set on
@@ -74,13 +75,50 @@ export default function LandnamSyncStatus({ preview = false }: { preview?: boole
   const [trayOpen, setTrayOpen] = useState(false)
   const [anchor, setAnchor] = useState<{ left: number; bottom: number } | null>(null)
 
-  useTopChipInset()
-  // SSL-729: the chip always shows for a signed-in player, so "synced" is something you can see and tap.
+  useTopChipInset(!settings)
   const label = syncLabel(game.landnamSynced, outbox, online) ?? 'SYNCED'
   const state = syncState(game.landnamSynced, outbox, online)
   const signedIn = preview || !!game.authUserId
-  const host = useChipSlot(mounted && signedIn)
+  const hasProblem = state === 'problem'
+  const host = useChipSlot(mounted && signedIn && !settings && hasProblem)
   if (!mounted || !signedIn) return null
+
+  const openTray = (event: MouseEvent<HTMLElement>) => {
+    const r = event.currentTarget.getBoundingClientRect()
+    setAnchor({ left: r.left, bottom: r.bottom })
+    setTrayOpen(open => !open)
+  }
+  const reportIssue = () => {
+    const failed = [...getOutbox().pending(), ...getSolarFieldOutbox().pending()].filter(item => item.failed || !!item.lastError)
+    const safeError = (value?: string) => value?.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '[email]').replace(/\b[a-z0-9]{15,}\b/gi, '[id]').slice(0, 180)
+    captureGameEvent('sync_issue_reported', {
+      sync_state: state,
+      online,
+      waiting: outbox.waiting,
+      failed: outbox.failed,
+      failed_operations: failed.slice(0, 12).map(item => ({
+        type: item.op.type,
+        collection: 'collection' in item.op ? item.op.collection : undefined,
+        attempts: item.attempts,
+        error: safeError(item.lastError),
+      })),
+      browser: navigator.userAgent.slice(0, 180),
+    })
+    return isPostHogConfigured()
+  }
+
+  if (settings) return (
+    <section className="ops-settings__panel" data-testid="settings-sync-status">
+      <div className="ops-settings__copy">
+        <div className="ops-settings__name">Game sync</div>
+        <p className="ops-settings__sub" data-state={state}>{state === 'synced' ? 'All progress is synced to your account.' : state === 'problem' ? 'Some progress has not reached your account yet.' : label}</p>
+      </div>
+      <button type="button" className="ops-settings__btn" onClick={openTray}>Details</button>
+      {trayOpen && <SyncTray state={state} outbox={outbox} box={getOutbox()} solarBox={getSolarFieldOutbox()} lastUpload={lastUpload} online={online} anchor={anchor} onClose={() => setTrayOpen(false)} onReport={reportIssue} />}
+    </section>
+  )
+
+  if (!hasProblem) return null
 
   const chip = (
     <button
@@ -92,7 +130,7 @@ export default function LandnamSyncStatus({ preview = false }: { preview?: boole
       data-state={state}
       aria-expanded={trayOpen}
       aria-label={`${label}. Open sync details`}
-      onClick={event => { const r = event.currentTarget.getBoundingClientRect(); setAnchor({ left: r.left, bottom: r.bottom }); setTrayOpen(open => !open) }}
+      onClick={openTray}
     >
       <span aria-hidden="true" className="sync-chip__dot" />
       <span className="sync-chip__label" style={{ display: 'inline' }}>{label}</span>
@@ -101,7 +139,7 @@ export default function LandnamSyncStatus({ preview = false }: { preview?: boole
   return (
     <>
       {host ? createPortal(chip, host) : chip}
-      {trayOpen && <SyncTray state={state} outbox={outbox} box={getOutbox()} solarBox={getSolarFieldOutbox()} lastUpload={lastUpload} online={online} anchor={anchor} onClose={() => setTrayOpen(false)} />}
+      {trayOpen && <SyncTray state={state} outbox={outbox} box={getOutbox()} solarBox={getSolarFieldOutbox()} lastUpload={lastUpload} online={online} anchor={anchor} onClose={() => setTrayOpen(false)} onReport={reportIssue} />}
     </>
   )
 }
@@ -149,8 +187,9 @@ function useChipSlot(active: boolean): HTMLElement | null {
  * SSL-655: the OPS coach strip starts after the real top chip row, not at a fixed 200px. The row grows with the
  * sync chip, a two-digit Stash count or the dev badge, so this runs whether or not the sync chip is showing.
  */
-function useTopChipInset() {
+function useTopChipInset(active: boolean) {
   useEffect(() => {
+    if (!active) return
     let frame = 0
     const measure = () => {
       frame = 0
@@ -169,7 +208,7 @@ function useTopChipInset() {
       if (frame) cancelAnimationFrame(frame)
       document.documentElement.style.removeProperty('--top-chip-inset')
     }
-  }, [])
+  }, [active])
 }
 
 function publishRowInset(row: HTMLElement | null, sizes: ResizeObserver) {

@@ -5,7 +5,7 @@ import { missionCategory, tagMissionCategories } from './mission-generator'
 
 describe('mission categories', () => {
   it('assigns every authored and generated catalog mission to one of the six groups', () => {
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 4 })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 4 })
     const missions = tagMissionCategories(catalog.missions)
     expect(missions.length).toBeGreaterThan(0)
     expect(missions.every(mission => mission.category)).toBe(true)
@@ -13,7 +13,7 @@ describe('mission categories', () => {
 
   it.each([
     [{ client: 'client-a', tag: 'CONSTRUCT' }, 'contracts'],
-    [{ tag: 'FREE OPS' }, 'free-mining'],
+    [{ tag: 'SELF-DIRECTED' }, 'free-mining'],
     [{ construction: { structureKind: 'settlement', requiredMaterials: {}, placementMode: 'confirm', buildTimeMs: 0 }, tag: 'PROGRAM' }, 'construction'],
     [{ tag: 'EXPLORE' }, 'explore'],
     [{ tag: 'CITIZEN SCIENCE HUB' }, 'citizen-science-hubs'],

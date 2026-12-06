@@ -44,11 +44,6 @@ func TestAgencyPromotesOnlyVerifiedPositiveFindingsAndKeepsWorld(t *testing.T) {
 	app := newLedgerTestApp(t)
 	ensureAgencyWorlds(app)
 	ensureConsensusCollections(app)
-	siteCol := core.NewBaseCollection("community_contributions")
-	siteCol.Fields.Add(&core.TextField{Name: "project"}, &core.TextField{Name: "component"}, &core.TextField{Name: "user"}, &core.NumberField{Name: "units"})
-	if err := app.Save(siteCol); err != nil {
-		t.Fatal(err)
-	}
 	user := ledgerTestUser(t, app, "agency-private@example.test", "agency-private")
 	users, _ := app.FindRecordById("users", user)
 	col, _ := app.FindCollectionByNameOrId("game_states")

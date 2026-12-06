@@ -1,7 +1,7 @@
 // Daily client mission pool — deterministic per calendar day, resets at midnight.
 
 import type { ClientSlot, MineralMeta, Mission } from './types'
-import { DEFAULT_MISSION_TEMPLATES, FREE_OPS_MISSION_SEQUENCE, requiredDrillTier, deliveryEligibleMineralKeys } from './mission-generator'
+import { DEFAULT_MISSION_TEMPLATES, SELF_DIRECTED_MISSION_SEQUENCE, requiredDrillTier, deliveryEligibleMineralKeys } from './mission-generator'
 import { CLIENT_AFFINITY_MISSION_THRESHOLD } from './clients'
 import { normalizeMissionPayout } from './payouts'
 import { CARGO_BONUS_RATE } from './economy'
@@ -75,9 +75,9 @@ export function generateDailyClientPool(
   // the player to haul Earth-abundant ore back to Earth for a fee, which is
   // exactly the situation deliveryEligibleMineralKeys exists to prevent
   // elsewhere. Iron being first/most recognizable in that fallback list is
-  // why "always an iron contract" kept showing up for early Free Ops clients
+  // why "always an iron contract" kept showing up for early Exploration clients
   // (e.g. ferrum-orbital-construction, unlockTier 1, uiRole 'bulk').
-  const baseTemplates = DEFAULT_MISSION_TEMPLATES.filter(t => !t.id.startsWith('freeops-') && t.tag !== 'CONSTRUCT')
+  const baseTemplates = DEFAULT_MISSION_TEMPLATES.filter(t => !t.id.startsWith('self-directed-') && t.tag !== 'CONSTRUCT')
   const missions: Mission[] = []
 
   for (const client of eligible) {
@@ -120,7 +120,7 @@ export function generateDailyClientPool(
         tag: template.tag,
         difficulty: template.difficulty,
         locked: false,
-        sequence: FREE_OPS_MISSION_SEQUENCE,
+        sequence: SELF_DIRECTED_MISSION_SEQUENCE,
         requires: {
           minerals: { [mineralKey]: amount },
           cargo_min: amount,
@@ -128,7 +128,7 @@ export function generateDailyClientPool(
           max_orbit: template.orbitMax,
         },
         payout: {
-          francs: normalizeMissionPayout(francs, FREE_OPS_MISSION_SEQUENCE),
+          francs: normalizeMissionPayout(francs, SELF_DIRECTED_MISSION_SEQUENCE),
           affinity: Math.max(5, Math.round(8 + amount / 2)),
         },
       })
@@ -154,7 +154,7 @@ export function generateDailyClientPool(
       tag: template.tag,
       difficulty: template.difficulty,
       locked: false,
-      sequence: FREE_OPS_MISSION_SEQUENCE,
+      sequence: SELF_DIRECTED_MISSION_SEQUENCE,
       requires: {
         minerals: materials,
         cargo_min: cargoMin,
@@ -162,7 +162,7 @@ export function generateDailyClientPool(
         max_orbit: template.orbitMax,
       },
       payout: {
-        francs: normalizeMissionPayout(Math.round(price * CARGO_BONUS_RATE * template.payoutMultiplier * (1 + client.payoutPremium)), FREE_OPS_MISSION_SEQUENCE),
+        francs: normalizeMissionPayout(Math.round(price * CARGO_BONUS_RATE * template.payoutMultiplier * (1 + client.payoutPremium)), SELF_DIRECTED_MISSION_SEQUENCE),
         affinity: Math.max(8, Math.round(10 + cargoMin / 2)),
       },
       construction: { ...plan, requiredMaterials: materials },

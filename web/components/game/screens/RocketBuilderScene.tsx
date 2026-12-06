@@ -202,7 +202,7 @@ export default function RocketBuilderScene({
                 <span className={styles.payloadKicker}>PAYLOAD LOADED</span>
                 {missionPayload.type === 'satellite' && <img className={styles.payloadArt} src="/art/payloads/planetary-survey-satellite.svg" alt="" />}
                 <strong>{missionPayload.name}</strong>
-                <span>{missionPayload.type === 'rover' ? 'Surface rover · deploy on target' : missionPayload.instrumentId === 'planet-scan-satellite' ? 'Imaging satellite · deploy in Earth orbit' : 'Mission equipment'}</span>
+                <span>{missionPayload.type === 'rover' ? `Surface rover · deploy on ${target?.name ?? 'arrival'}` : missionPayload.instrumentId === 'planet-scan-satellite' ? `Scanning satellite · deploy in ${target?.name ?? 'destination'} orbit on arrival` : 'Mission equipment'}</span>
               </aside>
             )}
             {phase === 'idle' && (

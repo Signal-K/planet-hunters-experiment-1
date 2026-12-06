@@ -46,7 +46,7 @@ function makeMission(id: string, sequence: number, clientId: string): Mission {
 }
 
 /**
- * Compute available missions for non-freeOps onboarding mode.
+ * Compute available missions for non-selfDirected onboarding mode.
  * Mirrors the fixed filter in MissionBoardScreen.tsx.
  */
 function computeAvailableOnboarding(
@@ -70,10 +70,10 @@ function computeAvailableOnboarding(
 function computeClientReady(
   mission: Mission,
   missionsDone: number,
-  freeOperations: boolean,
+  explorationUnlocked: boolean,
 ): boolean {
   const sequence = missionsDone + 1
-  return freeOperations || mission.sequence === sequence
+  return explorationUnlocked || mission.sequence === sequence
 }
 
 /**
@@ -85,20 +85,20 @@ function computeFirstValidIdx(
   clients: Record<string, Client>,
   available: Mission[],
   missionsDone: number,
-  freeOperations: boolean,
+  explorationUnlocked: boolean,
 ): number {
   const sequence = missionsDone + 1
   return list.findIndex(m => {
     const ctr = m.client ? clients[m.client] : undefined
     if (!ctr) return false
-    const cr = freeOperations || m.sequence === sequence
-    return cr && (freeOperations || available.some(item => item.id === m.id))
+    const cr = explorationUnlocked || m.sequence === sequence
+    return cr && (explorationUnlocked || available.some(item => item.id === m.id))
   })
 }
 
 // ── tests ──────────────────────────────────────────────────────────────────
 
-describe('MissionBoardScreen availability — onboarding (non-freeOps)', () => {
+describe('MissionBoardScreen availability — onboarding (non-selfDirected)', () => {
   it('includes a sequence-1 mission even when its client has unlockTier=3 (prod bug regression)', () => {
     // This is the exact scenario that broke in production: old client-03a
     // had unlock_tier=3 in PocketBase, blocking the M1 onboarding mission.
@@ -155,7 +155,7 @@ describe('mission start gating', () => {
     expect(isTutorialMissionInProgress(false, true)).toBe(true)
   })
 
-  it('does not apply the tutorial lock once Free Ops is active', () => {
+  it('does not apply the tutorial lock once Exploration is active', () => {
     expect(isTutorialMissionInProgress(true, true)).toBe(false)
     expect(isTutorialMissionInProgress(true, false)).toBe(false)
   })
@@ -180,8 +180,8 @@ describe('mission readiness — authored sequence', () => {
     expect(computeClientReady(mission, 1, false)).toBe(true)
   })
 
-  it('is always true in Free Ops, without a personal client-tier gate', () => {
-    const mission = makeMission('freeops-1', 5, 'locked-client')
+  it('is always true in Exploration, without a personal client-tier gate', () => {
+    const mission = makeMission('self-directed-1', 5, 'locked-client')
 
     expect(computeClientReady(mission, 0, true)).toBe(true)
   })

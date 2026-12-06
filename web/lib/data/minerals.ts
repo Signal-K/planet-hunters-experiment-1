@@ -20,7 +20,7 @@ export const MINERAL_META: Record<string, MineralMeta> = {
   // ── Transition / M3+ ──────────────────────────────────────────────────────────
   gold:    { name: 'Gold',    sym: 'Au', color: '#79d1ec', price: MINERAL_VALUE.rare, rarity: 'rare',   constructionUse: 'Circuitry, radiation shielding',               laserAccess: 2, shape: 'circle' },
   rare:    { name: 'Xenon',   sym: 'Xe', color: '#93cef0', price: MINERAL_VALUE.exotic, rarity: 'exotic', constructionUse: 'Quantum sensors, ion propellant',              laserAccess: 3, shape: 'diamond' },
-  // ── Late game (Free Ops / orbital construction) — supply space infrastructure ─
+  // ── Late game (Exploration / orbital construction) — supply space infrastructure ─
   // earthAbundant minerals are plentiful in Earth's crust: it makes no sense
   // for a contract to ship them TO Earth, only to off-world construction
   // sites (see missionHasEarthDelivery / mineral-generator filtering).

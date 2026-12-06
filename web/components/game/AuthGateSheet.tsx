@@ -62,10 +62,14 @@ function AuthGateSheetPanel({ error, entry = null, onSignIn, onCreateAccount, on
   // iOS leaves the layout viewport at full height when the keyboard opens, so
   // the bounded panel runs under it. Mirror the keyboard's height into a CSS
   // var so the sheet lifts above it and the panel scrolls internally.
-  // Local only: decided at runtime from the hostname so a deployed build never shows the shortcut.
+  // Local test account shortcut is limited to dev builds or loopback hosts.
   const [isLocal, setIsLocal] = useState(false)
   useEffect(() => {
-    setIsLocal(/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname))
+    // Cloud preview URLs are hosted on a preview domain even though this app
+    // and its PocketBase services run together on the same dev machine. Keep
+    // the quick test account available in that dev session, while production
+    // and staging builds stay gated to an explicit loopback hostname.
+    setIsLocal(process.env.NODE_ENV === 'development' || /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname))
     const fromUrl = new URLSearchParams(window.location.search).get('entry')
     if (entry === 'orionids' || fromUrl === 'orionids' || window.sessionStorage.getItem('landnam-entry') === 'orionids') {
       setRequestedEntry('orionids')

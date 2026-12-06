@@ -34,7 +34,7 @@ interface MissionSetupRoutesProps {
 }
 
 export default function MissionSetupRoutes({ screen, game, rocketDisplay, launchPending, onTransferToLaunchpad, onLaunch, onLaunchComplete, onMapSceneChange }: MissionSetupRoutesProps) {
-  const relay = useMissionRelayModels({ catalog: game.catalog, missionsDone: game.player.missionsDone, freeOperations: game.player.freeOperations, francs: game.player.francs, player: game.player, sceneScope: game.sceneScope })
+  const relay = useMissionRelayModels({ catalog: game.catalog, missionsDone: game.player.missionsDone, explorationUnlocked: game.player.explorationUnlocked, francs: game.player.francs, player: game.player, sceneScope: game.sceneScope })
   const selectedVehicle = game.player.stagedRockets?.find(vehicle => vehicle.id === game.player.selectedStagedRocketId)
   const prepareAgencyRocket = game.prepareAgencyRocket
   useEffect(() => {
@@ -47,7 +47,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
     if (screen === 'fab' && game.mission && game.target && selectedVehicle?.location === 'hangar') onTransferToLaunchpad()
   }, [game.mission, game.target, onTransferToLaunchpad, screen, selectedVehicle?.location])
 
-  // Free Ops has no setup screen of its own: with no mission picked, the launch route sends the player to the Mission Board,
+  // Exploration has no setup screen of its own: with no mission picked, the launch route sends the player to the Mission Board,
   // where own-program work and client contracts share the same launch review.
   const goMissions = game.go
   const noSetup = screen === 'fab' && (!game.mission || !game.target)
@@ -59,19 +59,20 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
     return <MissionBoard
       catalog={game.catalog}
       player={game.player}
+      initialPlan={game.mission?.customPlan}
       cards={relay.cardModels}
       selectedIndex={relay.selectedIndex}
       onSelectRelative={relay.selectRelativeSignal}
       onSelectMission={relay.selectSignal}
-      onAccept={id => game.onPickMission(id)}
+      onAccept={(id, destinationId) => game.onPickMission(id, destinationId)}
       onStartScan={game.startSurveyScan}
       onCaptureScan={game.captureSurveyScan}
       onCancelScan={game.cancelSurveyScan}
       onResolveScan={game.resolveSurveyScan}
+      onSurveyMissionComplete={() => game.go('debrief')}
       onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
-      onOpenPlanner={() => game.go('mission-planner')}
-      onOpenLog={() => game.go('mission-history')}
+      onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
       onOpenEvent={screen => game.go(screen)}
       onPickTarget={game.onPickTarget}
       onRedeemFragments={game.onRedeemFragments}
@@ -121,7 +122,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
         onViewContracts={() => game.go('missions')}
         onLaunchpadAction={() => game.go('fab')}
         missionsDone={game.player.missionsDone}
-        freeOperations={game.player.freeOperations}
+        explorationUnlocked={game.player.explorationUnlocked}
         catalog={game.catalog}
         player={game.player}
         rocketImageSrc={rocketDisplay.img}

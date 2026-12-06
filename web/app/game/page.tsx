@@ -37,7 +37,7 @@ function GameRouteBridge() {
     // about to open, and resuming
     // straight into gameplay would sit the URL behind it. See STS-624.
     const canResume = pbShared.authStore.isValid
-    const screen = preset?.screen ?? (canResume ? savedScreen() : 'intro')
+    const screen = preset?.screen ?? (canResume ? savedScreen() : 'missions')
     const route = canonicalGameRoute({
       screen,
       missionId: preset?.missionId ?? null,

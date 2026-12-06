@@ -65,7 +65,6 @@ export function trainingStepOnPath(step: TrainingTryStep, screen: string): boole
 /** Five stops on the first-run spine: choose the base, take a contract, launch,
  * mine, debrief. Flight and landing carry no coach step. */
 const MINING_OPS_STEP_BY_SCREEN: Readonly<Record<string, number>> = {
-  intro: 1,
   hub: 2, launchpad: 2, missions: 2,
   'rocket-buy': 3, fab: 3, targets: 3,
   mining: 4,
@@ -181,7 +180,7 @@ export const TRANSPORT_STEPS: TutorialStep[] = [
 ]
 
 /** Coach steps for an agency training stage. Launchpad placement is the
- *  first beat of the Extraction step list. Storage and Free Ops have no coach. */
+ *  first beat of the Extraction step list. Storage and Exploration have no coach. */
 export function trainingCoachSteps(stage: AgencyTrainingStage): TutorialStep[] {
   if (stage === 'launchpad' || stage === 'extraction') return EXTRACTION_STEPS
   if (stage === 'transport') return TRANSPORT_STEPS
@@ -191,7 +190,6 @@ export function trainingCoachSteps(stage: AgencyTrainingStage): TutorialStep[] {
 /** The durable three-try plan. Steps are screen-local instructions; only the
  * named real game event completes a try. */
 const TRAINING_TRIES: readonly TrainingTryStep[] = [
-  { id: 'mine-intro', try: 'mining', screen: 'intro', objective: 'Choose where to build', radio: 'Pick a landscape for your base, then establish it.', beacon: 'intro-begin', doneOn: 'mining-debriefed' },
   { id: 'mine-prepare', try: 'mining', screen: 'hub', objective: 'Prepare your first flight', radio: 'A short contract, destination and loadout are selected. Review them, then build the rocket and launch.', beacon: 'base-next-flight', doneOn: 'mining-debriefed' },
   // The launchpad and other unlisted screens retain their normal contracts entry.
   { id: 'mine-contracts', try: 'mining', screen: '*', objective: 'Open the mission map', radio: 'Choose a location, scan it, then choose your work.', beacon: 'launchpad-view-contracts|building-launchpad', doneOn: 'mining-debriefed' },

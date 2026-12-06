@@ -19,7 +19,7 @@ export const VISUAL_TESS_CANDIDATE: TessCandidate = {
 }
 
 // Flight Plan scan try (SSL-409): a fixed local candidate so the lesson works
-// before Free Ops / a launched telescope and without the live feed. The
+// before Exploration / a launched telescope and without the live feed. The
 // `training-` id prefix keeps it out of shared classifications and targets.
 export const TRAINING_ID_PREFIX = 'training-'
 export const TRAINING_TESS_CANDIDATE: TessCandidate = {

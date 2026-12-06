@@ -1,4 +1,4 @@
-// Survey scans (SSL-512): Free Ops deploys a dedicated orbital satellite to
+// Survey scans (SSL-512): Exploration deploys a dedicated orbital satellite to
 // chart a body. A timed scan runs, the body is charted, and the player earns
 // research XP. Pure over GameState, like the other systems.
 
@@ -12,7 +12,7 @@ export const SCAN_READINGS = 3
 export const FOLLOW_UP_BONUS_FRAGMENTS = 1
 export type FollowUpProject = 'tess' | 'asteroid' | 'saturn'
 
-export type ScanPlayer = Pick<Player, 'freeOperations' | 'planetScanSatelliteLaunchedAt' | 'activeScan' | 'chartedBodies' | 'probes'>
+export type ScanPlayer = Pick<Player, 'explorationUnlocked' | 'planetScanSatelliteLaunchedAt' | 'activeScan' | 'chartedBodies' | 'probes'>
 
 /** Existing personal probe downloads are already satellite scan evidence. */
 export function locationScanned(player: Pick<Player, 'chartedBodies' | 'probes'>, targetId: string): boolean {
@@ -21,8 +21,11 @@ export function locationScanned(player: Pick<Player, 'chartedBodies' | 'probes'>
 }
 
 /** Deployment is the prerequisite itself; training and the Earth programme bootstrap the fleet. */
-export function missionNeedsScan(player: Pick<Player, 'freeOperations' | 'chartedBodies' | 'probes'>, mission: Pick<Mission, 'payload' | 'customPlan' | 'deliveryTargetId'>, targetId: string): boolean {
-  if (!player.freeOperations || mission.customPlan?.work === 'survey' || mission.payload?.instrumentId === 'survey-probe') return false
+export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'chartedBodies' | 'probes'>, mission: Pick<Mission, 'payload' | 'customPlan' | 'deliveryTargetId'>, targetId: string): boolean {
+  if (mission.customPlan?.work === 'survey' || mission.payload?.instrumentId === 'survey-probe') return false
+  // This mission is the way an uncharted body gets its first scan. Requiring
+  // chart data here creates a circular prerequisite that blocks the launch.
+  if (mission.payload?.instrumentId === 'planet-scan-satellite') return false
   return [targetId, mission.deliveryTargetId].some(id => !!id && !locationScanned(player, id))
 }
 

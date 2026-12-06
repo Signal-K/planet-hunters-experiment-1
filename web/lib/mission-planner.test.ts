@@ -1,6 +1,5 @@
 import type { AgencyCommunity } from './agency/community'
 import { describe, expect, it } from 'vitest'
-import { missionSiteCredit } from './community/site'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
@@ -11,7 +10,7 @@ import { applyReturnArrived } from './systems/MiningSystem'
 import { placeProbe, startProbeScan, sectorsMapped, nextSector, probeSectorGoal } from './probes/survey-probe'
 const plan: MissionPlan = { id: 'self-plan-test', targetId: 'mercury', work: 'deliver', mineral: 'iron', amount: 3, createdAt: 100 }
 const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId)!
-const player = () => ({ ...structuredClone(DEFAULT_STATE.player), freeOperations: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 } })
+const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 } })
 
 describe('self-planned missions', () => {
   it('blocks unscanned mining and deliveries before cargo can be deducted', () => {
@@ -41,10 +40,10 @@ describe('self-planned missions', () => {
     const deployed = placeProbe(p, world.id, 1000, 6)
     expect(placeProbe(deployed, world.id, 2000, 6)).toBe(deployed)
     expect(planQuote(followUp, deployed, catalog).issues).toContain('A probe already orbits this body. Open it at the Data hub.')
-    const runtime = buildRuntimeCatalog({ catalog, freeOperations: true, missionsDone: 3, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
+    const runtime = buildRuntimeCatalog({ catalog, explorationUnlocked: true, missionsDone: 3, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
     expect(runtime.targets.some(body => body.id === world.id)).toBe(true)
     expect(runtime.missions.find(mission => mission.id === followUp.id)).toBeUndefined()
-    const active = buildRuntimeCatalog({ catalog, freeOperations: true, missionsDone: 3, missionId: followUp.id, targetId: world.id, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
+    const active = buildRuntimeCatalog({ catalog, explorationUnlocked: true, missionsDone: 3, missionId: followUp.id, targetId: world.id, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
     expect(active.missions.find(mission => mission.id === followUp.id)?.payload?.instrumentId).toBe('survey-probe')
     expect(normalizeAndRepair({ ...DEFAULT_STATE, player: { ...p, missionPlans: { [followUp.id]: followUp } } }).player.missionPlans?.[followUp.id]).toEqual(followUp)
     expect(runtime.missions.some(mission => mission.id === `exo-survey-${world.id}`)).toBe(false)
@@ -90,7 +89,7 @@ describe('self-planned missions', () => {
     expect(restored.screen).toBe('fab')
     const merged = mergeRemoteState(restored, DEFAULT_STATE)
     expect(merged.player.missionPlans?.[plan.id]).toEqual(plan)
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, missionId: plan.id, targetId: plan.targetId, player: merged.player })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, missionId: plan.id, targetId: plan.targetId, player: merged.player })
     expect(catalog.missions.find(mission => mission.id === plan.id)?.customPlan).toEqual(plan)
     expect(sanitizeMissionPlans({ bad: { ...plan, amount: -1 } })).toEqual({})
   })
@@ -98,7 +97,7 @@ describe('self-planned missions', () => {
     const zoned = { ...plan, zone: 'east' as const }
     const state = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId: zoned.id, targetId: zoned.targetId, player: { ...player(), missionPlans: { [zoned.id]: zoned } } }
     const restored = normalizeAndRepair(JSON.parse(JSON.stringify(state)))
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, missionId: zoned.id, targetId: zoned.targetId, player: restored.player })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, missionId: zoned.id, targetId: zoned.targetId, player: restored.player })
     expect(catalog.missions.find(mission => mission.id === zoned.id)?.customPlan?.zone).toBe('east')
     expect(sanitizeMissionPlans({ [zoned.id]: { ...zoned, zone: 'unknown' } })[zoned.id]).toEqual(plan)
   })
@@ -132,7 +131,6 @@ describe('self-planned missions', () => {
     expect(home.player.stash?.iron).toBe(9)
     expect(home.deliveredCargo).toEqual({ iron: 3 })
     expect(home.player.homeDeliveryPending).toBe(false)
-    expect(missionSiteCredit(mission, home.deliveredCargo)).toBeNull()
     const merged = mergeRemoteState(home, DEFAULT_STATE)
     expect(deliveryCache(merged.player, target.id)).toEqual({ iron: 3 })
     expect(loadPlannedCargo({ ...state, player: { ...state.player, stash: { iron: 2 } } }, mission)).toBeNull()

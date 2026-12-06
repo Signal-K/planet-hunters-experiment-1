@@ -44,21 +44,21 @@ describe('saturn candidates', () => {
 })
 
 describe('saturn imager launch offer', () => {
-  const opts = { catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 4 }
+  const opts = { catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 4 }
 
   it('offers a no-payout satellite mission once and stops after launch', () => {
-    const offered = buildRuntimeCatalog({ ...opts, player: { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] } })
+    const offered = buildRuntimeCatalog({ ...opts, player: { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] } })
     expect(offered.targets.some(t => t.id === SATURN_IMAGER_TARGET_ID)).toBe(true)
     expect(offered.missions.find(m => m.id === SATURN_IMAGER_MISSION_ID)).toMatchObject({
       payload: { type: 'satellite', instrumentId: 'saturn-imager' },
       payout: { francs: 0, affinity: 0 },
     })
-    const launched = buildRuntimeCatalog({ ...opts, player: { ...DEFAULT_STATE.player, placed: [], freeOperations: true, saturnImagerLaunchedAt: Date.now() } })
+    const launched = buildRuntimeCatalog({ ...opts, player: { ...DEFAULT_STATE.player, placed: [], explorationUnlocked: true, saturnImagerLaunchedAt: Date.now() } })
     expect(launched.missions.some(m => m.id === SATURN_IMAGER_MISSION_ID)).toBe(false)
   })
 
   it('is not offered before Free Operations', () => {
-    const c = buildRuntimeCatalog({ ...opts, freeOperations: false, player: { ...DEFAULT_STATE.player } })
+    const c = buildRuntimeCatalog({ ...opts, explorationUnlocked: false, player: { ...DEFAULT_STATE.player } })
     expect(c.missions.some(m => m.id === SATURN_IMAGER_MISSION_ID)).toBe(false)
   })
 })
@@ -73,7 +73,7 @@ describe('saturn state and feed', () => {
   })
 
   it('feeds today frame only after launch and drops it once classified', () => {
-    const base = { ...DEFAULT_STATE.player, freeOperations: true }
+    const base = { ...DEFAULT_STATE.player, explorationUnlocked: true }
     const args = { tess: [], asteroids: [], saturn: SATURN_FALLBACK_CANDIDATES, dateKey: '2026-10-07' }
     expect(collectInstrumentSignals({ ...args, player: base })).toEqual([])
     const online = collectInstrumentSignals({ ...args, player: { ...base, saturnImagerLaunchedAt: 1 } })

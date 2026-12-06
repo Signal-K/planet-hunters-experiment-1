@@ -27,7 +27,6 @@ import type { CompletedMissionRecord, GameState, Player, Screen } from '@/lib/ga
 import { MISSIONS, ORIONIDS_NIGHT_RUN_ID, ORIONIDS_SHOWER_TARGET_ID, OWN_PROGRAM_CLIENT_ID, RESOURCE_FOCUS_MISSION_ID, TARGETS } from '@/lib/data'
 import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
-import { freeOperationsUnlocked } from '@/lib/systems/AgencyOnboardingSystem'
 import { findTargetStructure } from '@/lib/data/target-structures'
 import { resolveConstructionState } from '@/lib/systems/ConstructionSystem'
 import { EARTH_BASE_SCOPE } from '@/lib/scene-scope'
@@ -44,14 +43,14 @@ import { mergeSkyMaps } from '@/lib/research/sky-map'
 // where player fields are optional since older saves may be missing new fields.
 export type PartialSave = Omit<Partial<GameState>, 'player'> & { player?: Partial<Player> }
 
-const MISSION_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'targets', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
-const TARGET_CONTEXT_SCREENS = new Set<Screen>(['rocket-workshop', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
+const MISSION_CONTEXT_SCREENS = new Set<Screen>(['targets', 'rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
+const TARGET_CONTEXT_SCREENS = new Set<Screen>(['rocket-buy', 'fab', 'flight', 'landing', 'mining', 'delivery', 'debrief'])
 // Runs built at runtime by buildRuntimeCatalog, so a saved flight to one is not a lost mission on reload.
-const RUNTIME_MISSION_IDS = new Set(['community-science-launch', 'service-space-telescope', 'service-saturn-satellite', 'story-transit-telescope-launch', 'story-planet-scan-satellite-launch', 'story-deep-space-telescope-survey', 'story-saturn-imager-launch', ORIONIDS_NIGHT_RUN_ID, ...SHOWERS.map(shower => shower.runMissionId), RESOURCE_FOCUS_MISSION_ID])
+const RUNTIME_MISSION_IDS = new Set(['service-space-telescope', 'service-saturn-satellite', 'story-transit-telescope-launch', 'story-planet-scan-satellite-launch', 'story-deep-space-telescope-survey', 'story-saturn-imager-launch', ORIONIDS_NIGHT_RUN_ID, ...SHOWERS.map(shower => shower.runMissionId), RESOURCE_FOCUS_MISSION_ID])
 const RUNTIME_TARGET_IDS = new Set(['earth-orbit-transit-telescope', 'earth-orbit-planet-scan-satellite', 'earth-orbit-deep-space-telescope', 'earth-orbit-saturn-imager', ORIONIDS_SHOWER_TARGET_ID, ...SHOWERS.map(shower => shower.targetId)])
 
 export const DEFAULT_STATE: GameState = {
-  screen: 'intro',
+  screen: 'missions',
   player: {
     francs: STARTING_FRANCS,
     activeMission: null,
@@ -66,7 +65,7 @@ export const DEFAULT_STATE: GameState = {
     groundTelescopeGrandfathered: false,
     controlBuilt: false,
     missionsDone: 0,
-    freeOperations: false,
+    explorationUnlocked: false,
     flightPlan: EMPTY_FLIGHT_PLAN,
     clientMissions: {},
     completedMissions: [],
@@ -124,7 +123,7 @@ export const DEFAULT_STATE: GameState = {
   rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
   lastCargo: null,
   deliveredCargo: null,
-  tutorial: true,
+  tutorial: false,
   doneSteps: {},
   popup: null,
   menuOpen: false,
@@ -178,15 +177,30 @@ function normalizeCompletedMissions(value: unknown): CompletedMissionRecord[] {
 }
 
 export function normalizeState(input: PartialSave): GameState {
+  const player: Partial<Player> = migrateSimplifiedSave(migrateLegacyContractorFields(input.player ?? {}) as Record<string, unknown>) as Partial<Player>
+  // Read the retired flag once so existing saves keep their earned access; the
+  // normalized state below stores only explorationUnlocked.
+  const legacyExplorationAccess = (input.player as Record<string, unknown> | undefined)?.['freeOperations'] === true
+  const { freeOperations: _retiredFlag, ...normalizedPlayer } = player as Partial<Player> & { freeOperations?: boolean }
+  const savedMissionsDone = Number.isFinite(player.missionsDone)
+    ? Math.max(0, Math.floor(player.missionsDone ?? 0))
+    : DEFAULT_STATE.player.missionsDone
+  // Old saves can still contain an untouched agency tutorial. Its first-run
+  // state is now the solar-system map, with the starter launch site ready.
+  // An active mission or any completed mission is real progress and is kept.
+  const migrateOldFirstRun = savedMissionsDone === 0
+    && !player.activeMission
+    && !player.planetScanSatelliteLaunchedAt
+    && (!Array.isArray(player.completedMissions) || player.completedMissions.length === 0)
+    && (!Array.isArray(player.placed) || player.placed.length === 0)
   const savedScreen = migrateScreenId(input.screen)
-  const screen = savedScreen && GAME_SCREENS.includes(savedScreen) ? savedScreen : DEFAULT_STATE.screen
-  const missionId = typeof input.missionId === 'string' ? input.missionId : null
-  const targetId = missionId && typeof input.targetId === 'string' ? input.targetId : null
+  const screen = migrateOldFirstRun ? 'missions' : savedScreen && GAME_SCREENS.includes(savedScreen) ? savedScreen : DEFAULT_STATE.screen
+  const missionId = migrateOldFirstRun ? null : typeof input.missionId === 'string' ? input.missionId : null
+  const targetId = missionId && !migrateOldFirstRun && typeof input.targetId === 'string' ? input.targetId : null
   const savedScope = input.missionBoardScope
   const missionBoardScope = savedScope?.kind === 'body' && typeof savedScope.id === 'string' && savedScope.id.length > 0
     ? { kind: 'body' as const, id: savedScope.id, label: savedScope.label || savedScope.id }
     : EARTH_BASE_SCOPE
-  const player: Partial<Player> = migrateSimplifiedSave(migrateLegacyContractorFields(input.player ?? {}) as Record<string, unknown>) as Partial<Player>
   const completedMissions = normalizeCompletedMissions(player.completedMissions)
   const orionidsProgress = detectOrionidsProgress({ ...player, completedMissions })
   // Raises only: a save that already finished the radio mission (stage 3) keeps it. Stage 1 is retired
@@ -294,30 +308,32 @@ export function normalizeState(input: PartialSave): GameState {
   // "Build a Space Telescope" they had already built. Derive the
   // flags from `placed` so the two can never drift again — and OR rather than
   // overwrite, so a flag set by any other route still counts.
-  const savedPlaced = Array.isArray(player.placed) ? player.placed : []
+  const savedPlaced = migrateOldFirstRun
+    ? [...STARTER_BASE_PLACED]
+    : Array.isArray(player.placed) ? player.placed : []
   // Scanning Station is retired (KES-333); strip it from any older save so it
   // can never resurface as a placed structure.
   const placedList = savedPlaced.filter(kind => kind !== 'scan-station')
-  const placementPlots = Object.fromEntries(
-    Object.entries(player.placementPlots ?? {}).filter(([kind]) => kind !== 'scan-station')
-  )
+  const placementPlots = migrateOldFirstRun
+    ? { ...STARTER_BASE_PLOTS }
+    : Object.fromEntries(
+        Object.entries(player.placementPlots ?? {}).filter(([kind]) => kind !== 'scan-station')
+      )
   const builtFrom = (kind: string, flag: boolean | undefined) => !!flag || placedList.includes(kind)
   // The transit and deep space telescopes are one instrument: either flag marks it launched.
   const telescopeLaunchedAt = player.transitSatelliteLaunchedAt ?? player.deepSpaceTelescopeLaunchedAt ?? null
   const deepSpaceTelescopeBuilt = builtFrom('deep-space-telescope', player.deepSpaceTelescopeBuilt) || !!telescopeLaunchedAt
-  // KES-177: Free Operations is a progression boundary, not a freely
-  // persisted toggle. Older/incorrect remote saves can have the flag set
-  // early; derive it (SSL-332: guided missions flown plus a storage silo, or a
-  // save that already reached Free Ops under the old onboarding) so the early
-  // game can never expose the post-onboarding telescope flow.
-  const missionsDone = Number.isFinite(player.missionsDone)
-    ? Math.max(0, Math.floor(player.missionsDone ?? 0))
-    : DEFAULT_STATE.player.missionsDone
-  const freeOperations = freeOperationsUnlocked({ missionsDone, placed: placedList, flightPlan: player.flightPlan })
+  // Preserve recorded unlocks. Fresh saves stay in the Moon-first exploration
+  // path until their first lunar expedition (or the legacy three-mission gate).
+  const missionsDone = savedMissionsDone
+  const explorationUnlocked = legacyExplorationAccess || player.explorationUnlocked === true
+    || missionsDone >= 3
+    || (!!player.flightPlan?.completed?.mining && !!player.flightPlan?.completed?.part)
+    || completedMissions.some(record => record.targetId === 'moon' && record.id !== 'story-planet-scan-satellite-launch')
   // A save that has flown a mission but never recorded the mining try (a legacy or
   // reconciled save) must not be told to "Tap the tower" for a first run again. Only
   // repair a plan that was started: a never-started legacy save keeps its own finished rule.
-  const savedPlan = player.flightPlan
+  const savedPlan = migrateOldFirstRun ? EMPTY_FLIGHT_PLAN : player.flightPlan
   const planStarted = !!savedPlan && !!(savedPlan.activeSince || savedPlan.replayTry || savedPlan.completed?.mining || savedPlan.completed?.scan || savedPlan.completed?.part)
   const flightPlan = savedPlan && planStarted && missionsDone > 0 && !savedPlan.completed?.mining && !savedPlan.replayTry
     ? { ...savedPlan, completed: { ...savedPlan.completed, mining: true as const } }
@@ -334,7 +350,7 @@ export function normalizeState(input: PartialSave): GameState {
     targetId,
     missionBoardScope,
     rocket: { ...DEFAULT_STATE.rocket, ...input.rocket },
-    player: { ...DEFAULT_STATE.player, ...player, agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), missionsDone, freeOperations, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
+    player: { ...DEFAULT_STATE.player, ...normalizedPlayer, agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), missionsDone, explorationUnlocked, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
       orionidsEventStage,
       // A run has crossed the launch boundary. If an older/stale save carries
       // both flags, the active run wins so the Hub cannot render "Ready" or
@@ -371,13 +387,11 @@ export function normalizeState(input: PartialSave): GameState {
       earthBiomeMoveUsed: player.earthBiomeMoveUsed === true,
       skyEventLocation: sanitizePlayerLocation(player.skyEventLocation),
     },
-    doneSteps: { ...DEFAULT_STATE.doneSteps, ...input.doneSteps },
+    doneSteps: migrateOldFirstRun ? {} : { ...DEFAULT_STATE.doneSteps, ...input.doneSteps },
     // The retired private emergency-loan popup must not survive an old save.
-    popup: input.popup === 'loan' || input.popup === undefined ? null : input.popup,
-    // Free Ops is the durable boundary. If an older save left `tutorial` true
-    // after onboarding ended, do not let that stale flag resurrect the coach
-    // on the next load.
-    tutorial: freeOperations ? false : (input.tutorial ?? DEFAULT_STATE.tutorial),
+    popup: input.popup === 'loan' || input.popup === 'tutorial-complete' || input.popup === 'agency-training' || input.popup === undefined ? null : input.popup,
+    // The legacy agency coach is retired from the web first-run flow.
+    tutorial: false,
     ...(pendingTerritoryClaimFor ? { pendingTerritoryClaimFor } : {}),
   }
 }
@@ -450,44 +464,44 @@ function repairStateRoute(rawInput: GameState): GameState {
     || !!probeTargetForMission(input.missionId))
   const target = input.targetId ? TARGETS.find(t => t.id === input.targetId) ?? null : null
   const hasRuntimeTarget = !!input.targetId && (RUNTIME_TARGET_IDS.has(input.targetId) || input.targetId in discovered)
-  // A Free Ops player's bare /game/fab (no mission, no target) is the Free Ops
+  // A Exploration player's bare /game/fab (no mission, no target) is the Exploration
   // Build objective screen, which owns that route (see canonicalGameRoute). It
   // is not a lost mission context, so it must survive a cold load.
-  const isBareFreeOpsBuild = ((input.screen === 'fab' && input.player.freeOperations) || input.screen === 'rocket-workshop')
+  const isBareSelfDirectedBuild = input.screen === 'fab' && input.player.explorationUnlocked
     && !input.missionId && !input.targetId
   // A run in flight is always valid. Its mission and target may come from the live catalog (PocketBase rows
   // and the daily pool), which this static check cannot see on a cold load. Clearing them stranded the
   // flight: Resume then opened a screen with no target and only ever showed "details loading".
   const isRunInFlight = !!input.missionId && input.player.activeMission?.id === input.missionId
-  if (!isBareFreeOpsBuild && !isRunInFlight && MISSION_CONTEXT_SCREENS.has(input.screen) && !mission && !hasRuntimeMission) {
+  if (!isBareSelfDirectedBuild && !isRunInFlight && MISSION_CONTEXT_SCREENS.has(input.screen) && !mission && !hasRuntimeMission) {
     return { ...input, screen: 'missions', missionId: null, targetId: null }
   }
-  if (!isBareFreeOpsBuild && !isRunInFlight && TARGET_CONTEXT_SCREENS.has(input.screen) && !target && !hasRuntimeTarget) {
+  if (!isBareSelfDirectedBuild && !isRunInFlight && TARGET_CONTEXT_SCREENS.has(input.screen) && !target && !hasRuntimeTarget) {
     return { ...input, screen: mission ? 'targets' : 'missions', targetId: null }
   }
   // A bare onboarding fab route is not a valid entry point. The Build tab is
-  // locked until Free Ops; only a real selected mission may reach assembly
+  // locked until Exploration; only a real selected mission may reach assembly
   // during the coached onboarding flow.
-  if (input.screen === 'fab' && !input.player.freeOperations && (!mission || !target)) {
+  if (input.screen === 'fab' && !input.player.explorationUnlocked && (!mission || !target)) {
     return { ...input, screen: 'hub', missionId: null, targetId: null }
   }
   if (input.screen === 'targets' && mission?.targetId) {
     return { ...input, screen: 'rocket-buy', targetId: mission.targetId }
   }
-  if (input.screen === 'tess-discovery' && !input.player.freeOperations && currentTrainingTry(input.player.flightPlan) !== 'scan') {
+  if (input.screen === 'tess-discovery' && !input.player.explorationUnlocked && currentTrainingTry(input.player.flightPlan) !== 'scan') {
     return { ...input, screen: 'missions' }
   }
-  if (input.screen === 'instrument-hub' && !input.player.freeOperations) {
+  if (input.screen === 'instrument-hub' && !input.player.explorationUnlocked) {
     return { ...input, screen: 'hub' }
   }
   // Screens retired from the game (SSL-892, cycle 11): a save that rests on one lands on the Base. Saved fields stay.
   if ((RETIRED_SCREENS as readonly string[]).includes(input.screen)) return { ...input, screen: 'hub' }
-  // Repair the tutorial flag: during agency training (before Free Ops),
+  // Repair the tutorial flag: during agency training (before Exploration),
   // tutorial must always be active. It can become false if the catalog had no next-sequence
   // mission at the moment onDebriefDone ran, leaving the Transport or Storage coach permanently dark.
   // Explicit skips are still respected: skipTutorial marks every step done, so the coach
   // finds no matching step and hides itself without needing tutorial=false.
-  if (!input.player.freeOperations && !input.tutorial) {
+  if (!input.player.explorationUnlocked && !input.tutorial) {
     return { ...input, tutorial: true }
   }
   return input

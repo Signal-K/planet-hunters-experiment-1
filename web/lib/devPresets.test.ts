@@ -14,7 +14,7 @@ describe('DEV_GROUPS', () => {
     expect(labels).toContain('Extraction')
     expect(labels).toContain('Transport')
     // Post-onboarding story mission (telescope launch) — replayable once
-    // free ops + the space telescope are built.
+    // self-directed + the space telescope are built.
     expect(labels).toContain('First Satellite Launch')
     expect(labels).toContain('Recent UI')
     expect(labels).toContain('Gaps and checkpoints')
@@ -44,11 +44,12 @@ describe('resolvePreset — unknown name', () => {
 })
 
 describe('resolvePreset — Mission 1 arc', () => {
-  it('m1-intro: intro screen, empty placed, tutorial on', () => {
-    const p = resolvePreset('m1-intro')!
-    expect(p.screen).toBe('intro')
-    expect(p.player!.placed).toEqual([])
-    expect(p.tutorial).toBe(true)
+  it('solar-system-onboarding: map-first start with the Moon survey objective', () => {
+    const p = resolvePreset('solar-system-onboarding')!
+    expect(p.screen).toBe('missions')
+    expect(p.player!.placed).toContain('launchpad')
+    expect(p.player!.explorationUnlocked).toBe(true)
+    expect(p.tutorial).toBe(false)
     expect(p.player!.missionsDone).toBe(0)
     expect(p.popup).toBeNull()
   })
@@ -154,10 +155,10 @@ describe('resolvePreset — hangar assembly', () => {
 })
 
 describe('resolvePreset — recent UI surfaces', () => {
-  it('opens the live Mission Board restyle with Free Ops context', () => {
+  it('opens the live Mission Board restyle with Exploration context', () => {
     const p = resolvePreset('ui-mission-board')!
     expect(p.screen).toBe('missions')
-    expect(p.player!.freeOperations).toBe(true)
+    expect(p.player!.explorationUnlocked).toBe(true)
     expect(p.player!.missionsDone).toBe(2)
   })
 

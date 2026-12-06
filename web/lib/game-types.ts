@@ -85,7 +85,6 @@ export interface MissionRunSnapshot {
 }
 
 export type Screen =
-  | 'intro'
   | 'hub'
   | 'surface-silo'
   | 'missions'
@@ -100,8 +99,6 @@ export type Screen =
   | 'hangar'
   | 'rocket-buy'
   | 'launchpad'
-  | 'rocket-workshop'
-  | 'mission-planner'
   | 'asteroid-discovery'
   | 'saturn-storm-search'
   | 'radio-meteors'
@@ -109,7 +106,6 @@ export type Screen =
   | 'probe-watch'
   | 'instrument-hub'
   | 'mission-history'
-  | 'narrative-ledger'
   | 'community-research'
   | 'sky-pointing'
 
@@ -117,7 +113,7 @@ export type Screen =
 // mission run through one) get the full, edge-to-edge viewport on desktop —
 // they are locations, not menus, and boxing them in the device-card chrome
 // reads as a modal sitting over the game rather than the game itself.
-// Screens NOT in this set ('intro', 'build', 'missions', 'targets', 'fab',
+// Screens NOT in this set ('build', 'missions', 'targets', 'fab',
 // 'rocket-buy', 'debrief') are menus/UI concepts and keep
 // the boxed card treatment. The Exchange is a cargo dock, so it is a place.
 // Debrief in particular is a mission-results
@@ -128,8 +124,6 @@ export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   'hub',
   'surface-silo',
   'launchpad',
-  'rocket-workshop',
-  'mission-planner',
   'flight',
   'landing',
   'mining',
@@ -145,7 +139,7 @@ export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   'mission-history',
 ])
 
-export type MissionPhase = 'transit' | 'landing' | 'mining' | 'delivery' | 'debrief'
+export type MissionPhase = 'transit' | 'landing' | 'mining' | 'delivery' | 'scanning' | 'debrief'
 
 export interface ResourceFocus {
   label: string
@@ -197,7 +191,7 @@ export interface Player {
   landingStartedAt?: number
   landingReturnStartedAt?: number
   // True once the player has completed at least one lander redock. Gates
-  // Surface Ops alongside freeOperations — see "Surface Ops gated on landing
+  // Surface Ops alongside explorationUnlocked — see "Surface Ops gated on landing
   // research and lander module" (STS-640).
   hasLanded?: boolean
   missionCount: number
@@ -228,7 +222,7 @@ export interface Player {
   groundTelescopeLevels?: Record<string, number>
   controlBuilt: boolean
   missionsDone: number
-  freeOperations: boolean
+  explorationUnlocked: boolean
   /** Durable three-try onboarding state, persisted and synced with the save. */
   flightPlan?: FlightPlanProgress
   /** Materials currently being gathered for a player-selected construction. */
@@ -552,7 +546,7 @@ export interface GameActions {
   setMenuOpen: (v: boolean) => void
   subsurfaceView: boolean
   setSubsurfaceView: (v: boolean) => void
-  onPickMission: (id: string) => void
+  onPickMission: (id: string, destinationId?: string) => void
   onPickTarget: (id: string) => void
   prepareAgencyRocket: () => void
   onPurchaseRocket: (rocketId: string) => void

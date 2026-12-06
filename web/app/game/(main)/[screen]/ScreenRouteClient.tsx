@@ -14,10 +14,7 @@ export default function ScreenRouteClient({ params }: { params: Promise<{ screen
   // When the URL changes (browser back/forward), sync it into game state
   // without pushing another history entry. Gated on `hydrated` so this
   // can't race the initial hydration effect in GameProvider (which does a
-  // plain-value setState and would otherwise silently clobber this sync —
-  // e.g. a fresh player redirected from /game to /game/hub would get stuck
-  // with game.screen desynced at 'intro', permanently hiding the tutorial
-  // coach since it keys off game.screen, not the URL).
+  // plain-value setState and would otherwise silently clobber this sync.
   useEffect(() => {
     if (!game.hydrated) return
     // A push the game issued is still in flight. Params from earlier, slower

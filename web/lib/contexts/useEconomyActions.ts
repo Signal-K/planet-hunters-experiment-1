@@ -3,7 +3,7 @@ import { applyServiceLaunchpad, applyConfirmShipCustomizerBuild } from '@/lib/sy
 import { applyAbandonMission } from '@/lib/systems/ProgressionSystem'
 import { captureGameEvent } from '@/lib/posthog'
 import { currentTrainingTry, completeFlightPlanEvent, earnsTrainingReplayReward, TRAINING_REPLAY_REWARD } from '@/lib/systems/FlightPlanSystem'
-import { freeOperationsUnlocked } from '@/lib/systems/AgencyOnboardingSystem'
+import { explorationUnlockedByProgression } from '@/lib/systems/AgencyOnboardingSystem'
 import { queueUpdate } from '@/lib/offline/pbOutbox'
 import { isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
 import type { GameState } from '@/lib/game-types'
@@ -22,7 +22,7 @@ function finishRocketLesson(state: GameState): GameState {
     } : state.player.stash,
     flightPlan,
   }
-  return { ...state, tutorial: !freeOperationsUnlocked(player), player: { ...player, freeOperations: freeOperationsUnlocked(player) } }
+  return { ...state, tutorial: !explorationUnlockedByProgression(player), player: { ...player, explorationUnlocked: explorationUnlockedByProgression(player) } }
 }
 
 export function useEconomyActions(

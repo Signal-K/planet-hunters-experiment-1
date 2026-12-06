@@ -31,7 +31,7 @@ export function sandboxify(base: Partial<GameState>): Partial<GameState> {
     ...(player ? {
       player: {
         ...player,
-        freeOperations: true,
+        explorationUnlocked: true,
         francs: Math.max(player.francs ?? 0, SANDBOX_FRANCS),
         dismissedHubPrompts: { ...player.dismissedHubPrompts, 'transit-telescope': NEVER },
       },

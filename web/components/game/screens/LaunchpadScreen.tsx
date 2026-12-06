@@ -22,7 +22,7 @@ interface LaunchpadScreenProps {
   missionRuns?: Array<{ key: string; label: string; phase: string }>
   onResumeMissionRun?: (key: string) => void
   missionsDone: number
-  freeOperations: boolean
+  explorationUnlocked: boolean
   catalog: Catalog
   player: Player
   rocketImageSrc?: string
@@ -73,7 +73,7 @@ export default function LaunchpadScreen({
   const [confirmingScrub, setConfirmingScrub] = useState(false)
   const towerLabel = player.pendingLaunch
     ? 'Inspect pending launch'
-    : player.freeOperations
+    : player.explorationUnlocked
       ? 'Create a new mission'
       : 'View your assigned mission'
 

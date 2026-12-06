@@ -8,7 +8,7 @@ export function isMissionSetupInternalScreen(screen: Screen): boolean {
 }
 
 /** Mission creation is one routed scene. Target, vehicle, and preflight are
- * internal steps and must not cause a Next navigation. A bare Free Ops build
+ * internal steps and must not cause a Next navigation. A bare Exploration build
  * screen still owns /game/fab because it is not part of a mission setup run. */
 export function canonicalGameRoute({ screen, missionId, targetId }: RouteState): Screen {
   if (screen === 'targets' || screen === 'rocket-buy') return 'missions'
@@ -28,14 +28,17 @@ export function trayScreenFromPath(pathname: string): Screen | null {
 
 /** SSL-476/KES-226: the screen a cold load of `pathname` must open, regardless of the saved screen. null = keep the saved one. */
 export function entryScreenForPath(pathname: string, placed: readonly string[], preferExplicitRoute = false): Screen | null {
+  if (pathname === '/game/mission-planner') return 'missions'
+  if (pathname === '/game/narrative-ledger') return 'hub'
+  if (pathname === '/game/rocket-workshop') return 'hangar'
+  // The retired agency setup/tutorial screen now opens the map-first flow.
+  if (pathname === '/game/intro') return 'missions'
   if (preferExplicitRoute) {
     const match = /^\/game\/([^/]+)\/?$/.exec(pathname)
     const explicit = match?.[1] as Screen | undefined
     if (explicit && VALID_SCREENS.has(explicit)) return explicit
   }
   if (pathname === '/game/hub') return 'hub'
-  // A returning player who opens the intro link sees it (as Resume operations) instead of the saved screen.
-  if (pathname === '/game/intro') return 'intro'
   if (pathname === '/game/launchpad' && placed.includes('launchpad')) return 'launchpad'
   if (pathname === '/game/surface-silo' && placed.includes('surface-silo')) return 'surface-silo'
   return trayScreenFromPath(pathname)

@@ -1,6 +1,6 @@
 import { agencyTargets } from '@/lib/rockets'
 import { useState } from 'react'
-import { feasibleTargetsFor, FREE_OPS_START_MISSIONS_DONE, isMissionBoardMission, tutorialClientMissionOptions } from '@/lib/data'
+import { feasibleTargetsFor, SELF_DIRECTED_START_MISSIONS_DONE, isMissionBoardMission, tutorialClientMissionOptions } from '@/lib/data'
 import type { Catalog } from '@/lib/catalog'
 import { formatCurrency } from '@/lib/format'
 import type { Player } from '@/lib/game-types'
@@ -25,7 +25,7 @@ export interface MissionRelayCardModel {
 export interface UseMissionRelayModelsArgs {
   catalog: Catalog
   missionsDone: number
-  freeOperations: boolean
+  explorationUnlocked: boolean
   francs?: number
   player?: Player
   sceneScope?: SceneScope
@@ -38,7 +38,7 @@ export interface UseMissionRelayModelsArgs {
 export function useMissionRelayModels({
   catalog,
   missionsDone,
-  freeOperations,
+  explorationUnlocked,
   francs,
   player,
   sceneScope = { kind: 'earth-base', id: 'earth-base', label: SCENE_NAMES.base },
@@ -47,26 +47,26 @@ export function useMissionRelayModels({
   const [previewId, setPreviewId] = useState<string | null>(null)
   const sequence = missionsDone + 1
   // Tutorial runs are deliberately single-threaded: finish the authored
-  // mission before accepting another contract. Free Ops remains repeatable;
+  // mission before accepting another contract. Exploration remains repeatable;
   // completing a run clears activeMission and exposes the next request.
-  const tutorialMissionInProgress = isTutorialMissionInProgress(freeOperations, !!player?.activeMission)
+  const tutorialMissionInProgress = isTutorialMissionInProgress(explorationUnlocked, !!player?.activeMission)
   const missionStartBlockedLabel = 'Finish current mission'
 
-  // Free Ops lists the player's daily client pool (SSL-570): new contracts each day, more clients as missions are
+  // Exploration lists the player's daily client pool (SSL-570): new contracts each day, more clients as missions are
   // flown. The fixed generated client runs it replaces are left out; own runs, instruments and story steps stay.
   // Contracts finished today leave the board until tomorrow.
-  const pool = freeOperations ? player?.dailyClientPool : undefined
+  const pool = explorationUnlocked ? player?.dailyClientPool : undefined
   const poolMissions = pool ? pool.missions.filter(m => !pool.completedIds.includes(m.id)) : []
   const boardMissions = pool
-    ? [...poolMissions, ...MISSIONS.filter(m => !(m.client && m.id.startsWith('freeops-')))]
+    ? [...poolMissions, ...MISSIONS.filter(m => !(m.client && m.id.startsWith('self-directed-')))]
     : MISSIONS
   const rawAvailable = boardMissions.filter(m => {
-    if (!isMissionBoardMission(m, freeOperations)) return false
+    if (!isMissionBoardMission(m, explorationUnlocked)) return false
     if (m.client && !CLIENTS[m.client]) return false
-    return freeOperations || m.sequence === sequence
+    return explorationUnlocked || m.sequence === sequence
   })
 
-  const available = filterMissionsForSceneScope(rawAvailable, sceneScope, targets, !freeOperations)
+  const available = filterMissionsForSceneScope(rawAvailable, sceneScope, targets, !explorationUnlocked)
 
   // Never advertise a contract that the current catalog or unlocked rocket
   // parts cannot complete. This is deliberately applied before the board
@@ -76,24 +76,24 @@ export function useMissionRelayModels({
     ? agencyTargets(mission, catalog, player)
     : feasibleTargetsFor(mission, targets, parts, missionsDone)
   const feasibleCandidates = available.filter(mission => targetsFor(mission).length > 0)
-  const tutorialOptionIds = new Set(freeOperations
+  const tutorialOptionIds = new Set(explorationUnlocked
     ? feasibleCandidates.map(mission => mission.id)
     : tutorialClientMissionOptions(feasibleCandidates, sequence).map(mission => mission.id))
   const feasibleAvailable = feasibleCandidates.filter(mission => tutorialOptionIds.has(mission.id))
 
-  const onboardingComplete = !freeOperations && feasibleAvailable.length === 0 && missionsDone >= FREE_OPS_START_MISSIONS_DONE
+  const onboardingComplete = !explorationUnlocked && feasibleAvailable.length === 0 && missionsDone >= SELF_DIRECTED_START_MISSIONS_DONE
 
-  // Never show locked/future missions during onboarding. Free Ops stays a
+  // Never show locked/future missions during onboarding. Exploration stays a
   // straightforward catalog of client work rather than a per-player slot list.
-  const missionList = feasibleAvailable.filter(mission => isMissionBoardMission(mission, freeOperations))
+  const missionList = feasibleAvailable.filter(mission => isMissionBoardMission(mission, explorationUnlocked))
   const cardModels: MissionRelayCardModel[] = missionList
     .map((m, idx) => {
       const client = m.client ? CLIENTS[m.client] : null
       if (m.client && !client) return null
       const isStoryMission = m.tag === 'STORY' && !m.deliveryTargetId
-      const clientReady = freeOperations || m.sequence === sequence
+      const clientReady = explorationUnlocked || m.sequence === sequence
       const jointFundingReady = !m.jointProject || (francs ?? 0) >= m.jointProject.playerCost
-      const unlocked = clientReady && jointFundingReady && (freeOperations || available.some(item => item.id === m.id))
+      const unlocked = clientReady && jointFundingReady && (explorationUnlocked || available.some(item => item.id === m.id))
       const mTargets = targetsFor(m)
       const displayPayout = m.payout.francs
       const cardState = !unlocked ? 'locked' as const : 'available' as const
@@ -114,7 +114,7 @@ export function useMissionRelayModels({
     })
     .filter((c): c is NonNullable<typeof c> => c !== null)
 
-  // STS-582 makes this a client-only surface in Free Ops. Owned flights are
+  // STS-582 makes this a client-only surface in Exploration. Owned flights are
   // filtered above and live on the Mission Board Program tab instead.
   const effectivePreviewId = previewId ?? cardModels.find(c => c.unlocked)?.mission.id ?? cardModels[0]?.mission.id ?? null
   const previewModel = cardModels.find(c => c.mission.id === effectivePreviewId) ?? null

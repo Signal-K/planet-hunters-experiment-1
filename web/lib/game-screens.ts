@@ -6,7 +6,6 @@ import type { Screen } from '@/lib/game-types'
  * not pull in the catalog, Pixi, or the screen router.
  */
 const SCREEN_LIST = {
-  intro: true,
   hub: true,
   'surface-silo': true,
   missions: true,
@@ -21,8 +20,6 @@ const SCREEN_LIST = {
   hangar: true,
   'rocket-buy': true,
   launchpad: true,
-  'rocket-workshop': true,
-  'mission-planner': true,
   'asteroid-discovery': true,
   'saturn-storm-search': true,
   'radio-meteors': true,
@@ -30,7 +27,6 @@ const SCREEN_LIST = {
   'probe-watch': true,
   'instrument-hub': true,
   'mission-history': true,
-  'narrative-ledger': true,
   'community-research': true,
   'sky-pointing': true,
 } as const satisfies Record<Screen, true>
@@ -43,7 +39,7 @@ export const GAME_SCREENS: readonly Screen[] = Object.keys(SCREEN_LIST) as Scree
  * `migrateScreenId`. `galaxy` was TESS classification; `transit` was the rocket
  * flight (the transit telescope is a different thing).
  */
-export const LEGACY_SCREEN_IDS: Readonly<Record<string, Screen>> = { galaxy: 'hub', transit: 'flight', 'instrument-hub': 'hub', 'tess-discovery': 'hub', 'asteroid-discovery': 'hub', 'saturn-storm-search': 'hub', 'radio-meteors': 'hub', 'probe-scan': 'hub', 'probe-watch': 'hub', 'sky-pointing': 'hub', 'community-research': 'hub' }
+export const LEGACY_SCREEN_IDS: Readonly<Record<string, Screen>> = { intro: 'missions', galaxy: 'hub', transit: 'flight', 'mission-planner': 'missions', 'narrative-ledger': 'hub', 'rocket-workshop': 'hangar', 'instrument-hub': 'hub', 'tess-discovery': 'hub', 'asteroid-discovery': 'hub', 'saturn-storm-search': 'hub', 'radio-meteors': 'hub', 'probe-scan': 'hub', 'probe-watch': 'hub', 'sky-pointing': 'hub', 'community-research': 'hub' }
 
 export function migrateScreenId<T>(screen: T): T | Screen {
   return typeof screen === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_SCREEN_IDS, screen) ? LEGACY_SCREEN_IDS[screen] : screen
@@ -59,4 +55,4 @@ export function gameScreenParams(): { screen: Screen }[] {
  * Screens removed from the game (SSL-892, cycle 11). A save that rests on one of these lands on the Base
  * (`repairStateRoute`). Their saved fields stay in the data model. The code is in git tag `pre-simplification-cycle11`.
  */
-export const RETIRED_SCREENS = ['hub-subsurface', 'build', 'market', 'refinery'] as const
+export const RETIRED_SCREENS = ['hub-subsurface', 'build', 'market', 'refinery', 'mission-planner', 'narrative-ledger', 'rocket-workshop'] as const

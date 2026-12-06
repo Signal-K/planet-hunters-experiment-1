@@ -16,17 +16,20 @@ import board from '@/components/game/MissionBoard.module.css'
 import styles from './MissionPlannerScreen.module.css'
 
 const duration = (ms: number) => ms < 60_000 ? `${Math.ceil(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.ceil(ms % 60_000 / 1000)} s`
-export default function MissionPlannerScreen({ player, catalog, initialPlan, onBack, onSave, onReview, onScan }: {
-  player: Player; catalog: Catalog; initialPlan?: MissionPlan; onBack: () => void; onSave: (plan: MissionPlan) => void; onReview: (id: string) => void; onScan?: (id: string) => void
+export default function MissionPlannerScreen({ player, catalog, initialPlan, initialTargetId, embedded = false, onBack, onSave, onReview, onScan }: {
+  player: Player; catalog: Catalog; initialPlan?: MissionPlan; initialTargetId?: string; embedded?: boolean; onBack: () => void; onSave: (plan: MissionPlan) => void; onReview: (id: string) => void; onScan?: (id: string) => void
 }) {
   const [mapOpen, setMapOpen] = useState(false)
   useEffect(() => { setMapOpen(window.matchMedia('(min-width: 651px)').matches) }, [])
   const first = plannerTargets(player, catalog, 'mine')
   const [selection] = useState(pendingMiningPlan)
   useEffect(() => { clearMiningPlan() }, [])
-  const [draft, setDraft] = useState<MissionPlan>(() => selection
-    ? { id: 'self-plan-draft', ...selection, work: selection.work === 'survey' ? 'mine' : selection.work ?? 'mine', amount: selection.work === 'survey' ? 6 : 3, createdAt: Date.now() }
-    : (initialPlan?.work === 'survey' ? undefined : initialPlan) ?? { id: 'self-plan-draft', targetId: first.find(target => target.id === 'eros')?.id ?? first[0]?.id ?? '', work: 'mine', mineral: 'nickel', amount: 3, createdAt: Date.now() })
+  const [draft, setDraft] = useState<MissionPlan>(() => {
+    const plan: MissionPlan = selection
+      ? { id: 'self-plan-draft', ...selection, work: selection.work === 'survey' ? 'mine' : selection.work ?? 'mine', amount: selection.work === 'survey' ? 6 : 3, createdAt: Date.now() }
+      : (initialPlan?.work === 'survey' ? undefined : initialPlan) ?? { id: 'self-plan-draft', targetId: first.find(target => target.id === 'eros')?.id ?? first[0]?.id ?? '', work: 'mine' as const, mineral: 'nickel', amount: 3, createdAt: Date.now() }
+    return initialTargetId && first.some(target => target.id === initialTargetId) ? { ...plan, targetId: initialTargetId } : plan
+  })
   const [savedId, setSavedId] = useState<string | null>(selection ? null : initialPlan?.id ?? null)
   const mapView = (id: string): 'inner' | 'outer' | 'belt' | 'moons' => { const body = catalog.targets.find(target => target.id === id); return moonParent(id) ? 'moons' : body?.type === 'asteroid' ? 'belt' : (body?.orbit ?? 0) <= 4 ? 'inner' : 'outer' }
   const [view, setView] = useState<'system' | 'inner' | 'outer' | 'belt' | 'moons'>(() => mapView(draft.targetId))
@@ -55,13 +58,13 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, onB
   }
   const save = () => { const plan = { ...draft, id: `self-plan-${crypto.randomUUID()}`, createdAt: Date.now() }; onSave(plan); setDraft(plan); setSavedId(plan.id) }
   const probeHours = hasAgencyUnlock(player, 'data-hub') ? probeSectorHours(agencyTier(player, 'data-hub')) : 2
-  return <div className={`${board.scene} ${styles.root}`} data-testid="mission-planner" data-screen="mission-planner">
-    <header className={styles.header}><button onClick={onBack}>‹ Mission board</button><div><span>YOUR PROGRAM / FLIGHT PLANNING</span><h1>Plan your mission</h1></div></header>
+  return <div className={`${board.scene} ${styles.root} ${embedded ? styles.embedded : ''}`} data-testid="mission-planner" data-component="mission-planner">
+    <header className={styles.header}><button onClick={onBack}>{embedded ? '‹ Location missions' : '‹ Mission board'}</button><div><span>YOUR PROGRAM / FLIGHT PLANNING</span><h1>Plan your mission</h1></div></header>
     <main className={styles.layout}>
-      <details className={styles.chart} open={mapOpen} onToggle={event => setMapOpen(event.currentTarget.open)}><summary>Destination map</summary><div className={styles.mapViewport}>
+      {!embedded && <details className={styles.chart} open={mapOpen} onToggle={event => setMapOpen(event.currentTarget.open)}><summary>Destination map</summary><div className={styles.mapViewport}>
         <GalaxyMap targets={mapTargets} mode="pick" view={view} moonParentId={moonParentId} onOpenMoons={id => { setMoonParentId(id); setView('moons') }} onView={setView} selectedId={draft.targetId} candidates={targets.map(target => target.id)} onPick={targetId => { if (targets.some(body => body.id === targetId)) change({ targetId }) }} />
         <div className={styles.mapLabel}><strong>{target?.name ?? 'Choose a destination'}</strong><span>{target ? `Orbit ${target.orbit} · ${target.type}` : 'Only reachable bodies are offered'}</span></div>
-      </div></details>
+      </div></details>}
       <section className={styles.console} aria-label="Mission plan controls">
         <details><summary>Saved plans</summary><label>Saved plans<select aria-label="Saved plans" value={savedId && player.missionPlans?.[savedId] ? savedId : ''} onChange={event => { const plan = player.missionPlans?.[event.target.value]; if (plan) { setDraft(plan); setSavedId(plan.id); setMoonParentId(moonParent(plan.targetId) ?? null); setView(mapView(plan.targetId)) } else setSavedId(null) }}><option value="">New plan</option>{saved.map(plan => <option key={plan.id} value={plan.id}>{plan.work} · {catalog.targets.find(target => target.id === plan.targetId)?.name ?? plan.targetId} · {plan.amount}</option>)}</select></label></details>
 

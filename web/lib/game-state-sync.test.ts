@@ -47,7 +47,7 @@ describe('resolveGameStateLoad', () => {
         missionsDone: 3,
         placed: ['launchpad', 'hangar'],
         francs: 1800,
-        freeOperations: true,
+        explorationUnlocked: true,
         completedMissions: [],
       },
     }

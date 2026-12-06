@@ -30,10 +30,10 @@ describe('agency launch and research loop', () => {
   })
 
   it('offers another launch and the construction reward, and keeps shared-world plans on cold load', () => {
-    const player = { ...DEFAULT_STATE.player, freeOperations: true, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], transitSatelliteLaunchedAt: now, agencyCommunity: community }
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, transitSatelliteLaunchedAt: now, targetId: 'exo-shared', player, missionsDone: 5 })
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], transitSatelliteLaunchedAt: now, agencyCommunity: community }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, transitSatelliteLaunchedAt: now, targetId: 'exo-shared', player, missionsDone: 5 })
     expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(true)
-    expect(catalog.missions.some(mission => mission.id === 'community-science-launch')).toBe(true)
+    expect(catalog.missions.some(mission => mission.id === 'community-science-launch')).toBe(false)
     expect(catalog.targets.some(target => target.id === 'exo-shared')).toBe(true)
     expect(communityWorlds(community)).toHaveLength(1)
     const state = normalizeAndRepair({ ...DEFAULT_STATE, screen: 'fab', missionId: 'exo-survey-exo-shared', targetId: 'exo-shared', player })
@@ -42,7 +42,7 @@ describe('agency launch and research loop', () => {
   })
 
   it('makes donated data usable without awarding a stamp or inventing owned craft', () => {
-    const player = { ...DEFAULT_STATE.player, freeOperations: true, agencyCommunity: community }
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, agencyCommunity: community }
     const signals = collectInstrumentSignals({ player, tess: TESS_CANDIDATES, asteroids: ASTEROID_CANDIDATES, saturn: SATURN_CANDIDATES, dateKey: '2026-11-20' })
     expect(signals.some(signal => signal.kind === 'transit')).toBe(true)
     expect(signals.some(signal => signal.kind === 'deep-space')).toBe(true)
@@ -53,7 +53,7 @@ describe('agency launch and research loop', () => {
   })
 
   it('does not refill today’s allowance after a classification, while old records do not consume it', () => {
-    const player = { ...DEFAULT_STATE.player, freeOperations: true, transitSatelliteLaunchedAt: now - 1000 }
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, transitSatelliteLaunchedAt: now - 1000 }
     const digest = unresolvedTransitInstrumentDigest(TESS_CANDIDATES, player, '2026-11-20')
     const done = { ...player, tessClassifications: { [digest[0].id]: { subjectId: digest[0].id, verdict: 'unsure' as const, ranges: [], submittedAt: now } } }
     expect(unresolvedTransitInstrumentDigest(TESS_CANDIDATES, done, '2026-11-20')).toHaveLength(0)
