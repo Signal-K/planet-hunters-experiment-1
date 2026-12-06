@@ -291,3 +291,15 @@
 .biomeChoices p { grid-column:1 / -1; }
 @media(max-width:520px) { .swatches { grid-template-columns:repeat(4,minmax(44px,1fr)); } .choiceTray { padding:16px; } .locationSwatches { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-height:500px) { .choiceBackdrop { padding:64px 12px 12px; } .roverPreview { height:100px; } }
+
+/* Portrait tablets also need a tighter focal point: the authored structures
+   should read at a glance instead of getting lost in the wide runway bands. */
+@media (orientation: portrait) and (min-width: 521px) and (max-width: 1023px) {
+  :global(.portrait-canvas) .root[data-portrait-composition='true'] :global(.earth-base-structure) {
+    transform: translateX(-50%) scale(var(--hub-fit, 1));
+    transform-origin: center bottom;
+  }
+  :global(.portrait-canvas) .root[data-portrait-composition='true'] :global(.earth-base-structure--launchpad) {
+    transform: translateX(-50%) scale(calc(var(--hub-fit, 1) * .82));
+  }
+}

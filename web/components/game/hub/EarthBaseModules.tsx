@@ -65,9 +65,9 @@ export function structureCenterPercent(kind: string, plotX: number, widthPct: nu
 
 const HIDDEN_BASE_KINDS = new Set(['command', 'refinery', 'garage', 'deep-space-telescope', 'transit-telescope', 'astronaut-academy'])
 
-export function EarthBaseModules({ buildings, parts, padRocket = false, arrangement }: { buildings: HubBuildingDef[]; parts?: InstalledCustomizerPartsByKind | null; padRocket?: boolean | 'core'; arrangement?: readonly string[] | null }) {
+export function EarthBaseModules({ buildings, parts, padRocket = false, arrangement, fitScale = 1 }: { buildings: HubBuildingDef[]; parts?: InstalledCustomizerPartsByKind | null; padRocket?: boolean | 'core'; arrangement?: readonly string[] | null; fitScale?: number }) {
   return (
-    <div aria-hidden="true" className="earth-base-modules-layer" style={{ '--hub-fit': '1' } as React.CSSProperties}>
+    <div aria-hidden="true" className="earth-base-modules-layer" style={{ '--hub-fit': String(fitScale) } as React.CSSProperties}>
       {buildings.map(building => {
         if (HIDDEN_BASE_KINDS.has(building.kind)) return null
         if (building.kind === 'surface-silo') {

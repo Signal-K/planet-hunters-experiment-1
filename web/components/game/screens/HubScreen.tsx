@@ -109,6 +109,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
     : (player.placed ?? [])
   const fullPx = kitScale(viewSize)
   const portraitPhone = phoneView && viewSize.w < 600 && viewSize.h > viewSize.w
+  const portraitComposition = viewSize.w <= 1023 && viewSize.h > viewSize.w
   // Portrait phones draw the Base at the full phone kit scale (2), so the structures stand tall, and the camera pans
   // along the strip (drag), starting on the pad. Four structures no longer fit across 390pt at that size.
   const px = portraitPhone ? 2 : fullPx
@@ -353,7 +354,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
   ]
 
   return (
-    <div className={`${layoutStyles.root} theme-blueprint`} data-screen="hub" data-pad-landing={padLanding ? 'true' : undefined} data-time={skyGrade} data-season={skySeason} data-kit-scale={px} aria-label={SCENE_NAMES.base} style={{ width: '100%', height: '100%', position: 'relative', overflow: 'clip', '--px': `${px}px`, ...(portraitPhone ? { '--hub-ground': '26%' } : { '--hub-ground': `${Math.round((0.2 + BASE_ROW_LIFT) * 100)}%` }) } as React.CSSProperties}>
+    <div className={`${layoutStyles.root} theme-blueprint`} data-screen="hub" data-portrait-composition={portraitComposition ? 'true' : undefined} data-pad-landing={padLanding ? 'true' : undefined} data-time={skyGrade} data-season={skySeason} data-kit-scale={px} aria-label={SCENE_NAMES.base} style={{ width: '100%', height: '100%', position: 'relative', overflow: 'clip', '--px': `${px}px`, ...(portraitPhone ? { '--hub-ground': '26%' } : { '--hub-ground': `${Math.round((0.2 + BASE_ROW_LIFT) * 100)}%` }) } as React.CSSProperties}>
 
       {/* One continuous vertical world: surface above, soil and bedrock below.
           Subsurface moves this canvas down instead of replacing the Hub with
@@ -403,7 +404,7 @@ export default function HubScreen({ nextFlight, player, onUpdatePlayer, targets 
 
           {/* Authored structure sprites. DOM rendering keeps the Hub legible
               in both hardware WebGL and Docker/Electron screenshot runners. */}
-          <EarthBaseModules arrangement={arrangement} buildings={sceneBuildings} parts={player.shipCustomizerParts} padRocket={padLanding || homecoming ? 'core' : rocketOnPad} />
+          <EarthBaseModules arrangement={arrangement} buildings={sceneBuildings} parts={player.shipCustomizerParts} padRocket={padLanding || homecoming ? 'core' : rocketOnPad} fitScale={portraitComposition ? 1.12 : 1} />
           {rollingOut && <RocketRollout onDone={finishRollout} />}
 
 
