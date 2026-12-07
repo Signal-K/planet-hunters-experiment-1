@@ -28,6 +28,7 @@
   .hud { gap: 5px; }
   .menuButton, .balance { padding: 0 8px; font-size: 12px; }
   .balance { max-width: 29vw; overflow: hidden; }
+  .facility span { max-width: 78px; white-space: normal; text-align: center; font-size: 11px; line-height: 1.1; padding: 5px; }
   .choiceTray { padding: 16px; }
   .biomeChoices { grid-template-columns: 1fr; }
 }

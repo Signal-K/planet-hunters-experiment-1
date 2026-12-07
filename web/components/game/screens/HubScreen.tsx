@@ -19,6 +19,9 @@ import { AgencyColourPicker } from './AgencyColourPicker'
 import { BIOME_PITCH } from '@/lib/scene/biome-pitch'
 import { EARTH_BIOMES, sanitizeEarthBiome } from '@/lib/scene/base-world'
 import type { HubPromptKey } from '@/lib/hub-prompts'
+import { ASSET_ROOT, structureSprite } from '@/lib/scene/base-site'
+import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
+import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
 
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 
@@ -58,6 +61,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
   const [layout, setLayout] = useState<BaseFacilityLayout[]>([])
   const [sceneAssets, setSceneAssets] = useState<Record<string, HTMLImageElement>>({})
   const [size, setSize] = useState({ width: 1, height: 1 })
+  const [debugCoordinates, setDebugCoordinates] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [servicingPad, setServicingPad] = useState(false)
   const [agencyTray, setAgencyTray] = useState(false)
@@ -65,6 +69,11 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
   const [baseBiome, setBaseBiome] = useState(sanitizeEarthBiome(player.earthBiome))
   const help = useHelp('hub')
+  const { grade: timeGrade } = useTimeOfDay()
+
+  useEffect(() => {
+    setDebugCoordinates(new URLSearchParams(window.location.search).get('terrainDebug') === '1')
+  }, [])
 
   const facilities = useMemo<BaseFacility[]>(() => {
     const placed = new Set(player.placed ?? [])
@@ -75,19 +84,30 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
       .map(([id, type]) => ({ id, type, level: KIND_LEVEL[id] ? agencyTier(player, KIND_LEVEL[id]!) : 1, label: FACILITY_LABEL[id] }))
   }, [player])
 
+  const legacyAssetPaths = useMemo(() => {
+    const levelFor = (id: string) => facilities.find(facility => facility.id === id)?.level ?? 1
+    const controlKind = (player.placed ?? []).includes('control-station') ? 'control-station' : 'agency'
+    return {
+      ...BASE_SCENE_ASSET_MANIFEST,
+      workshop: structureSprite('hangar', levelFor('hangar'))?.src ?? BASE_SCENE_ASSET_MANIFEST.workshop,
+      control: structureSprite(controlKind, levelFor('control-station'))?.src ?? BASE_SCENE_ASSET_MANIFEST.control,
+      gantry: structureSprite('launchpad', levelFor('launchpad'))?.src ?? BASE_SCENE_ASSET_MANIFEST.gantry,
+    }
+  }, [facilities, player.placed])
+
   useEffect(() => {
     let cancelled = false
-    const entries = Object.entries(BASE_SCENE_ASSET_MANIFEST)
+    const entries = Object.entries(legacyAssetPaths)
     const loaded = Object.fromEntries(entries.map(([name, file]) => {
       const image = new Image()
-      image.src = `/game/assets/takeon-base-kit/${file.split('/').at(-1)}`
+      image.src = `${ASSET_ROOT}${file}`
       return [name, image]
     })) as Record<string, HTMLImageElement>
     Promise.all(Object.values(loaded).map(image => image.decode().catch(() => undefined))).then(() => {
       if (!cancelled) setSceneAssets(loaded)
     })
     return () => { cancelled = true }
-  }, [])
+  }, [legacyAssetPaths])
 
   useEffect(() => {
     const element = sceneRef.current
@@ -110,9 +130,9 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     if (!ctx) return
     const selectedRocket = player.stagedRockets?.find(rocket => rocket.id === player.selectedStagedRocketId)
     const rocketOnPad = padLanding || homecoming || selectedRocket?.location === 'launchpad'
-    const positions = drawBaseScene(ctx, size.width, size.height, { facilities, seed: 12612, dpr, rocketOnPad, assets: sceneAssets })
+    const positions = drawBaseScene(ctx, size.width, size.height, { facilities, seed: 12612, dpr, rocketOnPad, debugCoordinates, environment: false, assets: sceneAssets })
     setLayout(positions)
-  }, [facilities, homecoming, padLanding, player.selectedStagedRocketId, player.stagedRockets, sceneAssets, size])
+  }, [debugCoordinates, facilities, homecoming, padLanding, player.selectedStagedRocketId, player.stagedRockets, sceneAssets, size])
 
   const padWorn = padNeedsService(player)
   const statusNotices = [
@@ -134,6 +154,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
 
   return <main className={styles.root} data-screen="hub" aria-label="Earth base">
     <div ref={sceneRef} className={styles.scene} data-testid="base-camera">
+      <BaseWorldCanvas px={Math.min(3, Math.max(1.5, size.width / 460))} camera={{ x: size.width / 2 - 260 * Math.min(3, Math.max(1.5, size.width / 460)), y: 0, zoom: 1 }} time={timeGrade} biome={baseBiome} groundLine={0.54} />
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
       <div className={styles.facilityLayer}>
         {layout.map(item => {
