@@ -26,7 +26,7 @@ const WHOLE_FILES = [
   'components/game/screens/LandingScreen.module.css',
   'components/game/screens/DeliveryScreen.module.css',
   'components/game/TargetSphere.module.css',
-  'app/launchpad-screen.css',
+  'app/base-scene.css',
 ]
 const SELECTIVE_FILES = ['app/globals.css']
 const LOOP_SELECTOR =

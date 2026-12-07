@@ -136,7 +136,7 @@ export function authoredMission(id: string): Mission {
 }
 
 // Exploration self-directed mining — no client, no daily limit, no cooldown.
-export const SELF_DIRECTED_MINING_MISSION_ID = 'self-directed-self-directed-mining'
+export const SELF_DIRECTED_MINING_MISSION_ID = 'freeops-self-directed-mining'
 export const RESOURCE_FOCUS_MISSION_ID = 'focus-resource-mining'
 
 export const AUTHORED_MISSIONS: Mission[] = [

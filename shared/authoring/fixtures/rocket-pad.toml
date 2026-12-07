@@ -1,4 +1,4 @@
-# Named setups for launchpad. Keep scene structure in scenes/launchpad.toml.
+# Physical rocket pad structure states. Keep structure in scenes/rocket-pad.toml.
 
 [[things]]
 id = "no-mission"

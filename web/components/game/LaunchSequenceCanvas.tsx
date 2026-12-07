@@ -5,6 +5,7 @@ import styles from './LaunchSequence.module.css'
 
 interface Props {
   rocketName: string
+  rocketImage: string
   targetName: string
   onComplete: () => void
 }
@@ -12,12 +13,13 @@ export const LAUNCH_COMPLETE_MS = 4_600
 const FADE_FROM_MS = 3_300
 
 /** Launch is an action the player holds through the full ascent. Releasing early resets ignition. */
-export function LaunchSequenceCanvas({ rocketName, targetName, onComplete }: Props) {
+export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, onComplete }: Props) {
   const [elapsed, setElapsed] = useState(0)
   const [holding, setHolding] = useState(false)
   const completeRef = useRef(onComplete)
   const firedRef = useRef(false)
   const heldRef = useRef(false)
+  const elapsedRef = useRef(0)
   completeRef.current = onComplete
 
   useEffect(() => {
@@ -27,14 +29,13 @@ export function LaunchSequenceCanvas({ rocketName, targetName, onComplete }: Pro
       const dt = last ? now - last : 0
       last = now
       if (heldRef.current && !firedRef.current) {
-        setElapsed(current => {
-          const next = Math.min(LAUNCH_COMPLETE_MS, current + dt)
-          if (next >= LAUNCH_COMPLETE_MS && !firedRef.current) {
-            firedRef.current = true
-            completeRef.current()
-          }
-          return next
-        })
+        const next = Math.min(LAUNCH_COMPLETE_MS, elapsedRef.current + dt)
+        elapsedRef.current = next
+        setElapsed(next)
+        if (next >= LAUNCH_COMPLETE_MS && !firedRef.current) {
+          firedRef.current = true
+          completeRef.current()
+        }
       }
       frame = requestAnimationFrame(tick)
     }
@@ -52,6 +53,7 @@ export function LaunchSequenceCanvas({ rocketName, targetName, onComplete }: Pro
   const release = () => {
     if (!heldRef.current || firedRef.current) return
     heldRef.current = false
+    elapsedRef.current = 0
     setHolding(false)
     setElapsed(0)
   }
@@ -73,6 +75,10 @@ export function LaunchSequenceCanvas({ rocketName, targetName, onComplete }: Pro
   return (
     <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < 900 ? 'countdown' : 'ascent'}>
       <div aria-hidden="true" className={styles.fade} data-testid="launch-fade" style={{ opacity: fade }} />
+      <div className={styles.starfield} data-testid="launch-starfield" aria-hidden="true" />
+      <div className={styles.horizon} aria-hidden="true" />
+      <img className={styles.rocket} src={rocketImage} alt="" aria-hidden="true" style={{ transform: `translate(-50%, ${-progress * 35}vh) rotate(-90deg)` }} />
+      <div className={styles.flame} aria-hidden="true" style={{ opacity: holding ? 1 : 0.18, transform: `translateY(${-progress * 35}vh)` }} />
       <p className={styles.caption} role="status"><span>{rocketName}</span><span>{phase}</span></p>
       <p className={styles.route}>Orbit → {targetName}</p>
       <button

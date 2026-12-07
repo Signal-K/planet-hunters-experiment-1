@@ -35,10 +35,10 @@
       }
     },
     {
-      "id": "self-directed-self-directed-mining",
+      "id": "freeops-self-directed-mining",
       "title": "Self-Directed Mining Run",
       "brief": "No client, no daily limit. Pick any reachable target, mine what looks valuable, and sell the haul yourself at market price.",
-      "tag": "SELF-DIRECTED",
+      "tag": "FREE OPS",
       "difficulty": "L2",
       "locked": false,
       "sequence": "free-ops",

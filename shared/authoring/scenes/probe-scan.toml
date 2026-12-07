@@ -10,7 +10,7 @@ qa = ["probe-scan", "probe-subsurface", "probe-science", "probe-receipt"]
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/ProbeScanScreen.tsx", "web/components/game/screens/ProbeSpectrumConsole.tsx"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = []
 
 [preview]

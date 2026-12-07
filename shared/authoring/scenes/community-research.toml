@@ -11,7 +11,7 @@ qa = ["community-research", "research-passport", "passport-unconfirmed", "passpo
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/CommunityResearchScreen.tsx", "web/components/game/screens/ResearchPassport.tsx"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = []
 
 [preview]

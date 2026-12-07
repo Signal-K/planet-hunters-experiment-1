@@ -364,10 +364,6 @@ function GameChrome({ children }: { children: ReactNode }) {
           <LandnamSyncStatus />
           <DevShortcuts />
           {/* Suite return rail (SSL-296): hop back to the SSC garden / Spectra. */}
-          {currentScreen === 'launchpad' && !game.launchpadMissionMenuOpen && !game.subsurfaceView && !game.authGateOpen && (
-            <SuiteHopRail signedIn={!!game.authUserId} />
-          )}
-
           {/* The route page remains mounted below as a URL/state synchronizer,
               but the visible game tree belongs to this persistent layout. */}
           <div className="game-screen-area">

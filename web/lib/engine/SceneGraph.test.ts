@@ -4,7 +4,7 @@ import { GAME_SCREENS } from '../game-screens'
 
 describe('shared authored scene graph', () => {
   it('contains every authored scene and makes engine migration gaps explicit', () => {
-    expect([...new Set(authoredSceneFile.scenes.map(scene => scene.route))].sort()).toEqual([...GAME_SCREENS].sort())
+    expect([...new Set(authoredSceneFile.scenes.map(scene => scene.route))].sort()).toEqual(GAME_SCREENS.filter(screen => screen !== 'launchpad').sort())
     for (const scene of authoredSceneFile.scenes) {
       expect(scene.objects.length, scene.id).toBeGreaterThan(0)
       for (const object of scene.objects) {
@@ -12,7 +12,7 @@ describe('shared authored scene graph', () => {
         for (const id of object.mechanics ?? []) expect(authoredSceneFile.mechanics.some(mechanic => mechanic.id === id)).toBe(true)
       }
     }
-    expect(authoredSceneFile.scenes.flatMap(scene => scene.objects).filter(object => object.layout === 'shared')).toHaveLength(5)
+    expect(authoredSceneFile.scenes.flatMap(scene => scene.objects).filter(object => object.layout === 'shared')).toHaveLength(4)
   })
 
   it.each([
@@ -20,7 +20,7 @@ describe('shared authored scene graph', () => {
     [926, 428],
     [1440, 900],
   ])('resolves launchpad slots and explicit object frames at %ix%i', (width, height) => {
-    const scene = authoredScene('launchpad')!
+    const scene = authoredScene('rocket-pad')!
     const objects = resolveScene(scene, width, height)
     const launch = objects.find(object => object.id === 'launch-action')!
     expect(launch.frame).toEqual({ x: width * 0.62, y: height * 0.82, w: width * 0.36, h: height * 0.14 })
@@ -31,7 +31,7 @@ describe('shared authored scene graph', () => {
   })
 
   it('resolves against the safe area rather than the outer viewport', () => {
-    const scene = authoredScene('launchpad')!
+    const scene = authoredScene('rocket-pad')!
     const launch = resolveScene(scene, 390, 844, { top: 47, bottom: 34 }).find(object => object.id === 'launch-action')!
     expect(launch.frame.x).toBeCloseTo(241.8)
     expect(launch.frame.y).toBeCloseTo(672.66)
@@ -40,11 +40,11 @@ describe('shared authored scene graph', () => {
   })
 
   it('resolves the real prefab in its host bounds and keeps the rocket on the mount', () => {
-    const parts = resolvePrefab(authoredScene('launchpad')!, 'launchpad-complex', 1104, 865)
+    const parts = resolvePrefab(authoredScene('rocket-pad')!, 'launchpad-complex', 1104, 865)
     const rocket = parts.find(object => object.id === 'staged-rocket')!
     expect(rocket.frame.x + rocket.frame.w / 2).toBeCloseTo(376.464)
     expect(rocket.frame.y + rocket.frame.h).toBeCloseTo(785.42)
-    expect(parts.find(object => object.id === 'launch-control')!.action).toBe('choose-mission')
+    expect(parts.some(object => object.id === 'launch-control')).toBe(false)
     expect(parts.some(object => object.id === 'mission-selector')).toBe(false)
   })
 

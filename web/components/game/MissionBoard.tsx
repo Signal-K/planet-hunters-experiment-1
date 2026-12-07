@@ -73,7 +73,7 @@ interface MissionBoardProps {
   onResumeCurrentMission?: () => void
   onClose: () => void
   onSavePlan?: (plan: MissionPlan) => void
-  onOpenEvent: (screen: 'launchpad' | 'asteroid-discovery' | 'saturn-storm-search' | 'radio-meteors' | 'community-research') => void
+  onOpenEvent: () => void
   onPickTarget?: (id: string) => void
   onRedeemFragments?: () => void
   onCombineFragments?: () => void
@@ -867,7 +867,7 @@ export default function MissionBoard({
       setRunId(null)
       return
     }
-    onOpenEvent('launchpad')
+    onOpenEvent()
   }
 
   const signalColor = 'var(--ln-board-amber)'

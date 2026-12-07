@@ -597,7 +597,12 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   const merged: GameState = { ...current, ...remoteState } as GameState
 
   const remoteMissionsDone = remoteState.player?.missionsDone ?? -1
-  const localHasProgressed = current.screen !== DEFAULT_STATE.screen
+  // A screen choice made in the live session is navigation state, even when
+  // it is the default map. A stale save from another tab/device must not pull
+  // a player back to the Hub/Launchpad immediately after they choose the map.
+  const localRouteChanged = typeof remoteState.screen === 'string' && current.screen !== remoteState.screen
+  const localHasProgressed = localRouteChanged
+    || current.screen !== DEFAULT_STATE.screen
     || current.missionId !== null
     || current.targetId !== null
     // A newly completed run may leave the player on the default map with no

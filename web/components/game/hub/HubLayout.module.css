@@ -136,7 +136,7 @@
   content: none;
 }
 
-/* Phone portrait stacks the dock actions two per row (launchpad-screen.css). Each row beyond the second is 48px of
+/* Phone portrait stacks the dock actions two per row (base-scene.css). Each row beyond the second is 48px of
    dock the scene has to clear, or the dock covers the buildings' hit boxes. */
 @media (orientation: portrait) and (max-width: 1023px), (max-width: 600px) {
   .root[data-dock-rows='3'],

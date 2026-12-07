@@ -11,11 +11,10 @@ import type { Screen } from '@/lib/game-types'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
 import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig, validateBuild } from '@/lib/data'
-import { missionInstanceDefinition } from '@/components/game/missions/mission-instance'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
-import LaunchpadScreen from '@/components/game/screens/LaunchpadScreen'
+import MissionLaunchControl from '@/components/game/screens/MissionLaunchControl'
+import { LaunchSequenceCanvas } from '@/components/game/LaunchSequenceCanvas'
 import MissionBoard from '@/components/game/MissionBoard'
-import LaunchReviewPanel from '@/components/game/LaunchReviewPanel'
 import styles from './MissionSetupRoutes.module.css'
 
 type Game = ReturnType<typeof useGame>
@@ -80,7 +79,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
       onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
       onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
-      onOpenEvent={screen => game.go(screen)}
+      onOpenEvent={() => game.goToMissions()}
       onPickTarget={game.onPickTarget}
       onRedeemFragments={game.onRedeemFragments}
       onCombineFragments={game.onCombineFragments}
@@ -110,7 +109,6 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own
   // parts, so the job is checked against it, not against the design the builder would make for this job.
   const flyingRocket = selectedVehicle?.rocket ?? game.rocket
-  const missionInstance = missionInstanceDefinition(game.mission, { targetId: target.id, deliveryTargetId: game.deliveryTargetId, rocket: flyingRocket })
   const check = validateBuild({ mission: game.mission, target, rocket: flyingRocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(game.player.shipCustomizerParts)), fuelFraction: communityBonusRate(game.player).fuel, launchpadLevel: agencyTier(game.player, 'launch') })
   const padWorn = padNeedsService(game.player)
   const customHold = missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
@@ -121,47 +119,21 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
   // Nothing is built or launched that cannot do the job (Liam, 02.11).
   // SSL-842: Launch stays on screen through the lift-off; a second tap must not launch again.
   const actionDisabled = launchPending || !selectedVehicle || selectedVehicle.location === 'hangar' || !launchReady
-  const actionLabel = !launchReady ? "Can't launch" : preparing ? 'Preparing rocket' : 'Launch'
+  const actionLabel = !launchReady ? "Can't launch" : preparing ? 'Preparing rocket' : 'Launch mission'
 
   return (
-    <div data-testid="mission-launch-review" className={styles.builderHost}>
-      {/* The plan is settled once the engines light: the strip leaves the sky clear for the ascent. */}
-      {!launchPending && <LaunchReviewPanel
+    <div data-testid="mission-launch-flow" className={styles.launchHost}>
+      {!launchPending && <MissionLaunchControl
         game={game}
         launched={launchPending}
         blockedReason={blockedReason}
         primaryLabel={actionLabel}
         primaryDisabled={actionDisabled}
         primaryAction={onLaunch}
+        rocketImage={rocketDisplay.img}
+        rocketName={rocketDisplay.name}
       />}
-      <LaunchpadScreen
-        onBack={() => game.go('missions')}
-        review
-        onPick={game.onPickMission}
-        onViewContracts={() => game.go('missions')}
-        onLaunchpadAction={() => game.go('fab')}
-        missionsDone={game.player.missionsDone}
-        explorationUnlocked={game.player.explorationUnlocked}
-        catalog={game.catalog}
-        player={game.player}
-        rocketImageSrc={rocketDisplay.img}
-        selectedRocketName={rocketDisplay.name}
-        hydrated={game.hydrated}
-        mission={{ title: game.mission.title, payload: game.mission.payload }}
-        target={target}
-        rocket={flyingRocket}
-        hasStagedRocket={selectedVehicle?.location === 'launchpad'}
-        assembly={preparing ? 'design' : 'ready'}
-        launchTestId={preparing ? 'prepare-launch-btn' : 'launch-btn'}
-        launchDisabled={actionDisabled}
-        launchLabel={actionLabel}
-        cargoNeed={missionInstance.setup.fields.includes('cargoCapacity') ? missionInstance.setup.cargoCapacity : undefined}
-        setupParameters={missionInstance.setup.fields}
-        earthBiome={game.player.earthBiome}
-        onRequestLaunch={onLaunch}
-        launching={launchPending}
-        onLaunchComplete={onLaunchComplete}
-      />
+      {launchPending && <LaunchSequenceCanvas rocketName={rocketDisplay.name} rocketImage={rocketDisplay.img} targetName={target.name} onComplete={onLaunchComplete} />}
     </div>
   )
 }

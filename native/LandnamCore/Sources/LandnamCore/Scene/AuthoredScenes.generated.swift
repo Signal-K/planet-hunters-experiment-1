@@ -399,7 +399,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/AsteroidDiscoveryScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/AsteroidDiscoveryScreen.swift"
@@ -465,8 +465,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/CommunityResearchScreen.tsx",
-          "web/components/game/screens/ResearchPassport.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -699,7 +698,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/RocketBuilderScene.tsx",
+          "web/components/game/screens/MissionLaunchControl.tsx",
           "web/components/game/MissionSetupRoutes.tsx"
         ],
         "native": [
@@ -776,7 +775,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/TessDiscoveryScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/TessDiscoveryScreen.swift"
@@ -1118,8 +1117,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/InstrumentHubScreen.tsx",
-          "web/components/game/control-station/"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/ControlStationScreen.swift"
@@ -1228,61 +1226,6 @@ enum AuthoredSceneDeclarations {
       ]
     },
     {
-      "id": "intro",
-      "type": "menu",
-      "route": "intro",
-      "surface": "dom",
-      "runtime": {
-        "surface": "dom",
-        "web": [
-          "web/components/game/screens/IntroScreen.tsx"
-        ],
-        "native": [
-          "native/App/Screens/BaseRecordScreens.swift"
-        ]
-      },
-      "objects": [
-        {
-          "id": "biome-preview",
-          "kind": "world",
-          "layout": "host",
-          "mechanics": [
-            "world"
-          ],
-          "note": "Selected landing-site environment."
-        },
-        {
-          "id": "biome-picker",
-          "kind": "panel",
-          "parent": "biome-preview",
-          "layout": "host",
-          "mechanics": [
-            "construction"
-          ],
-          "note": "Choose the base biome after the agency accent. The starter base is placed automatically; Earth launches the satellite before other locations can be scanned."
-        },
-        {
-          "id": "begin-action",
-          "kind": "button",
-          "parent": "biome-preview",
-          "layout": "host",
-          "mechanics": [
-            "training"
-          ],
-          "note": "Continue through the canonical intro transition."
-        },
-        {
-          "id": "agency-colours",
-          "kind": "panel",
-          "layout": "host",
-          "mechanics": [
-            "construction"
-          ],
-          "note": "16 starter colours, live Takeon six-wheel rover preview. Agency choice persists. First step, then landscape; no forced replay for returning players."
-        }
-      ]
-    },
-    {
       "id": "landing",
       "type": "travel",
       "route": "landing",
@@ -1358,261 +1301,6 @@ enum AuthoredSceneDeclarations {
             "mission-planning"
           ],
           "note": "SSL-898: the existing solar visual fixture reviews planets, parented major moons and asteroid locations with shared Takeon radius/biome samples. Orbit and landing keep a common site; gas giants are orbit-only. The observed-imagery control labels absent data and does not claim measured procedural terrain."
-        }
-      ]
-    },
-    {
-      "id": "launchpad",
-      "type": "base",
-      "route": "launchpad",
-      "surface": "dom",
-      "runtime": {
-        "surface": "dom",
-        "web": [
-          "web/components/game/screens/LaunchpadScreen.tsx",
-          "web/components/game/LaunchpadPrefab.tsx"
-        ],
-        "native": [
-          "native/App/Screens/LaunchReview.swift",
-          "native/App/Screens/LaunchpadPrefab.swift"
-        ]
-      },
-      "objects": [
-        {
-          "id": "world",
-          "kind": "world",
-          "mechanics": [
-            "world"
-          ],
-          "slot": "world",
-          "components": [
-            "BaseWorldSimulation",
-            "BaseCamera"
-          ]
-        },
-        {
-          "id": "launchpad-complex",
-          "kind": "group",
-          "mechanics": [
-            "rocket-assembly"
-          ],
-          "parent": "world",
-          "prefab": "launchpad",
-          "components": [
-            "LaunchpadState"
-          ],
-          "note": "Reusable launch complex assembled from the child game objects below."
-        },
-        {
-          "id": "apron",
-          "kind": "terrain",
-          "mechanics": [
-            "rocket-assembly"
-          ],
-          "parent": "launchpad-complex",
-          "layout": "shared",
-          "space": "parent",
-          "rect": {
-            "x": 0,
-            "y": 0,
-            "w": 1,
-            "h": 1
-          },
-          "asset": "web/public/game/assets/base/v7/launchpad/pad-complex.png",
-          "nativeAsset": "base/v7/launchpad/pad-complex.png",
-          "note": "Legacy fused pad, tower and hangar sprite. Named subparts below are not yet separate art; do not count them as independent renderers."
-        },
-        {
-          "id": "service-tower",
-          "kind": "structure",
-          "mechanics": [
-            "rocket-assembly"
-          ],
-          "parent": "launchpad-complex",
-          "components": [
-            "LaunchTowerAnimation"
-          ]
-        },
-        {
-          "id": "launch-stand",
-          "kind": "structure",
-          "mechanics": [
-            "rocket-assembly"
-          ],
-          "parent": "launchpad-complex",
-          "components": [
-            "LaunchStandState"
-          ]
-        },
-        {
-          "id": "support-hangar",
-          "kind": "structure",
-          "mechanics": [
-            "rocket-assembly"
-          ],
-          "parent": "launchpad-complex",
-          "components": [
-            "Clickable"
-          ]
-        },
-        {
-          "id": "staged-rocket",
-          "kind": "vehicle",
-          "mechanics": [
-            "rocket-assembly",
-            "sky-events"
-          ],
-          "parent": "launchpad-complex",
-          "layout": "shared",
-          "space": "parent",
-          "rect": {
-            "x": 0.2458,
-            "y": 0.261,
-            "w": 0.1904,
-            "h": 0.647
-          },
-          "asset": "web/public/art/scenes/launchpad/launchpad-rocket-multistage.png",
-          "nativeAsset": "scene-launchpad-rocket-multistage",
-          "components": [
-            "StagedRocket",
-            "LaunchSequence"
-          ],
-          "bindings": {
-            "visible": "player.selectedStagedRocketId"
-          }
-        },
-        {
-          "id": "launch-control",
-          "kind": "instrument",
-          "mechanics": [
-            "mission-planning"
-          ],
-          "parent": "launchpad-complex",
-          "layout": "shared",
-          "space": "parent",
-          "rect": {
-            "x": 0.13,
-            "y": 0,
-            "w": 0.11,
-            "h": 0.78
-          },
-          "action": "choose-mission",
-          "components": [
-            "MissionLaunchControl"
-          ]
-        },
-        {
-          "id": "assembly-scaffold",
-          "kind": "structure",
-          "mechanics": [
-            "rocket-assembly"
-          ],
-          "parent": "launchpad-complex",
-          "layout": "shared",
-          "space": "parent",
-          "rect": {
-            "x": 0,
-            "y": 0,
-            "w": 1,
-            "h": 1
-          },
-          "asset": "web/public/game/assets/base/v7/launchpad/pad-scaffold.png",
-          "nativeAsset": "base/v7/launchpad/pad-scaffold.png",
-          "note": "Assembly animation uses the rocket frame for its welding path."
-        },
-        {
-          "id": "service-motion",
-          "kind": "structure",
-          "mechanics": [
-            "rocket-assembly"
-          ],
-          "parent": "launchpad-complex",
-          "layout": "shared",
-          "space": "parent",
-          "rect": {
-            "x": 0,
-            "y": 0,
-            "w": 1,
-            "h": 1
-          },
-          "asset": "web/public/game/assets/base/v7/launchpad/pad-activity.png",
-          "nativeAsset": "base/v7/launchpad/pad-activity.png",
-          "components": [
-            "LaunchTowerAnimation"
-          ],
-          "note": "Blender-authored moving service trolley, cable, arm and beacon layered over the permanent launch complex."
-        },
-        {
-          "id": "back-control",
-          "kind": "button",
-          "mechanics": [
-            "mission-planning"
-          ],
-          "rect": {
-            "x": 0.03,
-            "y": 0.025,
-            "w": 0.22,
-            "h": 0.07
-          },
-          "label": "Back",
-          "components": [
-            "Clickable"
-          ]
-        },
-        {
-          "id": "mission-selector",
-          "kind": "panel",
-          "mechanics": [
-            "mission-planning"
-          ],
-          "rect": {
-            "x": 0.03,
-            "y": 0.11,
-            "w": 0.94,
-            "h": 0.09
-          },
-          "components": [
-            "MissionSelector"
-          ],
-          "bindings": {
-            "reads": "missionId"
-          }
-        },
-        {
-          "id": "pad-status",
-          "kind": "panel",
-          "mechanics": [
-            "mission-planning"
-          ],
-          "rect": {
-            "x": 0.12,
-            "y": 0.28,
-            "w": 0.76,
-            "h": 0.16
-          },
-          "components": [
-            "LaunchpadStatus"
-          ],
-          "bindings": {
-            "reads": "missionId,player.selectedStagedRocketId"
-          }
-        },
-        {
-          "id": "launch-action",
-          "kind": "button",
-          "mechanics": [
-            "mission-planning",
-            "rocket-assembly"
-          ],
-          "slot": "primaryAction",
-          "label": "Launch",
-          "components": [
-            "Clickable",
-            "MissionLaunchAction"
-          ],
-          "bindings": {
-            "enabled": "missionId,player.selectedStagedRocketId"
-          }
         }
       ]
     },
@@ -1794,48 +1482,6 @@ enum AuthoredSceneDeclarations {
       ]
     },
     {
-      "id": "mission-planner",
-      "type": "menu",
-      "route": "mission-planner",
-      "surface": "dom",
-      "runtime": {
-        "surface": "dom",
-        "web": [
-          "web/components/game/screens/MissionPlannerScreen.tsx"
-        ],
-        "native": []
-      },
-      "objects": [
-        {
-          "id": "destination-chart",
-          "kind": "panel",
-          "layout": "host",
-          "mechanics": [
-            "mission-planning"
-          ],
-          "note": "Reachable bodies only, with a touchable map and equivalent destination list. Surface work excludes gas giants, Venus and exoplanets."
-        },
-        {
-          "id": "work-console",
-          "kind": "panel",
-          "layout": "host",
-          "mechanics": [
-            "mission-planning"
-          ],
-          "note": "Mine or deliver pieces of ore; survey 1–24 sectors with a persistent probe. Mining shows downloaded and community survey coverage, estimated tonnes and composition-only choices separately. Quotes cargo, orbit, laser, outbound time, ship cost and expected return."
-        },
-        {
-          "id": "saved-plans",
-          "kind": "collection",
-          "layout": "host",
-          "mechanics": [
-            "mission-planning"
-          ],
-          "note": "Immutable saved versions survive reload and merge. A selected saved plan enters the standard rocket review and launch flow. iOS follows after web per SSL-851."
-        }
-      ]
-    },
-    {
       "id": "missions",
       "type": "menu",
       "route": "missions",
@@ -1844,7 +1490,8 @@ enum AuthoredSceneDeclarations {
         "surface": "dom",
         "web": [
           "web/components/game/MissionBoard.tsx",
-          "web/components/game/MissionSetupRoutes.tsx"
+          "web/components/game/MissionSetupRoutes.tsx",
+          "web/components/game/screens/MissionPlannerScreen.tsx"
         ],
         "native": [
           "native/App/Screens/CoreLoop.swift"
@@ -1859,6 +1506,16 @@ enum AuthoredSceneDeclarations {
             "mission-planning"
           ],
           "note": "Optional contracts and self-directed operations, sourced from the live catalog."
+        },
+        {
+          "id": "location-planning",
+          "kind": "panel",
+          "parent": "mission-board",
+          "layout": "host",
+          "mechanics": [
+            "mission-planning"
+          ],
+          "note": "When a location is selected, the player can open the custom mining or delivery planner in this panel. The map remains the scene, and Review enters the shared rocket and launch flow."
         },
         {
           "id": "client-contracts",
@@ -1941,52 +1598,6 @@ enum AuthoredSceneDeclarations {
       ]
     },
     {
-      "id": "narrative-ledger",
-      "type": "menu",
-      "route": "narrative-ledger",
-      "surface": "dom",
-      "runtime": {
-        "surface": "dom",
-        "web": [
-          "web/components/game/screens/NarrativeLedgerScreen.tsx"
-        ],
-        "native": [
-          "native/App/Screens/BaseRecordScreens.swift"
-        ]
-      },
-      "objects": [
-        {
-          "id": "ledger-entries",
-          "kind": "collection",
-          "layout": "host",
-          "mechanics": [
-            "records"
-          ],
-          "note": "Narrative entries derived from canonical progression and discoveries."
-        },
-        {
-          "id": "entry-detail",
-          "kind": "panel",
-          "parent": "ledger-entries",
-          "layout": "host",
-          "mechanics": [
-            "records"
-          ],
-          "note": "Selected record and its source."
-        },
-        {
-          "id": "back-action",
-          "kind": "button",
-          "parent": "ledger-entries",
-          "layout": "host",
-          "mechanics": [
-            "records"
-          ],
-          "note": "Return to the base."
-        }
-      ]
-    },
-    {
       "id": "probe-scan",
       "type": "exchange-lab",
       "route": "probe-scan",
@@ -1994,8 +1605,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/ProbeScanScreen.tsx",
-          "web/components/game/screens/ProbeSpectrumConsole.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -2031,7 +1641,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "canvas",
         "web": [
-          "web/components/game/screens/ProbeWatchScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -2074,7 +1684,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/RadioMeteorScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -2186,26 +1796,237 @@ enum AuthoredSceneDeclarations {
       ]
     },
     {
-      "id": "rocket-workshop",
-      "type": "build",
-      "route": "rocket-workshop",
+      "id": "rocket-pad",
+      "type": "base",
+      "route": "hub",
       "surface": "dom",
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/GameScreenRouter.tsx"
+          "web/components/game/hub/PixelStructure.tsx",
+          "web/lib/flight/rocketSprite.ts"
         ],
-        "native": []
+        "native": [
+          "native/App/Screens/LaunchReview.swift",
+          "native/App/Screens/LaunchpadPrefab.swift"
+        ]
       },
       "objects": [
         {
-          "id": "mission-readout",
-          "kind": "panel",
-          "layout": "host",
+          "id": "world",
+          "kind": "world",
+          "mechanics": [
+            "world"
+          ],
+          "slot": "world",
+          "components": [
+            "BaseWorldSimulation",
+            "BaseCamera"
+          ]
+        },
+        {
+          "id": "launchpad-complex",
+          "kind": "group",
+          "mechanics": [
+            "rocket-assembly"
+          ],
+          "parent": "world",
+          "prefab": "launchpad",
+          "components": [
+            "LaunchpadState"
+          ],
+          "note": "Reusable launch complex assembled from the child game objects below."
+        },
+        {
+          "id": "apron",
+          "kind": "terrain",
+          "mechanics": [
+            "rocket-assembly"
+          ],
+          "parent": "launchpad-complex",
+          "layout": "shared",
+          "space": "parent",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          },
+          "asset": "web/public/game/assets/base/v7/launchpad/pad-complex.png",
+          "nativeAsset": "base/v7/launchpad/pad-complex.png",
+          "note": "Legacy fused pad, tower and hangar sprite. Named subparts below are not yet separate art; do not count them as independent renderers."
+        },
+        {
+          "id": "service-tower",
+          "kind": "structure",
+          "mechanics": [
+            "rocket-assembly"
+          ],
+          "parent": "launchpad-complex",
+          "components": [
+            "LaunchTowerAnimation"
+          ]
+        },
+        {
+          "id": "launch-stand",
+          "kind": "structure",
+          "mechanics": [
+            "rocket-assembly"
+          ],
+          "parent": "launchpad-complex",
+          "components": [
+            "LaunchStandState"
+          ]
+        },
+        {
+          "id": "support-hangar",
+          "kind": "structure",
+          "mechanics": [
+            "rocket-assembly"
+          ],
+          "parent": "launchpad-complex",
+          "components": [
+            "Clickable"
+          ]
+        },
+        {
+          "id": "staged-rocket",
+          "kind": "vehicle",
+          "mechanics": [
+            "rocket-assembly",
+            "sky-events"
+          ],
+          "parent": "launchpad-complex",
+          "layout": "shared",
+          "space": "parent",
+          "rect": {
+            "x": 0.2458,
+            "y": 0.261,
+            "w": 0.1904,
+            "h": 0.647
+          },
+          "asset": "web/public/art/scenes/launchpad/launchpad-rocket-multistage.png",
+          "nativeAsset": "scene-launchpad-rocket-multistage",
+          "components": [
+            "StagedRocket",
+            "LaunchSequence"
+          ],
+          "bindings": {
+            "visible": "player.selectedStagedRocketId"
+          }
+        },
+        {
+          "id": "assembly-scaffold",
+          "kind": "structure",
+          "mechanics": [
+            "rocket-assembly"
+          ],
+          "parent": "launchpad-complex",
+          "layout": "shared",
+          "space": "parent",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          },
+          "asset": "web/public/game/assets/base/v7/launchpad/pad-scaffold.png",
+          "nativeAsset": "base/v7/launchpad/pad-scaffold.png",
+          "note": "Assembly animation uses the rocket frame for its welding path."
+        },
+        {
+          "id": "service-motion",
+          "kind": "structure",
+          "mechanics": [
+            "rocket-assembly"
+          ],
+          "parent": "launchpad-complex",
+          "layout": "shared",
+          "space": "parent",
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          },
+          "asset": "web/public/game/assets/base/v7/launchpad/pad-activity.png",
+          "nativeAsset": "base/v7/launchpad/pad-activity.png",
+          "components": [
+            "LaunchTowerAnimation"
+          ],
+          "note": "Blender-authored moving service trolley, cable, arm and beacon layered over the permanent launch complex."
+        },
+        {
+          "id": "back-control",
+          "kind": "button",
           "mechanics": [
             "mission-planning"
           ],
-          "note": "Review the assigned hull, capacity, range and next unlock."
+          "rect": {
+            "x": 0.03,
+            "y": 0.025,
+            "w": 0.22,
+            "h": 0.07
+          },
+          "label": "Back",
+          "components": [
+            "Clickable"
+          ]
+        },
+        {
+          "id": "mission-selector",
+          "kind": "panel",
+          "mechanics": [
+            "mission-planning"
+          ],
+          "rect": {
+            "x": 0.03,
+            "y": 0.11,
+            "w": 0.94,
+            "h": 0.09
+          },
+          "components": [
+            "MissionSelector"
+          ],
+          "bindings": {
+            "reads": "missionId"
+          }
+        },
+        {
+          "id": "pad-status",
+          "kind": "panel",
+          "mechanics": [
+            "mission-planning"
+          ],
+          "rect": {
+            "x": 0.12,
+            "y": 0.28,
+            "w": 0.76,
+            "h": 0.16
+          },
+          "components": [
+            "LaunchpadStatus"
+          ],
+          "bindings": {
+            "reads": "missionId,player.selectedStagedRocketId"
+          }
+        },
+        {
+          "id": "launch-action",
+          "kind": "button",
+          "mechanics": [
+            "mission-planning",
+            "rocket-assembly"
+          ],
+          "slot": "primaryAction",
+          "label": "Launch",
+          "components": [
+            "Clickable",
+            "MissionLaunchAction"
+          ],
+          "bindings": {
+            "enabled": "missionId,player.selectedStagedRocketId"
+          }
         }
       ]
     },
@@ -2217,7 +2038,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/SaturnStormSearchScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/SaturnStormSearchScreen.swift"
@@ -2283,7 +2104,7 @@ enum AuthoredSceneDeclarations {
       "runtime": {
         "surface": "dom",
         "web": [
-          "web/components/game/screens/SkyPointing.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -2381,7 +2202,7 @@ enum AuthoredSceneDeclarations {
         "surface": "canvas",
         "web": [
           "web/components/game/MissionSetupRoutes.tsx",
-          "web/components/game/screens/LaunchpadScreen.tsx"
+          "web/components/game/screens/MissionLaunchControl.tsx"
         ],
         "native": [
           "native/App/Screens/LaunchReview.swift"

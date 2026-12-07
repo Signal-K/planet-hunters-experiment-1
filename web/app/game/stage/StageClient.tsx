@@ -169,7 +169,6 @@ function Stage() {
               {chrome && (
             <>
               <DevShortcuts />
-              {game.screen === 'launchpad' && <SuiteHopRail signedIn={signed} />}
             </>
           )}
           <div className="game-screen-area">

@@ -525,10 +525,6 @@ export interface GameActions {
   verifyAccountFromGate: (code: string) => Promise<void>
   go: (screen: Screen) => void
   goBack: (fallback?: Screen) => void
-  openLaunchpad: () => void
-  openLaunchpadMissionMenu: () => void
-  launchpadMissionMenuOpen: boolean
-  setLaunchpadMissionMenuOpen: (open: boolean) => void
   returnFromHangar: () => void
   goToMissions: (scope?: SceneScope) => void
   markContractsOpened: (scope?: SceneScope) => void

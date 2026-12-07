@@ -143,7 +143,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
       : () => onOpenScene('missions')
   const launchLabel = player.pendingLaunch ? 'Prepare rocket' : player.activeMission ? 'Resume flight' : 'Launch'
   const statusNotices = [
-    ...(player.activeMission ? [{ id: 'active-mission', title: 'Mission in progress', body: 'Your spacecraft is away. Open the Launchpad to review the mission.' }] : []),
+    ...(player.activeMission ? [{ id: 'active-mission', title: 'Mission in progress', body: 'Your spacecraft is away. Open the mission map to review or resume its flight.' }] : []),
     ...(player.scanFollowUp ? [{ id: 'scan-follow-up', title: 'Scan follow-up ready', body: 'A recent scan has a research follow-up waiting for review.' }] : []),
     ...(padWorn ? [{ id: 'launchpad-service', title: 'Launchpad service needed', body: 'Service the pad before preparing another launch.' }] : []),
   ]

@@ -11,7 +11,7 @@ qa = ["control-station", "agency-programme", "craft-service", "discovery-follow-
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/InstrumentHubScreen.tsx", "web/components/game/control-station/"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = ["native/App/Screens/ControlStationScreen.swift"]
 
 [preview]

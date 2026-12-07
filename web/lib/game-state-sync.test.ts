@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_STATE, type PartialSave } from './game-state'
+import { DEFAULT_STATE, mergeRemoteState, type PartialSave } from './game-state'
 import {
   isSignInPlaceholder,
   localAccountSlotIsRealSave,
@@ -88,5 +88,19 @@ describe('resolveGameStateLoad', () => {
     expect(decision.state.player.placed).toEqual(expect.arrayContaining(['launchpad', 'hangar']))
     expect(decision.state.player.missionsDone).toBe(2)
     expect(mayOverwriteSavedRecord(DEFAULT_STATE, remote)).toBe(false)
+  })
+
+  it('keeps the map when a stale Launchpad save is merged into the live route', () => {
+    const current = {
+      ...DEFAULT_STATE,
+      screen: 'missions' as const,
+      player: { ...DEFAULT_STATE.player, missionsDone: 2, placed: ['launchpad', 'hangar'] },
+    }
+    const remote: PartialSave = {
+      screen: 'launchpad',
+      player: { missionsDone: 2, placed: ['launchpad', 'hangar'] },
+    }
+
+    expect(mergeRemoteState(current, remote).screen).toBe('missions')
   })
 })

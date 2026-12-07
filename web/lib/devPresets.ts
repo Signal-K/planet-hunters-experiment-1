@@ -237,7 +237,6 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-mission-planner-survey', label: 'Planner: survey coverage', hint: 'A six-sector survey probe plan', stage: 'free-ops' },
       { key: 'ui-mission-planner-delivery', label: 'Planner: delivery', hint: 'Ore from Earth to Mercury; a vehicle is staged for this saved plan', stage: 'free-ops' },
       { key: 'ui-rocket-workshop', label: 'Rocket workshop', hint: 'SSL-850: weekly parts, livery and mission limits', stage: 'free-ops' },
-      { key: 'ui-launchpad', label: 'Launchpad', hint: 'Launchpad with the contract board. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
     ],
   },
   {
@@ -1456,19 +1455,6 @@ function fixture(name: string): Partial<GameState> | null {
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
       }
-    case 'ui-launchpad':
-      return {
-        screen: 'launchpad',
-        player: { ...POST_ONBOARDING_PLAYER, },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
     case 'ui-landing-ascend':
       return {
         screen: 'landing',

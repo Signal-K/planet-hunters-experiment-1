@@ -1,15 +1,57 @@
-/* Launch captions and the closing sky, laid over the launchpad scene (SSL-848). */
+/* Flight Operations launch view, independent of the Base scene. */
 .layer {
   position: absolute;
   inset: 0;
   z-index: 40;
   pointer-events: auto;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 72%, #234666 0%, #0b1b2b 44%, #050a12 100%);
+}
+
+.starfield {
+  position: absolute;
+  inset: 0;
+  opacity: .65;
+  background-image: radial-gradient(2px 2px at 12% 21%, #c8f6ff 60%, transparent 64%), radial-gradient(1px 1px at 82% 14%, #fff 60%, transparent 64%), radial-gradient(1px 1px at 72% 37%, #a8ddff 60%, transparent 64%), radial-gradient(2px 2px at 23% 42%, #fff 60%, transparent 64%), radial-gradient(1px 1px at 91% 52%, #c8f6ff 60%, transparent 64%), radial-gradient(1px 1px at 42% 12%, #fff 60%, transparent 64%);
+}
+
+.horizon {
+  position: absolute;
+  left: -10%; right: -10%; bottom: 13%; height: 1px;
+  background: linear-gradient(90deg, transparent, #64bfd6, #edfaff, #64bfd6, transparent);
+  box-shadow: 0 0 24px #49c6eb;
+}
+
+.rocket {
+  position: absolute;
+  left: 50%; bottom: 20%; z-index: 1;
+  width: min(360px, 56vw); height: min(270px, 36vh);
+  object-fit: contain;
+  transform: translate(-50%, 0) rotate(-90deg);
+  filter: drop-shadow(0 12px 18px #010409) drop-shadow(0 0 14px #4bcbe955);
+  transition: filter 250ms ease;
+}
+
+.flame {
+  position: absolute;
+  z-index: 0;
+  left: calc(50% - 22px); bottom: 12%; width: 44px; height: 110px;
+  transform: translateY(0);
+  background: linear-gradient(#fff5b0, #ffb342 32%, #fc533b 72%, transparent);
+  clip-path: polygon(31% 0, 69% 0, 100% 63%, 51% 100%, 0 63%);
+  filter: drop-shadow(0 0 22px #ffb548);
+  transition: opacity 160ms ease;
+}
+
+.layer[data-phase='ascent'] .rocket {
+  filter: drop-shadow(0 12px 18px #010409) drop-shadow(0 0 24px #4bcbe9aa);
 }
 
 .fade {
   position: absolute;
   inset: 0;
-  background: var(--ln-world-night-top);
+  z-index: 3;
+  background: #03070d;
   pointer-events: none;
 }
 

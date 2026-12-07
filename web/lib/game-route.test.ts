@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { canonicalGamePath, canonicalGameRoute, entryScreenForPath } from './game-route'
 import { GAME_SCREENS, LEGACY_SCREEN_IDS } from './game-screens'
+import { screenForPath } from './offline/offlineNav'
 
 describe('canonical gameplay scene route', () => {
   it.each(GAME_SCREENS.filter(screen => !(screen in LEGACY_SCREEN_IDS)))(
@@ -43,11 +44,10 @@ describe('entryScreenForPath (SSL-476)', () => {
     expect(entryScreenForPath('/game/intro', ['launchpad'])).toBe('missions')
   })
 
-  it('a cold load of /game/launchpad opens the Launchpad, never the saved underground', () => {
-    expect(entryScreenForPath('/game/launchpad', ['launchpad'])).toBe('launchpad')
-  })
-  it('keeps a valid route selected even if that scene is not unlocked yet', () => {
-    expect(entryScreenForPath('/game/launchpad', [])).toBe('launchpad')
+  it('sends old Launchpad bookmarks straight to the mission map', () => {
+    expect(entryScreenForPath('/game/launchpad', ['launchpad'])).toBe('missions')
+    expect(entryScreenForPath('/game/launchpad', [])).toBe('missions')
+    expect(screenForPath('/game/launchpad')).toBe('missions')
   })
   it('keeps the selected silo route regardless of build state', () => {
     expect(entryScreenForPath('/game/surface-silo', ['surface-silo'])).toBe('surface-silo')

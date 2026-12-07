@@ -46,9 +46,9 @@ describe('Base next flight', () => {
     expect(activity.prepare).toBeUndefined()
   })
 
-  it('preserves an unfinished setup or prepared rocket instead of replacing it', () => {
+  it('preserves unfinished setup and sends prepared rockets to the map', () => {
     expect(baseNextFlight(player, mission, target, next).screen).toBe('fab')
-    expect(baseNextFlight({ ...player, pendingLaunch: true }, null, null, next).screen).toBe('launchpad')
+    expect(baseNextFlight({ ...player, pendingLaunch: true }, null, null, next).screen).toBe('missions')
   })
 
   it('directs missing and worn pads to the required work before setup', () => {

@@ -69,7 +69,7 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
     title: setup.title, detail: objective(setup, target), cta: 'Continue setup', screen: 'fab',
   }
   if (player.pendingLaunch || player.stagedRockets?.some(r => r.id === player.selectedStagedRocketId)) return {
-    title: 'Your prepared rocket', detail: 'Check the rocket before choosing another job.', cta: 'Open launchpad', screen: 'launchpad',
+    title: 'Your prepared rocket', detail: 'Choose a destination and review its flight plan.', cta: 'Open mission map', screen: 'missions',
   }
   // The satellite launch only exists after Free Operations unlocks. Sending
   // an onboarding player to the Program tab here created a dead end: that

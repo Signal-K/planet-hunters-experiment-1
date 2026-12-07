@@ -10,15 +10,17 @@ describe('renamed screens (SSL-817)', () => {
     expect(migrateScreenId('transit')).toBe('flight')
     expect(migrateScreenId('mission-planner')).toBe('missions')
     expect(migrateScreenId('intro')).toBe('missions')
+    expect(migrateScreenId('launchpad')).toBe('missions')
     expect(migrateScreenId('narrative-ledger')).toBe('hub')
     expect(migrateScreenId('hub')).toBe('hub')
     expect(VALID_SCREENS.has('galaxy' as never)).toBe(false)
   })
 
   it('loads a save written with an old screen id', () => {
-    expect(normalizeState({ screen: 'galaxy' as never }).screen).toBe('hub')
+    expect(normalizeState({ screen: 'galaxy' as never, player: { placed: ['launchpad'] } as never }).screen).toBe('hub')
     expect(normalizeState({ screen: 'intro' as never }).screen).toBe('missions')
-    expect(normalizeState({ screen: 'transit' as never }).screen).toBe('flight')
+    expect(normalizeState({ screen: 'launchpad' as never, player: { placed: ['launchpad'] } as never }).screen).toBe('missions')
+    expect(normalizeState({ screen: 'transit' as never, player: { placed: ['launchpad'], missionsDone: 1, activeMission: { id: 'm', label: 'test' } } as never }).screen).toBe('flight')
   })
 
   it('resumes an old in-flight save on the flight screen', () => {

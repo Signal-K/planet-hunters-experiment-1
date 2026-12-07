@@ -442,10 +442,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       // UI
       go: ui.go,
       goBack: ui.goBack,
-      openLaunchpad: ui.openLaunchpad,
-      openLaunchpadMissionMenu: ui.openLaunchpadMissionMenu,
-      launchpadMissionMenuOpen: ui.launchpadMissionMenuOpen,
-      setLaunchpadMissionMenuOpen: ui.setLaunchpadMissionMenuOpen,
       returnFromHangar: ui.returnFromHangar,
       goToMissions: ui.goToMissions,
       markContractsOpened: ui.markContractsOpened,

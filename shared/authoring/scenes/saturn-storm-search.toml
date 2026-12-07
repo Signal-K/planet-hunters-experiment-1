@@ -11,7 +11,7 @@ qa = ["saturn"]
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/SaturnStormSearchScreen.tsx"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = ["native/App/Screens/SaturnStormSearchScreen.swift"]
 
 [preview]

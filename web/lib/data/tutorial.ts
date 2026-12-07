@@ -59,7 +59,7 @@ export function trainingTryStep(
  */
 export function trainingStepOnPath(step: TrainingTryStep, screen: string): boolean {
   if (step.screen === screen) return true
-  return step.screen === '*' && (screen === 'hub' || screen === 'launchpad')
+  return step.screen === '*' && screen === 'hub'
 }
 
 /** Five stops on the first-run spine: choose the base, take a contract, launch,
@@ -110,7 +110,7 @@ export const EXTRACTION_STEPS: TutorialStep[] = [
   // step needs a further nudge toward the contracts button there. Same id as
   // step 1 so `doneSteps`/skip share one entry; screen match picks whichever
   // of the two applies to where the player currently is.
-  { id: 1, screen: 'launchpad', title: 'Open a Mission',
+  { id: 1, screen: 'missions', title: 'Open a Mission',
     body: 'Your own program is here — client contracts are one press further in.',
     action: 'Tap View All Contracts',
     anchor: 'bottom', spot: null, coachId: 'launchpad-view-contracts', dir: 'down', cta: 'View All Contracts',
@@ -159,7 +159,7 @@ export const TRANSPORT_STEPS: TutorialStep[] = [
     desktopAction: 'Click the tower',
     desktopCoachId: 'building-launchpad', desktopDir: 'up' },
   // Sibling of step 30 — see the id:1 launchpad sibling above for why this exists.
-  { id: 30, screen: 'launchpad', title: 'Transport',
+  { id: 30, screen: 'flight', title: 'Transport',
     body: 'Your own program is here — client contracts are one press further in.',
     action: 'Tap View All Contracts',
     anchor: 'bottom', spot: null, cta: 'View All Contracts', coachId: 'launchpad-view-contracts', dir: 'down',

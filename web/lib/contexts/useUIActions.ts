@@ -28,12 +28,8 @@ export function useUIActions(
   // is showing. Ephemeral UI state, not persisted GameState, same as
   // `toasts` above.
   const [subsurfaceView, setSubsurfaceView] = useState(false)
-  // Every Launchpad entry is now the physical scene. The retired overview was
-  // a generic dashboard that broke the Base's scene-first game flow.
-  const [launchpadMissionMenuOpen, setLaunchpadMissionMenuOpen] = useState(false)
-  // Last physical place the player stood in (Hub / Launchpad / Academy).
-  // Overlay Back uses this instead of visit history, so Launchpad never
-  // returns to Hangar. Not persisted — it is chrome, not save data.
+  // Last physical place the player stood in. Overlay Back uses this instead of
+  // visit history. Not persisted — it is chrome, not save data.
   const lastHost = useRef<HostScene>('hub')
   const hangarReturnView = useRef<HostScene>('hub')
 
@@ -52,9 +48,7 @@ export function useUIActions(
     syncSubsurface(screen)
     setState(s => {
       if (screen === 'hangar') {
-        hangarReturnView.current = s.screen === 'launchpad'
-          ? s.screen
-          : 'hub'
+        hangarReturnView.current = 'hub'
       }
       rememberHost(screen)
       return { ...s, screen }
@@ -82,20 +76,6 @@ export function useUIActions(
     if (destination) syncSubsurface(destination)
   }, [rememberHost, setState, syncSubsurface])
 
-  const openLaunchpad = useCallback(() => {
-    setSubsurfaceView(false)
-    setLaunchpadMissionMenuOpen(false)
-    rememberHost('launchpad')
-    setState(s => ({ ...s, screen: 'launchpad' }))
-  }, [rememberHost, setState])
-
-  const openLaunchpadMissionMenu = useCallback(() => {
-    setSubsurfaceView(false)
-    setLaunchpadMissionMenuOpen(true)
-    rememberHost('launchpad')
-    setState(s => ({ ...s, screen: 'launchpad' }))
-  }, [rememberHost, setState])
-
   const returnFromHangar = useCallback(() => {
     const destination = hangarReturnView.current
     rememberHost(destination)
@@ -115,12 +95,8 @@ export function useUIActions(
     }))
   }, [setState])
 
-  // Launchpad's embedded contract view (KES-343) keeps the player on the
-  // physical Launchpad scene — "Available Contracts" no longer navigates to
-  // a separate screen, it swaps the relay console into the same persistent
-  // scene. This still needs to mark the same onboarding checkpoint
-  // goToMissions marked and remember the scope the board should filter to,
-  // just without the screen change.
+  // Mission Board entry records the same onboarding checkpoint and scope as
+  // the Base's quick Launch action.
   const markContractsOpened = useCallback((scope: SceneScope = EARTH_BASE_SCOPE) => {
     setState(s => ({
       ...s,
@@ -179,5 +155,5 @@ export function useUIActions(
   }, [])
 
 
-  return { go, goBack, recordScreenTransition, goToMissions, markContractsOpened, setScreenFromUrl, skipNextUrlSync, inflightPath, isStaleRoute, setPopup, setMenuOpen, addToast, dismissToast, toasts, subsurfaceView, setSubsurfaceView, openLaunchpad, openLaunchpadMissionMenu, launchpadMissionMenuOpen, setLaunchpadMissionMenuOpen, returnFromHangar }
+  return { go, goBack, recordScreenTransition, goToMissions, markContractsOpened, setScreenFromUrl, skipNextUrlSync, inflightPath, isStaleRoute, setPopup, setMenuOpen, addToast, dismissToast, toasts, subsurfaceView, setSubsurfaceView, returnFromHangar }
 }

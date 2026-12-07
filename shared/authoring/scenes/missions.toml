@@ -7,7 +7,7 @@ type = "menu"
 name = "Solar system map"
 summary = "Explore planets, moons, events and missions. New agencies begin with a lunar satellite survey."
 tickets = ["SSL-425", "SSL-876", "SSL-890", "SSL-870"]
-qa = ["location-scan", "mission-board", "solar-system-onboarding", "map-live-event", "map-event-expired"]
+qa = ["location-scan", "mission-board", "map-live-event", "map-event-expired"]
 
 [runtime]
 surface = "dom"

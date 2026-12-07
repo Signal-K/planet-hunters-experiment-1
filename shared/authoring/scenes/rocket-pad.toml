@@ -1,21 +1,20 @@
 #:schema ../schema/scene.schema.json
-# Launchpad: scene script. Edit here or in the Scene Studio (http://localhost:4320/game/studio?scene=launchpad).
+# Rocket pad structure: shared authored art used by the Base and rocket flight rendering.
 # Objects listed here are the scene's game objects. Objects marked status = "proposed" are requests for an agent to build.
 format = 1
-id = "launchpad"
+id = "rocket-pad"
 type = "base"
-name = "Launchpad"
-summary = "The player's own program: satellites and self-directed runs launched on their own initiative. Client contracts are one press away on the Mission Board."
-qa = ["launchpad"]
+name = "Rocket Pad Structure"
+summary = "Shared physical pad artwork used at the Base and in the rocket profile. Mission preparation happens in Flight Operations from the map."
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/LaunchpadScreen.tsx", "web/components/game/LaunchpadPrefab.tsx"]
+web = ["web/components/game/hub/PixelStructure.tsx", "web/lib/flight/rocketSprite.ts"]
 native = ["native/App/Screens/LaunchReview.swift", "native/App/Screens/LaunchpadPrefab.swift"]
 
 [preview]
-route = "launchpad"
-state = "ui-launchpad"
+route = "hub"
+state = "hub-first-run"
 
 # ---------------------------------------------------------------------------------------------------------------
 # Everything that can be on the launchpad. Switch things on in the Studio (Things tab), then save the combination as a
@@ -83,17 +82,6 @@ asset = "web/public/art/scenes/launchpad/launchpad-rocket-multistage.png"
 nativeAsset = "scene-launchpad-rocket-multistage"
 components = ["StagedRocket", "LaunchSequence"]
 bindings = { visible = "player.selectedStagedRocketId" }
-
-[[objects]]
-id = "launch-control"
-kind = "instrument"
-mechanics = ["mission-planning"]
-parent = "launchpad-complex"
-layout = "shared"
-space = "parent"
-rect = { x = 0.13, y = 0, w = 0.11, h = 0.78 }
-action = "choose-mission"
-components = ["MissionLaunchControl"]
 
 [[objects]]
 id = "assembly-scaffold"

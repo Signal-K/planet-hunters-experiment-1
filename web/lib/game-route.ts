@@ -24,6 +24,9 @@ export function trayScreenFromPath(pathname: string): Screen | null {
 
 /** SSL-476/KES-226: the screen a cold load of `pathname` must open, regardless of the saved screen. null = keep the saved one. */
 export function entryScreenForPath(pathname: string, _placed: readonly string[], preferExplicitRoute = false): Screen | null {
+  // The former Launchpad page was retired. Keep old bookmarks pointed at the
+  // mission map so a cold load never mounts an empty pad scene.
+  if (pathname === '/game/launchpad') return 'missions'
   if (pathname === '/game/mission-planner') return 'missions'
   if (pathname === '/game/narrative-ledger') return 'hub'
   if (pathname === '/game/rocket-workshop') return 'hangar'

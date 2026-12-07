@@ -28,27 +28,23 @@ const ScreenLoading = () => (
 
 const loadMissionSetupRoutes = () => import('@/components/game/MissionSetupRoutes')
 const loadMissionOperationRoutes = () => import('@/components/game/MissionOperationRoutes')
-const loadLaunchpadScreen = () => import('@/components/game/screens/LaunchpadScreen')
 const loadMissionHistoryScreen = () => import('@/components/game/screens/MissionHistoryScreen')
 
 // Every lazy screen chunk. The hub imports all of them once while online so
 // the service worker can keep them; otherwise a screen first opened offline
 // has no script to load and renders blank.
 const ALL_SCREEN_LOADERS = [
-  loadMissionSetupRoutes, loadMissionOperationRoutes, loadLaunchpadScreen, loadMissionHistoryScreen,
+  loadMissionSetupRoutes, loadMissionOperationRoutes, loadMissionHistoryScreen,
 ]
 
 const MissionSetupRoutes = dynamic(loadMissionSetupRoutes, { loading: ScreenLoading })
 const MissionOperationRoutes = dynamic(loadMissionOperationRoutes, { loading: ScreenLoading })
-const LaunchpadScreen = dynamic(loadLaunchpadScreen, { loading: ScreenLoading })
 const MissionHistoryScreen = dynamic(loadMissionHistoryScreen, { loading: ScreenLoading })
-import { enqueueSurvey } from '@/lib/surveys'
 import { requestMissionBoardEvent, requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { captureGameEvent } from '@/lib/posthog'
 import { dismissHubPrompt } from '@/lib/hub-prompts'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { resolveRun } from '@/lib/systems/RunRecovery'
-import { isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
 import { sceneParametersForScreen } from '@/lib/game-scenes'
 import { SurfaceLayout } from '@/components/layout/frame/ScreenLayouts'
 import { MissionBody } from '@/components/game/missions/MissionDefinition'
@@ -76,6 +72,11 @@ export function ScreenContent(props: ScreenContentProps) {
   // Retired screens can still occur in old links or saves; keep their data intact.
   if (['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
   const [mapScene, setMapScene] = useState<{ view: 'inner' | 'outer'; selectedLocationId: string | null }>({ view: 'inner', selectedLocationId: null })
+  useEffect(() => {
+    if (props.screen !== 'launchpad' || !props.game.hydrated) return
+    if (props.game.mission && props.game.target) props.game.go('fab')
+    else props.game.goToMissions()
+  }, [props.screen, props.game.hydrated, props.game.mission, props.game.target, props.game.go, props.game.goToMissions])
   useEffect(() => {
     if (sceneParametersForScreen(props.screen, props.game).kind === 'solar-system-map') {
       setMapScene({ view: 'inner', selectedLocationId: null })
@@ -223,8 +224,8 @@ function ScreenBody({
         placementPlots: Object.keys(current.placementPlots ?? {}).length ? current.placementPlots : { ...STARTER_BASE_PLOTS },
       }))
     }
-    // Build placement is a valid destination from Hub, Academy, instrument
-    // screens, and the Launchpad availability panel. It has its own back
+    // Build placement is a valid destination from Hub and instrument
+    // screens. It has its own back
     // action, so a returning player must be allowed to open it and place a
     // newly unlocked structure.
   }, [screen, game.hydrated, game.player.placed.length, game.player.missionsDone, game.player.explorationUnlocked, game.player.hasLanded, game.player.planetScanSatelliteLaunchedAt, game.player.activeMission, game.player.activeScan, game.player.completedMissions?.length, game.player.chartedBodies, game.player.probes, game.mission, game.target, game.go, game.setPlayer])
@@ -255,7 +256,7 @@ function ScreenBody({
           coachVisible={coachVisible}
           onOpenScene={s => {
             if (s === 'missions') { game.goToMissions(); return }
-            if (s === 'launchpad') { game.openLaunchpad(); return }
+            if (s === 'launchpad') { game.goToMissions(); return }
             game.go(s)
           }}
           onDismissHubPrompt={key => game.setPlayer(current => dismissHubPrompt(current, key))}
@@ -266,8 +267,8 @@ function ScreenBody({
             if (building === 'hangar') return game.mission && game.target ? game.go('hangar') : game.goToMissions()
             if (building === 'deep-space-telescope') return game.go('hub')
             if (building === 'missions') {
-              // Unlike Launchpad below, a run in flight does NOT bounce the
-              // player away from the Mission Board — they may reasonably want
+              // A run in flight does NOT bounce the player away from the
+              // Mission Board — they may reasonably want
               // to browse/plan the next contract while a leg is in flight.
               // The Hub resume banner and MissionTicker already cover getting
               // back into the active mission, so the Board doesn't need to
@@ -276,14 +277,11 @@ function ScreenBody({
               return game.goToMissions()
             }
             if (building === 'launchpad') {
-              // The physical building opens the Launchpad scene even while a
-              // mission is active. Resuming flight is an explicit footer
-              // action on that scene, not an accidental consequence of
-              // clicking the building.
+              // A Base pad tap enters the same map-first mission flow as the
+              // quick Launch action, including when a run can be resumed.
               if (game.player.pendingLaunch) return game.go('fab')
-              // The Launchpad building opens the pad scene. Contracts, the
-              // program chain and events live on the Mission Board.
-              return game.openLaunchpad()
+              // The physical pad is a shortcut into the map-first mission flow.
+              return game.goToMissions()
             }
           }}
           onServiceLaunchpad={game.serviceLaunchpad}
@@ -381,87 +379,7 @@ function ScreenBody({
 
 
     case 'launchpad':
-      {
-        const currentRunKey = game.player.activeMission
-          ? (game.player.missionRunId ?? `${game.player.activeMission.id}:${game.player.transitStartedAt ?? 'current'}`)
-          : null
-        const activeSettled = !!game.player.activeMission && isSettledMissionRun(game.player, {
-          runId: game.player.missionRunId,
-          missionId: game.player.activeMission.id,
-          targetId: game.targetId,
-          launchedAt: game.player.transitStartedAt,
-        })
-        const missionRuns = [
-          ...(game.player.activeMission && currentRunKey && !activeSettled ? [{
-            key: currentRunKey,
-            label: game.player.activeMission.label,
-            phase: game.player.missionPhase ?? 'transit',
-          }] : []),
-          ...(game.player.pausedMissionRuns ?? [])
-            .filter(run => !isSettledMissionRun(game.player, {
-              runId: run.missionRunId,
-              missionId: run.missionId,
-              targetId: run.targetId,
-              launchedAt: run.transitStartedAt,
-            }))
-            .map(run => ({
-              key: run.key,
-              label: run.activeMission.label,
-              phase: run.missionPhase ?? 'transit',
-            })),
-        ]
-      return (
-        <LaunchpadScreen
-          onBack={() => game.goBack()}
-          onPick={id => { game.onPickMission(id) }}
-          onViewContracts={() => game.goToMissions()}
-          onLaunchpadAction={() => {
-            if (game.player.pendingLaunch) return game.go('fab')
-            game.goToMissions()
-          }}
-          missionMenuOpen={game.launchpadMissionMenuOpen}
-          onMissionMenuOpenChange={game.setLaunchpadMissionMenuOpen}
-          onResumeMission={game.player.activeMission && !activeSettled ? () => {
-            captureGameEvent('mission_resumed', { mission_phase: game.player.missionPhase ?? 'transit' })
-            enqueueSurvey('lnm_resume_mission', 1200)
-            game.go(missionResumeScreen(game.player))
-          } : undefined}
-          missionRuns={missionRuns}
-          onResumeMissionRun={key => {
-            if (key === currentRunKey) {
-              game.go(missionResumeScreen(game.player))
-              return
-            }
-            game.resumeMissionRun(key)
-          }}
-          onOpenSiloBuild={() => game.go('hub')}
-          onAbandonMission={game.player.activeMission && !activeSettled ? () => game.abandonMission({ confirmed: true }) : undefined}
-          missionsDone={game.player.missionsDone}
-          explorationUnlocked={game.player.explorationUnlocked}
-          hydrated={game.hydrated}
-          catalog={game.catalog}
-          player={game.player}
-          rocketImageSrc={rocketDisplay.img}
-          selectedRocketName={rocketDisplay.name}
-          mission={game.mission ? { title: game.mission.title } : null}
-          target={game.target}
-          rocket={game.rocket}
-          hasStagedRocket={game.player.stagedRockets?.some(vehicle => vehicle.id === game.player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false}
-          onRequestLaunch={() => {
-            const vehicle = game.player.stagedRockets?.find(candidate => candidate.id === game.player.selectedStagedRocketId)
-            if (!vehicle || vehicle.location !== 'launchpad') {
-              // A default config is only a design preview. Never turn the
-              // launch CTA into an implicit rocket purchase.
-              game.go('hangar')
-              return
-            }
-            handleLaunch()
-          }}
-          launching={launchPending}
-          onLaunchComplete={handleLaunchComplete}
-        />
-      )
-      }
+      return <div className="game-screen-loading" role="status" aria-label="Opening mission map"><span>OPENING MISSION MAP</span></div>
 
     default:
       return null

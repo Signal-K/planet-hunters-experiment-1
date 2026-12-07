@@ -461,14 +461,6 @@
    ]
   },
   {
-   "id": "launchpad",
-   "name": "Launchpad",
-   "flow": "core-loop",
-   "web": "ui-launchpad",
-   "native": "launchpad-ops-phone",
-   "tickets": []
-  },
-  {
    "id": "first-fab",
    "name": "Fab, first mission",
    "flow": "core-loop",
