@@ -190,6 +190,10 @@ export function useAuthSync({
   const routeLoadedState = useRef<(state: GameState) => void>(() => {})
   // Kept in sync with authUserId's deferred-to-mount initialization above.
   const knownAuthRecordId = useRef<string | null>(null)
+  // The URL can be rewritten from a saved screen while auth exchange and
+  // remote-state loading are still in flight. Keep the destination the player
+  // opened before credentials resolve, so auth restoration cannot replace it.
+  const authEntryPath = useRef<string | null>(null)
   const landnamAuthAttemptedFor = useRef<string | null>(null)
   const landnamRetryDelay = useRef(60_000)
   const landnamRetryInFlight = useRef(false)
@@ -809,8 +813,9 @@ export function useAuthSync({
   // Auth restoration adopts the save without choosing a new screen. The
   // route the player opened remains authoritative; only the retired intro
   // URL is migrated to the current map-first entry point.
-  const preserveRequestedRoute = useCallback((next?: GameState) => {
+  const preserveRequestedRoute = useCallback((next?: GameState, pathOverride?: string) => {
     const current = next ?? stateRef.current
+    const requestedPath = pathOverride ?? authEntryPath.current ?? window.location.pathname
     // Cursor's live-follow route is an explicit development destination. Auth
     // restoration may merge the real account state, but it must not replace
     // that route or the preview appears to disconnect after every
@@ -825,12 +830,13 @@ export function useAuthSync({
     if (isSignInPlaceholder(current) && (remoteSaveProtected.current || backendLoadedFor.current !== authUserId)) return
     // /game/intro is a legacy link. The new first-run destination is the
     // solar-system map, while the Orionids handoff keeps its own landing.
-    if (window.location.pathname === '/game/intro' && window.sessionStorage.getItem('landnam-entry') !== 'orionids') {
+    if (requestedPath === '/game/intro' && window.sessionStorage.getItem('landnam-entry') !== 'orionids') {
       if (current.screen !== 'missions') setState(s => ({ ...s, screen: 'missions' }))
       router.replace('/game/missions')
+      if (authUserId && backendLoadedFor.current === authUserId) authEntryPath.current = null
       return
     }
-    const requestedScreen = screenForPath(window.location.pathname)
+    const requestedScreen = screenForPath(requestedPath)
     if (requestedScreen) {
       const missionSetupInProgress = requestedScreen === 'missions'
         && ['targets', 'rocket-buy', 'fab'].includes(current.screen)
@@ -854,6 +860,7 @@ export function useAuthSync({
         },
       }))
     }
+    if (authUserId && backendLoadedFor.current === authUserId) authEntryPath.current = null
   }, [authUserId, router, setState, stateRef])
   routeLoadedState.current = preserveRequestedRoute
 
@@ -873,6 +880,8 @@ export function useAuthSync({
   }, [noteWarming])
 
   const signInFromGate = useCallback(async (email: string, password: string) => {
+    const requestedPath = window.location.pathname
+    authEntryPath.current = requestedPath
     setAuthGateError(null)
     try {
       await waitForBackendHealth(() => pbShared.health.check(), { onWait: noteWarming })
@@ -891,8 +900,9 @@ export function useAuthSync({
       }
       await openSession(userId)
       setAuthGateOpen(false)
-      preserveRequestedRoute()
+      preserveRequestedRoute(undefined, requestedPath)
     } catch (e) {
+      authEntryPath.current = null
       const msg = clerkErrorMessage(e) ?? signInGateMessage(authErrorMessage(e, 'Sign in failed'), e)
       setAuthGateError(msg)
       throw new Error(msg)
