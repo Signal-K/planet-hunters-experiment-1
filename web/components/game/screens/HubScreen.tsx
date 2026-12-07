@@ -22,6 +22,7 @@ import type { HubPromptKey } from '@/lib/hub-prompts'
 import { ASSET_ROOT, structureSprite } from '@/lib/scene/base-site'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
+import { missionResumeScreen } from '@/lib/mission-resume'
 
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 
@@ -135,6 +136,12 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
   }, [debugCoordinates, facilities, homecoming, padLanding, player.selectedStagedRocketId, player.stagedRockets, sceneAssets, size])
 
   const padWorn = padNeedsService(player)
+  const launchAction = player.pendingLaunch
+    ? () => onOpenScene('fab')
+    : player.activeMission
+      ? () => onOpenScene(missionResumeScreen(player))
+      : () => onOpenScene('missions')
+  const launchLabel = player.pendingLaunch ? 'Prepare rocket' : player.activeMission ? 'Resume flight' : 'Launch'
   const statusNotices = [
     ...(player.activeMission ? [{ id: 'active-mission', title: 'Mission in progress', body: 'Your spacecraft is away. Open the Launchpad to review the mission.' }] : []),
     ...(player.scanFollowUp ? [{ id: 'scan-follow-up', title: 'Scan follow-up ready', body: 'A recent scan has a research follow-up waiting for review.' }] : []),
@@ -172,6 +179,14 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
         <div className={styles.help}>{help.button}</div>
       </header>
     </div>
+
+    {!homecoming && <button
+      className={styles.launchButton}
+      type="button"
+      data-testid="base-launch-btn"
+      aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'}
+      onClick={launchAction}
+    >{launchLabel}</button>}
 
     {help.layer}
     {menuOpen && <BaseMenuSheet onClose={() => setMenuOpen(false)} items={menuItems} />}

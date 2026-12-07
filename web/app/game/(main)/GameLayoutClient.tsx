@@ -1,6 +1,5 @@
 'use client'
 
-import { requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { missionResumeScreen } from '@/lib/mission-resume'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
@@ -304,7 +303,9 @@ function GameChrome({ children }: { children: ReactNode }) {
       game.go(missionResumeScreen(game.player))
       return
     }
-    requestMissionBoardTab('contracts')
+    // A fresh operation starts on the free solar-system map. Contracts are
+    // available from the map's own tab; they should not replace the default
+    // destination picker when the player uses the Base's Launch action.
     game.goToMissions()
   }
 
