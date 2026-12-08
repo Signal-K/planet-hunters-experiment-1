@@ -30,7 +30,7 @@ export default function DevLauncher() {
                 {group.label}
               </div>
               <a
-                href={primary.stageOnly ? `/game/stage?preset=${primary.key}` : `/game/demo/${primary.key}`}
+                href={`/game/demo/${primary.key}`}
                 style={{
                   display: 'block',
                   textAlign: 'center',
@@ -53,7 +53,7 @@ export default function DevLauncher() {
                   {rest.map(shot => (
                     <a
                       key={shot.key}
-                      href={shot.stageOnly ? `/game/stage?preset=${shot.key}` : `/game/demo/${shot.key}`}
+                      href={`/game/demo/${shot.key}`}
                       title={shot.hint}
                       style={{
                         fontSize: 10,

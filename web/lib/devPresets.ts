@@ -84,6 +84,8 @@ export interface DevShot {
   // preset's player.explorationUnlocked below, not the group it lives in — some
   // groups (Recent UI) mix both stages.
   stage: 'tutorial' | 'free-ops'
+  // Standalone scenes render on the stage and do not represent game state.
+  stageOnly?: boolean
 }
 
 export interface DevGroup {

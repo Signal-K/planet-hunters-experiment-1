@@ -63,8 +63,8 @@ export function probeOffers(targets: readonly Target[], player: Pick<Player, 'pr
 export function probeMission(target: Target, sequence: number): Mission {
   return {
     id: probeMissionId(target.id),
-    title: `Detailed scan of ${target.name}`,
-    brief: `Fly a scanning probe to ${target.name} and leave it in orbit. After you press SCAN, it maps ${target.archetype === 'gas-giant' ? 'the atmosphere' : 'the surface'}, one sector every ${PROBE_SECTOR_HOURS} hours, and sends its findings to your data hub.`,
+    title: `Survey probe to ${target.name}`,
+    brief: `Fly a survey probe to ${target.name} and leave it in orbit. After you press SCAN, it maps ${target.archetype === 'gas-giant' ? 'the atmosphere' : 'the surface'}, one sector every ${PROBE_SECTOR_HOURS} hours, and sends its findings to your data hub.`,
     tag: 'STORY',
     difficulty: target.difficulty,
     locked: false,

@@ -122,7 +122,7 @@ export function missionTypePrimer(mission: Mission): MissionTypePrimer {
   // SSL-773: a survey probe is left at the body; it sends readings home instead of coming back.
   if (mission.payload?.instrumentId === 'survey-probe') {
     return {
-      label: 'Detailed scan',
+      label: 'Survey probe',
       summary: 'Carry your probe out and release it into orbit. It stays there and sends readings to your data hub.',
       steps: ['Launch', 'Release', 'Return'],
       owner,

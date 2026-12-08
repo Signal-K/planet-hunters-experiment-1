@@ -1,5 +1,5 @@
 import { notFound, redirect } from 'next/navigation'
-import { DEV_GROUPS, resolvePreset } from '@/lib/devPresets'
+import { resolvePreset } from '@/lib/devPresets'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import { canonicalGameRoute } from '@/lib/game-route'
 
@@ -19,9 +19,6 @@ import { canonicalGameRoute } from '@/lib/game-route'
 export default async function DemoPresetPage({ params }: { params: Promise<{ preset: string }> }) {
   if (!isDevLauncherEnabled()) redirect('/game')
   const { preset } = await params
-  if (DEV_GROUPS.some(group => group.shots.some(shot => shot.key === preset && shot.stageOnly))) {
-    redirect(`/game/stage?preset=${encodeURIComponent(preset)}`)
-  }
   const resolved = resolvePreset(preset)
   if (!resolved) notFound()
   const route = canonicalGameRoute({

@@ -191,8 +191,8 @@ export default function DevShortcuts() {
                   <button
                     key={shot.key}
                     data-testid={`dev-shot-${shot.key}`}
-                    onClick={() => { if (shot.stageOnly) window.location.href = `/game/stage?preset=${shot.key}`; else if (backendMode) void jumpBackend(shot.key); else jump(shot.key) }}
-                    title={backendMode && !shot.stageOnly ? `${shot.hint} (signs into a seeded backend account — real persistence)` : `${shot.hint} (in-memory preview only — no persistence)`}
+                    onClick={() => { backendMode ? jumpBackend(shot.key) : jump(shot.key) }}
+                    title={backendMode ? `${shot.hint} (signs into a seeded backend account — real persistence)` : `${shot.hint} (in-memory preview only — no persistence)`}
                     style={{
                       padding: 'var(--ln-s-1) var(--ln-s-3)',
                       background: 'var(--ln-void)',

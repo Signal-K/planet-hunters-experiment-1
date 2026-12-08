@@ -138,7 +138,7 @@ export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: 
       context.enable(context.DEPTH_TEST); context.clearColor(0, 0, 0, 0)
       const angle = context.getUniformLocation(program, 'angle')
       context.uniform1f(context.getUniformLocation(program, 'bodyScale'), targetId === 'saturn' ? .43 : .92)
-      const still = window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const draw = (time: number) => {
         if (cancelled || contextLost) return
         context.viewport(0, 0, context.drawingBufferWidth, context.drawingBufferHeight)
