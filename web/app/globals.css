@@ -4923,11 +4923,6 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
   cursor: pointer;
 }
 
-.agency-hangar { display: grid; place-items: center; overflow: auto; }
-.agency-hangar > div { padding: 16px; color: var(--ln-blueprint-ink); background: var(--ln-blueprint-paper); border: 2px solid currentColor; }
-.agency-hangar img { max-height: 18vh; max-width: 100%; object-fit: contain; }
-.agency-hangar button { min-height: 44px; margin-right: 8px; }
-
 .game-stage [data-surface="cream"], .game-screen [data-surface="cream"] { color:#f4efe4; background:#173d56; border:1px solid #58758b; box-shadow:none; }
 .mining-menu-options { width:100%; border-top:1px solid #58758b; }
 .mining-menu-options summary { min-height:44px; padding:12px 0; cursor:pointer; font:700 14px/1.3 var(--ln-font-body); }

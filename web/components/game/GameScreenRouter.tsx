@@ -4,12 +4,10 @@ import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/constructi
 
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 
-import { rocketPadLevel } from '@/lib/data/rockets'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
 import { useGame } from '@/game-context'
-import { ROCKET_MODELS, rocketDisplayForConfig, rocketModelForConfig, } from '@/lib/data'
-import { agencyRocket } from '@/lib/rockets'
+import { rocketDisplayForConfig, rocketModelForConfig } from '@/lib/data'
 import type { Screen } from '@/lib/game-types'
 // HubScreen stays in the main bundle. Every other
 // screen below is code-split with next/dynamic — the switch below only ever
@@ -19,6 +17,7 @@ import { FLIGHT_ASSET_URLS } from '@/lib/offline/flight-assets'
 import { SurfaceSiloPanel } from '@/components/game/hub/SurfaceSiloPanel'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import HubScreen from '@/components/game/screens/HubScreen'
+import AgencyWorkshopScreen from '@/components/game/screens/AgencyWorkshopScreen'
 
 const ScreenLoading = () => (
   <div className="game-screen-loading" role="status" aria-label="Loading screen">
@@ -244,6 +243,8 @@ function ScreenBody({
       const hub = (
         <HubScreen
           player={game.player}
+          clients={game.catalog.clients}
+          rocket={game.rocket}
           onUpdatePlayer={game.setPlayer}
           targets={game.catalog.targets}
           rocketVariant={rocketModelForConfig(game.rocket).tier >= 2 ? 'prospector' : 'explorer'}
@@ -349,19 +350,7 @@ function ScreenBody({
       )
 
     case 'hangar': {
-      const rocket = agencyRocket(game.player)
-      const next = ROCKET_MODELS.find(model => !model.locked && model.tier > rocket.tier)
-      return <section className="game-screen theme-blueprint agency-hangar">
-        <div>
-          <h1>Agency rocket</h1>
-          <img src={rocket.img} alt="" />
-          <h2>{rocket.name}</h2>
-          <p>Capacity {rocket.stats.cargo} · Range {rocket.stats.maxOrbit}</p>
-          {next && <p>{next.name} unlocks after {next.missionsRequired} completed missions with launchpad level {rocketPadLevel(next)}. Completed: {game.player.missionsDone}.</p>}
-          <button onClick={() => { game.reviewAgencyRocket(); return game.mission && game.target && !game.player.activeMission ? game.go('fab') : game.goToMissions() }}> {game.mission && game.target && !game.player.activeMission ? 'Review mission' : 'Mission Board'}</button>
-          <button onClick={onBackFromHangar ?? game.returnFromHangar}>Back</button>
-        </div>
-      </section>
+      return <AgencyWorkshopScreen game={game} onBack={onBackFromHangar} />
     }
 
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { drawBaseScene, BASE_SCENE_ASSET_MANIFEST, type BaseFacility, type BaseFacilityLayout } from '@takeon/base-scene'
-import { ROCKET_MODELS, type Target } from '@/lib/data'
+import { CLIENTS, CLIENT_AFFINITY_MISSION_THRESHOLD, ROCKET_MODELS, rocketModelForConfig, type Client, type RocketConfig, type Target } from '@/lib/data'
 import { rocketPadLevel } from '@/lib/data/rockets'
 import type { Player, Screen } from '@/game-context'
 import { BaseMenuSheet, type BaseMenuItem } from '@/components/game/hub/BaseMenuSheet'
@@ -26,12 +26,16 @@ import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import { agencyRocket } from '@/lib/rockets'
+import { useResearchPassport } from '@/lib/research/useResearchPassport'
+import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 
 interface HubScreenProps {
   nextFlight?: (onService: () => void) => React.ReactNode
   player: Player
+  clients?: Record<string, Client>
+  rocket?: RocketConfig
   onUpdatePlayer?: React.Dispatch<React.SetStateAction<Player>>
   targets?: Target[]
   rocketVariant?: 'explorer' | 'prospector'
@@ -60,7 +64,15 @@ const FACILITY_LABEL: Record<string, string> = {
   launchpad: 'Launchpad', hangar: 'Workshop', 'control-station': 'Agency hub', 'surface-silo': 'Surface storage',
 }
 
-export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
+interface AgencyOrbitUnit {
+  id: string
+  name: string
+  destination: string
+  status: string
+  image?: string
+}
+
+export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
   const sceneRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [layout, setLayout] = useState<BaseFacilityLayout[]>([])
@@ -70,12 +82,14 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
   const [menuOpen, setMenuOpen] = useState(false)
   const [servicingPad, setServicingPad] = useState(false)
   const [launchpadOpen, setLaunchpadOpen] = useState(false)
+  const [agencyOverviewOpen, setAgencyOverviewOpen] = useState(false)
   const [agencyTray, setAgencyTray] = useState(false)
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
   const [baseBiome, setBaseBiome] = useState(sanitizeEarthBiome(player.earthBiome))
   const help = useHelp('hub')
   const { grade: timeGrade } = useTimeOfDay()
+  const { data: passportData, status: passportStatus } = useResearchPassport(agencyOverviewOpen, player.researchStamps)
 
   useEffect(() => {
     setDebugCoordinates(new URLSearchParams(window.location.search).get('terrainDebug') === '1')
@@ -142,6 +156,12 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
 
   const padWorn = padNeedsService(player)
   const launchpadLevel = agencyTier(player, 'launch')
+  const nextPadUpgrade = launchpadLevel < 3 ? {
+    level: launchpadLevel + 1,
+    cost: launchpadLevel === 1 ? 10_000_000 : 20_000_000,
+    title: launchpadLevel === 1 ? 'Surveyor-class rockets' : 'Bulk-hauler class',
+    effects: launchpadLevel === 1 ? '25% faster rocket builds · service every 14 launches' : '50% faster rocket builds · service every 20 launches',
+  } : null
   const selectedPadRocket = player.stagedRockets?.find(rocket => rocket.id === player.selectedStagedRocketId && rocket.location === 'launchpad')
   const padRocketName = selectedPadRocket ? ROCKET_MODELS.find(model => model.id === selectedPadRocket.rocketId)?.name ?? 'Rocket on the pad' : undefined
   const nextRocket = ROCKET_MODELS
@@ -158,6 +178,39 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     ...(player.scanFollowUp ? [{ id: 'scan-follow-up', title: 'Scan follow-up ready', body: 'A recent scan has a research follow-up waiting for review.' }] : []),
     ...(padWorn ? [{ id: 'launchpad-service', title: 'Launchpad service needed', body: 'Service the pad before preparing another launch.' }] : []),
   ]
+  const activeFlightRocket = rocket ? rocketModelForConfig(rocket) : ROCKET_MODELS[0]
+  const activeFlightTarget = player.activeMission?.target?.name
+    ?? targets.find(target => target.id === (player.activeMission?.target?.id ?? player.activeMission?.mission?.targetId))?.name
+  const activeUnits: AgencyOrbitUnit[] = [
+    ...(player.activeMission ? [{
+      id: 'current-flight', name: activeFlightRocket.name,
+      destination: activeFlightTarget ?? player.activeMission.label,
+      status: player.missionPhase === 'transit' ? 'IN TRANSIT' : 'ON MISSION', image: activeFlightRocket.img,
+    }] : []),
+    ...(player.pausedMissionRuns ?? []).map((run, index) => {
+      const model = rocketModelForConfig(run.rocket)
+      return { id: run.key || `paused-flight-${index}`, name: model.name, destination: targets.find(target => target.id === run.targetId)?.name ?? run.targetId, status: run.missionPhase === 'transit' ? 'IN TRANSIT' : 'PAUSED', image: model.img }
+    }),
+  ]
+  const instrumentUnits: AgencyOrbitUnit[] = [
+    ...Object.entries(player.probes ?? {}).map(([id, probe]) => ({
+      id: `probe-${id}`, name: 'Survey probe', destination: targets.find(target => target.id === id)?.name ?? id,
+      status: `${Object.keys(probe.readings ?? {}).length} sectors`,
+    })),
+    ...(player.planetScanSatelliteLaunchedAt ? [{ id: 'planet-scan', name: 'Planet scanner', destination: 'Earth orbit', status: 'ONLINE', image: '/art/payloads/planetary-survey-satellite.svg' }] : []),
+    ...(player.transitSatelliteLaunchedAt ? [{ id: 'transit-satellite', name: 'Transit satellite', destination: 'Solar orbit', status: 'ONLINE' }] : []),
+    ...(player.deepSpaceTelescopeLaunchedAt ? [{ id: 'space-telescope', name: 'Space telescope', destination: 'Deep space', status: 'ONLINE' }] : []),
+    ...(player.saturnImagerLaunchedAt ? [{ id: 'saturn-imager', name: 'Saturn imager', destination: 'Saturn orbit', status: 'ONLINE' }] : []),
+  ]
+  const agencyOrbitUnits = [...activeUnits, ...instrumentUnits]
+  const passportWeeks = [...Object.values(player.researchPassportWeeks ?? {}), ...(passportData?.weeks ?? [])]
+  const currentPassport = passportWeeks.sort((a, b) => b.week.localeCompare(a.week))[0]
+  const currentPassportGoal = currentPassport?.goal ?? PASSPORT_GOAL
+  const currentPassportPct = currentPassport ? Math.min(100, Math.max(0, currentPassport.total / currentPassportGoal * 100)) : 0
+  const currentRocketPart = currentPassport ? weeklyRocketPart(currentPassport.week) : undefined
+  const availableClientTier = player.missionsDone >= 12 ? 5 : player.missionsDone >= 9 ? 4 : player.missionsDone >= 6 ? 3 : player.missionsDone >= 5 ? 2 : 1
+  const clientRoster = Object.values(clients).filter(client => client.unlockTier <= availableClientTier).sort((a, b) => (player.clientMissions?.[b.id] ?? 0) - (player.clientMissions?.[a.id] ?? 0))
+  const affinityValue = (id: string) => Math.max(0, player.clientMissions?.[id] ?? 0)
   const menuItems: BaseMenuItem[] = [
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Calls, requests, gifts and visits', onSelect: openFriends },
     ...(onUpdatePlayer ? [{ id: 'appearance', icon: 'settings' as const, label: 'Agency appearance', detail: 'Choose colours and base landscape', onSelect: () => { setAccent(player.agencyAccent?.id ?? 'blue'); setAgencyTray(true) } }] : []),
@@ -165,7 +218,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
   ]
   const handleFacility = (id: string) => {
     if (id === 'launchpad') return setLaunchpadOpen(true)
-    if (id === 'control-station') return onOpenScene('mission-history')
+    if (id === 'control-station') return setAgencyOverviewOpen(true)
     if (id === 'surface-silo') return onOpenScene('surface-silo')
     if (id === 'hangar') return onFocusBuilding('hangar')
   }
@@ -204,6 +257,62 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     >{launchLabel}</button>}
 
     {help.layer}
+    {agencyOverviewOpen && <div className={styles.agencyBackdrop} onClick={() => setAgencyOverviewOpen(false)}>
+      <section className={styles.agencyConsole} role="dialog" aria-modal="true" aria-label="Agency Hub operations" onClick={event => event.stopPropagation()}>
+        <header className={styles.agencyHeader}>
+          <div className={styles.agencyHeading}><span>CONTROL STATION · AGENCY HUB</span><h2>Operations overview</h2></div>
+          <nav className={styles.agencyActions} aria-label="Agency Hub destinations">
+            <button type="button" onClick={() => { setAgencyOverviewOpen(false); onOpenScene('mission-history') }}>Mission log</button>
+            <button type="button" className={styles.agencyPrimary} onClick={() => { setAgencyOverviewOpen(false); onOpenScene('missions') }}>Mission Board</button>
+            <button type="button" onClick={() => setAgencyOverviewOpen(false)} aria-label="Close Agency Hub">Close</button>
+          </nav>
+        </header>
+        <div className={styles.agencyBody}>
+          <section className={styles.agencyFleet} aria-label="Spacecraft and orbital equipment">
+            <div className={styles.agencySectionHeading}><h3>Orbit &amp; transit</h3><span>{agencyOrbitUnits.length} deployed</span></div>
+            <div className={styles.agencyOrbitView} aria-label="Orbital fleet display">
+              <span className={styles.agencyOrbitRing} />
+              <span className={styles.agencyOrbitRing} data-orbit="far" />
+              <span className={styles.agencyPlanet} aria-hidden="true" />
+              {agencyOrbitUnits.slice(0, 5).map((unit, index) => {
+                const points = [[18, 28], [78, 24], [87, 68], [47, 82], [12, 69]]
+                const [left, top] = points[index]
+                return <span key={unit.id} className={styles.agencyCraftMark} style={{ left: left + '%', top: top + '%' }} aria-label={unit.name + ' · ' + unit.destination + ' · ' + unit.status}>
+                  {unit.image ? <img src={unit.image} alt="" /> : <span aria-hidden="true">◇</span>}
+                </span>
+              })}
+              {agencyOrbitUnits.length === 0 && <div className={styles.agencyFleetReady}><img src={activeFlightRocket.img} alt="" /><span>No active deployments<br /><small>Launch to place a craft in orbit.</small></span></div>}
+            </div>
+            {agencyOrbitUnits.length > 0 && <div className={styles.agencyUnitList}>
+              {agencyOrbitUnits.map(unit => <div key={unit.id} className={styles.agencyUnitRow}>
+                {unit.image ? <img src={unit.image} alt="" /> : <span className={styles.agencyInstrumentMark} aria-hidden="true">◇</span>}
+                <span><strong>{unit.name}</strong><small>{unit.destination}</small></span>
+                <b>{unit.status}</b>
+              </div>)}
+            </div>}
+          </section>
+          <section className={styles.agencyClients} aria-label="Client affinity">
+            <div className={styles.agencySectionHeading}><h3>Client network</h3><span>{clientRoster.length} clients</span></div>
+            <div className={styles.agencyClientList}>
+              {clientRoster.map(client => {
+                const value = affinityValue(client.id)
+                const level = 1 + Math.floor(value / CLIENT_AFFINITY_MISSION_THRESHOLD)
+                const withinLevel = value % CLIENT_AFFINITY_MISSION_THRESHOLD
+                return <article key={client.id} className={styles.agencyClientRow} style={{ '--client-color': client.color } as React.CSSProperties}>
+                  <span className={styles.agencyClientMark}>{client.initial}</span>
+                  <span className={styles.agencyClientData}><strong>{client.name}</strong><span className={styles.agencyAffinity}>Affinity {level}<span>{withinLevel}/{CLIENT_AFFINITY_MISSION_THRESHOLD} to next</span></span><span className={styles.agencyAffinityTrack}><span style={{ width: (withinLevel / CLIENT_AFFINITY_MISSION_THRESHOLD * 100) + '%' }} /></span></span>
+                </article>
+              })}
+            </div>
+          </section>
+        </div>
+        <footer className={styles.agencyResearch} aria-label="Community research progress">
+          <span className={styles.agencyResearchIcon}><img src={currentRocketPart?.img ?? '/game/assets/rooms/booster_t1_icon.png'} alt="" /></span>
+          <span className={styles.agencyResearchCopy}><strong>Community research{currentRocketPart ? ' · ' + currentRocketPart.name.split(' · ')[0] : ''}</strong><small>{currentPassport ? currentPassport.total + '/' + currentPassportGoal + ' player-days · your contribution ' + currentPassport.mine + '/7 days' : passportStatus === 'offline' ? 'Offline · community total unavailable' : passportStatus === 'signed-out' ? 'Sign in to sync the shared passport' : 'Shared weekly passport syncing'}</small></span>
+          <span className={styles.agencyResearchTrack} aria-label={currentPassport ? currentPassport.total + ' of ' + currentPassportGoal + ' player-days' : 'Community progress unavailable'}><span style={{ width: currentPassportPct + '%' }} /></span>
+        </footer>
+      </section>
+    </div>}
     {launchpadOpen && <section className={styles.launchpadDetail} aria-label="Launchpad details" data-testid="launchpad-detail">
       <div className={styles.launchpadCopy}>
         <div className={styles.launchpadEyebrow}>Launchpad · Level {launchpadLevel}</div>
@@ -212,6 +321,12 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
           <span aria-hidden="true" />{padWorn ? 'Service needed' : player.pendingLaunch ? 'Rocket preparation in progress' : player.activeMission ? 'Flight in progress' : padRocketName ? `${padRocketName} on the pad` : 'Ready for mission preparation'}
         </p>
         {nextRocket && <p className={styles.launchpadNext}>Next rocket: <strong>{nextRocket.name}</strong> · requires {nextRocket.missionsRequired} missions and level {rocketPadLevel(nextRocket)} launchpad</p>}
+        <div className={styles.launchpadUpgrade} aria-label="Launchpad upgrade outlook">
+          <strong>Upgrade outlook</strong>
+          {nextPadUpgrade
+            ? <p>Level {nextPadUpgrade.level} · {nextPadUpgrade.title} · {formatCurrency(nextPadUpgrade.cost, { compact: true })}<br /><span>{nextPadUpgrade.effects}</span></p>
+            : <p>Level 3 · Maximum launchpad level reached.</p>}
+        </div>
       </div>
       <div className={styles.launchpadActions}>
         <button className={styles.launchpadClose} type="button" onClick={() => setLaunchpadOpen(false)} aria-label="Close launchpad details">Close</button>

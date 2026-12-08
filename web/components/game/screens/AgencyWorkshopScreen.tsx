@@ -1,0 +1,163 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
+import { agencyTier } from '@/lib/agency/construction-translation'
+import { agencyRocket } from '@/lib/rockets'
+import { formatCurrency } from '@/lib/format'
+import { BUILDER_SLOTS, asLoadout, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
+import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
+import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
+import { weekKey } from '@/lib/research/paths'
+import { ROCKET_ASSETS } from '@/lib/rocket-assets'
+import type { RocketModel } from '@/lib/data'
+import type { BuilderSlot } from '@/lib/launchpad/rocketBuilder'
+import type { useGame } from '@/game-context'
+import styles from './AgencyWorkshopScreen.module.css'
+
+type Game = ReturnType<typeof useGame>
+const ASSET = '/art/scenes/launchpad/'
+const STATION_ART: Record<string, string> = {
+  engine: `${ASSET}launchpad-icon-engine.png`,
+  'fuel-tank': `${ASSET}launchpad-icon-fuel-tank.png`,
+  'cargo-hold': `${ASSET}launchpad-icon-cargo-hold.png`,
+  'mining-laser': `${ASSET}launchpad-icon-mining-laser.png`,
+  booster: `${ASSET}launchpad-icon-booster.png`,
+}
+const HULL_ART: Record<string, string> = {
+  explorer: ROCKET_ASSETS.explorer.blueprint,
+  prospector: ROCKET_ASSETS.prospector.blueprint,
+  surveyor: ROCKET_ASSETS.surveyor.blueprint,
+}
+const SHORT_STATION_NAME: Record<string, string> = { engine: 'Engine', 'fuel-tank': 'Fuel', 'cargo-hold': 'Cargo', 'mining-laser': 'Laser', booster: 'Booster' }
+const STATIONS: Array<{ slot: BuilderSlot; x: number; y: number }> = [
+  { slot: BUILDER_SLOTS[0], x: 86, y: 83 },
+  { slot: BUILDER_SLOTS[1], x: 65, y: 84 },
+  { slot: BUILDER_SLOTS[2], x: 49, y: 53 },
+  { slot: BUILDER_SLOTS[3], x: 17, y: 29 },
+  { slot: BUILDER_SLOTS[4], x: 83, y: 19 },
+]
+
+function unlockedRocket(model: RocketModel, missionsDone: number, blueprints: string[] | undefined) {
+  return !model.locked && (model.missionsRequired <= missionsDone || !!blueprints?.includes(`rocket:${model.id}`))
+}
+
+export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onBack?: () => void }) {
+  const { player } = game
+  const [now, setNow] = useState(0)
+  const [selectedRocketId, setSelectedRocketId] = useState(() => agencyRocket(player).id)
+  const [selectedSlotId, setSelectedSlotId] = useState('cargo-hold')
+  const [partIndex, setPartIndex] = useState(0)
+  useEffect(() => setNow(Date.now()), [])
+
+  const padLevel = agencyTier(player, 'launch')
+  const rockets = ROCKET_MODELS.filter(model => !model.locked)
+  const selectedRocket = rockets.find(model => model.id === selectedRocketId) ?? rockets[0]
+  const isReady = (model: RocketModel) => unlockedRocket(model, player.missionsDone, player.unlockedBlueprints) && rocketPadLevel(model) <= padLevel
+  const slots = useMemo(() => STATIONS.map(station => ({ ...station, parts: workshopParts(station.slot, player) })), [player])
+  const selectedStation = slots.find(station => station.slot.id === selectedSlotId) ?? slots[2]
+  const installed = asLoadout(player.shipCustomizerParts)
+  const installedId = partIdForSlot(installed, selectedStation.slot)
+  const fittedIndex = selectedStation.parts.findIndex(part => part.id === installedId)
+  const activePartIndex = Math.min(partIndex, Math.max(0, selectedStation.parts.length - 1))
+  const selectedPart = selectedStation.parts[activePartIndex]
+  const week = now ? weekKey(now) : ''
+  const passport = week ? player.researchPassportWeeks?.[week] : undefined
+  const weeklyPart = week ? weeklyRocketPart(week) : undefined
+
+  const selectStation = (id: string) => {
+    setSelectedSlotId(id)
+    setPartIndex(0)
+  }
+  const cyclePart = (direction: number) => {
+    const count = selectedStation.parts.length
+    if (count > 1) setPartIndex(index => (index + direction + count) % count)
+  }
+
+  return <main className={styles.screen} data-screen="hangar" aria-label="Agency workshop">
+    <div className={styles.scenery} aria-hidden="true">
+      <img className={styles.mountains} src={`${ASSET}launchpad-plate-landscape-right.png`} alt="" />
+      <img className={styles.gantry} src={`${ASSET}launchpad-plate-landscape-left.png`} alt="" />
+      <div className={styles.floor} />
+    </div>
+
+    <header className={styles.hud}>
+      <button type="button" className={styles.baseButton} onClick={onBack ?? game.returnFromHangar}>← Base</button>
+      <div className={styles.heading}><span>Hangar 01 · Assembly bay</span><h1>Workshop</h1></div>
+      <div className={styles.hudRight}>
+        <span className={styles.balance}>{formatCurrency(player.francs, { compact: true })}</span>
+        <button type="button" className={styles.boardButton} onClick={() => game.goToMissions()}>Mission Board</button>
+      </div>
+    </header>
+
+    <nav className={styles.rocketRail} aria-label="Rocket blueprints">
+      {rockets.map(model => {
+        const unlocked = unlockedRocket(model, player.missionsDone, player.unlockedBlueprints)
+        const ready = isReady(model)
+        const status = ready ? 'Ready in bay' : unlocked ? `Needs level ${rocketPadLevel(model)} launchpad` : `${model.missionsRequired} missions to unlock`
+        return <button key={model.id} type="button" className={styles.rocketOption} data-selected={model.id === selectedRocket.id} data-unlocked={unlocked} disabled={!ready} onClick={() => setSelectedRocketId(model.id)} aria-pressed={model.id === selectedRocket.id} aria-label={`${model.name}: ${status}`}>
+          <img src={model.img} alt="" />
+          <span><strong>{model.name}</strong><small>{ready ? 'Ready in bay' : unlocked ? `Needs pad level ${rocketPadLevel(model)}` : `${model.missionsRequired} missions`}</small></span>
+        </button>
+      })}
+    </nav>
+
+    <section className={styles.bay} aria-label={`${selectedRocket.name} under assembly`}>
+      <div className={styles.blueprintGrid} aria-hidden="true" />
+      <div className={styles.bayTag}><span className={styles.liveLight} /> AIRFRAME CUTAWAY <span>·</span> LEVEL {selectedRocket.tier}</div>
+      <div className={styles.shipFrame}>
+        <img className={styles.ship} src={HULL_ART[selectedRocket.id] ?? ROCKET_ASSETS.explorer.blueprint} alt={`${selectedRocket.name} rocket cutaway`} />
+        {slots.map(({ slot, x, y, parts }) => {
+          const fitted = partIdForSlot(installed, slot)
+          const selected = slot.id === selectedStation.slot.id
+          return <button key={slot.id} type="button" className={styles.hotspot} style={{ left: `${x}%`, top: `${y}%` }} data-active={selected} data-fitted={!!fitted} onClick={() => selectStation(slot.id)} aria-pressed={selected} aria-label={`${slot.label}: ${fitted ? 'fitted' : 'not fitted'}, ${parts.length} unlocked parts`}>
+            <img src={STATION_ART[slot.id]} alt="" />
+            <span className={styles.hotspotLabel}>{slot.label}</span>
+          </button>
+        })}
+      </div>
+      <div className={styles.rocketStats} aria-label={`${selectedRocket.name} specifications`}>
+        <strong>{selectedRocket.name}</strong><span>{selectedRocket.stats.cargo}U cargo</span><i /> <span>Orbit {selectedRocket.stats.maxOrbit}</span><i /> <span>Laser T{selectedRocket.stats.drillTier}</span>
+      </div>
+    </section>
+
+    <footer className={styles.workbench}>
+      <nav className={styles.stationRail} aria-label="Part stations">
+        {slots.map(({ slot, parts }) => {
+          const fitted = partIdForSlot(installed, slot)
+          const active = slot.id === selectedStation.slot.id
+          return <button key={slot.id} type="button" className={styles.stationButton} data-active={active} onClick={() => selectStation(slot.id)} aria-pressed={active}>
+            <img src={STATION_ART[slot.id]} alt="" />
+            <span>{SHORT_STATION_NAME[slot.id]}</span>
+            <small>{fitted ? 'Fitted' : `${parts.length} unlocked`}</small>
+          </button>
+        })}
+      </nav>
+
+      <div className={styles.partReadout} aria-live="polite">
+        <div className={styles.partFocus}>
+          <div className={styles.partGlyph}>
+            <img src={selectedPart?.img ?? STATION_ART[selectedStation.slot.id]} alt="" />
+          </div>
+          <div className={styles.partCopy}>
+            <span className={styles.partEyebrow}>{SHORT_STATION_NAME[selectedStation.slot.id].toUpperCase()}</span>
+            <strong>{selectedPart?.name ?? 'No components unlocked'}</strong>
+            <p>{selectedPart ? `${partEffectLabel(selectedStation.slot, selectedPart)} · ${selectedPart.description}` : 'Complete missions to open this part station.'}</p>
+          </div>
+          {selectedPart && <div className={styles.partState}>{activePartIndex === fittedIndex ? 'FITTED' : workshopPartPrice(selectedPart.id, player) === 0 ? 'RESEARCH' : formatCurrency(workshopPartPrice(selectedPart.id, player), { compact: true })}</div>}
+        </div>
+        <div className={styles.partControls}>
+          <button type="button" onClick={() => cyclePart(-1)} disabled={selectedStation.parts.length < 2} aria-label="Previous unlocked part">‹</button>
+          <span>{selectedStation.parts.length ? `${activePartIndex + 1} / ${selectedStation.parts.length}` : '—'}</span>
+          <button type="button" onClick={() => cyclePart(1)} disabled={selectedStation.parts.length < 2} aria-label="Next unlocked part">›</button>
+        </div>
+        <div className={styles.researchStrip}>
+          <img src={weeklyPart?.img ?? STATION_ART.engine} alt="" />
+          <div><span>COMMUNITY PART</span><strong>{weeklyPart?.name.split(' · ')[0] ?? 'Weekly research part'}</strong></div>
+          <progress value={Math.min(PASSPORT_GOAL, passport?.total ?? 0)} max={PASSPORT_GOAL} aria-label="Community research progress" />
+          <small>{passport ? `${passport.total}/${PASSPORT_GOAL} · your ${passport.mine}/7 days` : `0/${PASSPORT_GOAL} player-days`}</small>
+        </div>
+      </div>
+    </footer>
+  </main>
+}
