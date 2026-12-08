@@ -83,6 +83,10 @@ function weatherGrade(g: ReturnType<typeof skyGrade>, kind: string): { grade: Re
 }
 
 const REVEAL_SECONDS = 0.6
+// The authored world keeps seven drifting clouds for the full scene model.
+// Render a sparser selection in the web Hub so the sky reads cleanly behind
+// the mission prompt while retaining parallax and weather feedback.
+const HUB_CLOUDS = new Set(['cloud-1', 'cloud-3', 'cloud-5', 'cloud-7'])
 
 const reducedMotion = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -242,7 +246,9 @@ function draw(ctx: CanvasRenderingContext2D, world: World, sky: SkyState, p: Pro
   drawLuminary(ctx, grade, sky, w, groundY, px, t, gloom)
   drawHorizonGlow(ctx, grade, w, groundY, gloom)
 
-  const entities = world.entities.slice().sort((a, b) => (a.def.layer ?? 0) - (b.def.layer ?? 0))
+  const entities = world.entities
+    .filter(e => !e.def.sprite?.startsWith('cloud') || HUB_CLOUDS.has(e.id))
+    .sort((a, b) => (a.def.layer ?? 0) - (b.def.layer ?? 0))
   const weather = sky.weather.kind
   const overcast = weather === 'rain' || weather === 'storm'
   for (const e of reveal > 0 ? entities : []) {

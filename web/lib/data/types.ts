@@ -4,7 +4,7 @@ export interface MissionPayload {
   type: 'rover' | 'satellite' | 'deep-space-survey'
   name: string
   cargoCost: number
-  instrumentId?: 'transit-telescope' | 'deep-space-telescope' | 'saturn-imager' | 'survey-probe'
+  instrumentId?: 'transit-telescope' | 'deep-space-telescope' | 'saturn-imager' | 'survey-probe' | 'planet-scan-satellite'
   /** SSL-852: a servicing mission puts this craft back to full condition instead of launching a new one. */
   service?: 'space-telescope' | 'saturn-satellite'
 }

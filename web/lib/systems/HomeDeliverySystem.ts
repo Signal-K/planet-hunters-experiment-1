@@ -1,17 +1,22 @@
-// SSL-553: returning the minerals. Back on the Earth pad, each unit of the haul
-// goes to the contract client or the Surface Silo. Ore that fits neither stays
-// behind; nothing is sold. The haul is already in the stash (the return leg stashes it), so
-// settling only takes units out again: client units are handed to the debrief
-// ledger as `consumed`, silo units stay, and left-behind units are dropped.
+// Allocate a returned haul between its contract, the silo and the open market.
+// The return leg has already added the haul to the stash.
 
 import type { GameState, HomeSettlement } from '@/lib/game-types'
 import type { Mission } from '@/lib/data'
-import { calibrateOnboardingPayout, isFreeHaulMission } from '@/lib/data'
-import { storageCapacity, storedUnits } from './EconomySystem'
+import { calibrateOnboardingPayout, isFreeHaulMission, MINERAL_META, OPEN_MARKET_SELL_RATE, isArtifactMineralId } from '@/lib/data'
+import { decayedUnitsSold, sellUnitPrice, storageCapacity, storedUnits } from './EconomySystem'
 
-export type HomeDestination = 'client' | 'silo'
-/** Units of each mineral sent to the client and to the silo. Whatever is left of the cargo stays behind. */
-export type HomeSplit = Record<string, Record<HomeDestination, number>>
+export type HomeDestination = 'client' | 'silo' | 'market'
+/** Units of each mineral assigned to each destination. */
+export type HomeSplit = Record<string, { client: number; silo: number; market?: number }>
+
+/** A standing buyer for surplus ore, paying less than a client sale. */
+export function homeMineralPrice(id: string, player: GameState['player'], now = Date.now()): number {
+  const mineral = MINERAL_META[id]
+  if (!mineral || isArtifactMineralId(id)) return 0
+  const exchangePrice = sellUnitPrice(id, player, undefined, now).price
+  return Math.max(1, Math.min(Math.floor(mineral.price * OPEN_MARKET_SELL_RATE), Math.floor(exchangePrice * OPEN_MARKET_SELL_RATE)))
+}
 
 /** Units the contract still wants per mineral (0 for self-directed hauls). */
 export function clientDemand(mission: Mission | null | undefined, cargo: Record<string, number>): Record<string, number> {
@@ -44,7 +49,7 @@ export function defaultHomeSplit(cargo: Record<string, number>, demand: Record<s
 /** Units of `id` the split leaves behind. */
 export function leftBehind(split: HomeSplit, cargo: Record<string, number>, id: string): number {
   const row = split[id]
-  return Math.max(0, (cargo[id] ?? 0) - (row?.client ?? 0) - (row?.silo ?? 0))
+  return Math.max(0, (cargo[id] ?? 0) - (row?.client ?? 0) - (row?.silo ?? 0) - (row?.market ?? 0))
 }
 
 /** Send one more unit of `id` to `to`, if the cargo has one unplaced, or take it from the other choice. Respects demand and silo room. */
@@ -53,22 +58,22 @@ export function shiftUnit(split: HomeSplit, cargo: Record<string, number>, id: s
   if (!row) return split
   if (to === 'client' && row.client >= (demand[id] ?? 0)) return split
   if (to === 'silo' && splitTotals(split).silo >= siloFree) return split
-  if (leftBehind(split, cargo, id) > 0) return { ...split, [id]: { ...row, [to]: row[to] + 1 } }
-  const from: HomeDestination = to === 'client' ? 'silo' : 'client'
-  if (row[from] <= 0) return split
-  return { ...split, [id]: { ...row, [from]: row[from] - 1, [to]: row[to] + 1 } }
+  if (leftBehind(split, cargo, id) > 0) return { ...split, [id]: { ...row, [to]: (row[to] ?? 0) + 1 } }
+  const from = (['market', 'silo', 'client'] as HomeDestination[]).find(dest => dest !== to && (row[dest] ?? 0) > 0)
+  if (!from) return split
+  return { ...split, [id]: { ...row, [from]: (row[from] ?? 0) - 1, [to]: (row[to] ?? 0) + 1 } }
 }
 
 /** Take one unit of `id` out of `from`; it stays behind. */
 export function releaseUnit(split: HomeSplit, id: string, from: HomeDestination): HomeSplit {
   const row = split[id]
-  if (!row || row[from] <= 0) return split
-  return { ...split, [id]: { ...row, [from]: row[from] - 1 } }
+  if (!row || (row[from] ?? 0) <= 0) return split
+  return { ...split, [id]: { ...row, [from]: (row[from] ?? 0) - 1 } }
 }
 
 export function splitTotals(split: HomeSplit): Record<HomeDestination, number> {
-  const t = { client: 0, silo: 0 }
-  for (const row of Object.values(split)) { t.client += row.client; t.silo += row.silo }
+  const t = { client: 0, silo: 0, market: 0 }
+  for (const row of Object.values(split)) { t.client += row.client; t.silo += row.silo; t.market += row.market ?? 0 }
   return t
 }
 
@@ -104,11 +109,23 @@ export function applyHomeSplit(s: GameState, split: HomeSplit, cargo: Record<str
     stash[id] = Math.max(0, (stash[id] ?? 0) - n)
     if (stash[id] <= 0) delete stash[id]
   }
+  const sold = pick(split, 'market')
+  const now = Date.now()
+  const marketSupply = { ...s.player.marketSupply }
+  const marketSupplyUpdatedAt = { ...s.player.marketSupplyUpdatedAt }
+  let marketPayout = 0
+  for (const [id, amount] of Object.entries(sold)) {
+    marketPayout += homeMineralPrice(id, s.player, now) * amount
+    stash[id] = Math.max(0, (stash[id] ?? 0) - amount)
+    if (!stash[id]) delete stash[id]
+    marketSupply[id] = decayedUnitsSold(marketSupply[id] ?? 0, marketSupplyUpdatedAt[id], now) + amount
+    marketSupplyUpdatedAt[id] = now
+  }
   const consumed = pick(split, 'client')
   // SSL-751: the run stays open on the debrief, which reads this ledger and closes it.
-  const homeSettlement: HomeSettlement = { payout: terms.payout, affinity: terms.affinity, consumed, siloed: pick(split, 'silo'), left }
+  const homeSettlement: HomeSettlement = { payout: terms.payout, affinity: terms.affinity, consumed, siloed: pick(split, 'silo'), left, ...(Object.keys(sold).length ? { sold, marketPayout } : {}) }
   return {
-    state: { ...s, player: { ...s.player, stash, homeDeliveryPending: false, homeSettlement, cargoSettledOffworld: true } },
+    state: { ...s, player: { ...s.player, stash, francs: s.player.francs + marketPayout, marketSupply, marketSupplyUpdatedAt, homeDeliveryPending: false, homeSettlement, cargoSettledOffworld: true } },
     consumed,
   }
 }

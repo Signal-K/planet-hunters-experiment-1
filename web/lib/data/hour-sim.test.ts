@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { generateMissions, generateFreeOpsMissions, generateSelfDirectedMiningPool } from './missions'
+import { generateMissions, generateSelfDirectedMissions, generateSelfDirectedMiningPool } from './missions'
 import { PARTS } from './parts'
 import { TARGETS, feasibleTargetsFor } from './targets'
 
 // SSL-611: the hour path is missions 0 to 20. At every step the board must offer something the unlocked parts can fly.
 describe('hour path has no dead end', () => {
-  const board = [...generateMissions(), ...generateFreeOpsMissions(), ...generateSelfDirectedMiningPool()]
+  const board = [...generateMissions(), ...generateSelfDirectedMissions(), ...generateSelfDirectedMiningPool()]
 
   for (let done = 0; done <= 20; done++) {
     it(`after ${done} missions the board has a flyable client contract and a flyable own run`, () => {

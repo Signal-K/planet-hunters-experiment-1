@@ -211,18 +211,14 @@ const anomalySchedule = "0 12 * * 1,3,5" // UTC, independent of connected player
 // SSL-912: the whole player action is send -> wait -> collect a flat payout.
 var anomalyTrip = map[string]time.Duration{"asteroid": 10 * time.Minute, "comet": 5 * time.Minute}
 var anomalyPayoutFrancs = map[string]int{"asteroid": 150, "comet": 100}
-
 // Samples picked up on the flight add a bonus. The flight runs in the client, so the server only caps the claim.
 const anomalySampleBonus = 10
 const anomalyMaxSamples = 5
 
 var anomalyMinerals = map[string]string{"asteroid": "iron", "comet": "hydrogen"}
 
-// Keep timed targets separate from the shared science anomalies collection.
-const timedTargetCollection = "lm_timed_targets"
-
 func ensureAnomalies(app core.App) error {
-	for _, name := range []string{timedTargetCollection, "claims"} {
+	for _, name := range []string{"anomalies", "claims"} {
 		if existing, err := app.FindCollectionByNameOrId(name); err == nil {
 			if name == "claims" {
 				addMiningClaimFields(existing)
@@ -233,23 +229,27 @@ func ensureAnomalies(app core.App) error {
 			continue
 		}
 		c := core.NewBaseCollection(name)
-		if name == timedTargetCollection {
+		if name == "anomalies" {
 			c.Fields.Add(&core.SelectField{Name: "type", Values: []string{"asteroid", "comet"}, MaxSelect: 1, Required: true})
 			for _, key := range []string{"slot", "spawned", "expires", "capacity", "left"} {
 				c.Fields.Add(&core.NumberField{Name: key})
 			}
+			c.ListRule = types.Pointer("@request.auth.id != ''")
+			c.ViewRule = c.ListRule
 		} else {
 			for _, key := range []string{"user", "anomaly"} {
 				c.Fields.Add(&core.TextField{Name: key, Required: true})
 			}
-			c.Fields.Add(&core.NumberField{Name: "amount"})
+			for _, key := range []string{"amount"} {
+				c.Fields.Add(&core.NumberField{Name: key})
+			}
 			c.Fields.Add(&core.BoolField{Name: "collected"})
 			addMiningClaimFields(c)
 			c.ListRule = types.Pointer("user = @request.auth.id")
 			c.ViewRule = c.ListRule
 			c.AddIndex("idx_claim_user_anomaly", true, "user, anomaly", "")
 		}
-		// Targets are read only through the authenticated route; writes are server-owned.
+		// Generic writes are locked; only the transactional routes below mutate these.
 		if err := app.Save(c); err != nil {
 			return err
 		}
@@ -257,28 +257,10 @@ func ensureAnomalies(app core.App) error {
 	return nil
 }
 
-func listTimedFlights(app core.App, user string, now time.Time) ([]*core.Record, []*core.Record, error) {
-	targets, err := app.FindRecordsByFilter(timedTargetCollection, "expires > {:now} && left > 0", "", 0, 0, dbx.Params{"now": now.UnixMilli()})
-	if err != nil {
-		return nil, nil, err
-	}
-	claims, err := app.FindRecordsByFilter("claims", "user = {:user}", "", 0, 0, dbx.Params{"user": user})
-	if err != nil {
-		return nil, nil, err
-	}
-	if targets == nil {
-		targets = []*core.Record{}
-	}
-	if claims == nil {
-		claims = []*core.Record{}
-	}
-	return targets, claims, nil
-}
-
 func spawnAnomaly(app core.App, kind string, now time.Time, window time.Duration) (*core.Record, error) {
 	var spawned *core.Record
 	err := app.RunInTransaction(func(tx core.App) error {
-		live, err := tx.FindRecordsByFilter(timedTargetCollection, "expires > {:now} && left > 0", "", 0, 0, dbx.Params{"now": now.UnixMilli()})
+		live, err := tx.FindRecordsByFilter("anomalies", "expires > {:now} && left > 0", "", 0, 0, dbx.Params{"now": now.UnixMilli()})
 		if err != nil {
 			return err
 		}
@@ -292,7 +274,7 @@ func spawnAnomaly(app core.App, kind string, now time.Time, window time.Duration
 		if slot == 6 {
 			return nil
 		}
-		col, err := tx.FindCollectionByNameOrId(timedTargetCollection)
+		col, err := tx.FindCollectionByNameOrId("anomalies")
 		if err != nil {
 			return err
 		}
@@ -324,7 +306,7 @@ func reserveAnomaly(app core.App, user, id string, now time.Time) (*core.Record,
 		if !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		r, err := tx.FindRecordById(timedTargetCollection, id)
+		r, err := tx.FindRecordById("anomalies", id)
 		if err != nil {
 			return err
 		}
@@ -493,21 +475,8 @@ func registerAnomalyRoutes(app core.App) {
 				log.Printf("spawn anomaly: %v", err)
 			}
 		})
-		se.Router.GET("/api/timed-targets/status", func(e *core.RequestEvent) error {
-			if _, _, err := listTimedFlights(app, "", time.Now()); err != nil {
-				return err
-			}
-			return e.JSON(200, map[string]any{"ready": true})
-		})
 		g := se.Router.Group("/api/anomalies")
 		g.Bind(apis.RequireAuth("users"))
-		g.GET("/flights", func(e *core.RequestEvent) error {
-			targets, claims, err := listTimedFlights(app, e.Auth.Id, time.Now())
-			if err != nil {
-				return err
-			}
-			return e.JSON(200, map[string]any{"targets": targets, "claims": claims})
-		})
 		g.GET("/treasury", func(e *core.RequestEvent) error {
 			week := e.Request.URL.Query().Get("week")
 			if week == "" {

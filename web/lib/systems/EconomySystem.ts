@@ -170,7 +170,7 @@ export function applyFreeHaulStore(s: GameState, haul: Record<string, number>): 
 export function applyBuildGroundTelescope(s: GameState): GameState {
   const id = nextGroundTelescopeId(s.player)
   if (!id) return s
-  if (!s.player.freeOperations) return s
+  if (!s.player.explorationUnlocked) return s
   if (s.player.francs < STRUCTURE_PRICES.groundTelescope) return s
   return {
     ...s,

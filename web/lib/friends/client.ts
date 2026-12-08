@@ -23,7 +23,7 @@ export interface FriendBaseSnapshot {
   username: string
   missionsDone?: number
   placed?: string[]
-  freeOperations?: boolean
+  explorationUnlocked?: boolean
   unlockedBlueprints?: string[]
 }
 

@@ -1,7 +1,6 @@
-import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import { communityWorlds } from '@/lib/agency/community'
 import { missionFromPlan, sanitizeMissionPlans } from '@/lib/mission-planner'
-import { downloadedSurvey, probeMission, probeableTargets, probeTargetForMission } from '@/lib/probes/survey-probe'
+import { downloadedSurvey, probeMission, probeTargetForMission } from '@/lib/probes/survey-probe'
 import { probeContracts, probeRunMission } from '@/lib/probes/probe-offers'
 import { MINERAL_META } from '@/lib/data/minerals'
 import type { Catalog } from './catalog'
@@ -18,6 +17,8 @@ import { fleetCondition, SERVICED_CRAFT, type ServicedCraftId } from './agency/c
 
 export const TRANSIT_TELESCOPE_TARGET_ID = 'earth-orbit-transit-telescope'
 export const TRANSIT_TELESCOPE_MISSION_ID = 'story-transit-telescope-launch'
+export const PLANET_SCAN_SATELLITE_TARGET_ID = 'earth-orbit-planet-scan-satellite'
+export const PLANET_SCAN_SATELLITE_MISSION_ID = 'story-planet-scan-satellite-launch'
 
 // KES-128: the Space Telescope's on-ramp, matching the Transit
 // Telescope's story-mission pattern above rather than the bare numeric
@@ -49,7 +50,7 @@ function catalogMineralIds(): Record<string, true> {
 interface RuntimeCatalogOpts {
   catalog: Catalog
   discoveredTargets?: Record<string, Target>
-  freeOperations: boolean
+  explorationUnlocked: boolean
   transitSatelliteLaunchedAt?: number | null
   missionId?: string | null
   targetId?: string | null
@@ -60,7 +61,7 @@ interface RuntimeCatalogOpts {
 export function buildRuntimeCatalog({
   catalog,
   discoveredTargets = {},
-  freeOperations,
+  explorationUnlocked,
   transitSatelliteLaunchedAt,
   missionId,
   targetId,
@@ -75,38 +76,42 @@ export function buildRuntimeCatalog({
   ].filter(target => target.id === targetId || (target.type === 'exoplanet'
     && confirmedWorlds.some(world => world.id === target.id)
     && (!!player?.probes?.[target.id] || Object.values(player?.missionPlans ?? {}).some(plan => plan.targetId === target.id && plan.work === 'survey'))))
-  // A satellite or telescope is run from the control station, so none is offered until one is built.
-  const hasControlStation = !!player && hasAgencyUnlock(player, 'data-hub')
-  const shouldOfferTransitTelescopeMission = freeOperations && hasControlStation
   const hasActiveTransitTelescopeMission = missionId === TRANSIT_TELESCOPE_MISSION_ID || targetId === TRANSIT_TELESCOPE_TARGET_ID
-  const shouldIncludeTransitTelescopeMission = shouldOfferTransitTelescopeMission || hasActiveTransitTelescopeMission
-  const shouldOfferSaturnImagerMission = freeOperations && hasControlStation
+  const hasActivePlanetScanSatelliteMission = missionId === PLANET_SCAN_SATELLITE_MISSION_ID || targetId === PLANET_SCAN_SATELLITE_TARGET_ID
+  // Location scanning is the prerequisite for planet and moon missions, so
+  // the satellite launch must be reachable before Free Operations unlocks.
+  // Keep the mission available through an in-flight/recovery state as well.
+  const shouldIncludePlanetScanSatelliteMission = !player?.planetScanSatelliteLaunchedAt || hasActivePlanetScanSatelliteMission
+  // Telescopes stay out of new work; include the row only to recover a saved flight.
+  const shouldIncludeTransitTelescopeMission = hasActiveTransitTelescopeMission
   const hasActiveSaturnImagerMission = missionId === SATURN_IMAGER_MISSION_ID || targetId === SATURN_IMAGER_TARGET_ID
-  const shouldIncludeSaturnImagerMission = shouldOfferSaturnImagerMission || hasActiveSaturnImagerMission
+  const shouldIncludeSaturnImagerMission = hasActiveSaturnImagerMission
   const existingTargetIds = new Set(catalog.targets.map(target => target.id))
   // SSL-852: a craft below 75% is offered a servicing mission; the one in flight stays so the run can finish.
   const servicing = SERVICED_CRAFT.flatMap(craft => {
     const condition = player ? fleetCondition(player, craft, Date.now()) : null
     const inFlight = missionId === SERVICE_MISSION_ID[craft]
     // The craft is already up, so no Agency Hub is needed to fly to it.
-    return (freeOperations && condition?.needsService) || inFlight ? [{ craft, percent: condition?.percent ?? null }] : []
+    return inFlight ? [{ craft, percent: condition?.percent ?? null }] : []
   })
   const serviceTargetIds = new Set(servicing.map(item => SERVICE_TARGET[item.craft]))
   const skyRead = player?.fireballSpotter?.passedAt != null
   // The event is over: outside its window only participants and archive buyers are offered the run.
   const orionidsOpen = orionidsRunAvailable(player as Parameters<typeof orionidsRunAvailable>[0], Date.now())
-  const shouldOfferOrionidsMission = freeOperations && player?.orionidsEventStage === 0 && skyRead && orionidsOpen
+  const shouldOfferOrionidsMission = explorationUnlocked && player?.orionidsEventStage === 0 && skyRead && orionidsOpen
   const shouldIncludeOrionidsTarget = missionId === ORIONIDS_NIGHT_RUN_ID || shouldOfferOrionidsMission || player?.orionidsEventStage === 0
   // A Leonid or Geminid run is offered only while that shower's window is open (or when it is the run in flight).
   const liveShowers = DEBRIS_PRESETS
     .filter(preset => preset.eventId !== ORIONIDS_SHOWER_ID && SHOWERS.some(shower => shower.id === preset.eventId))
-    .filter(preset => freeOperations && skyRead && isDebrisEventActive(preset, Date.now()) || showerForRunMission(missionId)?.id === preset.eventId)
+    .filter(preset => explorationUnlocked && skyRead && isDebrisEventActive(preset, Date.now()) || showerForRunMission(missionId)?.id === preset.eventId)
     .map(preset => preset.eventId)
   const mergedTargets = [
     ...catalog.targets,
+    ...(missionId === DEEP_SPACE_TELESCOPE_MISSION_ID && !existingTargetIds.has(DEEP_SPACE_TELESCOPE_TARGET_ID) ? [{ id: DEEP_SPACE_TELESCOPE_TARGET_ID, name: 'Earth Orbit', type: 'planet' as const, orbit: 1, difficulty: 'L1' as const, brief: 'High-orbit instrument calibration site.', minerals: [] }] : []),
     ...liveShowers.filter(id => !existingTargetIds.has(showerTarget(id).id)).map(showerTarget),
     ...(shouldIncludeOrionidsTarget && !existingTargetIds.has(ORIONIDS_SHOWER_TARGET.id) ? [ORIONIDS_SHOWER_TARGET] : []),
     ...((shouldIncludeTransitTelescopeMission || serviceTargetIds.has(TRANSIT_TELESCOPE_TARGET_ID)) && !existingTargetIds.has(TRANSIT_TELESCOPE_TARGET.id) ? [TRANSIT_TELESCOPE_TARGET] : []),
+    ...(shouldIncludePlanetScanSatelliteMission && !existingTargetIds.has(PLANET_SCAN_SATELLITE_TARGET_ID) ? [{ id: PLANET_SCAN_SATELLITE_TARGET_ID, name: 'Destination not selected', type: 'planet' as const, orbit: 1, difficulty: 'L1' as const, brief: 'Choose a world from the map before preparing the scanning satellite.', minerals: [] }] : []),
     ...((shouldIncludeSaturnImagerMission || serviceTargetIds.has(SATURN_IMAGER_TARGET_ID)) && !existingTargetIds.has(SATURN_IMAGER_TARGET.id) ? [SATURN_IMAGER_TARGET] : []),
     ...discoveredTargetList.filter(target => !existingTargetIds.has(target.id)),
   ]
@@ -118,21 +123,20 @@ export function buildRuntimeCatalog({
   // catalog responses are allowed to lag the authored frontend catalog; do
   // not let that transient gap render GO MINING disabled on the Program tab.
   const fallbackSelfDirectedMining: Mission = MISSIONS.find(mission => mission.id === SELF_DIRECTED_MINING_MISSION_ID)
-    ?? MISSIONS.find(mission => mission.tag === 'FREE OPS' && !mission.client && !mission.payload && !mission.construction)
     ?? {
       id: SELF_DIRECTED_MINING_MISSION_ID,
-      title: 'Self-Directed Mining Run',
-      brief: 'No client, no daily limit. Pick any reachable target, mine what looks valuable, and sell the haul yourself at market price.',
+      title: 'Mining trip',
+      brief: 'Choose a destination, mine what you find, and bring it home.',
       tag: 'FREE OPS',
       difficulty: 'L2',
       locked: false,
       sequence: missionsDone + 1,
       unlockAt: 'Reach Free Operations',
-      requires: { minerals: { nickel: 1 }, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
+      requires: { minerals: {}, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
       payout: { francs: 0, affinity: 0 },
     }
   const hasSelfDirectedMining = catalog.missions.some(mission =>
-    mission.tag === 'FREE OPS' && !mission.client && !mission.payload && !mission.construction,
+    mission.id === SELF_DIRECTED_MINING_MISSION_ID,
   )
   let relationshipMissions = hasSelfDirectedMining || !fallbackSelfDirectedMining
     ? catalog.missions
@@ -148,6 +152,15 @@ export function buildRuntimeCatalog({
     if (!relationshipMissions.some(mission => mission.id === run.id)) relationshipMissions = [...relationshipMissions, run]
   }
   const existingMissionIds = new Set(relationshipMissions.map(mission => mission.id))
+  // A pre-existing deep-space survey must remain resolvable after reload.
+  const legacyDeepSpaceMission: Mission[] = missionId === DEEP_SPACE_TELESCOPE_MISSION_ID && !existingMissionIds.has(DEEP_SPACE_TELESCOPE_MISSION_ID) ? [{
+    id: DEEP_SPACE_TELESCOPE_MISSION_ID, title: 'Survey the Deep Space Telescope Site',
+    brief: 'Fly a calibration survey to establish the Deep Space Telescope.', tag: 'STORY', difficulty: 'L1', locked: false, sequence: missionsDone + 1,
+    unlockAt: 'Legacy mission', targetId: DEEP_SPACE_TELESCOPE_TARGET_ID,
+    payload: { type: 'deep-space-survey', name: 'Deep Space Telescope Array', cargoCost: 0 },
+    requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 },
+    programReward: { researchXP: 0, outcome: 'Deep Space Telescope site surveyed · ready to build' }, payout: { francs: 0, affinity: 0 },
+  }] : []
   const transitTelescopeMission: Mission[] = shouldIncludeTransitTelescopeMission && !existingMissionIds.has(TRANSIT_TELESCOPE_MISSION_ID)
     ? [{
         id: TRANSIT_TELESCOPE_MISSION_ID,
@@ -175,6 +188,19 @@ export function buildRuntimeCatalog({
           researchXP: 0,
           outcome: 'Space telescope online · daily instrument feed unlocked',
         },
+        payout: { francs: 0, affinity: 0 },
+      }]
+    : []
+  const planetScanSatelliteMission: Mission[] = shouldIncludePlanetScanSatelliteMission && !existingMissionIds.has(PLANET_SCAN_SATELLITE_MISSION_ID)
+    ? [{
+        id: PLANET_SCAN_SATELLITE_MISSION_ID,
+        title: 'Launch scanning satellite',
+        brief: 'Build the scanning satellite and fly it to the selected body. Complete the orbital scan to chart that location.',
+        tag: 'STORY', difficulty: 'L1', locked: false, sequence: missionsDone + 1,
+        unlockAt: 'Reach Free Operations', targetId: PLANET_SCAN_SATELLITE_TARGET_ID,
+        payload: { type: 'satellite', name: 'Planetary Survey Satellite', cargoCost: 0, instrumentId: 'planet-scan-satellite' },
+        requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 },
+        programReward: { researchXP: 0, outcome: 'Scanning satellite deployed in orbit around the destination. The location scan completes this mission.' },
         payout: { francs: 0, affinity: 0 },
       }]
     : []
@@ -208,9 +234,6 @@ export function buildRuntimeCatalog({
         payout: { francs: 0, affinity: 0 },
       }]
     : []
-  const siteMission: Mission[] = (player?.agencyCommunity?.siteUnlocks ?? []).some(id => /^community-site-\d{4}-\d{2}:(spaceport-launch-site|observatory-instrument)$/.test(id)) && freeOperations && hasControlStation
-    ? [{ ...transitTelescopeMission[0], id: 'community-science-launch', title: 'Launch the community research telescope', brief: 'The completed Community Site opened this shared launch programme for every agency. Fly a space telescope for Exoplanet Hunters and Asteroid discovery; share its spare capacity from the Data hub.', targetId: TRANSIT_TELESCOPE_TARGET_ID, tag: 'PROGRAM', difficulty: 'L1', locked: false, sequence: missionsDone + 1, unlockAt: 'Complete a Community Site', payload: { type: 'satellite', name: 'Community research telescope', cargoCost: 0, instrumentId: 'transit-telescope' }, requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 }, payout: { francs: 0, affinity: 0 } }]
-    : []
   // The worst-worn craft comes first.
   const serviceMissions: Mission[] = [...servicing].sort((a, b) => (a.percent ?? 100) - (b.percent ?? 100))
     .map(item => serviceMission(item.craft, item.percent, missionsDone + 1))
@@ -218,10 +241,7 @@ export function buildRuntimeCatalog({
   // Keep a stable probe mission for each supported body so its location can
   // show the orbit operation, its unlock state and any completed probe.
   const probeFlightTarget = probeTargetForMission(missionId)
-  const probeTargets = [
-    ...probeableTargets(mergedTargets).filter(target => !target.id.startsWith('earth-orbit-')),
-    ...(probeFlightTarget ? mergedTargets.filter(target => target.id === probeFlightTarget) : []),
-  ]
+  const probeTargets = probeFlightTarget ? mergedTargets.filter(target => target.id === probeFlightTarget) : []
   const probeMissions: Mission[] = [...new Map(probeTargets.map(target => [target.id, target])).values()]
     .map(target => probeMission(target, missionsDone + 1))
     .filter(mission => !existingMissionIds.has(mission.id))
@@ -241,17 +261,17 @@ export function buildRuntimeCatalog({
   // What each probe's downloaded survey opens: a free targeted run to the body and client contracts for its deposits.
   // A contract already flown is not offered again; the one in flight stays so the run can finish.
   const flown = new Set((player?.completedMissions ?? []).map(record => record.id).filter(id => id !== missionId))
-  const probeFollowUps: Mission[] = freeOperations
+  const probeFollowUps: Mission[] = missionId && (missionId.startsWith('self-directed-probe-') || missionId.startsWith('probe-contract-'))
     ? Object.entries(player?.probes ?? {}).flatMap(([id, record]) => {
         const target = mergedTargets.find(item => item.id === id)
         if (!target || target.type === 'exoplanet') return []
         const survey = downloadedSurvey(target, record, mineral => MINERAL_META[mineral]?.rarity)
         const run = probeRunMission(target, survey)
         return [...(run ? [run] : []), ...probeContracts(target, survey, flown)]
-      }).filter(mission => !existingMissionIds.has(mission.id))
+      }).filter(mission => mission.id === missionId && !existingMissionIds.has(mission.id))
     : []
   // SSL-657: a finished shower's special missions, by badge tier, voucher and Meteorite Mastery.
-  const showerSpecials: Mission[] = freeOperations
+  const showerSpecials: Mission[] = explorationUnlocked
     ? specialMissions(mergedTargets, player ?? {}, flown).filter(mission => !existingMissionIds.has(mission.id))
     : []
   const surveyMissions: Mission[] = discoveredTargetList
@@ -316,13 +336,22 @@ export function buildRuntimeCatalog({
     : []
 
   const plannedMissions = Object.values(sanitizeMissionPlans(player?.missionPlans)).flatMap(plan => {
+    if (plan.work === 'survey' && plan.id !== missionId) return []
     const target = mergedTargets.find(target => target.id === plan.targetId)
     return target ? [missionFromPlan(plan, target, catalog.minerals)] : []
   })
   return {
     ...catalog,
     targets: mergedTargets,
-    missions: tagMissionCategories([...relationshipMissions, ...transitTelescopeMission, ...saturnImagerMission, ...serviceMissions, ...siteMission, ...probeMissions, ...flybyMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions]),
+    missions: tagMissionCategories([...relationshipMissions, ...legacyDeepSpaceMission, ...transitTelescopeMission, ...planetScanSatelliteMission, ...saturnImagerMission, ...serviceMissions, ...probeMissions, ...flybyMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions].filter(mission => {
+      // Existing flights remain resolvable.
+      if (mission.id === missionId) return true
+      // The planetary scan satellite is a normal launch mission. Keep it
+      // selectable before Free Operations so the map's scan gate can route
+      // directly into rocket assembly.
+      if (mission.id === PLANET_SCAN_SATELLITE_MISSION_ID) return true
+      return !mission.payload?.instrumentId && !mission.payload?.service && mission.customPlan?.work !== 'survey' && !probeTargetForMission(mission.id) && !mission.id.startsWith('exo-survey-') && mission.id !== DEEP_SPACE_TELESCOPE_MISSION_ID && !mission.id.startsWith('self-directed-probe-') && !mission.id.startsWith('probe-contract-')
+    })),
   }
 }
 

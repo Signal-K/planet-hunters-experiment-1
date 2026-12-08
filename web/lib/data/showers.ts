@@ -12,7 +12,7 @@ export interface ShowerDeclaration {
   fragmentLabel: string
   /** The shower's own fragment resource (a DebrisEventPreset resourceId). Each shower counts only its own. */
   resourceId: string
-  /** The Free Ops shower run mission and its target. */
+  /** The Exploration shower run mission and its target. */
   runMissionId: string
   targetId: string
   /** Community research event step before and after the player has taken part. */

@@ -56,7 +56,7 @@ describe('sky map', () => {
   })
 
   it('asks for a telescope to be pointed only when it is online and not yet pointed this week', () => {
-    const online = { freeOperations: true, transitSatelliteLaunchedAt: 1 }
+    const online = { explorationUnlocked: true, transitSatelliteLaunchedAt: 1 }
     const now = Date.parse('2026-11-04T12:00:00Z')
     expect(telescopesNeedingPointing({}, now)).toEqual([])
     expect(telescopesNeedingPointing(online, now)).toEqual(['transit'])
@@ -65,7 +65,7 @@ describe('sky map', () => {
   })
   it('keeps each instrument lock through a saved reload and a stale reconnect, then asks again next week', () => {
     const now = Date.parse('2026-11-18T12:00:00Z')
-    const player = { ...DEFAULT_STATE.player, freeOperations: true, missionsDone: 5, placed: ['surface-silo'], transitSatelliteLaunchedAt: 1, deepSpaceTelescopeBuilt: true }
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 5, placed: ['surface-silo'], transitSatelliteLaunchedAt: 1, deepSpaceTelescopeBuilt: true }
     const space = pointTelescope(player, 'transit', now, { ra: 10, dec: 20 })
     expect(telescopesNeedingPointing(space, now)).toEqual(['deep-space'])
     const both = pointTelescope(space, 'deep-space', now, { ra: 120, dec: -40 })

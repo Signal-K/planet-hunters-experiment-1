@@ -15,16 +15,15 @@ const aMissionOf = (label: string, m: Mission | undefined, targetId?: string) =>
   return { label, missionId: m.id, targetId: m.targetId ?? targetId ?? firstTargetId }
 }
 
-const player = { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'] }
+const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['control-station'] }
 const discovered = { 'tess-x': { ...TARGETS[0], id: 'tess-x', name: 'TESS X b' } }
 
 const CASES = [
   aMissionOf('onboarding contract', bySeq(m => m.id.startsWith('generated-') && !m.id.startsWith('generated-s2-'))),
   aMissionOf('authored transport relay', bySeq(m => m.id === 'lnm_m3_relay_itokawa_eros')),
-  aMissionOf('free ops client run', bySeq(m => m.id.startsWith('freeops-') && m.id !== 'freeops-self-directed-mining')),
-  aMissionOf('self-directed mining', bySeq(m => m.id === 'freeops-self-directed-mining')),
+  aMissionOf('self-directed client run', bySeq(m => m.id.startsWith('self-directed-') && m.id !== 'self-directed-self-directed-mining')),
+  aMissionOf('self-directed mining', bySeq(m => m.id === 'self-directed-self-directed-mining')),
   aMissionOf('self-directed pool run', bySeq(m => m.id.startsWith('self-directed-') && m.id !== ORIONIDS_NIGHT_RUN_ID)),
-  { label: 'Mars flyby', missionId: 'flyby-mars', targetId: 'mars' },
   { label: 'orionids shower run', missionId: ORIONIDS_NIGHT_RUN_ID, targetId: ORIONIDS_SHOWER_TARGET_ID },
   { label: 'resource focus haul', missionId: RESOURCE_FOCUS_MISSION_ID, targetId: firstTargetId },
   { label: 'transit telescope launch', missionId: 'story-transit-telescope-launch', targetId: 'earth-orbit-transit-telescope' },
@@ -64,7 +63,7 @@ describe('a flight in progress survives a reload', () => {
     }
     it(`${c.label} is still resolvable by the runtime catalog`, () => {
       const catalog = buildRuntimeCatalog({
-        catalog: STATIC_CATALOG, discoveredTargets: discovered, freeOperations: true, missionId: c.missionId, targetId: c.targetId, missionsDone: 4,
+        catalog: STATIC_CATALOG, discoveredTargets: discovered, explorationUnlocked: true, missionId: c.missionId, targetId: c.targetId, missionsDone: 4,
         player: { ...player, activeMission: { id: c.missionId, label: 'x' } },
       })
       // Live-catalog-only rows come from the server, so only the repo-known types are checked here.
@@ -93,17 +92,4 @@ describe('a flight in progress survives a reload', () => {
     expect(loaded.missionId).toBe('pb-only-contract-1')
     expect(loaded.targetId).toBe(target.id)
   })
-})
-
-it.each([
-  ['flyby-mars', 'mars'], ['flyby-jupiter', 'jupiter'],
-  ['self-directed-probe-eros', 'eros'], ['probe-contract-eros-iron', 'eros'],
-  ['self-directed-special-orionids-2026-bonus', 'eros'],
-])('keeps generated mission %s at launch review across save repair', (missionId, targetId) => {
-  const saved = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId, targetId, destinationChosen: true, player: { ...player, placed: ['launchpad', 'control-station'] } }
-  const loaded = normalizeAndRepair(JSON.parse(JSON.stringify(saved)))
-  expect(loaded.screen).toBe('fab')
-  expect(loaded.missionId).toBe(missionId)
-  expect(loaded.targetId).toBe(targetId)
-  expect(loaded.destinationChosen).toBe(true)
 })

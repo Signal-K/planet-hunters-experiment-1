@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHelp } from '@/components/ui/useHelp'
 import { defaultSpec, type ResourceKey } from '@takeon/engine'
 import type { MineralMeta, Mission, Target } from '@/lib/data'
+import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 import { formatCurrency, formatCountdown } from '@/lib/format'
@@ -16,6 +17,7 @@ import { captureGameEvent } from '@/lib/posthog'
 import styles from './DeliveryScreen.module.css'
 
 interface DeliveryScreenProps {
+  scene: RocketTravelSceneParameters
   target: Target
   mission: Mission
   cargo: Record<string, number>
@@ -31,6 +33,7 @@ interface DeliveryScreenProps {
 }
 
 export default function DeliveryScreen({
+  scene,
   target,
   mission,
   cargo,
@@ -170,7 +173,7 @@ export default function DeliveryScreen({
     return (
       <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
       <SceneFrame
-        surface="takeon"
+        scene={scene}
         header={<SceneTop onBack={onBack}>
           <ScenePill>Cargo transfer</ScenePill>
           <ScenePill align="end" tone="white"><i style={{ fontStyle: 'normal', color: '#9fd6e4' }}>SITE</i> {target.name}</ScenePill>
@@ -232,7 +235,7 @@ export default function DeliveryScreen({
   return (
     <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
       <SceneFrame
-        surface="takeon"
+        scene={scene}
         header={<SceneTop onBack={onBack}>
         <ScenePill>Cargo transfer</ScenePill>
         <ScenePill align="end" tone="white"><i style={{ fontStyle: 'normal', color: '#9fd6e4' }}>BERTH</i> {target.name}</ScenePill>

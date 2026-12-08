@@ -3,29 +3,20 @@
 import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
 
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
-import { scienceAccessPlayer } from '@/lib/agency/community'
 
 import { rocketPadLevel } from '@/lib/data/rockets'
-import { addStamp } from '@/lib/research/stamps'
 import { useEffect, useState, useCallback, useRef } from 'react'
 import dynamic from 'next/dynamic'
-import { requestConsensus } from '@/lib/community/client'
-import type { ConsensusProject, ConsensusQueueItem, ConsensusReadout } from '@/lib/community/consensus'
-import type { PendingConsensusReview } from '@/components/game/screens/CommunityConsensus'
 import { useGame } from '@/game-context'
 import { ROCKET_MODELS, rocketDisplayForConfig, rocketModelForConfig, } from '@/lib/data'
 import { agencyRocket } from '@/lib/rockets'
-import { currentTrainingTry } from '@/lib/systems/FlightPlanSystem'
 import type { Screen } from '@/lib/game-types'
-// IntroScreen and HubScreen are the two most likely first paints (cold start
-// and post-onboarding default), so they stay in the main bundle. Every other
+// HubScreen stays in the main bundle. Every other
 // screen below is code-split with next/dynamic — the switch below only ever
 // renders one of them at a time, so there's no reason to ship all ~20
 // screens' JS on the very first load.
-import IntroScreen from '@/components/game/screens/IntroScreen'
 import { FLIGHT_ASSET_URLS } from '@/lib/offline/flight-assets'
 import { SurfaceSiloPanel } from '@/components/game/hub/SurfaceSiloPanel'
-import BaseNextFlight from '@/components/game/hub/BaseNextFlight'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import HubScreen from '@/components/game/screens/HubScreen'
 
@@ -37,72 +28,29 @@ const ScreenLoading = () => (
 
 const loadMissionSetupRoutes = () => import('@/components/game/MissionSetupRoutes')
 const loadMissionOperationRoutes = () => import('@/components/game/MissionOperationRoutes')
-const loadMissionPlannerScreen = () => import('@/components/game/screens/MissionPlannerScreen')
-const loadLaunchpadScreen = () => import('@/components/game/screens/LaunchpadScreen')
-const loadInstrumentHubScreen = () => import('@/components/game/screens/InstrumentHubScreen')
-const loadTessDiscoveryScreen = () => import('@/components/game/screens/TessDiscoveryScreen')
-const loadRadioMeteorScreen = () => import('@/components/game/screens/RadioMeteorScreen')
-const loadProbeScanScreen = () => import('@/components/game/screens/ProbeScanScreen')
-const loadSaturnStormSearchScreen = () => import('@/components/game/screens/SaturnStormSearchScreen')
-const loadAsteroidDiscoveryScreen = () => import('@/components/game/screens/AsteroidDiscoveryScreen')
 const loadMissionHistoryScreen = () => import('@/components/game/screens/MissionHistoryScreen')
-const loadCommunityResearchScreen = () => import('@/components/game/screens/CommunityResearchScreen')
-const loadNarrativeLedgerScreen = () => import('@/components/game/screens/NarrativeLedgerScreen')
 
 // Every lazy screen chunk. The hub imports all of them once while online so
 // the service worker can keep them; otherwise a screen first opened offline
 // has no script to load and renders blank.
 const ALL_SCREEN_LOADERS = [
-  loadMissionSetupRoutes, loadMissionOperationRoutes,
-  loadMissionPlannerScreen, loadLaunchpadScreen, loadInstrumentHubScreen, loadTessDiscoveryScreen,
-  loadRadioMeteorScreen, loadProbeScanScreen, loadSaturnStormSearchScreen, loadAsteroidDiscoveryScreen,
-  loadMissionHistoryScreen, loadCommunityResearchScreen, loadNarrativeLedgerScreen,
+  loadMissionSetupRoutes, loadMissionOperationRoutes, loadMissionHistoryScreen,
 ]
 
 const MissionSetupRoutes = dynamic(loadMissionSetupRoutes, { loading: ScreenLoading })
 const MissionOperationRoutes = dynamic(loadMissionOperationRoutes, { loading: ScreenLoading })
-const MissionPlannerScreen = dynamic(loadMissionPlannerScreen, { loading: ScreenLoading })
-const LaunchpadScreen = dynamic(loadLaunchpadScreen, { loading: ScreenLoading })
-const InstrumentHubScreen = dynamic(loadInstrumentHubScreen, { loading: ScreenLoading })
-const TessDiscoveryScreen = dynamic(loadTessDiscoveryScreen, { loading: ScreenLoading })
-const RadioMeteorScreen = dynamic(loadRadioMeteorScreen, { loading: ScreenLoading })
-const ProbeWatchScreen = dynamic(() => import('@/components/game/screens/ProbeWatchScreen'), { loading: ScreenLoading })
-const ProbeScanScreen = dynamic(loadProbeScanScreen, { loading: ScreenLoading })
-const SaturnStormSearchScreen = dynamic(loadSaturnStormSearchScreen, { loading: ScreenLoading })
-const AsteroidDiscoveryScreen = dynamic(loadAsteroidDiscoveryScreen, { loading: ScreenLoading })
 const MissionHistoryScreen = dynamic(loadMissionHistoryScreen, { loading: ScreenLoading })
-const CommunityResearchScreen = dynamic(loadCommunityResearchScreen, { loading: ScreenLoading })
-const NarrativeLedgerScreen = dynamic(loadNarrativeLedgerScreen, { loading: ScreenLoading })
-import { enqueueSurvey } from '@/lib/surveys'
-import { requestMissionBoardEvent, requestMissionBoardSite, requestMissionBoardTab } from '@/lib/mission-board-nav'
-import { requestMiningPlan, requestSurveyPlan } from '@/lib/mission-planner-nav'
-import { TRAINING_TESS_CANDIDATE, VISUAL_ASTEROID_CANDIDATE, VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
+import { requestMissionBoardEvent, requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { captureGameEvent } from '@/lib/posthog'
 import { dismissHubPrompt } from '@/lib/hub-prompts'
-import type { InstrumentSignal } from '@/lib/systems/InstrumentFeedSystem'
-import {
-  DEEP_SPACE_TELESCOPE_INSTRUMENT_ID,
-  SATURN_IMAGER_INSTRUMENT_ID,
-  TRANSIT_TELESCOPE_INSTRUMENT_ID,
-  instrumentDigestDateKey,
-  markInstrumentDigestNotified,
-} from '@/lib/systems/InstrumentFeedSystem'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { resolveRun } from '@/lib/systems/RunRecovery'
-import { isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
-import { surfaceForScreen } from '@/lib/screen-layouts'
+import { sceneParametersForScreen } from '@/lib/game-scenes'
 import { SurfaceLayout } from '@/components/layout/frame/ScreenLayouts'
+import { MissionBody } from '@/components/game/missions/MissionDefinition'
+import { missionInstanceDefinition } from '@/components/game/missions/mission-instance'
 import SceneTransition from '@/components/game/SceneTransition'
-import { useResearchPassport } from '@/lib/research/useResearchPassport'
-import { withPassportRewards } from '@/lib/research/passport'
-import { useCommunityResearch } from '@/lib/research/useCommunityResearch'
-import { withCommunityBonus } from '@/lib/research/marketplace'
-import { SkyPointingScreen } from '@/components/game/screens/SkyPointing'
-import { chainNextScreen, liveShowerChain, receiverEventId } from '@/lib/orionids/chain'
-import { skyEventNow } from '@/lib/data'
-import { isDevLauncherEnabled } from '@/lib/devAccess'
-import { agencySummary } from '@/lib/agency/programme'
-import { choosePath, claimResearchReward, onlineTelescopes, pointTelescope, telescopesNeedingPointing, type InstrumentPointing } from '@/lib/research/paths'
+import { liveShowerChain } from '@/lib/orionids/chain'
 export { VALID_SCREENS } from '@/lib/game-screens'
 
 // Shared per-screen render map — the single source of truth for "which
@@ -121,12 +69,33 @@ type ScreenContentProps = {
 
 // SSL-441: every scene change fades through a void veil instead of hard-cutting.
 export function ScreenContent(props: ScreenContentProps) {
+  // Retired screens can still occur in old links or saves; keep their data intact.
+  if (['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
+  const [mapScene, setMapScene] = useState<{ view: 'inner' | 'outer'; selectedLocationId: string | null }>({ view: 'inner', selectedLocationId: null })
+  useEffect(() => {
+    if (props.screen !== 'launchpad' || !props.game.hydrated) return
+    if (props.game.mission && props.game.target) props.game.go('fab')
+    else props.game.goToMissions()
+  }, [props.screen, props.game.hydrated, props.game.mission, props.game.target, props.game.go, props.game.goToMissions])
+  useEffect(() => {
+    if (sceneParametersForScreen(props.screen, props.game).kind === 'solar-system-map') {
+      setMapScene({ view: 'inner', selectedLocationId: null })
+    }
+  }, [props.screen])
+  const scene = sceneParametersForScreen(props.screen, props.game)
+  const parentScene = scene.kind === 'solar-system-map' ? { ...scene, ...mapScene } : scene
+  const updateMapScene = useCallback((next: { view: 'inner' | 'outer'; selectedLocationId: string | null }) => setMapScene(next), [])
+  const missionInstance = props.game.mission
+    ? missionInstanceDefinition(props.game.mission, { targetId: props.game.targetId, deliveryTargetId: props.game.deliveryTargetId, rocket: props.game.rocket })
+    : null
   return (
-    <SceneTransition sceneKey={props.screen}>
+    <SceneTransition sceneKey={scene.kind}>
       {/* SSL-35 / SSL-452: every screen renders inside the shared frame,
           labelled with the layout type its route maps to in GAME_ROUTES. */}
-      <SurfaceLayout surface={surfaceForScreen(props.screen)}>
-        <ScreenBody {...props} />
+      <SurfaceLayout scene={parentScene}>
+        {missionInstance
+          ? <MissionBody definition={missionInstance.frontmatter} sceneKind={parentScene.kind} parameters={missionInstance.parameters}><ScreenBody {...props} onMapSceneChange={updateMapScene} /></MissionBody>
+          : <ScreenBody {...props} onMapSceneChange={updateMapScene} />}
       </SurfaceLayout>
     </SceneTransition>
   )
@@ -138,83 +107,36 @@ function ScreenBody({
   onboardingActive,
   coachVisible,
   onBackFromHangar,
-}: ScreenContentProps) {
+  onMapSceneChange,
+}: ScreenContentProps & { onMapSceneChange: (scene: { view: 'inner' | 'outer'; selectedLocationId: string | null }) => void }) {
   // Launch sequence state lives here so it's scoped to the fab screen
   // Dev-only: `?launchscene=1` mounts the launch sequence so it can be rendered headless.
   const [launchPending, setLaunchPending] = useState(() =>
     process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('launchscene'))
-  const [inspectSignal, setInspectSignal] = useState<InstrumentSignal | null>(null)
-  // SSL-746: a review in progress, and the reviewer's own finished run waiting to be compared.
-  const [reviewTarget, setReviewTarget] = useState<ConsensusQueueItem | null>(null)
-  const [pointingTarget, setPointingTarget] = useState<InstrumentPointing>('transit')
-  const [pointingStep, setPointingStep] = useState(0)
-  const [pendingReview, setPendingReview] = useState<PendingConsensusReview | null>(null)
-  // One way out of every instrument screen: reviews go back to where they started, everything else to the Data hub.
-  // The inspected subject is dropped with it so the next door does not open on a stale one.
-  const leaveInstrument = (project: ConsensusQueueItem['project']) => {
-    const reviewing = reviewTarget?.project === project
-    setReviewTarget(null)
-    setInspectSignal(null)
-    if (reviewing) game.goBack()
-    else game.go('instrument-hub')
-  }
-
-  /** SSL-746: a finished readout either asks for consensus, or (in review mode) answers the review. */
-  const shareReadout = (project: ConsensusProject, subjectId: string, readout: ConsensusReadout) => {
-    if (reviewTarget?.project === project) {
-      setPendingReview({ requestId: reviewTarget.id, project, subjectId, ownReadout: readout })
-      setReviewTarget(null)
-      setInspectSignal(null)
-      return game.go('community-research')
-    }
-    requestConsensus(project, subjectId, readout)
-      .then(() => game.addToast('Asked the community to check it. See Community research > Review.', 'ok'))
-      .catch(() => game.addToast('Could not send the request. Check your connection.', 'warn'))
-  }
-  const passport = useResearchPassport(['hub', 'community-research', 'rocket-workshop'].includes(screen), game.player.researchStamps, game.authUserId)
-  useEffect(() => { if (passport.data) game.setPlayer(current => withPassportRewards(current, passport.data)) }, [passport.data]) // eslint-disable-line react-hooks/exhaustive-deps
-  const communityResearch = useCommunityResearch(screen === 'hub' || screen === 'instrument-hub' || screen === 'community-research')
-
-  // SSL-685: when the server says the month's goal is reached, the Exchange and fuel reward lives on the player until the month ends.
-  useEffect(() => {
-    if (communityResearch?.reachedAt == null) return
-    game.setPlayer(current => withCommunityBonus(current, communityResearch))
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [communityResearch])
-
   useEffect(() => {
     if (screen !== 'hub') return
-    let cancelled = false
-    let idleId: number | undefined
-    let timer: number | undefined
+    const warmCommonDestinations = () => {
+      const seen = new Set(performance.getEntriesByType('resource').map(entry => entry.name))
+      void Promise.allSettled(ALL_SCREEN_LOADERS.map(load => load())).then(() => {
+        const controller = navigator.serviceWorker?.controller
+        if (!controller) return
+        const urls = performance.getEntriesByType('resource')
+          .map(entry => entry.name)
+          .filter(url => !seen.has(url))
+          .filter(url => { try { return new URL(url).pathname.startsWith('/_next/static/') } catch { return false } })
+        controller.postMessage({ type: 'CACHE_URLS', urls: [...FLIGHT_ASSET_URLS, ...urls] })
+      })
+    }
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number
       cancelIdleCallback?: (id: number) => void
     }
-    const seen = new Set(performance.getEntriesByType('resource').map(entry => entry.name))
-    navigator.serviceWorker?.controller?.postMessage({ type: 'CACHE_URLS', urls: FLIGHT_ASSET_URLS })
-    const schedule = (index: number) => {
-      if (cancelled || index >= ALL_SCREEN_LOADERS.length) return
-      // Spread optional downloads and module evaluation across idle periods.
-      timer = window.setTimeout(() => {
-        const warm = () => {
-          if (cancelled) return
-          void ALL_SCREEN_LOADERS[index]().catch(() => {}).then(() => {
-            if (cancelled) return
-            const urls = performance.getEntriesByType('resource').map(entry => entry.name)
-              .filter(url => !seen.has(url))
-              .filter(url => { try { return new URL(url).pathname.startsWith('/_next/static/') } catch { return false } })
-            urls.forEach(url => seen.add(url))
-            navigator.serviceWorker?.controller?.postMessage({ type: 'CACHE_URLS', urls })
-            schedule(index + 1)
-          })
-        }
-        if (idleWindow.requestIdleCallback) idleId = idleWindow.requestIdleCallback(warm, { timeout: 5000 })
-        else warm()
-      }, index === 0 ? 1500 : 300)
+    if (idleWindow.requestIdleCallback) {
+      const idleId = idleWindow.requestIdleCallback(warmCommonDestinations, { timeout: 1500 })
+      return () => idleWindow.cancelIdleCallback?.(idleId)
     }
-    schedule(0)
-    return () => { cancelled = true; window.clearTimeout(timer); if (idleId !== undefined) idleWindow.cancelIdleCallback?.(idleId) }
+    const timer = globalThis.setTimeout(warmCommonDestinations, 600)
+    return () => globalThis.clearTimeout(timer)
   }, [screen])
   // A saved run whose mission or target is gone shows as a craft in the sky that can never be
   // resumed. Give the live catalog time to arrive, then clear it (no penalty). A run that can be
@@ -277,52 +199,55 @@ function ScreenBody({
     ? game.catalog.targets.find(t => t.id === game.mission!.targetId)?.name
     : undefined
 
-  // Flight Plan supersedes the retired coach sequence. Keep the contextual
-  // mining seam tied to the active try rather than the legacy coach state.
-  const trainingMiningTry = currentTrainingTry(game.player.flightPlan) === 'mining'
+  // The retired agency tutorial no longer changes mining costs or adds
+  // tutorial-only targeting cues to the new exploration flow.
+  const trainingMiningTry = false
 
   useEffect(() => {
-    // The Build tab is a Free Ops entry point. Keep the onboarding assembly
-    // flow reachable only when it has a real mission context; a bare/deep
-    // linked fab route must never show a prefilled rocket.
-    if (screen === 'fab' && !game.player.freeOperations && (!game.mission || !game.target)) game.go('hub')
-    // A brand-new account has no base yet: send it to the intro (choose a site, then place the launchpad) instead of an empty field
-    // whose coach says "Tap the tower". Wait for the remote save first so a returning player on a new device is not sent back.
-    if (screen === 'hub' && game.hydrated && game.player.placed.length === 0 && game.player.missionsDone === 0 && !game.player.freeOperations) game.go('intro')
-    // Build placement is a valid destination from Hub, Academy, instrument
-    // screens, and the Launchpad availability panel. It has its own back
+    // First run starts on the map with the Moon as the only unlocked body.
+    // Older fresh accounts may have persisted the previous eager unlock, so
+    // repair that state until they have actually flown or charted something.
+    const untouchedStart = game.player.missionsDone === 0
+      && (game.player.completedMissions?.length ?? 0) === 0
+      && !game.player.hasLanded
+      && !game.player.planetScanSatelliteLaunchedAt
+      && !game.player.activeMission
+      && !game.player.activeScan
+      && Object.keys(game.player.chartedBodies ?? {}).length === 0
+      && Object.keys(game.player.probes ?? {}).length === 0
+    if (game.hydrated && untouchedStart && (game.player.explorationUnlocked || game.player.placed.length === 0)) {
+      game.setPlayer(current => ({
+        ...current,
+        explorationUnlocked: false,
+        agencyUnlocks: mergeAgencyUnlocks(current.agencyUnlocks, constructionUnlocks({ ...current, placed: [...STARTER_BASE_PLACED] })),
+        placed: current.placed.length ? current.placed : [...STARTER_BASE_PLACED],
+        placementPlots: Object.keys(current.placementPlots ?? {}).length ? current.placementPlots : { ...STARTER_BASE_PLOTS },
+      }))
+    }
+    // Build placement is a valid destination from Hub and instrument
+    // screens. It has its own back
     // action, so a returning player must be allowed to open it and place a
     // newly unlocked structure.
-  }, [screen, game.hydrated, game.player.placed.length, game.player.missionsDone, game.player.freeOperations, game.player.hasLanded, game.mission, game.target, game.go])
+  }, [screen, game.hydrated, game.player.placed.length, game.player.missionsDone, game.player.explorationUnlocked, game.player.hasLanded, game.player.planetScanSatelliteLaunchedAt, game.player.activeMission, game.player.activeScan, game.player.completedMissions?.length, game.player.chartedBodies, game.player.probes, game.mission, game.target, game.go, game.setPlayer])
 
 
   switch (screen) {
-    case 'intro':
+    case 'missions':
       return (
-        <IntroScreen
-          onBegin={(biome, accent) => {
-            // A game with no base yet (an old empty save) gets the starter Base now. Nobody places buildings.
-            game.setPlayer(current => ({
-              ...current,
-              ...(biome ? { earthBiome: biome, earthBiomeChosenAt: Date.now() } : {}),
-              ...(accent ? { agencyAccent: { id: accent, updatedAt: Date.now() } } : {}),
-              ...(current.placed.length === 0 ? { freeOperations: true, agencyUnlocks: mergeAgencyUnlocks(current.agencyUnlocks, constructionUnlocks({ ...current, placed: [...STARTER_BASE_PLACED] })), placed: [...STARTER_BASE_PLACED], placementPlots: { ...STARTER_BASE_PLOTS } } : {}),
-            }))
-            // The solar system is the agency's home; Earth opens the Base.
-            game.go('missions')
-          }}
-          returning={game.player.missionsDone > 0 || game.player.placed.length > 0}
-          missionsDone={game.player.missionsDone}
-          totalEarned={game.player.francs}
-          awaitingRemoteState={!game.hydrated || game.awaitingRemoteState}
-          savedBiome={game.player.earthBiome}
+        <MissionSetupRoutes
+          screen="missions"
+          game={game}
+          onMapSceneChange={onMapSceneChange}
+          rocketDisplay={rocketDisplay}
+          launchPending={launchPending}
+          onTransferToLaunchpad={game.onTransferToLaunchpad}
+          onLaunch={handleLaunch}
+          onLaunchComplete={handleLaunchComplete}
         />
       )
-
     case 'hub': {
       const hub = (
         <HubScreen
-          nextFlight={onService => <BaseNextFlight game={game} onService={onService} />}
           player={game.player}
           onUpdatePlayer={game.setPlayer}
           targets={game.catalog.targets}
@@ -331,20 +256,19 @@ function ScreenBody({
           coachVisible={coachVisible}
           onOpenScene={s => {
             if (s === 'missions') { game.goToMissions(); return }
-            if (s === 'launchpad') { game.openLaunchpad(); return }
+            if (s === 'launchpad') { game.goToMissions(); return }
             game.go(s)
           }}
-          onPointTelescope={instrument => { setPointingTarget(instrument); game.go('sky-pointing') }}
           onDismissHubPrompt={key => game.setPlayer(current => dismissHubPrompt(current, key))}
           onFocusBuilding={building => {
-            if (building === 'control-station') return game.go('instrument-hub')
+            if (building === 'control-station') return game.go('mission-history')
             // Mission first: the hangar opens on its rocket choice only once a mission and
             // destination are set up. Otherwise it starts at the contract board.
             if (building === 'hangar') return game.mission && game.target ? game.go('hangar') : game.goToMissions()
-            if (building === 'deep-space-telescope') return game.go('asteroid-discovery')
+            if (building === 'deep-space-telescope') return game.go('hub')
             if (building === 'missions') {
-              // Unlike Launchpad below, a run in flight does NOT bounce the
-              // player away from the Mission Board — they may reasonably want
+              // A run in flight does NOT bounce the player away from the
+              // Mission Board — they may reasonably want
               // to browse/plan the next contract while a leg is in flight.
               // The Hub resume banner and MissionTicker already cover getting
               // back into the active mission, so the Board doesn't need to
@@ -353,19 +277,14 @@ function ScreenBody({
               return game.goToMissions()
             }
             if (building === 'launchpad') {
-              // The physical building opens the Launchpad scene even while a
-              // mission is active. Resuming flight is an explicit footer
-              // action on that scene, not an accidental consequence of
-              // clicking the building.
+              // A Base pad tap enters the same map-first mission flow as the
+              // quick Launch action, including when a run can be resumed.
               if (game.player.pendingLaunch) return game.go('fab')
-              // The Launchpad building opens the pad scene. Contracts, the
-              // program chain and events live on the Mission Board.
-              return game.openLaunchpad()
+              // The physical pad is a shortcut into the map-first mission flow.
+              return game.goToMissions()
             }
           }}
           onServiceLaunchpad={game.serviceLaunchpad}
-          communityResearch={communityResearch}
-          onOpenCommunity={() => game.go('community-research')}
           onOpenEvents={eventId => {
             // Open the named event directly; its primary action starts or continues the mission.
             requestMissionBoardEvent(eventId ?? liveShowerChain(Date.now())?.eventId ?? 'orionids-2026')
@@ -398,123 +317,6 @@ function ScreenBody({
           />
       )
 
-    case 'instrument-hub':
-      return (
-        <InstrumentHubScreen
-          player={game.player}
-          communityResearch={communityResearch}
-          targets={game.catalog.targets}
-          catalog={game.catalog}
-          onFollowUp={targetId => { requestSurveyPlan(targetId); game.go('mission-planner') }}
-          onStartScan={game.startSurveyScan}
-          onResolveScan={game.resolveSurveyScan}
-          onBack={() => game.goBack()}
-          onBuildGroundTelescope={() => game.buildGroundTelescope()}
-          onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
-          onDonation={(craft, donate) => game.setPlayer(player => ({ ...player, agencyDonations: { ...player.agencyDonations, [craft]: donate } }))}
-          onInspect={signal => {
-            setInspectSignal(signal)
-            game.go(signal.inspectorScreen)
-          }}
-          onOpenScreen={screen => game.go(screen)}
-          onSnoozePing={() => {
-            const dateKey = instrumentDigestDateKey()
-            game.setPlayer(player => markInstrumentDigestNotified(
-              markInstrumentDigestNotified(
-                markInstrumentDigestNotified(player, TRANSIT_TELESCOPE_INSTRUMENT_ID, dateKey),
-                DEEP_SPACE_TELESCOPE_INSTRUMENT_ID,
-                dateKey,
-              ),
-              SATURN_IMAGER_INSTRUMENT_ID,
-              dateKey,
-            ))
-          }}
-        />
-      )
-
-    case 'tess-discovery':
-      // Legacy inspector. Telescope tab and post-launch landing use instrument-hub.
-      // Inspect still arrives here until the plate owns real TESS verdicts.
-      return (
-        <TessDiscoveryScreen
-          player={scienceAccessPlayer(game.player)}
-          inspectSubjectId={inspectSignal?.kind === 'transit' ? inspectSignal.id : undefined}
-          visualCandidate={currentTrainingTry(game.player.flightPlan) === 'scan'
-            ? TRAINING_TESS_CANDIDATE
-            : game.visualFixture === 'tess' ? VISUAL_TESS_CANDIDATE : undefined}
-          onBack={() => leaveInstrument('tess')}
-          onAgency={() => game.go('hub')}
-          onBuildStation={() => game.go('hub')}
-          onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
-          onSubmit={game.submitTessClassification}
-          reviewing={reviewTarget?.project === 'tess'}
-          onShareReadout={(subjectId, readout) => shareReadout('tess', subjectId, readout)}
-          onReplayTraining={currentTrainingTry(game.player.flightPlan) === 'scan' ? () => game.replayTrainingTry('scan') : undefined}
-          onTrainingContinue={() => game.go('hangar')}
-        />
-      )
-
-    case 'asteroid-discovery':
-      return (
-        <AsteroidDiscoveryScreen
-          player={scienceAccessPlayer(game.player)}
-          inspectSubjectId={inspectSignal?.kind === 'deep-space' ? inspectSignal.id : undefined}
-          visualCandidate={game.visualFixture === 'asteroid' ? VISUAL_ASTEROID_CANDIDATE : undefined}
-          onBack={() => leaveInstrument('asteroid')}
-          onLaunchTelescope={() => game.go('launchpad')}
-          onSubmit={game.submitAsteroidClassification}
-          reviewing={reviewTarget?.project === 'asteroid'}
-          onShareReadout={(subjectId, readout) => shareReadout('asteroid', subjectId, readout)}
-        />
-      )
-
-    case 'saturn-storm-search':
-      return (
-        <SaturnStormSearchScreen
-          player={scienceAccessPlayer(game.player)}
-          inspectSubjectId={inspectSignal?.kind === 'saturn' ? inspectSignal.id : undefined}
-          onBack={() => leaveInstrument('saturn')}
-          onLaunchImager={() => game.go('launchpad')}
-          onSubmit={game.submitSaturnClassification}
-          reviewing={reviewTarget?.project === 'saturn'}
-          onShareReadout={(subjectId, readout) => shareReadout('saturn', subjectId, readout)}
-        />
-      )
-
-    case 'radio-meteors':
-      // SSL-714: real Radio Meteor Zoo spectrograms; boxes are kept on Landnam's side.
-      return (
-        <RadioMeteorScreen
-          player={game.player}
-          eventId={receiverEventId(game.player, skyEventNow(isDevLauncherEnabled()))}
-          onBack={() => game.goBack()}
-          onSubmit={game.submitRadioMeteorClassification}
-          onAgency={() => game.go('hub')}
-          onResearch={() => game.go('community-research')}
-        />
-      )
-
-    case 'probe-watch':
-      return <ProbeWatchScreen player={game.player} onBack={() => game.goBack()} onSave={observation => game.setPlayer(player => ({ ...player, probeObservations: { ...player.probeObservations, [observation.id]: observation } }))} />
-
-    case 'probe-scan':
-      // SSL-773: the survey probes' readings, in the data hub.
-      return (
-        <ProbeScanScreen
-          player={game.player}
-          targets={game.catalog.targets}
-          onBack={() => game.goBack()}
-          onCollect={game.collectProbeData}
-          onStartScan={game.startProbeScan}
-          onLogSpectrum={game.logProbeSpectrum}
-          onHub={() => game.go('hub')}
-          onPlanRun={(targetId, runId) => { requestMissionBoardSite('free', targetId, runId); game.goToMissions() }}
-          onPlanMineral={(targetId, mineral) => { requestMiningPlan(targetId, mineral); game.go('mission-planner') }}
-          onViewContracts={targetId => { requestMissionBoardSite('contracts', targetId); game.goToMissions() }}
-        />
-      )
-
-    case 'missions':
     case 'targets':
     case 'rocket-buy':
     case 'fab':
@@ -522,6 +324,7 @@ function ScreenBody({
         <MissionSetupRoutes
           screen={screen}
           game={game}
+          onMapSceneChange={onMapSceneChange}
           rocketDisplay={rocketDisplay}
           launchPending={launchPending}
           onTransferToLaunchpad={game.onTransferToLaunchpad}
@@ -558,13 +361,6 @@ function ScreenBody({
         />
       )
 
-    case 'mission-planner':
-      return <MissionPlannerScreen
-          onScan={id => { requestMissionBoardSite('free', id); game.go('missions') }} player={game.player} catalog={game.catalog} initialPlan={game.mission?.customPlan}
-        onBack={() => game.go('missions')}
-        onSave={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
-        onReview={id => game.onPickMission(id)} />
-    case 'rocket-workshop':
     case 'hangar': {
       const rocket = agencyRocket(game.player)
       const next = ROCKET_MODELS.find(model => !model.locked && model.tier > rocket.tier)
@@ -581,181 +377,9 @@ function ScreenBody({
       </section>
     }
 
-    case 'sky-pointing':
-      return (
-        <SkyPointingScreen
-          key={`${pointingTarget}:${pointingStep}`}
-          player={game.player}
-          onOpenData={() => game.go('instrument-hub')}
-          start={pointingTarget}
-          online={onlineTelescopes(game.player)}
-          mapped={game.player.skyMap}
-          onCancel={() => game.goBack('hub')}
-          onAim={(instrument, aim, sector) => {
-            const now = Date.now()
-            game.setPlayer(current => pointTelescope(current, instrument, now, aim, sector))
-          }}
-          onLock={(instrument, aim, sector) => {
-            const now = Date.now()
-            game.setPlayer(current => pointTelescope(current, instrument, now, aim, sector))
-            // Each online telescope is aimed in turn: carry straight on to the next unpointed one.
-            const rest = telescopesNeedingPointing(pointTelescope(game.player, instrument, now, aim, sector), now)
-            if (rest.length) {
-              setPointingTarget(rest[0])
-              // The operator may have switched tabs away from the route's starting instrument.
-              // Reset its confirmation even when the next instrument is that same starting one.
-              setPointingStep(step => step + 1)
-            } else game.goBack('hub')
-          }}
-        />
-      )
-
-    case 'community-research':
-      return (
-        <CommunityResearchScreen
-          onOpenEvents={() => { requestMissionBoardTab('events'); game.goToMissions() }}
-          passportStatus={passport.status}
-          onWorkshop={() => game.go('rocket-workshop')}
-          player={game.player}
-          communityResearch={communityResearch}
-          onBack={() => game.goBack('hub')}
-          onChoosePath={path => {
-            const now = Date.now()
-            game.setPlayer(current => choosePath(current, path, now))
-            // Liam, 10.11: starting the week's research includes choosing where to look: each online telescope is pointed first.
-            const unpointed = telescopesNeedingPointing(game.player, now)
-            if (unpointed.length) { setPointingTarget(unpointed[0]); game.go('sky-pointing') }
-          }}
-          onClaimReward={(step, progress) => game.setPlayer(current => claimResearchReward(current, step, progress, Date.now()))}
-          pendingReview={pendingReview}
-          onFinishReview={() => { game.setPlayer(current => addStamp(current, 'review', Date.now())); setPendingReview(null) }}
-          onStartReview={item => {
-            // Each kind opens on its own instrument, on the requester's subject, for the player's own run first.
-            const route = {
-              tess: { kind: 'transit', instrumentId: 'transit-telescope', inspectorScreen: 'tess-discovery' },
-              asteroid: { kind: 'deep-space', instrumentId: 'deep-space-telescope', inspectorScreen: 'asteroid-discovery' },
-              saturn: { kind: 'saturn', instrumentId: 'saturn-imager', inspectorScreen: 'saturn-storm-search' },
-            }[item.project] as { kind: InstrumentSignal['kind']; instrumentId: InstrumentSignal['instrumentId']; inspectorScreen: InstrumentSignal['inspectorScreen'] }
-            setReviewTarget(item)
-            setInspectSignal({ id: item.subjectId, title: item.subjectId, subtitle: '', ...route })
-            game.go(route.inspectorScreen)
-          }}
-          onGo={kind => {
-            // SSL-714: from mission 3 on, the Orionids step happens on ORI-1, not the mission board.
-            // SSL-831: during the Leonids the step opens the run, or LEO-1 once the run is home.
-            const chain = liveShowerChain(Date.now())
-            if (kind === 'event' && chain && chainNextScreen(game.player, chain) === 'radio-meteors') return game.go('radio-meteors')
-            if (kind === 'event' && chain) requestMissionBoardEvent(chain.eventId)
-            else if (kind === 'event' && (game.player.orionidsEventStage ?? 0) >= 2) return game.go('radio-meteors')
-            else if (kind === 'event') requestMissionBoardEvent('orionids-2026')
-            else if (kind === 'probe-observation') return game.go('probe-scan')
-            // SSL-852: a craft is launched from the Program tab; a ground telescope is built in the Data hub.
-            else if (kind === 'launch') {
-              if (!agencySummary(game.player).needsService && agencySummary(game.player).next?.how === 'build' && (hasAgencyUnlock(game.player, 'data-hub') || !!game.player.transitSatelliteLaunchedAt)) return game.go('instrument-hub')
-              requestMissionBoardTab('program')
-            }
-            else if (kind === 'discovery-mission') requestMissionBoardTab('free')
-            else if (kind === 'contract-run') requestMissionBoardTab('contracts')
-            else if (kind === 'survey') {
-              if (Object.keys(game.player.probes ?? {}).length || Object.keys(game.player.agencyCommunity?.surveys ?? {}).length) return game.go('probe-scan')
-              requestMissionBoardTab('program')
-            }
-            else if (kind === 'classification') {
-              const hasInstruments = hasAgencyUnlock(game.player, 'data-hub') || !!game.player.transitSatelliteLaunchedAt
-              if (hasInstruments) return game.go('instrument-hub')
-              requestMissionBoardTab('program')
-            }
-            game.goToMissions()
-          }}
-        />
-      )
-
-    case 'narrative-ledger':
-      return <NarrativeLedgerScreen onBack={() => game.goBack()} />
 
     case 'launchpad':
-      {
-        const currentRunKey = game.player.activeMission
-          ? (game.player.missionRunId ?? `${game.player.activeMission.id}:${game.player.transitStartedAt ?? 'current'}`)
-          : null
-        const activeSettled = !!game.player.activeMission && isSettledMissionRun(game.player, {
-          runId: game.player.missionRunId,
-          missionId: game.player.activeMission.id,
-          targetId: game.targetId,
-          launchedAt: game.player.transitStartedAt,
-        })
-        const missionRuns = [
-          ...(game.player.activeMission && currentRunKey && !activeSettled ? [{
-            key: currentRunKey,
-            label: game.player.activeMission.label,
-            phase: game.player.missionPhase ?? 'transit',
-          }] : []),
-          ...(game.player.pausedMissionRuns ?? [])
-            .filter(run => !isSettledMissionRun(game.player, {
-              runId: run.missionRunId,
-              missionId: run.missionId,
-              targetId: run.targetId,
-              launchedAt: run.transitStartedAt,
-            }))
-            .map(run => ({
-              key: run.key,
-              label: run.activeMission.label,
-              phase: run.missionPhase ?? 'transit',
-            })),
-        ]
-      return (
-        <LaunchpadScreen
-          onBack={() => game.goBack()}
-          onPick={id => { game.onPickMission(id) }}
-          onViewContracts={() => game.goToMissions()}
-          onLaunchpadAction={() => {
-            if (game.player.pendingLaunch) return game.go('fab')
-            game.goToMissions()
-          }}
-          missionMenuOpen={game.launchpadMissionMenuOpen}
-          onMissionMenuOpenChange={game.setLaunchpadMissionMenuOpen}
-          onResumeMission={game.player.activeMission && !activeSettled ? () => {
-            captureGameEvent('mission_resumed', { mission_phase: game.player.missionPhase ?? 'transit' })
-            enqueueSurvey('lnm_resume_mission', 1200)
-            game.go(missionResumeScreen(game.player))
-          } : undefined}
-          missionRuns={missionRuns}
-          onResumeMissionRun={key => {
-            if (key === currentRunKey) {
-              game.go(missionResumeScreen(game.player))
-              return
-            }
-            game.resumeMissionRun(key)
-          }}
-          onOpenSiloBuild={() => game.go('hub')}
-          onOpenControlStation={() => game.go('instrument-hub')}
-          onAbandonMission={game.player.activeMission && !activeSettled ? () => game.abandonMission({ confirmed: true }) : undefined}
-          missionsDone={game.player.missionsDone}
-          freeOperations={game.player.freeOperations}
-          hydrated={game.hydrated}
-          catalog={game.catalog}
-          player={game.player}
-          rocketImageSrc={rocketDisplay.img}
-          selectedRocketName={rocketDisplay.name}
-          mission={game.mission ? { title: game.mission.title } : null}
-          target={game.target}
-          rocket={game.rocket}
-          hasStagedRocket={game.player.stagedRockets?.some(vehicle => vehicle.id === game.player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false}
-          onRequestLaunch={() => {
-            const vehicle = game.player.stagedRockets?.find(candidate => candidate.id === game.player.selectedStagedRocketId)
-            if (!vehicle || vehicle.location !== 'launchpad') {
-              // A default config is only a design preview. Never turn the
-              // launch CTA into an implicit rocket purchase.
-              game.go('hangar')
-              return
-            }
-            handleLaunch()
-          }}
-          launching={launchPending}
-          onLaunchComplete={handleLaunchComplete}
-        />
-      )
-      }
+      return <div className="game-screen-loading" role="status" aria-label="Opening mission map"><span>OPENING MISSION MAP</span></div>
 
     default:
       return null

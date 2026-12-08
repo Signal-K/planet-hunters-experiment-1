@@ -32,7 +32,7 @@ export default function DevShortcuts() {
 
   function jump(key: string) {
     const preset = resolvePreset(key)
-    const url = new URL(`/game/${preset?.screen ?? 'intro'}`, window.location.origin)
+    const url = new URL(`/game/${preset?.screen ?? 'missions'}`, window.location.origin)
     url.searchParams.set('preset', key)
     window.location.href = url.toString()
   }
@@ -191,8 +191,8 @@ export default function DevShortcuts() {
                   <button
                     key={shot.key}
                     data-testid={`dev-shot-${shot.key}`}
-                    onClick={() => { if (shot.stageOnly) window.location.href = `/game/stage?preset=${shot.key}`; else if (backendMode) void jumpBackend(shot.key); else jump(shot.key) }}
-                    title={backendMode && !shot.stageOnly ? `${shot.hint} (signs into a seeded backend account — real persistence)` : `${shot.hint} (in-memory preview only — no persistence)`}
+                    onClick={() => { backendMode ? jumpBackend(shot.key) : jump(shot.key) }}
+                    title={backendMode ? `${shot.hint} (signs into a seeded backend account — real persistence)` : `${shot.hint} (in-memory preview only — no persistence)`}
                     style={{
                       padding: 'var(--ln-s-1) var(--ln-s-3)',
                       background: 'var(--ln-void)',
@@ -214,7 +214,7 @@ export default function DevShortcuts() {
                   >
                     {shot.label}
                     {/* STS-635: stage badge — distinguishes still-mid-tutorial presets
-                        (Free Ops not unlocked) from post-tutorial/Free-Ops presets,
+                        (Exploration not unlocked) from post-tutorial/Free-Ops presets,
                         since the preset key/group alone doesn't signal this reliably. */}
                     <span
                       style={{
@@ -228,7 +228,7 @@ export default function DevShortcuts() {
                         opacity: 0.9,
                       }}
                     >
-                      {shot.stage === 'free-ops' ? 'FREE OPS' : 'TUTORIAL'}
+                      {shot.stage === 'free-ops' ? 'SELF-DIRECTED' : 'TUTORIAL'}
                     </span>
                   </button>
                 ))}

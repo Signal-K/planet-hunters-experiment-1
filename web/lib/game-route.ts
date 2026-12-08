@@ -7,12 +7,8 @@ export function isMissionSetupInternalScreen(screen: Screen): boolean {
   return MISSION_SETUP_INTERNAL_SCREENS.has(screen)
 }
 
-/** Mission creation is one routed scene. Target, vehicle, and preflight are
- * internal steps and must not cause a Next navigation. A bare Free Ops build
- * screen still owns /game/fab because it is not part of a mission setup run. */
-export function canonicalGameRoute({ screen, missionId, targetId }: RouteState): Screen {
-  if (screen === 'targets' || screen === 'rocket-buy') return 'missions'
-  if (screen === 'fab' && missionId && targetId) return 'missions'
+/** Every gameplay scene keeps its own stable, directly addressable slug. */
+export function canonicalGameRoute({ screen }: RouteState): Screen {
   return screen
 }
 
@@ -27,17 +23,23 @@ export function trayScreenFromPath(pathname: string): Screen | null {
 }
 
 /** SSL-476/KES-226: the screen a cold load of `pathname` must open, regardless of the saved screen. null = keep the saved one. */
-export function entryScreenForPath(pathname: string, placed: readonly string[], preferExplicitRoute = false): Screen | null {
-  if (preferExplicitRoute) {
+export function entryScreenForPath(pathname: string, _placed: readonly string[], preferExplicitRoute = false): Screen | null {
+  // The former Launchpad page was retired. Keep old bookmarks pointed at the
+  // mission map so a cold load never mounts an empty pad scene.
+  if (pathname === '/game/launchpad') return 'missions'
+  if (pathname === '/game/mission-planner') return 'missions'
+  if (pathname === '/game/narrative-ledger') return 'hub'
+  if (pathname === '/game/rocket-workshop') return 'hangar'
+  // The retired agency setup/tutorial screen now opens the map-first flow.
+  if (pathname === '/game/intro') return 'missions'
+  // Every valid /game/<screen> path is a player-selected destination. The
+  // route must not silently fall back to the saved Hub screen just because
+  // the selected feature is still locked; its UI can hide unavailable work.
+  if (preferExplicitRoute || pathname.startsWith('/game/')) {
     const match = /^\/game\/([^/]+)\/?$/.exec(pathname)
     const explicit = match?.[1] as Screen | undefined
     if (explicit && VALID_SCREENS.has(explicit)) return explicit
   }
-  if (pathname === '/game/hub') return 'hub'
-  // A returning player who opens the intro link sees it (as Resume operations) instead of the saved screen.
-  if (pathname === '/game/intro') return 'intro'
-  if (pathname === '/game/launchpad' && placed.includes('launchpad')) return 'launchpad'
-  if (pathname === '/game/surface-silo' && placed.includes('surface-silo')) return 'surface-silo'
   return trayScreenFromPath(pathname)
 }
 

@@ -18,25 +18,20 @@ import { identifyUser } from '@/lib/posthog'
 import { enqueueSurvey } from '@/lib/surveys'
 import { useUIActions } from '@/lib/contexts/useUIActions'
 import { useAuthSync } from '@/lib/contexts/useAuthSync'
-import { useConfirmedDiscoveryPoll } from '@/lib/contexts/useConfirmedDiscoveryPoll'
-import { useAgencySync } from '@/lib/contexts/useAgencySync'
-import { useSpaceWeatherSync } from '@/lib/contexts/useSpaceWeatherSync'
 import { useCatalogSync } from '@/lib/contexts/useCatalogSync'
 import { useDailyEconomySync } from '@/lib/contexts/useDailyEconomySync'
 import { useDailyClientPoolSync } from '@/lib/contexts/useDailyClientPoolSync'
 import { useGameLoop } from '@/lib/contexts/useGameLoop'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
-import { useInstrumentFeedNotifications } from '@/lib/contexts/useInstrumentFeedNotifications'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
-import { applyFreeRunGoal } from '@/lib/freeRunGoal'
 import { addStamp } from '@/lib/research/stamps'
 import { applyFriendGiftToPlayer, friendGiftToastMessage } from '@/lib/friends/applyGift'
 import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { GAME_STATE_STORAGE_KEY, gameStateStorageKey } from '@/lib/game-state-storage'
-import { canonicalGamePath, entryScreenForPath } from '@/lib/game-route'
+import { canonicalGamePath, entryScreenForPath, isMissionSetupInternalScreen } from '@/lib/game-route'
 import { pushScreenPath, screenForPath } from '@/lib/offline/offlineNav'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import { PROBE_FIXTURE_KEY, mergeProbeObservations } from '@/lib/probes/field-probe'
@@ -188,7 +183,14 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       // the saved Hub screen cannot push the browser away before the route
       // bridge has a chance to synchronize state.
       const followsEditor = process.env.NODE_ENV !== 'production' && params.get('follow') === '1'
-      const entryScreen = entryScreenForPath(window.location.pathname, loadedState.player.placed, followsEditor)
+      const path = window.location.pathname
+      const savedMissionSetup = path === '/game/missions'
+        && isMissionSetupInternalScreen(loadedState.screen)
+        && !!loadedState.missionId
+        && !!loadedState.targetId
+      const entryScreen = savedMissionSetup
+        ? loadedState.screen
+        : entryScreenForPath(path, loadedState.player.placed, followsEditor)
       const entryState = entryScreen ? { ...loadedState, screen: entryScreen } : loadedState
       setState(entryState)
       setHydrated(true)
@@ -269,18 +271,9 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     window.addEventListener(REMOTE_MERGED_EVENT, onMerged)
     return () => window.removeEventListener(REMOTE_MERGED_EVENT, onMerged)
   }, [setState])
-  useConfirmedDiscoveryPoll({
-    stateRef,
-    setState,
-    hydrated,
-    enabled: !!auth.authUserId && pbShared.authStore.isValid,
-    addToast: ui.addToast,
-  })
   const { catalog } = useCatalogSync(state, setState, hydrated, isPreview.current, ui.addToast)
   useDailyEconomySync(setState, hydrated, isPreview.current)
-  useSpaceWeatherSync(setState, hydrated, isPreview.current)
-  useAgencySync(setState, hydrated, isPreview.current)
-  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.freeOperations, state.player.missionsDone, state.player.clientMissions)
+  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.explorationUnlocked, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
     document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
@@ -318,22 +311,11 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       return { ...s, player: addStamp({ ...s.player, stash }, 'gift', Date.now()) }
     })
   }, [state.player.stash])
-  useInstrumentFeedNotifications({
-    // Instrument feeds are shared-backend data. Do not start a background
-    // request while the auth restore is still pending (or after logout),
-    // otherwise a returning guest can generate a noisy 401 before the gate
-    // settles.
-    enabled: hydrated && !isPreview.current && !!auth.authUserId && pbShared.authStore.isValid,
-    player: state.player,
-    setState,
-    addToast: ui.addToast,
-  })
-
   // Sync location changes to the URL. Mission creation is one location at
   // /game/missions; its target, vehicle, and preflight steps stay in React
   // state and never trigger a Next route transition.
   useEffect(() => {
-    // Before hydration resolves, state.screen is still DEFAULT_STATE's 'intro'
+    // Before hydration resolves, state.screen is still DEFAULT_STATE's map
     // regardless of route (preview/preset routes included) — pushing here races
     // the hydration effect's setState and can leave the URL on /game/intro
     // (dropping preview/isPreview routing) before the real screen lands a tick
@@ -413,10 +395,24 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
        ?? (state.player.activeMission?.id === state.missionId ? state.player.activeMission.mission : undefined)
        ?? null)
     : null
-  // Free mining: the player's own ore and amount replace the authored placeholder (nickel x1).
+  // Old saved free-mining goals do not impose an ore quota on a new trip.
   const mission = useMemo(
-    () => baseMission ? applyFreeRunGoal(baseMission, state.player.freeRunGoal, runtimeCatalog.minerals) : null,
-    [baseMission, state.player.freeRunGoal, runtimeCatalog.minerals],
+    () => {
+      if (!baseMission) return null
+      const planned = baseMission.id === 'freeops-self-directed-mining' || baseMission.customPlan?.work === 'mine' || baseMission.category === 'free-mining'
+        ? { ...baseMission, requires: { ...baseMission.requires, minerals: {}, cargo_min: 1, drill_tier: 1 } }
+        : baseMission
+      if (planned.payload?.instrumentId !== 'planet-scan-satellite' || !state.targetId) return planned
+      const destination = runtimeCatalog.targets.find(target => target.id === state.targetId)
+      return destination ? {
+        ...planned,
+        targetId: destination.id,
+        title: `Launch scanning satellite to ${destination.name}`,
+        brief: `Deploy the scanning satellite in orbit around ${destination.name}. Complete its orbital scan to chart the location.`,
+        programReward: planned.programReward ? { ...planned.programReward, outcome: `Orbital survey of ${destination.name} complete. The scanning satellite remains in orbit.` } : planned.programReward,
+      } : planned
+    },
+    [baseMission, state.targetId, runtimeCatalog.targets],
   )
   const target = state.targetId
     ? runtimeCatalog.targets.find(t => t.id === state.targetId)
@@ -447,10 +443,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       // UI
       go: ui.go,
       goBack: ui.goBack,
-      openLaunchpad: ui.openLaunchpad,
-      openLaunchpadMissionMenu: ui.openLaunchpadMissionMenu,
-      launchpadMissionMenuOpen: ui.launchpadMissionMenuOpen,
-      setLaunchpadMissionMenuOpen: ui.setLaunchpadMissionMenuOpen,
       returnFromHangar: ui.returnFromHangar,
       goToMissions: ui.goToMissions,
       markContractsOpened: ui.markContractsOpened,
@@ -509,15 +501,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       researchLanding,
       claimFriendGift,
       sendFriendGift,
-      launchTransitSatellite: loop.launchTransitSatellite,
-      submitTessClassification: loop.submitTessClassification,
-      chooseSatelliteTarget: loop.chooseSatelliteTarget,
-      submitAsteroidClassification: loop.submitAsteroidClassification,
-      submitSaturnClassification: loop.submitSaturnClassification,
-      submitRadioMeteorClassification: loop.submitRadioMeteorClassification,
-      collectProbeData: loop.collectProbeData,
-      startProbeScan: loop.startProbeScan,
-      logProbeSpectrum: loop.logProbeSpectrum,
       // Tutorial
       setTutorial: tutorial.setTutorial,
       skipTutorial: tutorial.skipTutorial,
@@ -531,7 +514,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       skipFlightPlan: tutorial.skipFlightPlan,
       // Economy
       serviceLaunchpad: economy.serviceLaunchpad,
-      buildGroundTelescope: economy.buildGroundTelescope,
       abandonMission: economy.abandonMission,
       reviewAgencyRocket: economy.reviewAgencyRocket,
       confirmShipCustomizerBuild: economy.confirmShipCustomizerBuild,

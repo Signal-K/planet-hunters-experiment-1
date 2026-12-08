@@ -60,6 +60,11 @@
 .chart > summary { position:relative; z-index:3; min-height:44px; padding:12px; cursor:pointer; }
 
 .root { --ln-blueprint-ink:var(--ln-world-dusk-top); --ln-blueprint-paper:var(--dusk-ink); --ln-blueprint-blue:var(--ln-world-dusk-mid); }
+.embedded { flex: 1 1 auto; min-height: 0; padding: 8px 12px 12px; gap: 8px; overflow: auto; }
+.embedded .header { padding: 0; }
+.embedded .header h1 { font-size: 20px; }
+.embedded .layout { display: block; min-height: 0; }
+.embedded .console { padding: 12px; overflow: visible; }
 
 .followUp { padding:24px; }
 .followUpBrief { width:100%; max-width:440px; margin:auto; display:flex; flex-direction:column; gap:16px; padding:24px 0; }

@@ -38,19 +38,19 @@ export function sanitizeMissionPlans(raw: unknown): Record<string, MissionPlan> 
 export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Record<string, MineralMeta>): Mission {
   const meta = minerals[plan.mineral]
   const units = plan.amount * (meta?.cargoUnits ?? 1)
-  const verb = plan.work === 'mine' ? 'Mine' : plan.work === 'survey' ? 'Detailed scan of' : 'Deliver to'
-  const cargo = plan.work === 'survey' ? {} : { [plan.mineral]: plan.amount }
+  const verb = plan.work === 'mine' ? 'Mine' : plan.work === 'survey' ? 'Survey' : 'Deliver to'
+  const cargo = plan.work === 'deliver' ? { [plan.mineral]: plan.amount } : {}
   return {
     id: plan.id, customPlan: plan, title: `${verb} ${target.name}`, brief: plan.work === 'survey'
       ? `Leave a probe in orbit to map ${plan.amount} sectors. Press SCAN at the Data hub to start, then download its readings as they arrive.`
       : plan.work === 'deliver' ? `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from your Earth stash to your forward cache at ${target.name}. Cargo loads at launch.`
-        : `Bring home ${plan.amount} ${meta?.name ?? plan.mineral}. Keep it or sell it on return.`,
+        : `Mine what you find at ${target.name} and bring your haul home.`,
     tag: 'PROGRAM', category: plan.work === 'mine' ? 'free-mining' : 'explore', difficulty: target.difficulty,
     locked: false, sequence: 99, targetId: target.id,
     ...(plan.work === 'deliver' ? { deliveryTargetId: target.id } : {}),
     ...(plan.work === 'survey' ? { payload: { type: 'satellite' as const, name: `Survey probe · ${plan.amount} sectors`, cargoCost: 0, instrumentId: 'survey-probe' as const } } : {}),
     ...(plan.work !== 'mine' ? { programReward: { researchXP: 0, outcome: plan.work === 'survey' ? `Probe in orbit at ${target.name} · mapping ${plan.amount} sectors for the Data hub` : `${plan.amount} ${meta?.name ?? plan.mineral} delivered to your forward cache at ${target.name}` } } : {}),
-    requires: { minerals: cargo, cargo_min: plan.work === 'survey' ? 1 : units, drill_tier: plan.work === 'mine' ? Math.max(1, meta?.laserAccess ?? 1) : 1, max_orbit: target.orbit },
+    requires: { minerals: cargo, cargo_min: plan.work === 'deliver' ? units : 1, drill_tier: 1, max_orbit: target.orbit },
     payout: { francs: 0, affinity: 0 },
   }
 }
@@ -70,13 +70,13 @@ export function plannerMinerals(player: Player, target: Target | undefined, cata
 export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   const target = plannerTargets(player, catalog, plan.work).find(target => target.id === plan.targetId)
   const issues: string[] = []
-  if (!player.freeOperations) issues.push('Finish training to plan your own mission.')
+  if (!player.explorationUnlocked) issues.push('Finish training to plan your own mission.')
   if (!target) issues.push('Choose a reachable destination for this work.')
   if (target && plan.work !== 'survey' && !locationScanned(player, target.id)) issues.push('Scan this location from the map first.')
   if (plan.zone !== undefined && (plan.work === 'survey' || !supportsSolarField(plan.targetId))) issues.push('This landing site is only available for supported surface destinations.')
   if (plan.zone !== undefined && plan.work === 'deliver' && !LANDNAM_TO_TAKEON_MINERAL[plan.mineral]) issues.push('Choose cargo supported by the surface rover.')
-  if (!Number.isInteger(plan.amount) || plan.amount < 1 || plan.amount > (plan.work === 'survey' ? 24 : 999)) issues.push(plan.work === 'survey' ? 'Choose 1–24 sectors.' : 'Choose a whole amount from 1 to 999.')
-  if (plan.work !== 'survey' && !plannerMinerals(player, target, catalog, plan.work).includes(plan.mineral)) issues.push('Choose available ore for this work.')
+  if (plan.work !== 'mine' && (!Number.isInteger(plan.amount) || plan.amount < 1 || plan.amount > (plan.work === 'survey' ? 24 : 999))) issues.push(plan.work === 'survey' ? 'Choose 1–24 sectors.' : 'Choose a whole amount from 1 to 999.')
+  if (plan.work === 'deliver' && !plannerMinerals(player, target, catalog, plan.work).includes(plan.mineral)) issues.push('Choose available ore for this work.')
   if (plan.work === 'deliver' && (player.stash?.[plan.mineral] ?? 0) < plan.amount) issues.push(`Earth stash has ${player.stash?.[plan.mineral] ?? 0}; delivery needs ${plan.amount}.`)
   if (plan.work === 'survey' && !hasAgencyUnlock(player, 'data-hub')) issues.push('Build the control station to launch a survey probe.')
   if (plan.work === 'survey' && player.probes?.[plan.targetId]) issues.push('A probe already orbits this body. Open it at the Data hub.')
@@ -90,7 +90,7 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
 export function loadPlannedCargo(state: GameState, mission: Mission): GameState | null {
   const plan = mission.customPlan
   if (!plan) return state
-  if (!state.player.freeOperations || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
+  if (!state.player.explorationUnlocked || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
   if (plan.work !== 'survey' && !locationScanned(state.player, plan.targetId)) return null
   if (plan.work === 'survey' && !hasAgencyUnlock(state.player, 'data-hub')) return null
   if (plan.work === 'survey' && state.player.probes?.[plan.targetId]) return null

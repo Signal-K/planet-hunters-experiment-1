@@ -4,7 +4,7 @@
 
 import { CLIENT_SLOTS } from '@/lib/data/clients'
 import { CARGO_BONUS_RATE } from '@/lib/data/economy'
-import { FREE_OPS_MISSION_SEQUENCE, requiredDrillTier } from '@/lib/data/mission-generator'
+import { SELF_DIRECTED_MISSION_SEQUENCE, requiredDrillTier } from '@/lib/data/mission-generator'
 import { MINERAL_META } from '@/lib/data/minerals'
 import { normalizeMissionPayout } from '@/lib/data/payouts'
 import type { Mission, Target } from '@/lib/data/types'
@@ -37,10 +37,10 @@ export function probeRunMission(target: Target, survey: readonly SurveyTotal[]):
     id: probeRunId(target.id),
     title: `Targeted run to ${target.name}`,
     brief: `Your probe mapped ${picks.map(name).join(', ').toLowerCase()} on ${target.name}. No client and no fee: fly out, mine what it found, and keep or sell the haul.`,
-    tag: 'FREE OPS',
+    tag: 'SELF-DIRECTED',
     difficulty: target.difficulty,
     locked: false,
-    sequence: FREE_OPS_MISSION_SEQUENCE,
+    sequence: SELF_DIRECTED_MISSION_SEQUENCE,
     unlockAt: 'Survey a body with a probe',
     targetId: target.id,
     requires: {
@@ -49,7 +49,7 @@ export function probeRunMission(target: Target, survey: readonly SurveyTotal[]):
       drill_tier: requiredDrillTier(picks, 1, MINERAL_META),
       max_orbit: target.orbit,
     },
-    payout: { francs: normalizeMissionPayout(value * CARGO_BONUS_RATE, FREE_OPS_MISSION_SEQUENCE), affinity: 0 },
+    payout: { francs: normalizeMissionPayout(value * CARGO_BONUS_RATE, SELF_DIRECTED_MISSION_SEQUENCE), affinity: 0 },
   }
 }
 
@@ -77,7 +77,7 @@ export function probeContracts(target: Target, survey: readonly SurveyTotal[], f
       tag: 'MINING',
       difficulty: target.difficulty,
       locked: false,
-      sequence: FREE_OPS_MISSION_SEQUENCE,
+      sequence: SELF_DIRECTED_MISSION_SEQUENCE,
       targetId: target.id,
       requires: {
         minerals: { [row.mineral]: amount },
@@ -86,7 +86,7 @@ export function probeContracts(target: Target, survey: readonly SurveyTotal[], f
         max_orbit: target.orbit,
       },
       payout: {
-        francs: normalizeMissionPayout(francs, FREE_OPS_MISSION_SEQUENCE),
+        francs: normalizeMissionPayout(francs, SELF_DIRECTED_MISSION_SEQUENCE),
         affinity: Math.max(5, Math.round(8 + amount / 2)),
       },
     })

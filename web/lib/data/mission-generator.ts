@@ -3,14 +3,14 @@ import type { ClientSlot, MineralMeta, Mission, MissionCategory, MissionTemplate
 import { normalizeMissionPayout } from './payouts'
 
 // SSL-332: onboarding is Extraction (M1) then Transport (M2), followed by a
-// required Storage Silo build before Free Ops. This is the number of guided
-// missions; Free Ops itself also needs the silo (see freeOperationsUnlocked in
+// required Storage Silo build before Exploration. This is the number of guided
+// missions; Exploration itself also needs the silo (see explorationUnlockedByProgression in
 // systems/AgencyOnboardingSystem.ts).
-export const FREE_OPS_START_MISSIONS_DONE = 2
+export const SELF_DIRECTED_START_MISSIONS_DONE = 2
 export const ONBOARDING_SEQUENCE_COUNT = 2
 // Post-onboarding missions keep the contract-fee tier they had under the old
-// three-mission onboarding, so shortening onboarding does not cut Free Ops pay.
-export const FREE_OPS_MISSION_SEQUENCE = 4
+// three-mission onboarding, so shortening onboarding does not cut Exploration pay.
+export const SELF_DIRECTED_MISSION_SEQUENCE = 4
 export const OFFLINE_MISSION_COUNT = 12
 
 export interface MissionComplexity {
@@ -35,7 +35,7 @@ export function missionCategory(mission: Pick<Mission, 'category' | 'client' | '
   if (mission.client) return 'contracts'
   if (mission.construction) return 'construction'
   const tag = mission.tag.trim().toUpperCase()
-  if (tag === 'FREE OPS') return 'free-mining'
+  if (tag === 'SELF-DIRECTED') return 'free-mining'
   if (tag === 'EXPLORE' || tag === 'SCIENCE') return 'explore'
   if (tag === 'CITIZEN SCIENCE HUB') return 'citizen-science-hubs'
   return 'missions'
@@ -116,10 +116,10 @@ export const DEFAULT_MISSION_TEMPLATES: MissionTemplate[] = [
   { id: 'volatile-bulk', tag: 'BULK',    difficulty: 'L2', mineralKeys: ['palladium', 'platinum', 'iridium'], cargoRange: [4, 8], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.35, clientRole: 'bulk', payoutFormula: 'contract fee + cargo value bonus' },
   { id: 'metal-prospect', tag: 'PROSPECT', difficulty: 'L2', mineralKeys: ['iridium', 'rhodium', 'gold'], cargoRange: [3, 6], drillTierMin: 2, orbitMax: 5, payoutMultiplier: 2.25, clientRole: 'prospect', payoutFormula: 'contract fee + cargo value bonus' },
   { id: 'command-reserve', tag: 'COMMAND', difficulty: 'L3', mineralKeys: ['rhodium', 'rare', 'iridium'], cargoRange: [2, 4], drillTierMin: 2, orbitMax: 6, payoutMultiplier: 3.5, clientRole: 'command', payoutFormula: 'contract fee + cargo value bonus' },
-  { id: 'freeops-delivery', tag: 'DELIVERY', difficulty: 'L1', mineralKeys: ['hydrogen', 'cobalt', 'copper', 'aluminium'], cargoRange: [4, 10], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.25, clientRole: 'starter', payoutFormula: 'contract fee + cargo value bonus' },
-  { id: 'freeops-mining-survey', tag: 'SURVEY', difficulty: 'L1', mineralKeys: ['cobalt', 'copper', 'aluminium', 'gold'], cargoRange: [3, 7], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.55, clientRole: 'prospect', payoutFormula: 'contract fee + cargo value bonus' },
-  { id: 'freeops-bulk-run', tag: 'BULK', difficulty: 'L1', mineralKeys: ['hydrogen', 'aluminium', 'copper'], cargoRange: [8, 16], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.15, clientRole: 'bulk', payoutFormula: 'contract fee + cargo value bonus' },
-  { id: 'freeops-rover-landing', tag: 'ROVER', difficulty: 'L1', mineralKeys: ['cobalt', 'copper', 'aluminium', 'hydrogen'], cargoRange: [2, 5], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.7, clientRole: 'starter', payoutFormula: 'contract fee + cargo value bonus + landing bonus' },
+  { id: 'self-directed-delivery', tag: 'DELIVERY', difficulty: 'L1', mineralKeys: ['hydrogen', 'cobalt', 'copper', 'aluminium'], cargoRange: [4, 10], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.25, clientRole: 'starter', payoutFormula: 'contract fee + cargo value bonus' },
+  { id: 'self-directed-mining-survey', tag: 'SURVEY', difficulty: 'L1', mineralKeys: ['cobalt', 'copper', 'aluminium', 'gold'], cargoRange: [3, 7], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.55, clientRole: 'prospect', payoutFormula: 'contract fee + cargo value bonus' },
+  { id: 'self-directed-bulk-run', tag: 'BULK', difficulty: 'L1', mineralKeys: ['hydrogen', 'aluminium', 'copper'], cargoRange: [8, 16], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.15, clientRole: 'bulk', payoutFormula: 'contract fee + cargo value bonus' },
+  { id: 'self-directed-rover-landing', tag: 'ROVER', difficulty: 'L1', mineralKeys: ['cobalt', 'copper', 'aluminium', 'hydrogen'], cargoRange: [2, 5], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 1.7, clientRole: 'starter', payoutFormula: 'contract fee + cargo value bonus + landing bonus' },
   { id: 'construct-fuel-depot', tag: 'CONSTRUCT', difficulty: 'L2', mineralKeys: ['hydrogen', 'aluminium', 'copper'], cargoRange: [8, 14], drillTierMin: 1, orbitMax: 5, payoutMultiplier: 2.8, clientRole: 'prospect', payoutFormula: 'structure value * 2 + delivery bonus', construction: FUEL_DEPOT_CONSTRUCTION },
   { id: 'construct-battery-station', tag: 'CONSTRUCT', difficulty: 'L2', mineralKeys: ['cobalt', 'nickel', 'copper', 'gold'], cargoRange: [8, 14], drillTierMin: 2, orbitMax: 6, payoutMultiplier: 3.2, clientRole: 'command', payoutFormula: 'structure value * 2 + delivery bonus', construction: BATTERY_STATION_CONSTRUCTION },
   { id: 'construct-fabrication-pad', tag: 'CONSTRUCT', difficulty: 'L3', mineralKeys: ['iron', 'silicon', 'aluminium', 'carbon'], cargoRange: [10, 18], drillTierMin: 2, orbitMax: 6, payoutMultiplier: 3.6, clientRole: 'bulk', payoutFormula: 'structure value * 2 + delivery bonus', construction: FABRICATION_PAD_CONSTRUCTION },
@@ -282,13 +282,13 @@ export function generateMissionsFromRules(input: MissionGeneratorInput, count = 
   })
 }
 
-export function generateFreeOpsMissionsFromRules(input: MissionGeneratorInput): Mission[] {
+export function generateSelfDirectedMissionsFromRules(input: MissionGeneratorInput): Mission[] {
   const templates = input.templates ?? DEFAULT_MISSION_TEMPLATES
-  const freeOpsClients = input.clients.filter(c => c.unlockTier <= 1).slice(0, 3)
-  const freeOpsTemplates = templates.filter(t => t.id.startsWith('freeops-'))
+  const selfDirectedClients = input.clients.filter(c => c.unlockTier <= 1).slice(0, 3)
+  const selfDirectedTemplates = templates.filter(t => t.id.startsWith('self-directed-'))
 
-  return freeOpsClients.flatMap((client, clientIndex) => {
-    const matchingTemplates = freeOpsTemplates
+  return selfDirectedClients.flatMap((client, clientIndex) => {
+    const matchingTemplates = selfDirectedTemplates
       .filter(template => template.clientRole === client.uiRole)
       .slice(0, 2)
 
@@ -300,14 +300,14 @@ export function generateFreeOpsMissionsFromRules(input: MissionGeneratorInput): 
       const mineralName = input.minerals[mineral]?.name ?? mineral
       const francs = (input.minerals[mineral]?.price ?? 0) * amount * CARGO_BONUS_RATE * template.payoutMultiplier * payoutMultiplier(client)
       return {
-        id: `freeops-${client.id}-${template.id}-${templateIndex + 1}`,
+        id: `self-directed-${client.id}-${template.id}-${templateIndex + 1}`,
         title: `${mineralName} ${template.tag.toLowerCase()} contract`,
         brief: `${client.name} needs ${amount} units of ${mineralName.toLowerCase()} delivered from a reachable asteroid. ${client.projectType}.`,
         client: client.id,
         tag: template.tag,
         difficulty: template.difficulty,
         locked: false,
-        sequence: FREE_OPS_MISSION_SEQUENCE,
+        sequence: SELF_DIRECTED_MISSION_SEQUENCE,
         unlockAt: 'Reach Free Operations',
         requires: {
           minerals: { [mineral]: amount },
@@ -316,7 +316,7 @@ export function generateFreeOpsMissionsFromRules(input: MissionGeneratorInput): 
           max_orbit: template.orbitMax,
         },
         payout: {
-          francs: normalizeMissionPayout(francs, FREE_OPS_MISSION_SEQUENCE),
+          francs: normalizeMissionPayout(francs, SELF_DIRECTED_MISSION_SEQUENCE),
           affinity: Math.max(5, Math.round(8 + amount / 2)),
         },
         survey: template.survey,
@@ -325,81 +325,21 @@ export function generateFreeOpsMissionsFromRules(input: MissionGeneratorInput): 
   })
 }
 
-/** Cargo of the starter rocket (Explorer), the smallest hold a self-directed run may require. */
-const STARTER_HOLD_UNITS = 6
-
-// Renewable self-directed mining pool: same freeops template pool, rotation
-// cadence, and mineral-eligibility filtering as generateFreeOpsMissionsFromRules
-// above, but with no client assigned at all (not even a starter-role client) —
-// these are the player's own program, sold to market at plain price, so they
-// must never carry a client premium or earn client affinity (see
-// isOwnProgramMission in mission-primers.ts). Excludes scan-only templates
-// (cargoRange [0, 0]) since a self-directed *mining* run always has cargo to store.
-export function generateSelfDirectedMiningPoolFromRules(input: MissionGeneratorInput): Mission[] {
-  const templates = input.templates ?? DEFAULT_MISSION_TEMPLATES
-  const freeOpsTemplates = templates.filter(t => t.id.startsWith('freeops-') && t.cargoRange[0] + t.cargoRange[1] > 0)
-
-  const runs = freeOpsTemplates.map((template, index) => {
-    const eligibleMineralKeys = deliveryEligibleMineralKeys(template, input.minerals)
-    const mineral = eligibleMineralKeys[index % eligibleMineralKeys.length]
-    const amount = template.cargoRange[0] + index
-    const mineralName = MINERAL_LABELS[mineral] ?? input.minerals[mineral]?.name ?? mineral
-    const francs = (input.minerals[mineral]?.price ?? 0) * amount * CARGO_BONUS_RATE * template.payoutMultiplier
-
-    return {
-      id: `self-directed-${template.id}-${index + 1}`,
-      title: `${mineralName} self-directed run`,
-      brief: `No client, no daily limit. Mine ${amount} units of ${mineralName.toLowerCase()} and store the haul in your silo to craft with later.`,
-      tag: 'FREE OPS',
-      difficulty: template.difficulty,
-      locked: false,
-      sequence: FREE_OPS_MISSION_SEQUENCE,
-      unlockAt: 'Reach Free Operations',
-      requires: {
-        minerals: { [mineral]: amount },
-        cargo_min: amount,
-        drill_tier: requiredDrillTier([mineral], template.drillTierMin, input.minerals),
-        max_orbit: template.orbitMax,
-      },
-      payout: {
-        francs: normalizeMissionPayout(francs, FREE_OPS_MISSION_SEQUENCE),
-        affinity: 0,
-      },
-      survey: template.survey,
-    } satisfies Mission
-  })
-
-  // SSL-512: aluminium is earth-abundant, so the delivery filter above never
-  // picks it, yet the first Base builds (Excavate deck, Settlement pad,
-  // Refinery) all need it. A standing run guarantees an early source.
-  const aluminium = input.minerals.aluminium
-  if (aluminium) {
-    const amount = 12
-    runs.push({
-      id: 'self-directed-freeops-aluminium-stock',
-      survey: undefined,
-      title: 'Aluminium stock run',
-      brief: `No client, no daily limit. Mine ${amount} units of aluminium, in one trip or several. Keep it in your silo for crafting.`,
-      tag: 'FREE OPS',
-      difficulty: 'L1',
-      locked: false,
-      sequence: FREE_OPS_MISSION_SEQUENCE,
-      unlockAt: 'Reach Free Operations',
-      requires: {
-        minerals: { aluminium: amount },
-        // The goal is 12U but a free run can return any time, so the launch gate is the starter hold. A small rocket
-        // flies it in several trips and the ore keeps adding up in the stash, instead of forcing the biggest hull.
-        cargo_min: Math.min(amount, STARTER_HOLD_UNITS),
-        drill_tier: requiredDrillTier(['aluminium'], 1, input.minerals),
-        max_orbit: 5,
-      },
-      payout: {
-        francs: normalizeMissionPayout(aluminium.price * amount * CARGO_BONUS_RATE, FREE_OPS_MISSION_SEQUENCE),
-        affinity: 0,
-      },
-    } satisfies Mission)
-  }
-  return runs
+// A self-directed flight is an open-ended trip. It has no client contract and
+// does not prescribe a mineral; the player chooses what to collect at the body.
+export function generateSelfDirectedMiningPoolFromRules(_input: MissionGeneratorInput): Mission[] {
+  return [{
+    id: 'self-directed-prospecting',
+    title: 'Open prospecting flight',
+    brief: 'Choose a destination and collect any minerals you find. There is no client order or required mineral.',
+    tag: 'SELF-DIRECTED',
+    difficulty: 'L1',
+    locked: false,
+    sequence: SELF_DIRECTED_MISSION_SEQUENCE,
+    unlockAt: 'Explore the solar system',
+    requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 5 },
+    payout: { francs: 0, affinity: 0 },
+  } satisfies Mission]
 }
 
 export function missionTemplatesToPocketBaseRows(templates = DEFAULT_MISSION_TEMPLATES): PocketBaseMissionTemplateSeed[] {

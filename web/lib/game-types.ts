@@ -17,6 +17,8 @@ export interface HomeSettlement {
   /** Client units the debrief ledger takes out of the stash. */
   consumed: Record<string, number>
   siloed: Record<string, number>
+  sold?: Record<string, number>
+  marketPayout?: number
   /** Units that fit neither the contract nor the silo. They stay behind. */
   left: Record<string, number>
 }
@@ -85,7 +87,6 @@ export interface MissionRunSnapshot {
 }
 
 export type Screen =
-  | 'intro'
   | 'hub'
   | 'surface-silo'
   | 'missions'
@@ -100,8 +101,6 @@ export type Screen =
   | 'hangar'
   | 'rocket-buy'
   | 'launchpad'
-  | 'rocket-workshop'
-  | 'mission-planner'
   | 'asteroid-discovery'
   | 'saturn-storm-search'
   | 'radio-meteors'
@@ -109,7 +108,6 @@ export type Screen =
   | 'probe-watch'
   | 'instrument-hub'
   | 'mission-history'
-  | 'narrative-ledger'
   | 'community-research'
   | 'sky-pointing'
 
@@ -117,7 +115,7 @@ export type Screen =
 // mission run through one) get the full, edge-to-edge viewport on desktop —
 // they are locations, not menus, and boxing them in the device-card chrome
 // reads as a modal sitting over the game rather than the game itself.
-// Screens NOT in this set ('intro', 'build', 'missions', 'targets', 'fab',
+// Screens NOT in this set ('build', 'missions', 'targets', 'fab',
 // 'rocket-buy', 'debrief') are menus/UI concepts and keep
 // the boxed card treatment. The Exchange is a cargo dock, so it is a place.
 // Debrief in particular is a mission-results
@@ -128,8 +126,6 @@ export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   'hub',
   'surface-silo',
   'launchpad',
-  'rocket-workshop',
-  'mission-planner',
   'flight',
   'landing',
   'mining',
@@ -145,7 +141,7 @@ export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   'mission-history',
 ])
 
-export type MissionPhase = 'transit' | 'landing' | 'mining' | 'delivery' | 'debrief'
+export type MissionPhase = 'transit' | 'landing' | 'mining' | 'delivery' | 'scanning' | 'debrief'
 
 export interface ResourceFocus {
   label: string
@@ -160,6 +156,8 @@ export interface PlayerLocation {
 }
 
 export interface Player {
+  /** Launch of the dedicated planetary survey satellite, independent of science telescopes. */
+  planetScanSatelliteLaunchedAt?: number | null
   skyEventLocation?: PlayerLocation | null
   francs: number
   activeMission: ActiveMissionRun | null
@@ -195,7 +193,7 @@ export interface Player {
   landingStartedAt?: number
   landingReturnStartedAt?: number
   // True once the player has completed at least one lander redock. Gates
-  // Surface Ops alongside freeOperations — see "Surface Ops gated on landing
+  // Surface Ops alongside explorationUnlocked — see "Surface Ops gated on landing
   // research and lander module" (STS-640).
   hasLanded?: boolean
   missionCount: number
@@ -226,7 +224,7 @@ export interface Player {
   groundTelescopeLevels?: Record<string, number>
   controlBuilt: boolean
   missionsDone: number
-  freeOperations: boolean
+  explorationUnlocked: boolean
   /** Durable three-try onboarding state, persisted and synced with the save. */
   flightPlan?: FlightPlanProgress
   /** Materials currently being gathered for a player-selected construction. */
@@ -529,10 +527,6 @@ export interface GameActions {
   verifyAccountFromGate: (code: string) => Promise<void>
   go: (screen: Screen) => void
   goBack: (fallback?: Screen) => void
-  openLaunchpad: () => void
-  openLaunchpadMissionMenu: () => void
-  launchpadMissionMenuOpen: boolean
-  setLaunchpadMissionMenuOpen: (open: boolean) => void
   returnFromHangar: () => void
   goToMissions: (scope?: SceneScope) => void
   markContractsOpened: (scope?: SceneScope) => void
@@ -550,7 +544,7 @@ export interface GameActions {
   setMenuOpen: (v: boolean) => void
   subsurfaceView: boolean
   setSubsurfaceView: (v: boolean) => void
-  onPickMission: (id: string) => void
+  onPickMission: (id: string, destinationId?: string) => void
   onPickTarget: (id: string) => void
   prepareAgencyRocket: () => void
   onPurchaseRocket: (rocketId: string) => void
@@ -582,20 +576,8 @@ export interface GameActions {
   resetGame: () => void
   signOut: () => void
   serviceLaunchpad: () => void
-  buildGroundTelescope: () => boolean
-  /** Builds the ground telescope from the control station; false when it cannot (owned, no station, short of francs). */
   /** SSL-843: stands an owned annex structure on a free annex slot; false when the slot is taken or the kind is not owned. */
   abandonMission: (opts?: { confirmed?: boolean; waivePenalty?: boolean }) => void
-  launchTransitSatellite: () => void
-  submitTessClassification: (subjectId: string, verdict: TessVerdict, ranges: TransitRange[], discoveredTarget?: Target) => void
-  chooseSatelliteTarget: (subjectId: string) => void
-  submitAsteroidClassification: (candidateId: string, verdict: AsteroidVerdict) => void
-  submitSaturnClassification: (candidateId: string, cellIndex: number, verdict: SaturnVerdict, storm: boolean) => void
-  submitRadioMeteorClassification: (classification: import('@/lib/radio-meteors').RadioMeteorClassification) => void
-  /** SSL-773: download the sectors the survey probes mapped since the last visit. */
-  collectProbeData: () => void
-  startProbeScan: (targetId: string, level?: 1 | 2 | 3) => void
-  logProbeSpectrum: (targetId: string, sector: string, wavelengths: number[]) => void
   onLandingTouchdown: () => void
   onRedockComplete: (cargo: Record<string, number>) => void
   reviewAgencyRocket: () => void

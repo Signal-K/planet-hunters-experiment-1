@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import { applyReturnArrived } from './MiningSystem'
-import { applyHomeSplit, contractFulfilled, defaultHomeSplit, leftBehind, releaseUnit, shiftUnit, splitTotals } from './HomeDeliverySystem'
+import { applyHomeSplit, contractFulfilled, defaultHomeSplit, homeMineralPrice, leftBehind, releaseUnit, shiftUnit, splitTotals } from './HomeDeliverySystem'
+import { MINERAL_META, isArtifactMineralId } from '@/lib/data'
+import { sellUnitPrice } from './EconomySystem'
 
 describe('HomeDeliverySystem (SSL-553)', () => {
   const cargo = { iron: 6, nickel: 2 }
   const demand = { iron: 4 }
+
+  it('offers a lower standing price for every mineral, including when market supply is high', () => {
+    const player = { ...DEFAULT_STATE.player, marketSupply: Object.fromEntries(Object.keys(MINERAL_META).map(id => [id, 100])) }
+    for (const id of Object.keys(MINERAL_META).filter(id => !isArtifactMineralId(id))) {
+      expect(homeMineralPrice(id, player)).toBeGreaterThan(0)
+      expect(homeMineralPrice(id, player)).toBeLessThan(sellUnitPrice(id, player).price)
+    }
+  })
 
   it('fills the contract first, then the silo, and leaves the rest behind', () => {
     const split = defaultHomeSplit(cargo, demand, 3)
@@ -46,4 +56,15 @@ describe('HomeDeliverySystem (SSL-553)', () => {
     expect(state.player.homeDeliveryPending).toBe(false)
     expect(state.player.cargoSettledOffworld).toBe(true)
   })
+  it('pays for sold cargo once and preserves the stored share', () => {
+    const home = { ...DEFAULT_STATE, player: { ...DEFAULT_STATE.player, francs: 100, stash: { iron: 3 }, homeDeliveryPending: true } }
+    const result = applyHomeSplit(home, { iron: { client: 0, silo: 1, market: 2 } }, { iron: 3 }).state
+    expect(result.player.stash).toEqual({ iron: 1 })
+    expect(result.player.homeSettlement?.sold).toEqual({ iron: 2 })
+    expect(result.player.homeSettlement?.marketPayout).toBeGreaterThan(0)
+    expect(result.player.francs).toBe(100 + result.player.homeSettlement!.marketPayout!)
+    expect(result.player.marketSupply?.iron).toBe(2)
+    expect(result.player.homeDeliveryPending).toBe(false)
+  })
+
 })

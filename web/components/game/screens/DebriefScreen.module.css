@@ -4,13 +4,18 @@
   background: #0f1426 !important;
 }
 
+@media (max-width: 760px) {
+  .objectState { min-height: 190px; }
+  .objectRender { width: min(100%, 210px); }
+}
+
 .screen {
   --db-paper: #f4efe4;
   --db-muted: #c9d0c2;
   --db-accent: #9de7ef;
   --db-gold: #f2c24c;
   --db-ink: #142840;
-  --db-well: #142840;
+  --db-well: rgba(8, 16, 34, .3);
   --ln-text: var(--db-paper);
   --ln-text-dim: var(--db-muted);
   --ln-text-muted: var(--db-muted);
@@ -21,13 +26,22 @@
   background: #0f1426;
 }
 
-.vista {
+.terrainBackdrop {
   position: absolute;
   inset: 0;
   z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 54% 60%, #43556b 0, #1b2a40 38%, #0c1425 78%);
+}
+.terrainBackdrop :global([data-testid='solar-surface']) {
+  opacity: .82 !important;
+  filter: saturate(.72) brightness(.72);
+}
+.terrainShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(10, 14, 32, .14), rgba(8, 18, 35, .34)), linear-gradient(0deg, rgba(5, 13, 28, .8), transparent 68%);
+  pointer-events: none;
 }
 
 .hud {
@@ -67,7 +81,7 @@
   inset: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   background: rgba(16, 24, 44, .3);
 }
 
@@ -82,10 +96,12 @@
   padding: 84px clamp(16px, 4vw, 48px) 24px;
 }
 
-.story { grid-row: 1 / -1; justify-content: flex-start; background: rgba(60, 44, 118, .62); }
-.settle { justify-content: flex-start; padding-bottom: 12px; background: rgba(22, 104, 148, .58); }
+.story { justify-content: flex-start; background: rgba(60, 44, 118, .62); }
+.settle { justify-content: flex-start; padding-bottom: 20px; background: rgba(22, 104, 148, .58); }
 /* Settling up sits just above the buttons; an auto margin (not flex-end) keeps an overflowing half scrollable to its top. */
-.settle > :first-child { margin-top: auto; }
+.settle > .dock { margin-top: auto; }
+/* Earned badges sit in the story column's flow, after the cards. Pinned to the screen they spread over the Next build card and the dock, blocking the way out. */
+.story .badges { position: static; order: 99; left: auto; bottom: auto; z-index: auto; max-width: 480px; }
 .story > *,
 .settle > * { flex: 0 0 auto; width: 100%; max-width: 480px; align-self: center; }
 
@@ -100,6 +116,24 @@
   color: var(--db-paper) !important;
   box-shadow: none;
 }
+
+.objectState {
+  box-sizing: border-box;
+  position: relative;
+  min-height: 240px;
+  padding: 14px 16px 12px;
+  overflow: hidden;
+  border: 1px solid rgba(116, 220, 240, .38);
+  border-radius: 24px 10px 24px 10px;
+  background: radial-gradient(ellipse at 50% 80%, rgba(46, 116, 166, .35), rgba(5, 16, 32, .58) 70%);
+  box-shadow: inset 0 1px rgba(222, 249, 255, .12), 0 14px 40px rgba(0, 0, 0, .22);
+}
+.settle > .objectState { margin-top: 0; }
+.objectState > header { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.objectState > header span { color: var(--db-accent); font: 750 11px/1.2 var(--ln-font-body); letter-spacing: .12em; text-transform: uppercase; }
+.objectState > header strong { color: #a8e9ef; font: 600 12px/1.25 var(--ln-font-body); text-align: right; }
+.objectRender { position: relative; width: min(100%, 300px); aspect-ratio: 1; margin: -14px auto -52px; }
+.objectState > p { position: relative; z-index: 2; margin: 0; color: var(--db-muted); font: 600 13px/1.35 var(--ln-font-body); text-align: center; }
 
 .link {
   display: inline-flex;
@@ -228,12 +262,7 @@
 
 /* The two ways out sit at the foot of the settle-up half: a quiet outline and the cream call to action. */
 .dock {
-  grid-column: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 10px;
-  padding: 0 max(clamp(16px, 4vw, 48px), calc((100% - 480px) / 2)) 20px;
-  background: rgba(22, 104, 148, .58);
+  padding: 0;
 }
 
 .dock :global(button) {
@@ -285,7 +314,7 @@
   .note { font-size: 14px; }
   .storyIcon { width: 48px; height: 48px; }
   .launchArt { width: 72px; height: 48px; }
-  .dock { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); padding: 6px 16px 8px; }
+  .dock { padding: 0; }
   .dock :global(button) { min-height: 48px; padding-left: 8px; padding-right: 8px; }
 }
 
@@ -297,7 +326,7 @@
   /* A short result centres in the free height instead of leaving a gap above the dock. */
   .story { flex: 1 0 auto; justify-content: center; }
   /* The way out stays in reach while the cards scroll under it. */
-  .dock { position: sticky; z-index: 2; bottom: 0; padding: 10px 16px 14px; background: rgba(22, 82, 118, .96); box-shadow: 0 -6px 18px rgba(8, 16, 34, .35); }
+  .dock { position: static; padding: 0; }
 }
 
 /* SSL-818: where else the run can end. Same collect as the main button, different next stop. */

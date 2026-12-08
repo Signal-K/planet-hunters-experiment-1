@@ -9,7 +9,7 @@ qa = ["probe-watch"]
 
 [runtime]
 surface = "canvas"
-web = ["web/components/game/screens/ProbeWatchScreen.tsx"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = []
 
 [preview]

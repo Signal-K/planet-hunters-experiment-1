@@ -32,18 +32,18 @@ describe('logical scene back', () => {
 
   it('never cycles: every scene reaches Hub in a few steps', () => {
     for (const screen of EVERY_SCREEN) {
-      const path = walkToHub(screen, screen === 'hangar' ? 'launchpad' : 'hub', 'hub')
+      const path = walkToHub(screen, 'hub', 'hub')
       expect(path.at(-1), `${screen} → ${path.join(' → ')}`).toBe('hub')
       expect(new Set(path).size, `${screen} repeated ${path.join(' → ')}`).toBe(path.length)
     }
   })
 
-  it('Launchpad always returns to Hub, never Hangar', () => {
+  it('legacy Launchpad links return to Hub', () => {
     expect(resolveLogicalBack({
       current: 'launchpad',
       fallback: 'hub',
-      lastHost: 'launchpad',
-      hangarReturn: 'launchpad',
+      lastHost: 'hub',
+      hangarReturn: 'hub',
     })).toBe('hub')
   })
 
@@ -51,9 +51,9 @@ describe('logical scene back', () => {
     expect(resolveLogicalBack({
       current: 'hangar',
       fallback: 'hub',
-      lastHost: 'launchpad',
-      hangarReturn: 'launchpad',
-    })).toBe('launchpad')
+      lastHost: 'hub',
+      hangarReturn: 'hub',
+    })).toBe('hub')
     expect(resolveLogicalBack({
       current: 'hangar',
       fallback: 'hub',
@@ -62,29 +62,29 @@ describe('logical scene back', () => {
     })).toBe('hub')
   })
 
-  it('Surface Silo returns above ground even when the remembered host is the Launchpad', () => {
-    expect(resolveLogicalBack({ current: 'surface-silo', fallback: 'launchpad', lastHost: 'launchpad', hangarReturn: 'launchpad' })).toBe('hub')
+  it('Surface Silo returns above ground', () => {
+    expect(resolveLogicalBack({ current: 'surface-silo', fallback: 'hub', lastHost: 'hub', hangarReturn: 'hub' })).toBe('hub')
   })
 
   it('mission setup walks Rocket → Targets → Missions, then the host', () => {
     expect(resolveLogicalBack({
       current: 'rocket-buy',
       fallback: 'hub',
-      lastHost: 'launchpad',
+      lastHost: 'hub',
       hangarReturn: 'hub',
     })).toBe('targets')
     expect(resolveLogicalBack({
       current: 'targets',
       fallback: 'hub',
-      lastHost: 'launchpad',
+      lastHost: 'hub',
       hangarReturn: 'hub',
     })).toBe('missions')
     expect(resolveLogicalBack({
       current: 'missions',
       fallback: 'hub',
-      lastHost: 'launchpad',
+      lastHost: 'hub',
       hangarReturn: 'hub',
-    })).toBe('launchpad')
+    })).toBe('hub')
     expect(resolveLogicalBack({
       current: 'missions',
       fallback: 'hub',
@@ -97,7 +97,7 @@ describe('logical scene back', () => {
     expect(resolveLogicalBack({
       current: 'fab',
       fallback: 'rocket-buy',
-      lastHost: 'launchpad',
+      lastHost: 'hub',
       hangarReturn: 'hub',
     })).toBe('rocket-buy')
   })

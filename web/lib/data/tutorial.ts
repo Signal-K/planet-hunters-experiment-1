@@ -59,13 +59,12 @@ export function trainingTryStep(
  */
 export function trainingStepOnPath(step: TrainingTryStep, screen: string): boolean {
   if (step.screen === screen) return true
-  return step.screen === '*' && (screen === 'hub' || screen === 'launchpad')
+  return step.screen === '*' && screen === 'hub'
 }
 
 /** Five stops on the first-run spine: choose the base, take a contract, launch,
  * mine, debrief. Flight and landing carry no coach step. */
 const MINING_OPS_STEP_BY_SCREEN: Readonly<Record<string, number>> = {
-  intro: 1,
   hub: 2, launchpad: 2, missions: 2,
   'rocket-buy': 3, fab: 3, targets: 3,
   mining: 4,
@@ -74,7 +73,7 @@ const MINING_OPS_STEP_BY_SCREEN: Readonly<Record<string, number>> = {
 
 export function trainingTryPosition(step: TrainingTryStep): { index: number; total: number } {
   if (step.try === 'mining') return { index: MINING_OPS_STEP_BY_SCREEN[step.screen] ?? 2, total: 5 }
-  return { index: step.try === 'scan' ? 2 : 3, total: 3 }
+  return { index: 2, total: 2 }
 }
 
 /** Mission patch segments follow the playable milestones, not the number of
@@ -111,7 +110,7 @@ export const EXTRACTION_STEPS: TutorialStep[] = [
   // step needs a further nudge toward the contracts button there. Same id as
   // step 1 so `doneSteps`/skip share one entry; screen match picks whichever
   // of the two applies to where the player currently is.
-  { id: 1, screen: 'launchpad', title: 'Open a Mission',
+  { id: 1, screen: 'missions', title: 'Open a Mission',
     body: 'Your own program is here — client contracts are one press further in.',
     action: 'Tap View All Contracts',
     anchor: 'bottom', spot: null, coachId: 'launchpad-view-contracts', dir: 'down', cta: 'View All Contracts',
@@ -160,7 +159,7 @@ export const TRANSPORT_STEPS: TutorialStep[] = [
     desktopAction: 'Click the tower',
     desktopCoachId: 'building-launchpad', desktopDir: 'up' },
   // Sibling of step 30 — see the id:1 launchpad sibling above for why this exists.
-  { id: 30, screen: 'launchpad', title: 'Transport',
+  { id: 30, screen: 'flight', title: 'Transport',
     body: 'Your own program is here — client contracts are one press further in.',
     action: 'Tap View All Contracts',
     anchor: 'bottom', spot: null, cta: 'View All Contracts', coachId: 'launchpad-view-contracts', dir: 'down',
@@ -181,7 +180,7 @@ export const TRANSPORT_STEPS: TutorialStep[] = [
 ]
 
 /** Coach steps for an agency training stage. Launchpad placement is the
- *  first beat of the Extraction step list. Storage and Free Ops have no coach. */
+ *  first beat of the Extraction step list. Storage and Exploration have no coach. */
 export function trainingCoachSteps(stage: AgencyTrainingStage): TutorialStep[] {
   if (stage === 'launchpad' || stage === 'extraction') return EXTRACTION_STEPS
   if (stage === 'transport') return TRANSPORT_STEPS
@@ -191,16 +190,13 @@ export function trainingCoachSteps(stage: AgencyTrainingStage): TutorialStep[] {
 /** The durable three-try plan. Steps are screen-local instructions; only the
  * named real game event completes a try. */
 const TRAINING_TRIES: readonly TrainingTryStep[] = [
-  { id: 'mine-intro', try: 'mining', screen: 'intro', objective: 'Choose where to build', radio: 'Pick a landscape for your base, then establish it.', beacon: 'intro-begin', doneOn: 'mining-debriefed' },
   { id: 'mine-prepare', try: 'mining', screen: 'hub', objective: 'Prepare your first flight', radio: 'A short contract, destination and loadout are selected. Review them, then build the rocket and launch.', beacon: 'base-next-flight', doneOn: 'mining-debriefed' },
   // The launchpad and other unlisted screens retain their normal contracts entry.
   { id: 'mine-contracts', try: 'mining', screen: '*', objective: 'Open the mission map', radio: 'Choose a location, scan it, then choose your work.', beacon: 'launchpad-view-contracts|building-launchpad', doneOn: 'mining-debriefed' },
-  { id: 'mine-contract', try: 'mining', screen: 'missions', objective: 'Choose a destination', radio: 'Open Earth to launch a scanning satellite. Capture three readings at a destination, then choose its missions.', doneOn: 'mining-debriefed' },
+  { id: 'mine-contract', try: 'mining', screen: 'missions', objective: 'Choose a destination', radio: 'Choose a destination and its mission.', doneOn: 'mining-debriefed' },
   { id: 'mine-launch', try: 'mining', screen: 'fab', objective: 'Prepare the vehicle and launch', radio: 'Check the target, cargo and vehicle, then launch.', doneOn: 'mining-debriefed' },
   { id: 'mine-fire', try: 'mining', screen: 'mining', objective: 'Fire the laser on a seam', radio: 'Wait for a coloured seam to pass beneath the fixed laser line.', hint: 'The seam will cross the laser line; fire when it does.', beacon: 'mining-fire-laser', doneOn: 'mining-debriefed' },
   { id: 'mine-debrief', try: 'mining', screen: 'debrief', objective: 'Close the mission debrief', radio: 'The first try is recorded when the order is settled.', doneOn: 'mining-debriefed' },
-  { id: 'scan-open', try: 'scan', screen: '*', objective: 'Open the Data hub', radio: 'Your telescope sends its signals to the Data hub. Open it from the hub.', doneOn: 'tess-classified' },
-  { id: 'scan-classify', try: 'scan', screen: 'tess-discovery', objective: 'Classify the transit candidate', radio: 'Review the light curve and submit a science verdict.', hint: 'The expected transit sits in the shaded dip band.', doneOn: 'tess-classified' },
   { id: 'part-open', try: 'part', screen: '*', objective: 'Open the Hangar from Base', radio: 'Your agency rocket gains capacity and range as you progress.', doneOn: 'part-tweaked' },
   { id: 'part-fit', try: 'part', screen: 'hangar', objective: 'Review your agency rocket', radio: 'Check capacity and range, then continue to your mission.', doneOn: 'part-tweaked' },
 ]

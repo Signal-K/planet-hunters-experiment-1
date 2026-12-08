@@ -1,6 +1,7 @@
-export const TRAINING_TRY_IDS = ['mining', 'scan', 'part'] as const
+export const TRAINING_TRY_IDS = ['mining', 'part'] as const
 
-export type TrainingTryId = typeof TRAINING_TRY_IDS[number]
+// Keep the retired ID in saved progress so prior work is not discarded.
+export type TrainingTryId = typeof TRAINING_TRY_IDS[number] | 'scan'
 export type FlightPlanEvent = 'mining-debriefed' | 'tess-classified' | 'part-tweaked'
 
 /** A replay is a paid practice operation, settled only after its matching
@@ -29,7 +30,7 @@ const EVENT_TRY: Record<FlightPlanEvent, TrainingTryId> = {
 
 export function currentTrainingTry(progress?: FlightPlanProgress): TrainingTryId | null {
   const completed = progress?.completed ?? {}
-  return progress?.replayTry ?? TRAINING_TRY_IDS.find(id => !completed[id]) ?? null
+  return (progress?.replayTry === 'scan' ? undefined : progress?.replayTry) ?? TRAINING_TRY_IDS.find(id => !completed[id]) ?? null
 }
 
 /** The onboarding mission is the mining try. After it, coaches and help sheets stay behind their "?" until asked for (Liam, 2026-11-01). */
@@ -72,6 +73,7 @@ export function completeFlightPlanEvent(progress: FlightPlanProgress | undefined
 }
 
 export function replayFlightPlanTry(progress: FlightPlanProgress | undefined, tryId: TrainingTryId): FlightPlanProgress {
+  if (tryId === 'scan') return { ...startFlightPlan(progress, Date.now()), replayTry: undefined }
   return { ...startFlightPlan(progress, Date.now()), replayTry: tryId, hidden: false }
 }
 

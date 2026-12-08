@@ -34,6 +34,7 @@ import { execFileSync, spawn, spawnSync } from 'node:child_process'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const shotsDir = join(root, '.scene-shots')
 const offlineFile = join(root, '.scene-shots', '.offline')
+const viewportFile = join(shotsDir, 'viewport.json')
 const PORT = Number(process.env.SCENE_DRIVE_PORT ?? 9333)
 // Each independent driver needs its own Chromium profile lock.
 const profileDir = join(root, '.scene-shots', `.browser-${PORT}`)
@@ -85,7 +86,9 @@ async function connect() {
 const currentFile = join(shotsDir, 'current.json')
 
 function describe(target) {
-  const registry = JSON.parse(readFileSync(join(root, 'qa', 'scenes.json'), 'utf8'))
+  const registryPath = join(root, 'qa', 'scenes.json')
+  if (!existsSync(registryPath)) return null
+  const registry = JSON.parse(readFileSync(registryPath, 'utf8'))
   const mission = (registry.missions ?? []).find(e => e.id === target)
   const scene = (registry.scenes ?? []).find(e => e.id === (mission ? mission.scene : target))
   if (!mission && !scene) return null
@@ -149,6 +152,9 @@ if (command === 'open') {
 
 const browser = await connect()
 const page = browser.contexts()[0].pages()[0] ?? await browser.contexts()[0].newPage()
+if (existsSync(viewportFile)) {
+  try { await page.setViewportSize(JSON.parse(readFileSync(viewportFile, 'utf8'))) } catch {}
+}
 const errors = []
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
 page.on('pageerror', e => errors.push(String(e)))
@@ -157,7 +163,7 @@ let label = command
 switch (command) {
   case 'open': {
     const size = flag('--size')
-    if (size) { const [w, h] = size.split('x').map(Number); await page.setViewportSize({ width: w, height: h }) }
+    if (size) { const [w, h] = size.split('x').map(Number); const viewport = { width: w, height: h }; await page.setViewportSize(viewport); mkdirSync(shotsDir, { recursive: true }); writeFileSync(viewportFile, JSON.stringify(viewport)) }
     const route = resolveRoute(positional[0] ?? '/game/stage')
     await page.goto(WEB + route, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     mkdirSync(shotsDir, { recursive: true })
@@ -220,6 +226,7 @@ switch (command) {
   case 'size': {
     const [w, h] = (VIEWPORTS[positional[0]] ?? positional[0].split('x').map(Number))
     await page.setViewportSize({ width: w, height: h })
+    mkdirSync(shotsDir, { recursive: true }); writeFileSync(viewportFile, JSON.stringify({ width: w, height: h }))
     label = `size-${w}x${h}`
     break
   }

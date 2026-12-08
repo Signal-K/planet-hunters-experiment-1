@@ -33,3 +33,9 @@
  .stats { display:flex; flex-wrap:wrap; gap:16px; }
  .stat { flex:1 1 100px; }
 }
+
+.scienceArchive { margin-top:16px; padding:16px; background:#102b40; border-radius:8px; }
+.scienceArchive h3 { margin:0; font-size:18px; }
+.scienceArchive p, .scienceArchive li { font-size:14px; overflow-wrap:anywhere; }
+.scienceArchive details { border-top:1px solid #58758b; padding:12px 0; }
+.scienceArchive summary { min-height:44px; cursor:pointer; overflow-wrap:anywhere; }

@@ -2,7 +2,9 @@ import type { MissionPhase, Player, Screen } from './game-types'
 
 /** The router screen that plays a mission phase. The `transit` phase is shown on the `flight` screen. */
 export function missionPhaseScreen(phase: MissionPhase | undefined): Screen {
-  return !phase || phase === 'transit' ? 'flight' : phase
+  if (!phase || phase === 'transit') return 'flight'
+  if (phase === 'scanning') return 'missions'
+  return phase
 }
 
 /** Skip a stale transit frame when the saved arrival time has already passed. */

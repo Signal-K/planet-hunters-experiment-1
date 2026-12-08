@@ -22,21 +22,41 @@ describe('LaunchSequenceCanvas', () => {
     vi.useRealTimers()
   })
 
-  it('draws no pad, rocket or sky of its own: the launch plays on the launchpad underneath', async () => {
+  it('holds ignition through launch before completing', async () => {
     const done = vi.fn()
     await act(async () => {
       root = createRoot(container)
-      root.render(<LaunchSequenceCanvas rocketName="Explorer" targetName="433 Eros" onComplete={done} />)
+      root.render(<LaunchSequenceCanvas rocketName="Explorer" rocketImage="/rocket.png" targetName="Moon" onComplete={done} />)
       await vi.advanceTimersByTimeAsync(0)
     })
-    expect(container.querySelector('img, canvas')).toBeNull()
-    expect(container.textContent).toContain('433 Eros')
+    expect(container.querySelector('canvas')).not.toBeNull()
+    expect(container.querySelector('[data-testid="launch-starfield"]')).not.toBeNull()
+    expect(container.textContent).toContain('Moon')
     expect(container.querySelector('[data-phase="countdown"]')).not.toBeNull()
+    const ignition = container.querySelector('[data-testid="hold-ignition"]') as HTMLButtonElement
+    ignition.setPointerCapture = vi.fn()
+    await act(async () => { ignition.dispatchEvent(new Event('pointerdown', { bubbles: true })) })
     await act(async () => { await vi.advanceTimersByTimeAsync(2_500) })
     expect(container.querySelector('[data-phase="ascent"]')).not.toBeNull()
     expect(Number((container.querySelector('[data-testid="launch-fade"]') as HTMLElement).style.opacity)).toBe(0)
     expect(done).not.toHaveBeenCalled()
     await act(async () => { await vi.advanceTimersByTimeAsync(LAUNCH_COMPLETE_MS) })
     expect(done).toHaveBeenCalledTimes(1)
+  })
+
+  it('cancels an interrupted hold without launching', async () => {
+    const done = vi.fn()
+    await act(async () => {
+      root = createRoot(container)
+      root.render(<LaunchSequenceCanvas rocketName="Explorer" rocketImage="/rocket.png" targetName="Moon" onComplete={done} />)
+    })
+    const ignition = container.querySelector('[data-testid="hold-ignition"]') as HTMLButtonElement
+    ignition.setPointerCapture = vi.fn()
+    await act(async () => { ignition.dispatchEvent(new Event('pointerdown', { bubbles: true })) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_000) })
+    await act(async () => { ignition.dispatchEvent(new Event('pointercancel', { bubbles: true })) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(LAUNCH_COMPLETE_MS) })
+    expect(done).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-phase="countdown"]')).not.toBeNull()
   })
 })

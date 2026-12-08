@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./launchpad-screen.css";
 
 /* ============================================================
    LANDNAM — Colors & Type
@@ -1121,28 +1120,82 @@ body[data-pwa="standalone"]::before {
   align-items: center;
   width: min(240px, calc(100% - 112px));
 }
-.survey-sheet {
-  position: absolute;
+.survey-prompt {
+  position: fixed;
   z-index: 94;
   right: 16px;
-  bottom: calc(var(--ln-nav-h, 72px) + 24px);
+  /* The Hub's action dock occupies the bottom edge; keep the opt-in chip
+     above it, clear of the scene's primary controls. */
+  bottom: max(132px, calc(var(--ln-nav-h, 64px) + 68px));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 32px);
+  padding: 6px 8px 6px 14px;
+  color: var(--ln-text);
+  background: var(--ln-panel);
+  border: 1px solid var(--ln-cyan-border);
+  box-shadow: var(--ln-shadow-panel);
+  font: 650 14px/1.25 var(--ln-font-display);
+}
+.survey-prompt button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--ln-cyan-bright);
+  background: transparent;
+  border: 1px solid var(--ln-cyan-border);
+  font: 700 14px/1 var(--ln-font-display);
+  cursor: pointer;
+}
+.survey-sheet {
+  position: fixed;
+  z-index: 94;
+  top: 50%;
+  left: 50%;
   width: min(380px, calc(100% - 32px));
-  /* The tallest question has six 44px choices, the header and Next: about 470px, so the card shows it whole where the screen allows. */
-  max-height: min(500px, calc(100% - 220px));
+  max-height: min(500px, calc(100% - 32px));
   overflow: auto;
+  transform: translate(-50%, -50%);
   background: var(--ln-panel);
   border: 2px solid var(--ln-cyan-border);
   padding: 16px 16px 24px;
   box-shadow: var(--ln-shadow-panel);
 }
-.portrait-canvas:has([data-layout="home"]) .survey-sheet {
-  top: 176px;
-  right: 16px;
-  bottom: auto;
-  width: min(320px, calc(100% - 32px));
-  max-height: min(500px, calc(100% - 200px));
+@media (max-width: 760px) {
+  .survey-prompt {
+    right: 12px;
+    bottom: max(132px, calc(var(--ln-nav-h, 64px) + 68px));
+    gap: 6px;
+  }
+  .survey-sheet {
+    width: min(380px, calc(100% - 24px));
+    max-height: min(460px, 55dvh);
+  }
 }
-
+.survey-thanks {
+  position: fixed;
+  z-index: 98;
+  top: 50%;
+  left: 50%;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 8px;
+  transform: translate(-50%, -50%);
+  color: var(--ln-cyan-bright);
+  font: 700 18px/1.35 var(--ln-font-display);
+  text-align: center;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, .9), 0 0 24px rgba(71, 226, 239, .42);
+  pointer-events: none;
+  animation: survey-thanks-in 160ms ease-out;
+}
+@keyframes survey-thanks-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .survey-thanks { animation: none; }
+}
 .toast-item {
   display: flex;
   align-items: center;
@@ -2350,7 +2403,7 @@ body[data-pwa="standalone"]::before {
 }
 .theme-blueprint.mining-screen {
   --ln-mining-control-fill: rgba(255, 255, 255, 0.72);
-  --ln-mining-control-fill-strong: #ffffff;
+  --ln-mining-control-fill-strong: var(--dusk-panel);
   --ln-mining-overlay: rgba(238, 243, 248, 0.88);
   --ln-mining-action: var(--ln-bp-blue);
   --ln-mining-action-press: #145f8f;
@@ -2433,10 +2486,10 @@ body[data-pwa="standalone"]::before {
 .theme-blueprint.mining-screen .mining-success-primary {
   border: 0;
   background: var(--ln-cyan);
-  color: var(--ln-text);
+  color: var(--dusk-deep);
 }
 .theme-blueprint.mining-screen .mining-failure-overlay {
-  background: rgba(238, 243, 248, 0.94);
+  background: color-mix(in srgb, var(--dusk-deep) 94%, transparent);
 }
 .theme-blueprint.mining-screen .mining-failure-retry,
 .theme-blueprint.mining-screen .mining-failure-abandon {
@@ -2451,7 +2504,7 @@ body[data-pwa="standalone"]::before {
 .theme-blueprint.mining-screen .mining-failure-retry {
   border: 0;
   background: var(--ln-cyan);
-  color: var(--ln-text-on-cyan);
+  color: var(--dusk-deep);
 }
 .theme-blueprint.mining-screen .mining-failure-abandon {
   border: 1px solid var(--ln-crimson-border);
@@ -3183,8 +3236,8 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 .flight-plan-hint-dock span { font-size: 14px; line-height: 1.3; color: var(--ln-bp-ink, #0f2436); }
 .help-coach-dock { box-sizing: border-box; width: min(340px, calc(100vw - 32px)); max-height: min(220px, calc(100dvh - 32px)); overflow: auto; }
 .help-coach-dock-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.help-coach-dock-head .ops-badge { width: 44px; height: 44px; }
-.help-coach-dock-kicker { font: 800 14px/1.25 var(--ln-font-display); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--ln-bp-blue, #1f78c1) 85%, var(--ln-bp-ink, #0f2436)); }
+.help-coach-dock-head .ops-badge { width: 44px; height: 44px; border-color: var(--dusk-info); background: var(--dusk-panel); color: var(--dusk-info); }
+.help-coach-dock-kicker { font: 800 14px/1.25 var(--ln-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--dusk-info); }
 
 .base-biome-choice { border: 2px solid var(--ln-bp-ink); border-radius: 12px; margin: 16px 0; padding: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .base-biome-option { min-width: 0; min-height: 72px; padding: 4px; display: grid; grid-template-rows: 44px auto; gap: 4px; justify-items: stretch; align-items: center; border: 2px solid var(--ln-bp-ink); border-radius: 8px; color: var(--ln-bp-ink); background: var(--ln-bp-paper); font: 800 14px/1.15 var(--ln-font-display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
@@ -3295,59 +3348,6 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 @keyframes spark-fly {
   0%   { opacity: 1; transform: translate(-50%, -50%); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--sx, 0px)), calc(-50% + var(--sy, 0px))); }
-}
-
-/* ============================================================
-   SCENE-PANEL SPIKE (STS-630) — Launchpad only
-   ============================================================
-   CSS approximation of the scene-panel model (see ZenNotes
-   landnam-scene-panel-background-direction-2026-07-31): the panel
-   background is a lit surface, not a flat color fill, and instrument
-   chrome uses thick opaque outlines instead of thin glass hairlines.
-   This is a stand-in for a future PixiJS-rendered control-room
-   background — not the final rendering technique. Scoped under
-   .ln-scene-launchpad so it cannot leak into any other screen. */
-.ln-scene-launchpad {
-  --scene-sky-top:    #bfe8f5;
-  --scene-sky-mid:    #eaf8ea;
-  --scene-ground:     #6fae63;
-  --scene-sun:        rgba(255, 235, 150, 0.9);
-  --scene-ink:        #14171c;
-  --scene-card-bg:    #ffffff;
-  --scene-card-text:  #14171c;
-  --scene-card-muted: #3f4854;
-
-  background:
-    radial-gradient(140px 90px at 82% 12%, var(--scene-sun), transparent 70%),
-    linear-gradient(0deg, var(--scene-ground) 0%, var(--scene-ground) 20%, transparent 20%),
-    linear-gradient(180deg, var(--scene-sky-top) 0%, var(--scene-sky-mid) 55%, var(--scene-ground) 100%);
-}
-
-.ln-instrument-card {
-  background: var(--scene-card-bg);
-  border: 3px solid var(--scene-ink);
-  border-radius: 10px;
-  box-shadow: none;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ln-instrument-label {
-  font-family: var(--ln-font-display);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--scene-card-muted);
-  font-weight: 700;
-}
-
-.ln-instrument-value {
-  font-family: var(--ln-font-display);
-  font-size: 16px;
-  color: var(--scene-card-text);
-  font-weight: 700;
 }
 
 /* ============================================================
@@ -3709,7 +3709,7 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 
 /* SSL-430: the mining loading status sits on a light panel, so its eyebrow and
    retry text use blueprint ink/blue instead of the old cyan (1.5:1). */
-.mining-scene-status .mining-scene-status__eyebrow { color: #14598f !important; }
+.mining-scene-status .mining-scene-status__eyebrow { color: var(--ln-bp-blue) !important; }
 .mining-scene-status__retry { color: var(--ln-bp-ink, #0f2436); min-height: 44px; }
 
 /* SSL-429: the hidden Flight Plan chip used to float over the bottom-right of the
@@ -4928,11 +4928,7 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .agency-hangar img { max-height: 18vh; max-width: 100%; object-fit: contain; }
 .agency-hangar button { min-height: 44px; margin-right: 8px; }
 
-.program-footer .program-new-mission { min-height:52px; min-width:180px; color:#142840; background:#9de7ef; font-weight:800; border-radius:8px; }
 .game-stage [data-surface="cream"], .game-screen [data-surface="cream"] { color:#f4efe4; background:#173d56; border:1px solid #58758b; box-shadow:none; }
-.program-footer:has(.program-new-mission) > strong,
-.program-footer:has(.program-new-mission) > span { display:none; }
-.program-footer .program-new-mission { flex:1; max-width:480px; margin-left:12px; }
 .mining-menu-options { width:100%; border-top:1px solid #58758b; }
 .mining-menu-options summary { min-height:44px; padding:12px 0; cursor:pointer; font:700 14px/1.3 var(--ln-font-body); }
 .mining-menu-options[open] { display:flex; flex-direction:column; gap:10px; }

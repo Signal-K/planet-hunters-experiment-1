@@ -18,5 +18,6 @@ export function pushScreenPath(path: string): void {
 export function screenForPath(pathname: string): Screen | null {
   const match = /^\/game\/([^/?#]+)/.exec(pathname)
   const screen = match?.[1]
+  if (screen === 'launchpad') return 'missions'
   return screen && VALID_SCREENS.has(screen as Screen) ? screen as Screen : null
 }

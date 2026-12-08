@@ -41,8 +41,8 @@ enum AuthoredMissionDeclarations {
     },
     {
       "id": "freeops-self-directed-mining",
-      "title": "Self-Directed Mining Run",
-      "brief": "No client, no daily limit. Pick any reachable target, mine what looks valuable, and sell the haul yourself at market price.",
+      "title": "Mining trip",
+      "brief": "Choose where to go, collect materials and bring them home to sell or store.",
       "tag": "FREE OPS",
       "difficulty": "L2",
       "locked": false,
@@ -56,9 +56,7 @@ enum AuthoredMissionDeclarations {
         "complete": "The return allocation is settled without a client contract."
       },
       "requires": {
-        "minerals": {
-          "nickel": 1
-        },
+        "minerals": {},
         "cargo_min": 1,
         "drill_tier": 1,
         "max_orbit": 2

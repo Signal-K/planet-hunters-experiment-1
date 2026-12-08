@@ -65,8 +65,8 @@ export function observingGroundTelescopes(player: GroundTelescopePlayer): number
  * or the orbiting Space Telescope. A ground telescope is cheaper and adds its
  * own candidates each day; the Space Telescope adds its level's worth.
  */
-export function asteroidFeedOnline(player: { freeOperations?: boolean; deepSpaceTelescopeBuilt?: boolean } & GroundTelescopePlayer & Partial<Pick<Player, 'agencyCommunity'>>): boolean {
-  return !!player.freeOperations && (!!player.deepSpaceTelescopeBuilt || observingGroundTelescopes(player) > 0 || sharedDaily(player, 'asteroid-discovery') > 0)
+export function asteroidFeedOnline(player: { explorationUnlocked?: boolean; deepSpaceTelescopeBuilt?: boolean } & GroundTelescopePlayer & Partial<Pick<Player, 'agencyCommunity'>>): boolean {
+  return !!player.explorationUnlocked && (!!player.deepSpaceTelescopeBuilt || observingGroundTelescopes(player) > 0 || sharedDaily(player, 'asteroid-discovery') > 0)
 }
 
 export const SATURN_IMAGER_INSTRUMENT_ID = 'saturn-imager'
@@ -255,7 +255,7 @@ export function collectInstrumentSignals(opts: {
   saturn?: SaturnCandidate[]
   player: Pick<
     Player,
-    | 'freeOperations'
+    | 'explorationUnlocked'
     | 'transitSatelliteLaunchedAt'
     | 'deepSpaceTelescopeBuilt'
     | 'placed'
@@ -271,7 +271,7 @@ export function collectInstrumentSignals(opts: {
   dateKey: string
 }): InstrumentSignal[] {
   const signals: InstrumentSignal[] = []
-  if (opts.player.freeOperations && (opts.player.transitSatelliteLaunchedAt || sharedDaily(opts.player, 'exoplanet-hunters'))) {
+  if (opts.player.explorationUnlocked && (opts.player.transitSatelliteLaunchedAt || sharedDaily(opts.player, 'exoplanet-hunters'))) {
     for (const item of unresolvedTransitInstrumentDigest(opts.tess, opts.player, opts.dateKey)) {
       signals.push({
         id: item.id,
@@ -295,7 +295,7 @@ export function collectInstrumentSignals(opts: {
       })
     }
   }
-  if (opts.player.freeOperations && (opts.player.saturnImagerLaunchedAt || sharedDaily(opts.player, 'saturn-storms'))) {
+  if (opts.player.explorationUnlocked && (opts.player.saturnImagerLaunchedAt || sharedDaily(opts.player, 'saturn-storms'))) {
     for (const item of unresolvedSaturnInstrumentDigest(opts.saturn ?? [], opts.player, opts.dateKey)) {
       signals.push({
         id: item.id,

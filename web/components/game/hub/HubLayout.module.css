@@ -136,7 +136,7 @@
   content: none;
 }
 
-/* Phone portrait stacks the dock actions two per row (launchpad-screen.css). Each row beyond the second is 48px of
+/* Phone portrait stacks the dock actions two per row (base-scene.css). Each row beyond the second is 48px of
    dock the scene has to clear, or the dock covers the buildings' hit boxes. */
 @media (orientation: portrait) and (max-width: 1023px), (max-width: 600px) {
   .root[data-dock-rows='3'],
@@ -213,7 +213,9 @@
   width: min(330px, calc(100vw - 32px));
 }
 @media (max-width: 600px) and (min-height: 650px) {
-  .nextFlightSlot { top: 30%; width: calc(100vw - 32px); }
+  /* Keep the opening objective in the clear sky below the HUD instead of
+     covering the shoreline and first building row on portrait phones. */
+  .nextFlightSlot { top: 76px; width: calc(100vw - 32px); }
 }
 .nextFlight {
   pointer-events: auto;
@@ -262,7 +264,6 @@
   font: 700 14px var(--ln-font-display); cursor: pointer;
 }
 
-.agencyTrayButton { pointer-events:auto; min-height:44px; padding:8px 12px; border-radius:12px; border:1px solid var(--dusk-muted); background:var(--dusk-panel); color:var(--dusk-ink); font-size:14px; }
 .choiceBackdrop { position:absolute; inset:0; z-index:60; background:var(--ln-overlay); display:grid; place-items:center; padding:72px 16px 24px; }
 .choiceTray { width:min(680px,100%); max-height:100%; overflow-y:auto; background:var(--dusk-panel); color:var(--dusk-ink); border:1px solid var(--dusk-muted); border-radius:20px; padding:20px; display:grid; gap:16px; font-size:16px; }
 .choiceTray header { display:flex; align-items:center; justify-content:space-between; gap:16px; }
@@ -289,3 +290,15 @@
 .biomeChoices p { grid-column:1 / -1; }
 @media(max-width:520px) { .swatches { grid-template-columns:repeat(4,minmax(44px,1fr)); } .choiceTray { padding:16px; } .locationSwatches { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-height:500px) { .choiceBackdrop { padding:64px 12px 12px; } .roverPreview { height:100px; } }
+
+/* Portrait tablets also need a tighter focal point: the authored structures
+   should read at a glance instead of getting lost in the wide runway bands. */
+@media (orientation: portrait) and (min-width: 521px) and (max-width: 1023px) {
+  :global(.portrait-canvas) .root[data-portrait-composition='true'] :global(.earth-base-structure) {
+    transform: translateX(-50%) scale(var(--hub-fit, 1));
+    transform-origin: center bottom;
+  }
+  :global(.portrait-canvas) .root[data-portrait-composition='true'] :global(.earth-base-structure--launchpad) {
+    transform: translateX(-50%) scale(calc(var(--hub-fit, 1) * .82));
+  }
+}

@@ -4,7 +4,7 @@ import { agencyTier } from '@/lib/agency/construction-translation'
 import { loadPlannedCargo } from '@/lib/mission-planner'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
-import { addStamp, isDiscoveryMission, stampDayKey, type StampKind } from '@/lib/research/stamps'
+import { addStamp, isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
 import { communityBonusRate } from '@/lib/research/marketplace'
 import { padNeedsService } from '@/lib/data/building-levels'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
@@ -25,19 +25,18 @@ import { applyAssembleFabricatedRocket, applyFabricateRocketPart, applyFreeHaulS
 import { agencyRocket, agencyTargets, pastRocketTraining, rocketCompatibleWithMission } from '@/lib/rockets'
 import { applyConstructionCompletion } from '@/lib/systems/ConstructionSystem'
 import { enqueueSurvey, isRepeatSurveyEligible, getMilestoneSurveyVariant } from '@/lib/surveys'
-import { captureFreeOpsUnlocked, captureGameEvent } from '@/lib/posthog'
-import { queueRadioMeteorClassification, type RadioMeteorClassification } from '@/lib/radio-meteors'
+import { captureExplorationUnlocked, captureGameEvent } from '@/lib/posthog'
 import type { Catalog } from '@/lib/catalog'
 import { missionPhaseScreen } from '@/lib/mission-resume'
 import type { GameState, Player, MissionRunSnapshot, StagedRocket } from '@/lib/game-types'
-import { collectProbeData as collectProbeDataFor, placeProbe, startProbeScan as startProbeScanFor, logProbeSpectrum as logProbeSpectrumFor } from '@/lib/probes/survey-probe'
-import { completeChainRadio, completeChainRun, completeRadioMission, getShowerChain, receiverEventId } from '@/lib/orionids/chain'
+import { placeProbe } from '@/lib/probes/survey-probe'
+import { completeChainRun, getShowerChain } from '@/lib/orionids/chain'
 import { badgeTierFor, grantBadge, isOrionidsWindow } from '@/lib/data/sky-events'
-import { resolveSaturnBadgeTier, isSaturnPoolCandidateId, grantBadgesForActivity, skyEventNow, grantWswBadge, wswMissionTypeFor, type SkyActivityKind, type WswMissionType } from '@/lib/data'
+import { grantBadgesForActivity, skyEventNow, grantWswBadge, wswMissionTypeFor, type SkyActivityKind, type WswMissionType } from '@/lib/data'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
-import type { Mission, Target, TessVerdict, TransitRange, AsteroidVerdict, SaturnVerdict } from '@/lib/data'
+import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
-import { applyStartScan, applyCaptureScan, applyResolveScan, applyScanFollowUpBonus, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam } from '@/lib/pb-landnam'
@@ -45,17 +44,14 @@ import { queueCreate, queueUpdate } from '@/lib/offline/pbOutbox'
 import { grantOrionidsPlanetFind } from '@/lib/orionids/finds'
 import { queueMeteoriteMastery, queueOrionidsFind } from '@/lib/orionids/persist'
 import { applyClientSale } from '@/lib/client-sales'
-import { dataSiteCredit, missionSiteCredit, queueSiteContribution } from '@/lib/community/site'
 import { isAgencyLaunch } from '@/lib/agency/programme'
 import { serviceCraft } from '@/lib/agency/condition'
 import { applyLaunchCatch, combineFragments, redeemFragments, FRAGMENT_REDEEM_BATCH, FRAGMENTS_PER_FIREBALL } from '@/lib/orionids/fragments'
-import { freeOperationsUnlocked } from '@/lib/systems/AgencyOnboardingSystem'
+import { explorationUnlockedByProgression } from '@/lib/systems/AgencyOnboardingSystem'
 import { clearActiveRunPlayer, isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
 import { applyHomeSplit, clientDemand, clientPayout, type HomeSplit } from '@/lib/systems/HomeDeliverySystem'
 import { completeFlightPlanEvent, earnsTrainingReplayReward, TRAINING_REPLAY_REWARD } from '@/lib/systems/FlightPlanSystem'
-import { TRAINING_ID_PREFIX } from '@/lib/visual-fixtures'
-import { RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION } from '@/lib/systems/InstrumentFeedSystem'
-import { FREE_OPS_MISSION_SEQUENCE } from '@/lib/data/mission-generator'
+import { SELF_DIRECTED_MISSION_SEQUENCE } from '@/lib/data/mission-generator'
 import { ORIONIDS_NIGHT_RUN_ID, showerRunMission } from '@/lib/data/missions'
 import { showerForRunMission } from '@/lib/data/showers'
 import { onlineTelescopes } from '@/lib/research/paths'
@@ -68,10 +64,6 @@ import { requestMissionBoardTab } from '@/lib/mission-board-nav'
 // full round trips were running long enough that players felt locked out of
 // the game for the whole leg.
 const ORBIT_MS_PER_UNIT = MISSION_ORBIT_MS
-// First-time-only reward for classifying a TESS candidate — repeat looks at an
-// already-classified subject earn nothing (see submitTessClassification).
-const RESEARCH_XP_PER_FIRST_ASTEROID_CLASSIFICATION = 15
-const RESEARCH_XP_PER_ENCELADUS_CHART = 30
 interface GameLoopOpts {
   stateRef: React.RefObject<GameState>
   setState: React.Dispatch<React.SetStateAction<GameState>>
@@ -360,7 +352,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     })
   }, [setState])
 
-  const onPickMission = useCallback((id: string) => {
+  const onPickMission = useCallback((id: string, destinationId?: string) => {
     // A launched run keeps its cargo and charges in pausedMissionRuns. Picking
     // another mission parks that run instead of replacing it. A collected run
     // is dropped, never parked, so it cannot be flown again.
@@ -382,12 +374,22 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     }
     setState(s => {
       const isOrionidsEntry = !!entryShower
-      if (s.screen !== 'missions' && s.screen !== 'launchpad' && s.screen !== 'mission-planner' && !isOrionidsEntry) return s
+      if (s.screen !== 'missions' && s.screen !== 'launchpad' && !isOrionidsEntry) return s
       let mission = catalog.missions.find(m => m.id === id)
         ?? s.player.dailyClientPool?.missions.find(m => m.id === id)
         ?? entryMission
         ?? null
       if (!mission) return s
+      if (id === 'freeops-self-directed-mining' && destinationId) {
+        const destination = catalog.targets.find(target => target.id === destinationId)
+        if (!destination || !destination.minerals.length) return s
+        mission = { ...mission, targetId: destination.id }
+      }
+      if (id === 'story-planet-scan-satellite-launch' && destinationId) {
+        const destination = catalog.targets.find(target => target.id === destinationId)
+        if (!destination) return s
+        mission = { ...mission, targetId: destination.id, title: `Launch scanning satellite to ${destination.name}`, brief: `Deploy the scanning satellite in orbit around ${destination.name}. Complete its orbital scan to chart the location.`, programReward: mission.programReward ? { ...mission.programReward, outcome: `Orbital survey of ${destination.name} complete. The scanning satellite remains in orbit.` } : mission.programReward }
+      }
       if (mission.targetId && missionNeedsScan(s.player, mission, mission.targetId)) return s
       const exoplanet = catalog.targets.some(target => target.type === 'exoplanet' && target.id === mission.targetId)
       if (exoplanet && !(mission.customPlan?.work === 'survey' && communityWorlds(s.player.agencyCommunity).some(world => world.id === mission.targetId))) return s
@@ -395,7 +397,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       if (mission.jointProject && s.player.francs < mission.jointProject.playerCost) return s
       const ownOperation = isOwnProgramMission(mission)
       if (s.screen === 'launchpad' && !ownOperation) return s
-      if (s.screen === 'mission-planner' && (!s.player.freeOperations || !mission.customPlan)) return s
+      if (mission.customPlan && !s.player.explorationUnlocked) return s
       // Park only once the new mission is actually accepted. A rejected pick
       // must leave the live run where it is.
       const prepared = s.player.activeMission ? parkOrDropActiveRun(s) : s
@@ -485,9 +487,12 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       addToast('The launchpad needs service. Tap it on the Base to service it.', 'warn')
       return
     }
-    const currentMission = catalog.missions.find(m => m.id === current.missionId)
+    const currentMissionBase = catalog.missions.find(m => m.id === current.missionId)
       ?? current.player.dailyClientPool?.missions.find(m => m.id === current.missionId)
       ?? null
+    const currentMission = currentMissionBase?.id === 'story-planet-scan-satellite-launch' && current.targetId
+      ? { ...currentMissionBase, targetId: current.targetId, title: `Launch scanning satellite to ${catalog.targets.find(target => target.id === current.targetId)?.name ?? 'destination'}` }
+      : currentMissionBase
     if (currentMission && !rocketCompatibleWithMission(rocket, currentMission)) {
       addToast('This rocket cannot carry the selected mission.', 'warn')
       return
@@ -616,19 +621,22 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     setState(s => {
       const vehicle = s.player.stagedRockets?.find(candidate => candidate.id === s.player.selectedStagedRocketId)
       if ((s.screen !== 'fab' && s.screen !== 'launchpad' && s.screen !== 'rocket-buy') || !s.missionId || !s.targetId || s.player.activeMission || !vehicle || vehicle.location !== 'launchpad') return s
-      const mission = s.missionId
+      const missionBase = s.missionId
         ? (catalog.missions.find(m => m.id === s.missionId)
            ?? s.player.dailyClientPool?.missions.find(m => m.id === s.missionId)
            ?? null)
         : null
       const target = s.targetId ? catalog.targets.find(t => t.id === s.targetId) : null
+      const mission = missionBase?.id === 'story-planet-scan-satellite-launch' && target
+        ? { ...missionBase, targetId: target.id, title: `Launch scanning satellite to ${target.name}`, brief: `Deploy the scanning satellite in orbit around ${target.name}. Complete its orbital scan to chart the location.`, programReward: missionBase.programReward ? { ...missionBase.programReward, outcome: `Orbital survey of ${target.name} complete. The scanning satellite remains in orbit.` } : missionBase.programReward }
+        : missionBase
       if (!mission || !target) return s
       if (!supportsMissionAtTarget(mission, target) || missionNeedsScan(s.player, mission, target.id)) return s
       if (!stagedRocketSupportsMission(vehicle, s, mission, target, catalog)) return s
       if (padNeedsService(s.player)) return s
       const loaded = loadPlannedCargo(s, mission)
       if (!loaded) return s
-      const timedTransit = s.player.freeOperations
+      const timedTransit = s.player.explorationUnlocked
       const transitStartedAt = Date.now()
       launchedTransitStartedAt = transitStartedAt
       const remainingStagedRockets = (s.player.stagedRockets ?? []).filter(candidate => candidate.id !== vehicle.id)
@@ -707,7 +715,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ? catalog.targets.find(t => t.id === s.deliveryTargetId)
         : (s.targetId ? catalog.targets.find(t => t.id === s.targetId) : null)
       // SSL-553: the trip home is a short playable flight (boost to arrive); only a delivery leg runs on the clock.
-      const timedTransit = s.player.freeOperations && hasDelivery
+      const timedTransit = s.player.explorationUnlocked && hasDelivery
       const arrivalAt = (timedTransit && nextLegTarget)
         ? transitStartedAt + travelDurationMs(nextLegTarget, ORBIT_MS_PER_UNIT)
         : null
@@ -742,7 +750,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     const transitStartedAt = Date.now()
     setState(s => {
       const deliveryTarget = s.deliveryTargetId ? catalog.targets.find(t => t.id === s.deliveryTargetId) : null
-      const timedTransit = s.player.freeOperations
+      const timedTransit = s.player.explorationUnlocked
       const arrivalAt = (timedTransit && deliveryTarget)
         ? transitStartedAt + travelDurationMs(deliveryTarget, ORBIT_MS_PER_UNIT)
         : null
@@ -790,7 +798,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ? catalog.targets.find(t => t.id === s.deliveryTargetId)
         : (s.targetId ? catalog.targets.find(t => t.id === s.targetId) : null)
       // Same return leg as onMiningDone (SSL-553): only a delivery leg runs on the clock.
-      const timedTransit = s.player.freeOperations && hasDelivery
+      const timedTransit = s.player.explorationUnlocked && hasDelivery
       const arrivalAt = (timedTransit && nextLegTarget)
         ? transitStartedAt + travelDurationMs(nextLegTarget, ORBIT_MS_PER_UNIT)
         : null
@@ -849,8 +857,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
 
   // SSL-663: one stamp per research task kind per UTC day, for the calendar in the Control Station.
   const stampResearch = useCallback((kind: StampKind, project?: string) => {
-    // SSL-758: a classification or survey day feeds the Community Site's data, once per kind per day.
-    if (kind === 'classification' || kind === 'survey') queueSiteContribution(`data:${kind}:${stampDayKey(Date.now())}`, dataSiteCredit())
     setState(s => {
       const player = addStamp(s.player, kind, Date.now(), project)
       return player === s.player ? s : { ...s, player }
@@ -882,7 +888,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       return found.player === resolved.player ? resolved : { ...resolved, player: found.player }
     })
     captureGameEvent('survey_scan_completed', { target_id: scan.targetId })
-    if (applyResolveScan(current, at, catalog.targets).player.scanFollowUp && !current.player.scanFollowUp) addToast('The scan needs a manual check. Open the Data hub to confirm it for a bonus.', 'ok')
     addToast(
       marked
         ? 'Scan complete. Planet charted. Orionids-found voucher owned: it opens a special mission on the Events board.'
@@ -898,364 +903,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     costMaterials: Record<string, number> = {},
   ) => {
     setState(s => applyUnlockBlueprint(s, blueprintId, costFrancs, costXP, costMaterials))
-  }, [setState])
-
-  const launchTransitSatellite = useCallback(() => {
-    setState(s => {
-      if (!s.player.freeOperations || s.player.transitSatelliteLaunchedAt) return s
-      return {
-        ...s,
-        player: {
-          ...s.player,
-          transitSatelliteLaunchedAt: Date.now(),
-          transitSatelliteLevel: Math.max(1, s.player.transitSatelliteLevel ?? 1),
-        },
-      }
-    })
-  }, [setState])
-
-  // SSL-803: any manual analysis in the instrument a scan asked about pays the follow-up bonus, once.
-  const payScanFollowUp = useCallback((project: 'tess' | 'asteroid' | 'saturn') => {
-    const pending = stateRef.current.player.scanFollowUp
-    if (!pending || pending.project !== project) return
-    setState(s => applyScanFollowUpBonus(s, project))
-    addToast('Scan confirmed. Bonus research XP and a fragment', 'ok')
-  }, [addToast, setState, stateRef])
-
-  const submitTessClassification = useCallback((subjectId: string, verdict: TessVerdict, ranges: TransitRange[], discoveredTarget?: Target) => {
-    const submittedAt = Date.now()
-    if (!stateRef.current.player.tessClassifications?.[subjectId]) stampResearch('classification', subjectId.startsWith(TRAINING_ID_PREFIX) ? undefined : 'exoplanet-hunters')
-    payScanFollowUp('tess')
-    const roundedRanges = ranges
-      .map(range => ({ x1: Math.round(range.x1 * 1000) / 1000, x2: Math.round(range.x2 * 1000) / 1000 }))
-      .sort((a, b) => a.x1 - b.x1)
-
-    // SSL-512: a first classification pays research XP; say so, since the number
-    // otherwise moves with no feedback at the place the player earned it.
-    if (!stateRef.current.player.tessClassifications?.[subjectId]) {
-      addToast(`Transit classified. +${RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION} research XP`, 'ok')
-      enqueueSurvey('lnm_citizen_task_done', 3000)
-    }
-    const findPreview = verdict === 'planet' && !subjectId.startsWith(TRAINING_ID_PREFIX)
-      ? grantOrionidsPlanetFind(stateRef.current.player, {
-        subjectId,
-        targetId: discoveredTarget?.id ?? null,
-        name: discoveredTarget?.name ?? subjectId,
-        at: submittedAt,
-      })
-      : null
-    if (findPreview?.granted) {
-      addToast(
-        findPreview.masteryGranted
-          ? 'Orionids-found. Voucher and Meteorite Mastery 1: each opens a special mission on the Events board.'
-          : 'Orionids-found. Voucher owned: it opens a special mission on the Events board.',
-        'ok',
-      )
-    }
-
-    setState(s => {
-      const existing = s.player.tessClassifications?.[subjectId]
-      const replayReward = earnsTrainingReplayReward(s.player.flightPlan, 'scan')
-      const showArtifactNarrative = artifactNarrativeEligible({
-        transitSatelliteLevel: s.player.transitSatelliteLevel,
-        verdict,
-        hasExistingClassification: !!existing,
-        seenAt: s.player.artifactNarrativeSeenAt,
-      })
-      const next: GameState = {
-        ...s,
-        // The telescope shows the training result card; its Continue opens the hangar.
-        screen: s.screen,
-        player: {
-          ...(existing ? s.player : grantWswBadges(s.player, 'citizen-science', submittedAt)),
-          researchAnnotations: existing ? s.player.researchAnnotations : s.player.researchAnnotations + 1,
-          francs: s.player.francs + (replayReward ? TRAINING_REPLAY_REWARD.francs : 0),
-          researchXP: (s.player.researchXP ?? 0) + (replayReward ? TRAINING_REPLAY_REWARD.researchXP : 0),
-          stash: replayReward ? {
-            ...(s.player.stash ?? {}),
-            iron: (s.player.stash?.iron ?? 0) + TRAINING_REPLAY_REWARD.stash.iron,
-          } : s.player.stash,
-          flightPlan: completeFlightPlanEvent(s.player.flightPlan, 'tess-classified'),
-          tessClassifications: {
-            ...(s.player.tessClassifications ?? {}),
-            [subjectId]: { subjectId, verdict, ranges: roundedRanges, submittedAt },
-          },
-          artifactNarrativeSeenAt: showArtifactNarrative
-            ? submittedAt
-            : s.player.artifactNarrativeSeenAt,
-          discoveredExoplanetTargets: verdict === 'planet' && discoveredTarget && !subjectId.startsWith(TRAINING_ID_PREFIX)
-            ? {
-                ...(s.player.discoveredExoplanetTargets ?? {}),
-                [discoveredTarget.id]: discoveredTarget,
-              }
-            : s.player.discoveredExoplanetTargets,
-          // Consume the satellite-pointing choice once the target it named
-          // has actually been reviewed — otherwise a stale pointing choice
-          // would keep re-selecting an already-classified candidate.
-          satelliteTargetId: s.player.satelliteTargetId === subjectId ? null : s.player.satelliteTargetId,
-        },
-        popup: showArtifactNarrative ? 'artifact-signal' : s.popup,
-      }
-      const settled = {
-        ...next,
-        player: { ...next.player, freeOperations: freeOperationsUnlocked(next.player) },
-        tutorial: !freeOperationsUnlocked(next.player),
-      }
-      const withXp = existing || replayReward ? settled : applyGainResearchXP(settled, RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION)
-      if (verdict !== 'planet' || subjectId.startsWith(TRAINING_ID_PREFIX)) return withXp
-      const found = grantOrionidsPlanetFind(withXp.player, {
-        subjectId,
-        targetId: discoveredTarget?.id ?? null,
-        name: discoveredTarget?.name ?? subjectId,
-        at: submittedAt,
-      })
-      if (found.granted) {
-        queueOrionidsFind(found.granted)
-        if (found.masteryGranted) queueMeteoriteMastery(found.granted.earnedAt)
-      }
-      return found.player === withXp.player ? withXp : { ...withXp, player: found.player }
-    })
-
-    const userId = pbShared.authStore.record?.id
-    // Flight Plan training verdicts stay local: the subject is not a real record.
-    if (userId && !subjectId.startsWith(TRAINING_ID_PREFIX)) {
-      // subject_classifications.dip_markers is a JSON array of single x
-      // positions (see backend/migrations/7_subjects_pipeline.go) — the
-      // shared backend schema predates the range-drag interaction, so we
-      // submit each range's midpoint as its representative marker rather
-      // than the full [x1,x2] pair.
-      const dipMarkers = roundedRanges.map(range => Math.round(((range.x1 + range.x2) / 2) * 1000) / 1000)
-      pbShared.collection('subject_classifications').create({
-        user: userId,
-        subject: subjectId,
-        verdict,
-        dip_markers: dipMarkers,
-      }).catch(error => {
-        console.warn('[TESS] classification submit failed', error)
-        // KES-318: the screen's own copy promises "your call feeds live
-        // classification consensus" — a silent local-only save contradicts
-        // that, so surface it rather than letting ANNOTATION SAVED stand
-        // unqualified.
-        addToast('Saved locally — could not reach the shared classification feed', 'warn')
-      })
-    }
-    // The TESS classification step (TessDiscoveryScreen / 'galaxy' route)
-    // had no analytics coverage at all — the satellite-target-picking step
-    // right before it fires lnm_satellite_clarity, but the actual
-    // classification submission was invisible. No live PostHog survey
-    // exists yet for this step (see micro_survey_science.json, which was
-    // drafted but never created against a real project), so this is an
-    // event only for now — wire a survey key here once that's created.
-    captureGameEvent('tess_classification_submitted', { subject_id: subjectId, verdict })
-  }, [addToast, payScanFollowUp, setState, stateRef])
-
-  // Space Telescope's asteroid-discovery classification (STS-622) — a
-  // passive digest, so unlike submitTessClassification there's no
-  // ranges/discoveredTarget/satelliteTargetId to thread through, just the
-  // verdict record itself.
-  const submitAsteroidClassification = useCallback((candidateId: string, verdict: AsteroidVerdict) => {
-    const submittedAt = skyEventNow(isDevLauncherEnabled())
-    if (!stateRef.current.player.asteroidClassifications?.[candidateId]) stampResearch('classification', 'asteroid-discovery')
-    payScanFollowUp('asteroid')
-
-    if (!stateRef.current.player.asteroidClassifications?.[candidateId]) {
-      addToast(`Asteroid candidate classified. +${RESEARCH_XP_PER_FIRST_ASTEROID_CLASSIFICATION} research XP`, 'ok')
-      enqueueSurvey('lnm_citizen_task_done', 3000)
-    }
-
-    setState(s => {
-      const existing = s.player.asteroidClassifications?.[candidateId]
-      const next: GameState = {
-        ...s,
-        player: {
-          ...(existing ? s.player : grantWswBadges(grantSkyBadges(s.player, 'asteroid-classification', submittedAt), 'citizen-science', submittedAt)),
-          researchAnnotations: existing ? s.player.researchAnnotations : s.player.researchAnnotations + 1,
-          asteroidClassifications: {
-            ...(s.player.asteroidClassifications ?? {}),
-            [candidateId]: { candidateId, verdict, submittedAt },
-          },
-        },
-      }
-      return existing ? next : applyGainResearchXP(next, RESEARCH_XP_PER_FIRST_ASTEROID_CLASSIFICATION)
-    })
-
-    const userId = pbShared.authStore.record?.id
-    if (userId) {
-      pbShared.collection('asteroid_classifications').create({
-        user: userId,
-        candidate: candidateId,
-        verdict,
-      }).catch(error => {
-        console.warn('[NEOCP] classification submit failed', error)
-        addToast('Saved locally — could not reach the shared classification feed', 'warn')
-      })
-    }
-  }, [addToast, payScanFollowUp, setState, stateRef])
-
-  // Saturn imager (SSL-492): local record first (offline-safe), then a pool
-  // classification (SSC-43) when the frame came from the shared pool. Badge
-  // tier comes from the SSL-491 sky event config.
-  const submitSaturnClassification = useCallback((candidateId: string, cellIndex: number, verdict: SaturnVerdict, storm: boolean) => {
-    const submittedAt = skyEventNow(isDevLauncherEnabled())
-    const prior = stateRef.current.player.saturnClassifications?.[candidateId]
-    if (prior && (!prior.cells || prior.cells[cellIndex])) return
-    stampResearch('classification', 'saturn-storms')
-    payScanFollowUp('saturn')
-    setState(s => {
-      const existing = s.player.saturnClassifications?.[candidateId]
-      // Historic whole-frame records remain complete; a new 3x3 record only
-      // rejects a repeat on the same square, never the other eight squares.
-      if (existing && !existing.cells) return s
-      if (existing?.cells?.[cellIndex]) return s
-      const cells = {
-        ...(existing?.cells ?? {}),
-        [cellIndex]: { verdict, storm, submittedAt },
-      }
-      const completed = Object.keys(cells).length === 9
-      const tier = completed ? resolveSaturnBadgeTier(submittedAt) : null
-      const player = {
-        ...s.player,
-        ...(completed ? grantWswBadges(grantSkyBadges(s.player, 'saturn-classification', submittedAt), 'citizen-science', submittedAt) : {}),
-        // A completed gold frame stays active until its plot is claimed, so a reload
-        // shows the finished frame instead of loading a new one (SSL-492).
-        saturnActiveFrameId: completed && tier !== 'gold' ? null : candidateId,
-        saturnClassifications: {
-          ...(s.player.saturnClassifications ?? {}),
-          [candidateId]: {
-            candidateId,
-            verdict,
-            submittedAt,
-            badgeTier: tier,
-            cells,
-            ...(completed ? { completedAt: submittedAt } : {}),
-          },
-        },
-      }
-      const next: GameState = {
-        ...s,
-        player: completed && tier === 'silver'
-          ? {
-              ...player,
-              researchXP: (s.player.researchXP ?? 0) + RESEARCH_XP_PER_ENCELADUS_CHART,
-              moonSurveyCharts: {
-                ...(s.player.moonSurveyCharts ?? {}),
-                enceladus: {
-                  moonId: 'enceladus',
-                  frameId: candidateId,
-                  completedAt: submittedAt,
-                  tier,
-                  researchXpAwarded: RESEARCH_XP_PER_ENCELADUS_CHART,
-                  atlasUnlockedAt: submittedAt,
-                },
-              },
-            }
-          : completed && tier === 'gold'
-            ? {
-                ...player,
-                moonSurveyCharts: {
-                  ...(s.player.moonSurveyCharts ?? {}),
-                  enceladus: { moonId: 'enceladus', frameId: candidateId, completedAt: submittedAt, tier },
-                },
-              }
-            : player,
-      }
-      return next
-    })
-
-    const answeredBefore = Object.keys(stateRef.current.player.saturnClassifications?.[candidateId]?.cells ?? {}).length
-    if (answeredBefore === 8) {
-      addToast('Saturn frame complete. Enceladus survey chart recorded.', 'ok')
-      enqueueSurvey('lnm_citizen_task_done', 3000)
-    }
-    const userId = pbShared.authStore.record?.id
-    // The shared collection is frame-level, while the player-side Cassini
-    // instrument is deliberately 3x3. Submit a single completed-frame result
-    // rather than nine indistinguishable rows without a cell coordinate.
-    if (answeredBefore === 8 && userId && isSaturnPoolCandidateId(candidateId)) {
-      pbShared.collection('ss_saturn_storm_classifications').create({
-        user: userId,
-        frame: candidateId,
-        answer: verdict,
-      }).catch(error => {
-        console.warn('[Saturn] classification submit failed', error)
-        addToast('Saved locally — could not reach the shared classification feed', 'warn')
-      })
-    }
-  }, [payScanFollowUp, setState, stateRef])
-
-  // SSL-714: a boxed Radio Meteor Zoo spectrogram. Saved on the player and in Landnam's
-  // radio_meteor_classifications; never posted to Zooniverse.
-  const submitRadioMeteorClassification = useCallback((classification: RadioMeteorClassification) => {
-    if (stateRef.current.player.radioMeteorClassifications?.[classification.subjectId]) return
-    stampResearch('classification', 'meteor-echoes')
-    const at = skyEventNow(isDevLauncherEnabled())
-    // Checking ORI-1 recordings during the shower is the community's event research too.
-    if (isOrionidsWindow(at)) stampResearch('event')
-    const classified = {
-      ...stateRef.current.player,
-      radioMeteorClassifications: { ...(stateRef.current.player.radioMeteorClassifications ?? {}), [classification.subjectId]: classification },
-    }
-    // The receiver the desk is tuned to: LEO-1 while the Leonids are live (SSL-852) or once its run is home, else ORI-1.
-    const receiver = receiverEventId(stateRef.current.player, at)
-    const chain = getShowerChain(receiver)
-    // Checking LEO-1 recordings during the Leonids is the community's event research too.
-    if (chain && !isOrionidsWindow(at) && badgeTierFor(chain.eventId, at) === 'gold') stampResearch('event')
-    // Orionids mission 3, or Leonids mission 2: enough recordings checked completes the chain and grades the badge.
-    const finish = <T extends Player>(player: T) => chain ? completeChainRadio(player, chain, at) : completeRadioMission(player, at)
-    const preview = finish(classified)
-    setState(s => {
-      const player = {
-        ...s.player,
-        radioMeteorClassifications: { ...(s.player.radioMeteorClassifications ?? {}), [classification.subjectId]: classification },
-      }
-      const done = finish(player)
-      return { ...s, player: done.completed ? addStamp(done.player, 'event', Date.now()) : done.player }
-    })
-    queueRadioMeteorClassification(classification, receiver)
-    captureGameEvent('radio_meteor_classified', { subject_id: classification.subjectId, workflow_id: classification.workflowId, echoes: classification.boxes.length, event_id: receiver })
-    if (preview.completed) {
-      const badge = preview.player.badges?.[receiver]
-      captureGameEvent(chain ? 'shower_chain_completed' : 'orionids_chain_completed', { event_id: receiver, tier: badge?.tier ?? null })
-      if (badge) captureGameEvent('badge_earned', { event_id: receiver, tier: badge.tier, activity: 'radio-confirmation' })
-    }
-  }, [setState, stateRef])
-
-  // SSL-773: opening the probe console downloads every sector the probes mapped since the last visit. That is a
-  // probe observation: one stamp per day, like every stamp. Synced in game_states; the ledger reports the stamp.
-  const startProbeScan = useCallback((targetId: string, level: 1 | 2 | 3 = 1) => {
-    const at = Date.now()
-    setState(s => ({ ...s, player: startProbeScanFor(s.player, targetId, at, level) }))
-  }, [setState])
-
-  const logProbeSpectrum = useCallback((targetId: string, sector: string, wavelengths: number[]) => {
-    const at = Date.now()
-    const before = stateRef.current.player
-    if (logProbeSpectrumFor(before, targetId, sector, wavelengths, at) === before) return
-    setState(s => ({ ...s, player: logProbeSpectrumFor(s.player, targetId, sector, wavelengths, at) }))
-    // Reuse the instrument classification's daily, idempotent Community Site receipt.
-    stampResearch('classification', 'deposit-survey')
-  }, [setState, stampResearch, stateRef])
-
-  const collectProbeData = useCallback(() => {
-    const at = Date.now()
-    const before = stateRef.current.player
-    const after = collectProbeDataFor(before, catalog.targets, at)
-    if (after === before) return
-    setState(s => ({ ...s, player: collectProbeDataFor(s.player, catalog.targets, at) }))
-    const count = (p: typeof before) => Object.values(p.probes ?? {}).reduce((sum, rec) => sum + Object.keys(rec.readings).length, 0)
-    captureGameEvent('probe_data_collected', { sectors: count(after) - count(before) })
-  }, [catalog.targets, setState, stateRef])
-
-  // Player picks where the satellite points for the *next* daily downlink
-  // (see PixiGalaxyStarMap / TessDiscoveryScreen) — this doesn't change today's
-  // candidate, just what dailyTessCandidates prefers once today's is done.
-  const chooseSatelliteTarget = useCallback((subjectId: string) => {
-    setState(s => ({
-      ...s,
-      player: { ...s.player, satelliteTargetId: subjectId, pendingRepick: false },
-    }))
-    captureGameEvent('satellite_target_chosen', { subject_id: subjectId })
-    enqueueSurvey('lnm_satellite_clarity', 1200)
   }, [setState])
 
   // SSL-734: sell surplus straight to a client once affinity is level 3.
@@ -1295,7 +942,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       return settled
     })
     const newMissionsDone = current.player.missionsDone + 1
-    const completedMission = catalog.missions.find(m => m.id === current.missionId)
+    const completedMission = current.player.activeMission?.id === current.missionId
+      ? current.player.activeMission.mission
+      : catalog.missions.find(m => m.id === current.missionId)
       ?? current.player.dailyClientPool?.missions.find(m => m.id === current.missionId)
     const completedIsStoryMission = completedMission?.tag === 'STORY' && !completedMission.deliveryTargetId
     const completedIsProgramOperation = !!completedMission && isOwnProgramMission(completedMission)
@@ -1317,7 +966,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       if (s.screen !== 'debrief' || !s.missionId || !s.targetId || !s.lastCargo) return s
       const missionsDone = s.player.missionsDone + 1
       const mission = s.missionId
-        ? (catalog.missions.find(m => m.id === s.missionId)
+        ? ((s.player.activeMission?.id === s.missionId ? s.player.activeMission.mission : catalog.missions.find(m => m.id === s.missionId))
            ?? s.player.dailyClientPool?.missions.find(m => m.id === s.missionId)
            ?? null)
         : null
@@ -1380,24 +1029,15 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           kind: isProgramOperation ? 'program' as const : 'client' as const,
         },
       ].slice(-100)
-      // SSL-332: Free Ops needs the guided missions AND a storage silo, so
+      // SSL-332: Exploration needs the guided missions AND a storage silo, so
       // finishing the Transport lesson normally leaves the player in training
       // (Storage stage). Only a save that already qualifies — e.g. a legacy
-      // three-mission run completing M3 — crosses into Free Ops here.
+      // three-mission run completing M3 — crosses into Exploration here.
       const flightPlan = completeFlightPlanEvent(s.player.flightPlan, 'mining-debriefed')
-      const nextFreeOperations = freeOperationsUnlocked({ ...s.player, missionsDone, flightPlan })
-      const stillInTutorial = !nextFreeOperations
-      // Crossing into Free Ops on a mission tick lands on hub rather than
+      const nextSelfDirected = s.player.explorationUnlocked || explorationUnlockedByProgression({ ...s.player, missionsDone, flightPlan, completedMissions })
+      // Crossing into Exploration on a mission tick lands on hub rather than
       // auto-opening the market straight out of debrief.
-      const justFinishedOnboardingNow = !s.player.freeOperations && nextFreeOperations
-      // 'tutorial-complete' fires exactly once, on the single tick Free Ops
-      // actually starts — here, or on silo placement (applyPlaceStructure). It
-      // rides in `popup`, which is part of the GameState blob already
-      // persisted to game_states, so the ack survives reload and syncs across
-      // devices with the rest of the save (KES-167).
-      const popup = justFinishedOnboardingNow
-        ? 'tutorial-complete'
-        : s.popup
+      const justFinishedOnboardingNow = !s.player.explorationUnlocked && nextSelfDirected
       const recovered = applyRocketStageRecovery(
         { ...s, player: { ...s.player, stash } },
         rocketModelForConfig(s.rocket),
@@ -1406,7 +1046,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       // completion. The Rocket Revolution launch badge is granted at launch.
       const wswGraded = grantWswBadges(
         constructionPlayer,
-        wswMissionTypeFor(mission, s.player.freeOperations),
+        wswMissionTypeFor(mission, s.player.explorationUnlocked),
         skyEventNow(isDevLauncherEnabled()),
         s.player.missionStartedAt,
       )
@@ -1462,7 +1102,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           missionsDone,
           flightPlan,
           missionCount: catalog.missions.filter(m => m.sequence === missionsDone + 1).length,
-          freeOperations: nextFreeOperations,
+          explorationUnlocked: nextSelfDirected,
           clientMissions,
           completedMissions,
           locationColourMissions: completedTarget ? { ...s.player.locationColourMissions, [completedTarget.id]: Math.max(s.player.locationColourMissions?.[completedTarget.id] ?? 0, (s.player.completedMissions ?? []).filter(r => r.targetId === completedTarget.id).length) + 1 } : s.player.locationColourMissions,
@@ -1487,6 +1127,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           saturnImagerLaunchedAt: mission?.payload?.instrumentId === 'saturn-imager'
             ? (s.player.saturnImagerLaunchedAt ?? Date.now())
             : s.player.saturnImagerLaunchedAt,
+          planetScanSatelliteLaunchedAt: mission?.payload?.instrumentId === 'planet-scan-satellite'
+            ? (s.player.planetScanSatelliteLaunchedAt ?? Date.now())
+            : s.player.planetScanSatelliteLaunchedAt,
           // SSL-852: a servicing mission puts its craft back to full condition.
           craftServicedAt: mission?.payload?.service
             ? serviceCraft(s.player, mission.payload.service, Date.now()).craftServicedAt
@@ -1497,11 +1140,13 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         missionId: null,
         targetId: null,
         deliveryTargetId: null,
-        tutorial: stillInTutorial,
+        tutorial: false,
         missionBoardScope: EARTH_BASE_SCOPE,
-        popup,
+        popup: s.popup === 'tutorial-complete' || s.popup === 'agency-training' ? null : s.popup,
         doneSteps: { ...s.doneSteps, 9: true },
-          screen: debriefExitScreen(exitId, { probeDeployment: mission?.payload?.instrumentId === 'survey-probe', showerRun: !!completedShower, programOperation: isProgramOperation, hasInstrument: onlineTelescopes(s.player).length > 0 })
+          screen: mission?.payload?.instrumentId === 'planet-scan-satellite'
+            ? 'missions'
+            : debriefExitScreen(exitId, { probeDeployment: mission?.payload?.instrumentId === 'survey-probe', showerRun: !!completedShower, programOperation: isProgramOperation, hasInstrument: onlineTelescopes(s.player).length > 0 })
             ?? (mission?.payload?.type === 'satellite'
               ? 'instrument-hub'
               : completedShower
@@ -1543,11 +1188,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         .then(runs => runs.forEach(run => queueUpdate('mission_runs', run.id, completedRun)))
         .catch(() => {})
     }
-    // SSL-758: the run also adds to the shared Community Site. Credit from the mined cargo; the player keeps it all.
-    const siteMission = catalog.missions.find(item => item.id === current.missionId)
-      ?? current.player.dailyClientPool?.missions.find(item => item.id === current.missionId) ?? null
-    const siteCredit = missionSiteCredit(siteMission, current.lastCargo)
-    if (siteCredit) queueSiteContribution(runId ?? `${current.missionId}:${current.player.missionStartedAt ?? 0}`, siteCredit)
     missionRunIdRef.current = null
     // Unconditional analytics event — separate from the (now sampled)
     // survey queue below, so mission-completion volume and drop-off stay
@@ -1560,11 +1200,15 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       is_story_mission: completedIsStoryMission,
       payout_francs: total,
     })
-    // SSL-342: fires exactly once, on the tick the freeOperations flip above
+    // SSL-342: fires exactly once, on the tick the explorationUnlocked flip above
     // happens (the silo-placement route fires it from GameScreenRouter). Read
     // from `current`, not the setState updater, which may run twice.
-    if (!current.player.freeOperations && freeOperationsUnlocked({ missionsDone: newMissionsDone, placed: current.player.placed })) {
-      captureFreeOpsUnlocked(newMissionsDone, 'mission')
+    if (!current.player.explorationUnlocked && explorationUnlockedByProgression({
+      missionsDone: newMissionsDone,
+      placed: current.player.placed,
+      completedMissions: [...(current.player.completedMissions ?? []), { id: current.missionId ?? '', targetId: current.targetId ?? undefined }],
+    })) {
+      captureExplorationUnlocked(newMissionsDone, 'mission')
     }
     // Mission feedback belongs to the post-mission checkpoint. Queue it only
     // after debrief collection so it cannot surface over the next mission
@@ -1583,7 +1227,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         enqueueSurvey('lnm_client_pick', 60_000)
       }
     }
-    if (current.player.freeOperations) enqueueSurvey('lnm_free_ops_first', 5000)
+    if (current.player.explorationUnlocked) enqueueSurvey('lnm_free_ops_first', 5000)
     if (isFirstMissionEver) {
       enqueueSurvey('lnm_m1_complete', 3000)
       enqueueSurvey('lnm_progression_feel', 8000)
@@ -1615,9 +1259,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       enqueueSurvey('lnm_m3_freetext', 5000)
     }
     // Guided missions are followed by the silo build, not a mission at the next
-    // sequence, so only count "ran out of missions" from the first Free Ops
+    // sequence, so only count "ran out of missions" from the first Exploration
     // tier onward (the same point it could first fire before SSL-332).
-    if (newMissionsDone >= FREE_OPS_MISSION_SEQUENCE && !catalog.missions.some(m => m.sequence === newMissionsDone + 1)) enqueueSurvey('lnm_end_of_content', 5000)
+    if (newMissionsDone >= SELF_DIRECTED_MISSION_SEQUENCE && !catalog.missions.some(m => m.sequence === newMissionsDone + 1)) enqueueSurvey('lnm_end_of_content', 5000)
   }, [addToast, catalog.missions, setState, stampResearch, stateRef])
 
   /** SSL-553: settle the delivery sheet. The silo share settles here; the client share runs through the debrief ledger. */
@@ -1642,7 +1286,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     onPickMission, onPickTarget, prepareAgencyRocket, onPurchaseRocket, onMoveStagedRocket, onFabricateRocketPart, onAssembleFabricatedRocket, onTransferToLaunchpad, onDismantleStagedRocket, onLaunch, onRedeemFragments, onCombineFragments, resumeMissionRun,
     onMiningDone, onDeliveryArrived, onDeliveryUnloadComplete, onReturnArrived, onDebriefDone, onHomeDelivery, onSellToClient,
     onLandingTouchdown, onRedockComplete,
-    gainResearchXP, startSurveyScan, captureSurveyScan, cancelSurveyScan, resolveSurveyScan, unlockBlueprint, launchTransitSatellite, submitTessClassification, chooseSatelliteTarget,
-    submitAsteroidClassification, submitSaturnClassification, submitRadioMeteorClassification, collectProbeData, startProbeScan, logProbeSpectrum,
+    gainResearchXP, startSurveyScan, captureSurveyScan, cancelSurveyScan, resolveSurveyScan, unlockBlueprint,
   }
 }

@@ -50,7 +50,6 @@ func main() {
 	registerFriendsRoutes(app)
 	registerNotificationRoutes(app)
 	registerCommunityRoutes(app)
-	registerSiteLedger(app)
 	registerAgencyProgramme(app)
 	registerTreasuryRoutes(app)
 	registerAnomalyRoutes(app)

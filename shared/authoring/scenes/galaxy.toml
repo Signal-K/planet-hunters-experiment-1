@@ -11,7 +11,7 @@ qa = ["tess", "tess-pointing", "tess-receipt"]
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/TessDiscoveryScreen.tsx"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = ["native/App/Screens/TessDiscoveryScreen.swift"]
 
 [preview]

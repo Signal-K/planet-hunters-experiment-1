@@ -9,6 +9,7 @@ import { MiningDPad, MiningFireButton } from '@/components/game/screens/MiningCo
 import { DEFAULT_LIVERY, flightCraftLook, flightDestinationLook, seedFromText, type RocketLivery as FlightLivery } from '@/lib/flight/looks'
 import { LIVERY_COLORS, sanitizeLivery, type RocketLivery } from '@/lib/launchpad/workshop'
 import styles from './FlightScene.module.css'
+import Transit3DScene from './Transit3DScene'
 
 const FAKE_PROGRESS_START = 12
 // An un-timed hop is still a flight the player steers: long enough to nudge, collect a ring and fire the boost.
@@ -49,6 +50,7 @@ interface Props {
  */
 export default function TransitScreen({
   target,
+  rocketImageSrc,
   arrivalAt,
   transitStartedAt,
   returning = false,
@@ -162,6 +164,7 @@ export default function TransitScreen({
   const config = useMemo(() => ({
     seed: seedFromText(`${target.id}:${returning ? 'home' : 'out'}:${transitStartedAt ?? 0}`),
     hostPaced: true,
+    agility: 3,
     debris: 0.38,
     pickups: 0.45,
     // Two rings charge one Boost; the flight carries no samples.
@@ -190,18 +193,23 @@ export default function TransitScreen({
 
   return (
     <div ref={rootRef} className={styles.screen} data-screen="transit" data-testid="transit-screen" data-phase={snapshot?.phase ?? 'departure'} aria-label="Flight">
-      <TakeOnFlight
-        ref={flightRef}
-        className={styles.canvas}
-        testId="transit-flight"
-        config={config}
-        destination={destination}
-        craft={craft}
-        livery={paint}
-        progress={exact / 100}
-        onEvent={onFlightEvent}
-        onSnapshot={setSnapshot}
-      />
+      <Transit3DScene rocketImageSrc={rocketImageSrc} target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} flightState={() => flightRef.current?.state() ?? null} />
+      {/* Takeon's flight engine still owns steering and travel timing. Its legacy canvas is kept offscreen as the
+          simulation host; the destination and hazards are rendered by Transit3DScene. */}
+      <div className={styles.simulationHost} aria-hidden="true">
+        <TakeOnFlight
+          ref={flightRef}
+          className={styles.simulationCanvas}
+          testId="transit-flight-engine"
+          config={config}
+          destination={destination}
+          craft={craft}
+          livery={paint}
+          progress={exact / 100}
+          onEvent={onFlightEvent}
+          onSnapshot={setSnapshot}
+        />
+      </div>
 
       <div className={styles.top}>
         <button type="button" className={styles.exit} data-testid="transit-base-btn" onClick={onBack}>View Base</button>

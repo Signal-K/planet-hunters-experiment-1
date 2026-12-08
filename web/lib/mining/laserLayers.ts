@@ -1,6 +1,6 @@
 import { drawFlame, FLAME_PALETTES, posterize } from '@/lib/fx/flame'
-import { Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite } from 'pixi.js'
-import { LAUNCH_ROCKET_SPRITE, ORBIT_ROCKET_SPRITE } from '@/lib/rocket-assets'
+import { Assets, Container, Graphics, Sprite, Text, Texture, TilingSprite, Rectangle } from 'pixi.js'
+import { LAUNCH_ROCKET_SPRITE, ORBIT_ROCKET_FRAME } from '@/lib/rocket-assets'
 import type { LaserPalette } from './laserPalette'
 import { PIECE_SIZE, layoutForPalette, type DepositKind, type TerrainPiece } from './landscape'
 
@@ -123,7 +123,6 @@ export async function buildLaserField(opts: {
   const ridgeW = 128 * px
   const crustH = 8 * px
 
-  const usesUpperStage = !opts.rocketImageSrc || opts.rocketImageSrc === LAUNCH_ROCKET_SPRITE
   const [
     dither0, dither1, dither2, starTex, disc48, disc24, moteTex,
     ridgeTex, crustTex, soilTex, fleckTex, shipTex, beamTex, sparkTex,
@@ -134,7 +133,7 @@ export async function buildLaserField(opts: {
     // ridge-ice carries snow pines; barren bodies get no plants, so ice reuses the rubble ridge (SSL-536).
     tex(palette.terrain === 'dunes' ? 'ridge-dunes' : 'ridge-rubble'),
     tex('crust'), tex('soil'), tex('soil-flecks'),
-    Assets.load<Texture>(usesUpperStage ? ORBIT_ROCKET_SPRITE : opts.rocketImageSrc!), tex('beam'), tex('spark-0'),
+    Assets.load<Texture>(opts.rocketImageSrc ?? LAUNCH_ROCKET_SPRITE), tex('beam'), tex('spark-0'),
     tex('deposit-0'), tex('deposit-1'),
   ])
   const dither = [dither0, dither1, dither2]
@@ -414,15 +413,17 @@ export async function buildLaserField(opts: {
   const plume = new Sprite(plumeArt.texture)
   plume.anchor.set(1, 0.5)
   plume.scale.set(px)
-  plume.x = usesUpperStage ? -32 : -30
-  plume.y = usesUpperStage ? -1 : 0
+  plume.x = -30
   ship.addChild(plume)
-  const orbitalTexture = shipTex
+  const orbitalTexture = (!opts.rocketImageSrc || opts.rocketImageSrc === LAUNCH_ROCKET_SPRITE)
+    ? new Texture({ source: shipTex.source, frame: new Rectangle(ORBIT_ROCKET_FRAME.x, ORBIT_ROCKET_FRAME.y, ORBIT_ROCKET_FRAME.width, ORBIT_ROCKET_FRAME.height) })
+    : shipTex
   const hull = new Sprite(orbitalTexture)
   hull.anchor.set(0.5)
   shipTex.source.scaleMode = 'linear'
-  hull.scale.set(64 / orbitalTexture.height)
-  hull.rotation = Math.PI / 2
+  const isLaunchSprite = !opts.rocketImageSrc || opts.rocketImageSrc === LAUNCH_ROCKET_SPRITE
+  hull.scale.set(64 / (isLaunchSprite ? orbitalTexture.height : orbitalTexture.width))
+  hull.rotation = isLaunchSprite ? Math.PI / 2 : Math.PI
   ship.addChild(hull)
   // Retro burn: the same flame, flipped to fire forward from the nose, under the hull.
   const retroArt = flameCanvas(48, 24, 3.7)

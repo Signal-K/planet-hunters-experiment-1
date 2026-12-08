@@ -15,7 +15,7 @@ const signal = (partial: Pick<InstrumentSignal, 'id' | 'kind'> & Partial<Instrum
 })
 
 const launched: StationPlayer = {
-  freeOperations: true,
+  explorationUnlocked: true,
   placed: ['ground-telescope'],
   placementPlots: { 'ground-telescope': 10 },
   transitSatelliteLaunchedAt: 1,
@@ -60,7 +60,7 @@ describe('control station registry', () => {
   })
 
   it('opens a built ground telescope on its own, without the Space Telescope', () => {
-    const player: StationPlayer = { freeOperations: true, placed: ['ground-telescope'], placementPlots: { 'ground-telescope': 10 } }
+    const player: StationPlayer = { explorationUnlocked: true, placed: ['ground-telescope'], placementPlots: { 'ground-telescope': 10 } }
     const model = buildControlStation({ player, signals, bodyId: 'all' })
     expect(model.groups.flatMap(group => group.rows).map(item => item.equipmentId)).toEqual(['ground-telescopes'])
     expect(model.groups[0]?.rows[0]).toMatchObject({ status: 'Observing', live: true, buildPrompt: false })
@@ -70,7 +70,7 @@ describe('control station registry', () => {
   })
 
   it('asks the player to build ground telescopes instead of listing a standing one', () => {
-    const player: StationPlayer = { freeOperations: true }
+    const player: StationPlayer = { explorationUnlocked: true }
     const model = buildControlStation({ player, signals, bodyId: 'all' })
     const rows = model.groups.flatMap(group => group.rows)
     expect(rows).toHaveLength(1)
@@ -94,7 +94,7 @@ describe('control station registry', () => {
   })
 
   it('hides a player-launched instrument until that launch', () => {
-    const player: StationPlayer = { freeOperations: true, deepSpaceTelescopeBuilt: true }
+    const player: StationPlayer = { explorationUnlocked: true, deepSpaceTelescopeBuilt: true }
     const rows = buildControlStation({ player, signals, bodyId: 'all' }).groups.flatMap(group => group.rows)
     expect(rows.map(item => item.equipmentId)).toEqual(['ground-telescopes', 'deep-space-telescope'])
     expect(rows[0]?.buildPrompt).toBe(true)
@@ -190,7 +190,7 @@ describe('control station registry', () => {
       ],
     }
     const model = buildControlStation({
-      player: { freeOperations: true },
+      player: { explorationUnlocked: true },
       signals,
       bodyId: 'all',
       catalog,

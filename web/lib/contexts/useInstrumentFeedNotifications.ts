@@ -47,7 +47,7 @@ export function useInstrumentFeedNotifications({
     if (
       !enabled
       || !dateKey
-      || !player.freeOperations
+      || !player.explorationUnlocked
       || !player.transitSatelliteLaunchedAt
       || instrumentDigestWasNotified(
         player,
@@ -111,7 +111,7 @@ export function useInstrumentFeedNotifications({
     addToast,
     dateKey,
     enabled,
-    player.freeOperations,
+    player.explorationUnlocked,
     player.instrumentDigestNotifiedOn,
     player.transitSatelliteLevel,
     player.satelliteTargetId,

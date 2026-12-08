@@ -5,7 +5,7 @@ import { applyBuildGroundTelescope } from './EconomySystem'
 
 // SSL-843: owned structures with no place on the Base wait in the Unplaced tray and go into annex slots.
 function state(placed: string[], placementPlots: Record<string, number> = {}, francs = 5_000_000): GameState {
-  return { player: { francs, placed, placementPlots, freeOperations: true } } as unknown as GameState
+  return { player: { francs, placed, placementPlots, explorationUnlocked: true } } as unknown as GameState
 }
 
 const [WEST, GATE] = ANNEX_SLOTS

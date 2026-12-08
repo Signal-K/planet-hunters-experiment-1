@@ -42,7 +42,7 @@ export function isOrionidsEventMission(mission: Mission): boolean {
 
 /**
  * True when the mission is the player's own operation rather than work for a
- * client: self-directed Free Ops runs, and anything the player launches for
+ * client: self-directed Exploration runs, and anything the player launches for
  * their own program (the space telescope and any future satellite launch).
  * Those deploy *the player's* entities — they must never be presented as a
  * client request, carry a client premium, or earn client affinity.
@@ -85,11 +85,11 @@ export function isFreeHaulEligibleMission(mission: Mission): boolean {
 
 /**
  * During guided onboarding, the board remains the sequence entry point. Once
- * Free Ops begins, the Contracts tab is strictly client work; owned flights
+ * Exploration begins, the Contracts tab is strictly client work; owned flights
  * live on the Mission Board Program tab.
  */
-export function isMissionBoardMission(mission: Mission, freeOperations: boolean): boolean {
-  return !freeOperations || !isOwnProgramMission(mission)
+export function isMissionBoardMission(mission: Mission, explorationUnlocked: boolean): boolean {
+  return !explorationUnlocked || !isOwnProgramMission(mission)
 }
 
 /**
@@ -122,7 +122,7 @@ export function missionTypePrimer(mission: Mission): MissionTypePrimer {
   // SSL-773: a survey probe is left at the body; it sends readings home instead of coming back.
   if (mission.payload?.instrumentId === 'survey-probe') {
     return {
-      label: 'Detailed scan',
+      label: 'Survey probe',
       summary: 'Carry your probe out and release it into orbit. It stays there and sends readings to your data hub.',
       steps: ['Launch', 'Release', 'Return'],
       owner,

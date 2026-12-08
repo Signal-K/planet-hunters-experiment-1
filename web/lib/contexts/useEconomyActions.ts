@@ -1,9 +1,9 @@
 import { useCallback } from 'react'
-import { applyServiceLaunchpad, applyBuildGroundTelescope, applyConfirmShipCustomizerBuild } from '@/lib/systems/EconomySystem'
+import { applyServiceLaunchpad, applyConfirmShipCustomizerBuild } from '@/lib/systems/EconomySystem'
 import { applyAbandonMission } from '@/lib/systems/ProgressionSystem'
 import { captureGameEvent } from '@/lib/posthog'
 import { currentTrainingTry, completeFlightPlanEvent, earnsTrainingReplayReward, TRAINING_REPLAY_REWARD } from '@/lib/systems/FlightPlanSystem'
-import { freeOperationsUnlocked } from '@/lib/systems/AgencyOnboardingSystem'
+import { explorationUnlockedByProgression } from '@/lib/systems/AgencyOnboardingSystem'
 import { queueUpdate } from '@/lib/offline/pbOutbox'
 import { isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
 import type { GameState } from '@/lib/game-types'
@@ -22,7 +22,7 @@ function finishRocketLesson(state: GameState): GameState {
     } : state.player.stash,
     flightPlan,
   }
-  return { ...state, tutorial: !freeOperationsUnlocked(player), player: { ...player, freeOperations: freeOperationsUnlocked(player) } }
+  return { ...state, tutorial: !explorationUnlockedByProgression(player), player: { ...player, explorationUnlocked: explorationUnlockedByProgression(player) } }
 }
 
 export function useEconomyActions(
@@ -36,16 +36,6 @@ export function useEconomyActions(
 
   const serviceLaunchpad = useCallback(() => {
     setState(s => applyServiceLaunchpad(s))
-  }, [setState])
-
-  const buildGroundTelescope = useCallback(() => {
-    let built = false
-    setState(s => {
-      const next = applyBuildGroundTelescope(s)
-      built = next !== s
-      return next
-    })
-    return built
   }, [setState])
 
   const abandonMission = useCallback((opts?: { confirmed?: boolean; waivePenalty?: boolean }) => {
@@ -96,7 +86,7 @@ export function useEconomyActions(
   }, [setState])
 
   return {
-    serviceLaunchpad, buildGroundTelescope,
+    serviceLaunchpad,
     abandonMission,
     reviewAgencyRocket, confirmShipCustomizerBuild,
   }

@@ -80,7 +80,7 @@ const CONTROL_STATION_EQUIPMENT: readonly StationEquipment[] = [
 
 
 export interface StationPlayer {
-  freeOperations?: boolean
+  explorationUnlocked?: boolean
   placed?: readonly string[]
   agencyUnlocks?: readonly string[]
   placementPlots?: Record<string, number>
@@ -207,12 +207,12 @@ function isBuilt(equipment: StationEquipment, player: StationPlayer): boolean {
 }
 
 function isListed(equipment: StationEquipment, player: StationPlayer): boolean {
-  return !!player.freeOperations && isBuilt(equipment, player)
+  return !!player.explorationUnlocked && isBuilt(equipment, player)
 }
 
 /** Equipment the player can build but has not: shown as a prompt, never as a live row. */
 function isBuildPrompt(equipment: StationEquipment, player: StationPlayer): boolean {
-  return !!player.freeOperations && equipment.presence === 'built' && !isBuilt(equipment, player)
+  return !!player.explorationUnlocked && equipment.presence === 'built' && !isBuilt(equipment, player)
 }
 
 function readySignals(
@@ -345,7 +345,7 @@ export function buildControlStation(input: {
 
   const emptyLabel = groups.length > 0
     ? null
-    : input.player.freeOperations
+    : input.player.explorationUnlocked
       ? 'No equipment at this location.'
       : 'Equipment links once Free Operations is open.'
 

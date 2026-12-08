@@ -10,7 +10,7 @@ qa = ["radio-meteors", "radio-receipt", "radio-receipt-pending"]
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/RadioMeteorScreen.tsx"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = []
 
 [preview]

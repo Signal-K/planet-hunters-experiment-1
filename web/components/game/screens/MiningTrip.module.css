@@ -1,0 +1,6 @@
+.screen { position: absolute; inset: 0; overflow: hidden; }
+.menuButton, .hold, .menu button { min-height: 44px; color: var(--ln-blueprint-paper); background: var(--ln-blueprint-ink); border: 1px solid var(--ln-blueprint-paper); border-radius: 12px; padding: 8px 16px; font: 800 14px var(--ln-font-display); cursor: pointer; }
+.menuButton { position: absolute; top: 12px; left: 12px; z-index: 4; }
+.hold { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 4; }
+.status { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); padding: 16px; color: var(--ln-blueprint-paper); background: var(--ln-blueprint-ink); }
+.menu { position: absolute; z-index: 5; top: 64px; left: 12px; width: min(320px, calc(100% - 24px)); padding: 16px; display: grid; gap: 10px; color: var(--ln-blueprint-paper); background: var(--ln-blueprint-ink); border: 1px solid var(--ln-blueprint-paper); border-radius: 12px; }

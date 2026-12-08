@@ -3,7 +3,7 @@ import { compatibleTargetsFor, TARGETS } from './targets'
 import type { Mission } from './types'
 
 const mission: Mission = {
-  id: 'test', title: 'Test', brief: '', tag: 'FREE OPS', difficulty: 'L1', locked: false, sequence: 4,
+  id: 'test', title: 'Test', brief: '', tag: 'SELF-DIRECTED', difficulty: 'L1', locked: false, sequence: 4,
   requires: { minerals: {}, cargo_min: 1, drill_tier: 1, max_orbit: 6 }, payout: { francs: 0, affinity: 0 },
 }
 const jupiter = TARGETS.find(target => target.id === 'jupiter')!

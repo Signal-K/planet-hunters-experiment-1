@@ -8,26 +8,26 @@
     "compiledScenes": "shared/engine/authored-scenes.json"
   },
   "counts": {
-    "webRoutes": 27,
+    "webRoutes": 23,
     "nativeScreenCases": 25,
-    "qaScenes": 104,
+    "qaScenes": 113,
     "authoredSceneFiles": 6,
-    "authoredSceneScripts": 27,
-    "authoringSources": 67,
-    "authoredObjectNodes": 151,
-    "authoredGameObjects": 71,
-    "authoredUiElements": 80,
+    "authoredSceneScripts": 25,
+    "authoringSources": 65,
+    "authoredObjectNodes": 150,
+    "authoredGameObjects": 72,
+    "authoredUiElements": 78,
     "authoredPrefabInstances": 5,
-    "compiledScenes": 27,
-    "compiledObjectNodes": 151,
-    "webRuntimeSceneConsumers": 1,
+    "compiledScenes": 25,
+    "compiledObjectNodes": 150,
+    "webRuntimeSceneConsumers": 0,
     "nativeRuntimeSceneConsumers": 1,
-    "webRuntimeScenes": 1,
+    "webRuntimeScenes": 0,
     "nativeRuntimeScenes": 1,
     "mechanics": 19,
-    "sharedLayoutObjects": 5,
+    "sharedLayoutObjects": 4,
     "hostLayoutObjects": 146,
-    "webGameComponents": 105,
+    "webGameComponents": 93,
     "nativeAppComponents": 58
   },
   "scenes": {
@@ -69,10 +69,6 @@
         "type": "exchange-lab"
       },
       {
-        "route": "intro",
-        "type": "menu"
-      },
-      {
         "route": "landing",
         "type": "travel"
       },
@@ -89,15 +85,7 @@
         "type": "menu"
       },
       {
-        "route": "mission-planner",
-        "type": "menu"
-      },
-      {
         "route": "missions",
-        "type": "menu"
-      },
-      {
-        "route": "narrative-ledger",
         "type": "menu"
       },
       {
@@ -114,10 +102,6 @@
       },
       {
         "route": "rocket-buy",
-        "type": "build"
-      },
-      {
-        "route": "rocket-workshop",
         "type": "build"
       },
       {
@@ -272,13 +256,46 @@
     ],
     "qa": [
       {
+        "id": "agency-gradient",
+        "name": "Earned agency gradient",
+        "flow": "onboarding",
+        "web": "ui-agency-gradient",
+        "tickets": [
+          "SSL-895"
+        ],
+        "objective": "Preview and save the earned Mars gradient on the shared Takeon rover."
+      },
+      {
+        "id": "timed-asteroid",
+        "name": "Timed asteroid mining",
+        "flow": "core-loop",
+        "web": "ui-timed-asteroid",
+        "tickets": [
+          "SSL-911",
+          "SSL-912"
+        ],
+        "objective": "Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."
+      },
+      {
+        "id": "timed-comet",
+        "name": "Timed comet gas capture",
+        "flow": "core-loop",
+        "web": "ui-timed-comet",
+        "tickets": [
+          "SSL-911",
+          "SSL-912"
+        ],
+        "objective": "Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."
+      },
+      {
         "id": "intro",
         "name": "Intro",
         "flow": "onboarding",
         "web": "m1-intro",
         "native": "intro-phone",
         "tickets": [
-          "SSL-451"
+          "SSL-451",
+          "SSL-895"
         ]
       },
       {
@@ -315,6 +332,17 @@
         "tickets": [
           "SSL-684"
         ]
+      },
+      {
+        "id": "location-scan",
+        "name": "Satellite location survey",
+        "flow": "core-loop",
+        "web": "ui-location-scan",
+        "tickets": [
+          "SSL-870"
+        ],
+        "aliasOf": "missions",
+        "objective": "Capture three aligned orbital readings, then choose an unlocked mission at that location."
       },
       {
         "id": "mission-board",
@@ -372,11 +400,21 @@
         ]
       },
       {
+        "id": "play-loop",
+        "name": "Core loop start",
+        "flow": "core-loop",
+        "web": "loop-base",
+        "nativeDeferred": "Web only.",
+        "tickets": [
+          "SSL-892"
+        ]
+      },
+      {
         "id": "free-mining-silo-full",
         "name": "Free mining run, silo full",
         "flow": "core-loop",
         "web": "ui-free-mining-silo-full",
-        "nativeDeferred": "iOS settles with the same rule (Market, HomeDelivery); not built in the cloud session.",
+        "nativeDeferred": "Web only.",
         "tickets": [
           "SSL-845"
         ]
@@ -686,14 +724,6 @@
         ]
       },
       {
-        "id": "launchpad",
-        "name": "Launchpad",
-        "flow": "core-loop",
-        "web": "ui-launchpad",
-        "native": "launchpad-ops-phone",
-        "tickets": []
-      },
-      {
         "id": "first-fab",
         "name": "Fab, first mission",
         "flow": "core-loop",
@@ -742,6 +772,16 @@
         "tickets": []
       },
       {
+        "id": "solar-visual",
+        "name": "Solar body and surface coverage",
+        "flow": "field",
+        "web": "solar-visual",
+        "tickets": [
+          "SSL-898"
+        ],
+        "objective": "Review the supported bodies through shared Takeon orbit and surface samples; compare observed imagery only where available."
+      },
+      {
         "id": "solar-site-mining",
         "name": "Solar site mining",
         "flow": "core-loop",
@@ -756,7 +796,8 @@
         "flow": "core-loop",
         "web": "solar-field-mining",
         "tickets": [
-          "SSL-891"
+          "SSL-891",
+          "SSL-897"
         ]
       },
       {
@@ -765,7 +806,8 @@
         "flow": "core-loop",
         "web": "solar-playtest",
         "tickets": [
-          "SSL-891"
+          "SSL-891",
+          "SSL-897"
         ]
       },
       {
@@ -1290,6 +1332,46 @@
         ],
         "aliasOf": "radio-meteors",
         "nativeDeferred": "Radio meteor gameplay has no supported iOS adapter; companion scope remains deferred."
+      },
+      {
+        "id": "map-live-event",
+        "name": "Live shower at Earth",
+        "flow": "core-loop",
+        "web": "ui-map-live-event",
+        "tickets": [
+          "SSL-890"
+        ],
+        "objective": "At 2026-11-17T12:00:00Z, select the live Leonids marker at Earth, inspect the objective and start the existing shower run."
+      },
+      {
+        "id": "map-event-expired",
+        "name": "Expired shower keeps its reward",
+        "flow": "core-loop",
+        "web": "ui-map-event-expired",
+        "tickets": [
+          "SSL-890"
+        ],
+        "objective": "At 2026-12-01T12:00:00Z, no live Leonids marker remains; its completed chain and gold badge remain in Events."
+      },
+      {
+        "id": "discovery-follow-up",
+        "name": "Confirmed discovery follow-up",
+        "flow": "core-loop",
+        "web": "ui-discovery-follow-up",
+        "tickets": [
+          "SSL-880"
+        ],
+        "objective": "Select the community-verified world on the instrument sky; prepare a six-sector orbital survey through normal flight checks."
+      },
+      {
+        "id": "discovery-follow-up-readings",
+        "name": "Discovery follow-up readings",
+        "flow": "core-loop",
+        "web": "ui-discovery-follow-up-readings",
+        "tickets": [
+          "SSL-880"
+        ],
+        "objective": "Select the verified world again; open its existing probe readings without granting another reward."
       }
     ],
     "authored": [
@@ -1357,7 +1439,7 @@
           "asteroid-review"
         ],
         "web": [
-          "web/components/game/screens/AsteroidDiscoveryScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/AsteroidDiscoveryScreen.swift"
@@ -1366,18 +1448,19 @@
       {
         "id": "community-research",
         "path": "shared/authoring/scenes/community-research.toml",
-        "objects": 6,
+        "objects": 7,
         "gameObjects": 0,
-        "uiElements": 6,
+        "uiElements": 7,
         "prefabs": 0,
         "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 6,
+        "hostLayoutObjects": 7,
         "mechanics": [
-          "records"
+          "community-research",
+          "records",
+          "sky-events"
         ],
         "web": [
-          "web/components/game/screens/CommunityResearchScreen.tsx",
-          "web/components/game/screens/ResearchPassport.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -1439,7 +1522,7 @@
           "rocket-assembly"
         ],
         "web": [
-          "web/components/game/screens/RocketBuilderScene.tsx",
+          "web/components/game/screens/MissionLaunchControl.tsx",
           "web/components/game/MissionSetupRoutes.tsx"
         ],
         "native": [
@@ -1459,7 +1542,7 @@
           "tess"
         ],
         "web": [
-          "web/components/game/screens/TessDiscoveryScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/TessDiscoveryScreen.swift"
@@ -1487,12 +1570,12 @@
       {
         "id": "hub",
         "path": "shared/authoring/scenes/hub.toml",
-        "objects": 14,
+        "objects": 15,
         "gameObjects": 9,
-        "uiElements": 5,
+        "uiElements": 6,
         "prefabs": 4,
         "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 14,
+        "hostLayoutObjects": 15,
         "mechanics": [
           "construction",
           "delivery",
@@ -1521,56 +1604,35 @@
       {
         "id": "instrument-hub",
         "path": "shared/authoring/scenes/instrument-hub.toml",
-        "objects": 9,
+        "objects": 10,
         "gameObjects": 5,
-        "uiElements": 4,
+        "uiElements": 5,
         "prefabs": 0,
         "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 9,
+        "hostLayoutObjects": 10,
         "mechanics": [
           "community-research",
           "instruments"
         ],
         "web": [
-          "web/components/game/screens/InstrumentHubScreen.tsx",
-          "web/components/game/control-station/"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/ControlStationScreen.swift"
         ]
       },
       {
-        "id": "intro",
-        "path": "shared/authoring/scenes/intro.toml",
-        "objects": 3,
-        "gameObjects": 1,
-        "uiElements": 2,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 3,
-        "mechanics": [
-          "construction",
-          "training",
-          "world"
-        ],
-        "web": [
-          "web/components/game/screens/IntroScreen.tsx"
-        ],
-        "native": [
-          "native/App/Screens/BaseRecordScreens.swift"
-        ]
-      },
-      {
         "id": "landing",
         "path": "shared/authoring/scenes/landing.toml",
-        "objects": 5,
-        "gameObjects": 2,
+        "objects": 6,
+        "gameObjects": 3,
         "uiElements": 3,
         "prefabs": 0,
         "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 5,
+        "hostLayoutObjects": 6,
         "mechanics": [
-          "landing"
+          "landing",
+          "mission-planning"
         ],
         "web": [
           "web/components/game/screens/LandingScreen.tsx",
@@ -1581,38 +1643,14 @@
         ]
       },
       {
-        "id": "launchpad",
-        "path": "shared/authoring/scenes/launchpad.toml",
-        "objects": 14,
-        "gameObjects": 10,
-        "uiElements": 4,
-        "prefabs": 1,
-        "sharedLayoutObjects": 5,
-        "hostLayoutObjects": 9,
-        "mechanics": [
-          "mission-planning",
-          "rocket-assembly",
-          "sky-events",
-          "world"
-        ],
-        "web": [
-          "web/components/game/screens/LaunchpadScreen.tsx",
-          "web/components/game/LaunchpadPrefab.tsx"
-        ],
-        "native": [
-          "native/App/Screens/LaunchReview.swift",
-          "native/App/Screens/LaunchpadPrefab.swift"
-        ]
-      },
-      {
         "id": "mining",
         "path": "shared/authoring/scenes/mining.toml",
-        "objects": 10,
-        "gameObjects": 4,
+        "objects": 11,
+        "gameObjects": 5,
         "uiElements": 6,
         "prefabs": 0,
         "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 10,
+        "hostLayoutObjects": 11,
         "mechanics": [
           "delivery",
           "laser-mining",
@@ -1650,60 +1688,26 @@
         ]
       },
       {
-        "id": "mission-planner",
-        "path": "shared/authoring/scenes/mission-planner.toml",
-        "objects": 3,
-        "gameObjects": 1,
-        "uiElements": 2,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 3,
-        "mechanics": [
-          "mission-planning"
-        ],
-        "web": [
-          "web/components/game/screens/MissionPlannerScreen.tsx"
-        ],
-        "native": []
-      },
-      {
         "id": "missions",
         "path": "shared/authoring/scenes/missions.toml",
-        "objects": 7,
-        "gameObjects": 2,
-        "uiElements": 5,
+        "objects": 10,
+        "gameObjects": 3,
+        "uiElements": 7,
         "prefabs": 0,
         "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 7,
+        "hostLayoutObjects": 10,
         "mechanics": [
+          "instruments",
           "mission-planning",
           "training"
         ],
         "web": [
           "web/components/game/MissionBoard.tsx",
-          "web/components/game/MissionSetupRoutes.tsx"
+          "web/components/game/MissionSetupRoutes.tsx",
+          "web/components/game/screens/MissionPlannerScreen.tsx"
         ],
         "native": [
           "native/App/Screens/CoreLoop.swift"
-        ]
-      },
-      {
-        "id": "narrative-ledger",
-        "path": "shared/authoring/scenes/narrative-ledger.toml",
-        "objects": 3,
-        "gameObjects": 1,
-        "uiElements": 2,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 3,
-        "mechanics": [
-          "records"
-        ],
-        "web": [
-          "web/components/game/screens/NarrativeLedgerScreen.tsx"
-        ],
-        "native": [
-          "native/App/Screens/BaseRecordScreens.swift"
         ]
       },
       {
@@ -1721,8 +1725,7 @@
           "mission-planning"
         ],
         "web": [
-          "web/components/game/screens/ProbeScanScreen.tsx",
-          "web/components/game/screens/ProbeSpectrumConsole.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -1739,7 +1742,7 @@
           "sky-events"
         ],
         "web": [
-          "web/components/game/screens/ProbeWatchScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -1756,7 +1759,7 @@
           "sky-events"
         ],
         "web": [
-          "web/components/game/screens/RadioMeteorScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -1781,21 +1784,28 @@
         ]
       },
       {
-        "id": "rocket-workshop",
-        "path": "shared/authoring/scenes/rocket-workshop.toml",
-        "objects": 1,
-        "gameObjects": 0,
-        "uiElements": 1,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 1,
+        "id": "rocket-pad",
+        "path": "shared/authoring/scenes/rocket-pad.toml",
+        "objects": 13,
+        "gameObjects": 9,
+        "uiElements": 4,
+        "prefabs": 1,
+        "sharedLayoutObjects": 4,
+        "hostLayoutObjects": 9,
         "mechanics": [
-          "mission-planning"
+          "mission-planning",
+          "rocket-assembly",
+          "sky-events",
+          "world"
         ],
         "web": [
-          "web/components/game/GameScreenRouter.tsx"
+          "web/components/game/hub/PixelStructure.tsx",
+          "web/lib/flight/rocketSprite.ts"
         ],
-        "native": []
+        "native": [
+          "native/App/Screens/LaunchReview.swift",
+          "native/App/Screens/LaunchpadPrefab.swift"
+        ]
       },
       {
         "id": "saturn-storm-search",
@@ -1810,7 +1820,7 @@
           "saturn-review"
         ],
         "web": [
-          "web/components/game/screens/SaturnStormSearchScreen.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": [
           "native/App/Screens/SaturnStormSearchScreen.swift"
@@ -1829,7 +1839,7 @@
           "records"
         ],
         "web": [
-          "web/components/game/screens/SkyPointing.tsx"
+          "web/components/game/GameScreenRouter.tsx"
         ],
         "native": []
       },
@@ -1867,11 +1877,51 @@
         ],
         "web": [
           "web/components/game/MissionSetupRoutes.tsx",
-          "web/components/game/screens/LaunchpadScreen.tsx"
+          "web/components/game/screens/MissionLaunchControl.tsx"
         ],
         "native": [
           "native/App/Screens/LaunchReview.swift"
         ]
+      },
+      {
+        "id": "timed-asteroid",
+        "path": "shared/authoring/scenes/timed-asteroid.toml",
+        "objects": 1,
+        "gameObjects": 1,
+        "uiElements": 0,
+        "prefabs": 0,
+        "sharedLayoutObjects": 0,
+        "hostLayoutObjects": 1,
+        "mechanics": [
+          "instruments",
+          "laser-mining",
+          "mission-planning"
+        ],
+        "web": [
+          "web/components/game/MissionBoard.tsx",
+          "web/components/takeon/TakeOnPocket.tsx"
+        ],
+        "native": []
+      },
+      {
+        "id": "timed-comet",
+        "path": "shared/authoring/scenes/timed-comet.toml",
+        "objects": 1,
+        "gameObjects": 1,
+        "uiElements": 0,
+        "prefabs": 0,
+        "sharedLayoutObjects": 0,
+        "hostLayoutObjects": 1,
+        "mechanics": [
+          "instruments",
+          "laser-mining",
+          "mission-planning"
+        ],
+        "web": [
+          "web/components/game/MissionBoard.tsx",
+          "web/components/takeon/TakeOnPocket.tsx"
+        ],
+        "native": []
       },
       {
         "id": "transit",
@@ -1903,7 +1953,7 @@
       },
       {
         "id": "community-research",
-        "objects": 6
+        "objects": 7
       },
       {
         "id": "debrief",
@@ -1927,43 +1977,27 @@
       },
       {
         "id": "hub",
-        "objects": 14
+        "objects": 15
       },
       {
         "id": "instrument-hub",
-        "objects": 9
-      },
-      {
-        "id": "intro",
-        "objects": 3
+        "objects": 10
       },
       {
         "id": "landing",
-        "objects": 5
-      },
-      {
-        "id": "launchpad",
-        "objects": 14
+        "objects": 6
       },
       {
         "id": "mining",
-        "objects": 10
+        "objects": 11
       },
       {
         "id": "mission-history",
         "objects": 3
       },
       {
-        "id": "mission-planner",
-        "objects": 3
-      },
-      {
         "id": "missions",
-        "objects": 7
-      },
-      {
-        "id": "narrative-ledger",
-        "objects": 3
+        "objects": 10
       },
       {
         "id": "probe-scan",
@@ -1982,8 +2016,8 @@
         "objects": 5
       },
       {
-        "id": "rocket-workshop",
-        "objects": 1
+        "id": "rocket-pad",
+        "objects": 13
       },
       {
         "id": "saturn-storm-search",
@@ -2000,6 +2034,14 @@
       {
         "id": "targets",
         "objects": 4
+      },
+      {
+        "id": "timed-asteroid",
+        "objects": 1
+      },
+      {
+        "id": "timed-comet",
+        "objects": 1
       },
       {
         "id": "transit",
@@ -2027,16 +2069,14 @@
       ],
       "scenes": [
         "hub",
-        "intro",
-        "launchpad"
+        "rocket-pad"
       ]
     },
     {
       "id": "construction",
       "name": "Base construction and upgrades",
       "web": [
-        "web/lib/systems/ConstructionSystem.ts",
-        "web/lib/systems/HubConstructionSystem.ts"
+        "web/lib/systems/ConstructionSystem.ts"
       ],
       "native": [
         "native/LandnamCore/Sources/LandnamCore/Industry/Construction.swift",
@@ -2049,8 +2089,7 @@
         "BuildSiteInteraction"
       ],
       "scenes": [
-        "hub",
-        "intro"
+        "hub"
       ]
     },
     {
@@ -2076,14 +2115,15 @@
         "debrief",
         "fab",
         "hub",
-        "launchpad",
+        "landing",
         "mining",
-        "mission-planner",
         "missions",
         "probe-scan",
         "rocket-buy",
-        "rocket-workshop",
-        "targets"
+        "rocket-pad",
+        "targets",
+        "timed-asteroid",
+        "timed-comet"
       ]
     },
     {
@@ -2113,8 +2153,8 @@
         "fab",
         "hangar",
         "hub",
-        "launchpad",
         "rocket-buy",
+        "rocket-pad",
         "targets"
       ]
     },
@@ -2165,7 +2205,9 @@
       "note": "Canonical ship laser; not the rover or field engine.",
       "components": [],
       "scenes": [
-        "mining"
+        "mining",
+        "timed-asteroid",
+        "timed-comet"
       ]
     },
     {
@@ -2193,11 +2235,10 @@
     },
     {
       "id": "economy",
-      "name": "Market, daily economy and refinery jobs",
+      "name": "Ore sales, rocket prices and daily economy",
       "web": [
         "web/lib/systems/EconomySystem.ts",
         "web/lib/systems/DailyEconomySystem.ts",
-        "web/lib/systems/MarketplaceSystem.ts",
         "web/lib/systems/DailyEconomyInput.ts"
       ],
       "native": [
@@ -2242,7 +2283,6 @@
       "components": [],
       "scenes": [
         "hub",
-        "intro",
         "mining",
         "missions"
       ]
@@ -2265,7 +2305,10 @@
       "scenes": [
         "hub",
         "instrument-hub",
-        "probe-scan"
+        "missions",
+        "probe-scan",
+        "timed-asteroid",
+        "timed-comet"
       ]
     },
     {
@@ -2329,7 +2372,6 @@
       "scenes": [
         "community-research",
         "mission-history",
-        "narrative-ledger",
         "sky-pointing"
       ]
     },
@@ -2364,6 +2406,7 @@
       "components": [],
       "note": "Classifications, surveys, discovery-led missions and qualifying events are eligible per the 22 Oct Craft direction. Current bar is a local placeholder, not a server aggregate. Fragment conversion and the fragment-based weekly revenue bonus are not implemented by the calendar; retain contribution history when they are added.",
       "scenes": [
+        "community-research",
         "instrument-hub",
         "probe-scan"
       ]
@@ -2381,11 +2424,12 @@
       "components": [],
       "note": "Orionids launch catches and fragment ledger. General research fragments must not erase historical contributions when converted.",
       "scenes": [
+        "community-research",
         "hub",
-        "launchpad",
         "mining",
         "probe-watch",
-        "radio-meteors"
+        "radio-meteors",
+        "rocket-pad"
       ]
     }
   ],
@@ -2445,28 +2489,21 @@
   "components": {
     "web": [
       "web/components/game/ActionConfirmBar.tsx",
-      "web/components/game/AsteroidSkyPlot.tsx",
       "web/components/game/AuthGateSheet.tsx",
       "web/components/game/BackendStatus.tsx",
-      "web/components/game/BlankSceneDiagnostics.tsx",
       "web/components/game/ClerkGate.tsx",
-      "web/components/game/CommunityGoalChip.tsx",
-      "web/components/game/DataReadyChip.tsx",
       "web/components/game/EnceladusSurveyChart.tsx",
       "web/components/game/FlightPlan.tsx",
       "web/components/game/FriendAvatar.tsx",
       "web/components/game/FriendsSheet.tsx",
       "web/components/game/GameScreenRouter.tsx",
       "web/components/game/LandnamSyncStatus.tsx",
-      "web/components/game/LaunchReviewPanel.tsx",
       "web/components/game/LaunchSequenceCanvas.tsx",
-      "web/components/game/LaunchpadPrefab.tsx",
       "web/components/game/LightcurvePlot.tsx",
       "web/components/game/MissionBoard.tsx",
       "web/components/game/MissionOperationRoutes.tsx",
       "web/components/game/MissionSetupRoutes.tsx",
       "web/components/game/NotificationBell.tsx",
-      "web/components/game/ObservatoryChart.tsx",
       "web/components/game/PanHint.tsx",
       "web/components/game/PushOptIn.tsx",
       "web/components/game/SceneErrorBoundary.tsx",
@@ -2479,12 +2516,9 @@
       "web/components/game/SolarFieldConflictRecovery.tsx",
       "web/components/game/SuiteHopRail.tsx",
       "web/components/game/SyncTray.tsx",
-      "web/components/game/TutorialCompleteSheet.tsx",
       "web/components/game/UnlockPopup.tsx",
       "web/components/game/WorldSpaceWeek.tsx",
-      "web/components/game/control-station/ControlStationConsole.tsx",
       "web/components/game/control-station/ResearchCalendar.tsx",
-      "web/components/game/hub/AnnexStructures.tsx",
       "web/components/game/hub/BaseConstellations.tsx",
       "web/components/game/hub/BaseDock.tsx",
       "web/components/game/hub/BaseLayerScene.tsx",
@@ -2499,54 +2533,52 @@
       "web/components/game/hub/PixelStructure.tsx",
       "web/components/game/hub/RoadRover.tsx",
       "web/components/game/hub/RocketRollout.tsx",
-      "web/components/game/hub/SkyCraft.tsx",
       "web/components/game/hub/SurfaceSiloPanel.tsx",
       "web/components/game/hub/TerrainScene.tsx",
       "web/components/game/hub/WorldBackdrop.tsx",
       "web/components/game/hub/useSpriteFailure.ts",
       "web/components/game/hud/SceneChrome.tsx",
-      "web/components/game/instrument-viewport/InstrumentViewport.tsx",
+      "web/components/game/missions/ClientContractMission.tsx",
+      "web/components/game/missions/ConstructionMission.tsx",
+      "web/components/game/missions/DeliveryMission.tsx",
+      "web/components/game/missions/FlybyMission.tsx",
+      "web/components/game/missions/MissionDefinition.tsx",
+      "web/components/game/missions/PayloadMission.tsx",
+      "web/components/game/missions/SelfDirectedMission.tsx",
+      "web/components/game/missions/ShowerRunMission.tsx",
+      "web/components/game/missions/SurveyMission.tsx",
+      "web/components/game/missions/mission-instance.tsx",
       "web/components/game/orionids/OrionidsShowerChrome.tsx",
-      "web/components/game/screens/AgencyFrontier.tsx",
-      "web/components/game/screens/AsteroidDiscoveryScreen.tsx",
+      "web/components/game/scenes/PlanetSurfaceScene.tsx",
+      "web/components/game/scenes/RocketTravelScene.tsx",
+      "web/components/game/scenes/SolarSystemMapScene.tsx",
+      "web/components/game/scenes/scene-types.ts",
+      "web/components/game/screens/AgencyColourPicker.tsx",
+      "web/components/game/screens/AnomalyFlight.tsx",
       "web/components/game/screens/CommunityBallots.tsx",
-      "web/components/game/screens/CommunityConsensus.tsx",
-      "web/components/game/screens/CommunityResearchScreen.tsx",
-      "web/components/game/screens/ControlRoomBackdrop.tsx",
       "web/components/game/screens/DebriefScreen.tsx",
       "web/components/game/screens/DeliveryScreen.tsx",
       "web/components/game/screens/DestinationLandscape.tsx",
       "web/components/game/screens/DownlinkControlDesk.tsx",
       "web/components/game/screens/HomecomingScreen.tsx",
       "web/components/game/screens/HubScreen.tsx",
-      "web/components/game/screens/InstrumentHubScreen.tsx",
-      "web/components/game/screens/IntroScreen.tsx",
       "web/components/game/screens/LandingScene.tsx",
       "web/components/game/screens/LandingScreen.tsx",
-      "web/components/game/screens/LaunchpadScreen.tsx",
+      "web/components/game/screens/MapPlanet3D.tsx",
       "web/components/game/screens/MiningCanvas.tsx",
       "web/components/game/screens/MiningControls.tsx",
       "web/components/game/screens/MiningScreen.tsx",
       "web/components/game/screens/MissionHistoryScreen.tsx",
+      "web/components/game/screens/MissionLaunchControl.tsx",
       "web/components/game/screens/MissionPlannerScreen.tsx",
-      "web/components/game/screens/NarrativeLedgerScreen.tsx",
-      "web/components/game/screens/ProbeScanScreen.tsx",
-      "web/components/game/screens/ProbeSpectrumConsole.tsx",
-      "web/components/game/screens/ProbeWatchScreen.tsx",
-      "web/components/game/screens/RadioMeteorScreen.tsx",
-      "web/components/game/screens/ResearchPassport.tsx",
       "web/components/game/screens/ResearchReadout.tsx",
-      "web/components/game/screens/RocketBuilderScene.tsx",
-      "web/components/game/screens/SaturnStormSearchScreen.tsx",
       "web/components/game/screens/SkyBadgeRow.tsx",
-      "web/components/game/screens/SkyChart.tsx",
       "web/components/game/screens/SkyPixels.tsx",
-      "web/components/game/screens/SkyPointing.tsx",
-      "web/components/game/screens/SkyScenes.tsx",
       "web/components/game/screens/SolarMiningPreview.tsx",
       "web/components/game/screens/SolarOrbitGlobe.tsx",
       "web/components/game/screens/SolarSurface.tsx",
-      "web/components/game/screens/TessDiscoveryScreen.tsx",
+      "web/components/game/screens/TakeonBodyPlaceholder.tsx",
+      "web/components/game/screens/Transit3DScene.tsx",
       "web/components/game/screens/TransitScreen.tsx",
       "web/components/game/sky/SkyMapBase.tsx"
     ],
@@ -2610,15 +2642,11 @@
       "native/App/Screens/TessDiscoveryScreen.swift",
       "native/App/Screens/WelcomeScreen.swift"
     ],
-    "webSceneConsumers": [
-      "web/components/game/LaunchpadPrefab.tsx"
-    ],
+    "webSceneConsumers": [],
     "nativeSceneConsumers": [
       "native/App/Screens/LaunchpadPrefab.swift"
     ],
-    "webRuntimeScenes": [
-      "launchpad"
-    ],
+    "webRuntimeScenes": [],
     "nativeRuntimeScenes": [
       "launchpad"
     ],
@@ -2637,25 +2665,25 @@
       "shared/authoring/fixtures/hub-subsurface.toml",
       "shared/authoring/fixtures/hub.toml",
       "shared/authoring/fixtures/instrument-hub.toml",
-      "shared/authoring/fixtures/intro.toml",
       "shared/authoring/fixtures/landing.toml",
-      "shared/authoring/fixtures/launchpad.toml",
       "shared/authoring/fixtures/market.toml",
       "shared/authoring/fixtures/mining.toml",
       "shared/authoring/fixtures/mission-history.toml",
       "shared/authoring/fixtures/mission-planner.toml",
       "shared/authoring/fixtures/missions.toml",
-      "shared/authoring/fixtures/narrative-ledger.toml",
       "shared/authoring/fixtures/probe-scan.toml",
       "shared/authoring/fixtures/probe-watch.toml",
       "shared/authoring/fixtures/radio-meteors.toml",
       "shared/authoring/fixtures/refinery.toml",
       "shared/authoring/fixtures/rocket-buy.toml",
+      "shared/authoring/fixtures/rocket-pad.toml",
       "shared/authoring/fixtures/rocket-workshop.toml",
       "shared/authoring/fixtures/saturn-storm-search.toml",
       "shared/authoring/fixtures/sky-pointing.toml",
       "shared/authoring/fixtures/surface-silo.toml",
       "shared/authoring/fixtures/targets.toml",
+      "shared/authoring/fixtures/timed-asteroid.toml",
+      "shared/authoring/fixtures/timed-comet.toml",
       "shared/authoring/fixtures/transit.toml",
       "shared/authoring/flows/launch-telescope.toml",
       "shared/authoring/instructions/next.md",
@@ -2671,23 +2699,21 @@
       "shared/authoring/scenes/hangar.toml",
       "shared/authoring/scenes/hub.toml",
       "shared/authoring/scenes/instrument-hub.toml",
-      "shared/authoring/scenes/intro.toml",
       "shared/authoring/scenes/landing.toml",
-      "shared/authoring/scenes/launchpad.toml",
       "shared/authoring/scenes/mining.toml",
       "shared/authoring/scenes/mission-history.toml",
-      "shared/authoring/scenes/mission-planner.toml",
       "shared/authoring/scenes/missions.toml",
-      "shared/authoring/scenes/narrative-ledger.toml",
       "shared/authoring/scenes/probe-scan.toml",
       "shared/authoring/scenes/probe-watch.toml",
       "shared/authoring/scenes/radio-meteors.toml",
       "shared/authoring/scenes/rocket-buy.toml",
-      "shared/authoring/scenes/rocket-workshop.toml",
+      "shared/authoring/scenes/rocket-pad.toml",
       "shared/authoring/scenes/saturn-storm-search.toml",
       "shared/authoring/scenes/sky-pointing.toml",
       "shared/authoring/scenes/surface-silo.toml",
       "shared/authoring/scenes/targets.toml",
+      "shared/authoring/scenes/timed-asteroid.toml",
+      "shared/authoring/scenes/timed-comet.toml",
       "shared/authoring/scenes/transit.toml",
       "shared/authoring/worlds/base-world.toml",
       "shared/layout/base-hud-zones.json",
@@ -2704,18 +2730,25 @@
     "unknownSlots": [],
     "qaWithoutWebPreset": [],
     "qaWithoutNativeScene": [
+      "agency-gradient",
+      "timed-asteroid",
+      "timed-comet",
+      "location-scan",
+      "solar-visual",
       "solar-site-mining",
       "solar-field-mining",
       "solar-playtest",
-      "solar-site-delivery"
+      "solar-site-delivery",
+      "map-live-event",
+      "map-event-expired",
+      "discovery-follow-up",
+      "discovery-follow-up-readings"
     ],
     "scenesWithoutObjects": [],
     "routesWithoutNativeCase": [
-      "mission-planner",
       "probe-scan",
       "probe-watch",
       "radio-meteors",
-      "rocket-workshop",
       "sky-pointing"
     ],
     "scenesWithoutMechanics": [],
@@ -2731,22 +2764,21 @@
       "hangar",
       "hub",
       "instrument-hub",
-      "intro",
       "landing",
       "mining",
       "mission-history",
-      "mission-planner",
       "missions",
-      "narrative-ledger",
       "probe-scan",
       "probe-watch",
       "radio-meteors",
       "rocket-buy",
-      "rocket-workshop",
+      "rocket-pad",
       "saturn-storm-search",
       "sky-pointing",
       "surface-silo",
       "targets",
+      "timed-asteroid",
+      "timed-comet",
       "transit"
     ]
   }

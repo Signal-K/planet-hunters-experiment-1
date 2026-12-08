@@ -8,15 +8,15 @@ import { MINERAL_META } from './minerals'
 import { DEBRIS_PRESETS, isDebrisEventActive, isOrionidsWindow } from './sky-events'
 import { ORIONIDS_SHOWER_ID, getShower, } from './showers'
 import {
-  FREE_OPS_MISSION_SEQUENCE,
-  FREE_OPS_START_MISSIONS_DONE,
+  SELF_DIRECTED_MISSION_SEQUENCE,
+  SELF_DIRECTED_START_MISSIONS_DONE,
   OFFLINE_MISSION_COUNT,
-  generateFreeOpsMissionsFromRules,
+  generateSelfDirectedMissionsFromRules,
   generateMissionsFromRules,
   generateSelfDirectedMiningPoolFromRules,
 } from './mission-generator'
 
-export { FREE_OPS_MISSION_SEQUENCE, FREE_OPS_START_MISSIONS_DONE, OFFLINE_MISSION_COUNT }
+export { SELF_DIRECTED_MISSION_SEQUENCE, SELF_DIRECTED_START_MISSIONS_DONE, OFFLINE_MISSION_COUNT }
 export { tutorialClientMissionOptions } from './mission-generator'
 
 export function generateMissions(count = OFFLINE_MISSION_COUNT): Mission[] {
@@ -27,11 +27,11 @@ export function generateMissions(count = OFFLINE_MISSION_COUNT): Mission[] {
     .filter(m => m.sequence !== TRANSPORT_SEQUENCE)
 }
 
-export function generateFreeOpsMissions(): Mission[] {
-  return generateFreeOpsMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META })
+export function generateSelfDirectedMissions(): Mission[] {
+  return generateSelfDirectedMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META })
 }
 
-// Renewable self-directed mining pool — reuses Free Ops' template pool,
+// Renewable self-directed mining pool — reuses Exploration' template pool,
 // rotation cadence, and mineral-eligibility filtering (see
 // generateSelfDirectedMiningPoolFromRules), but never assigns a client. This
 // is the pool form of the mechanic; SELF_DIRECTED_MINING_MISSION_ID above
@@ -44,7 +44,7 @@ export function generateSelfDirectedMiningPool(now: number = Date.now()): Missio
   return [...pool, ...(isOrionidsWindow(now) ? [orionidsNightRun()] : []), ...live]
 }
 
-// SSL-578: Orionids Free Ops run, on the board only during the shower window.
+// SSL-578: Orionids Exploration run, on the board only during the shower window.
 // Read from the shower declaration (SSL-774), not written twice.
 export const ORIONIDS_NIGHT_RUN_ID = getShower(ORIONIDS_SHOWER_ID)!.runMissionId
 export const ORIONIDS_SHOWER_TARGET_ID = getShower(ORIONIDS_SHOWER_ID)!.targetId
@@ -56,7 +56,7 @@ export function orionidsNightRun(): Mission {
   return showerRunMission(ORIONIDS_SHOWER_ID)
 }
 
-/** The Free Ops run for one shower (SSL-658). It asks for that shower's own fragments, counted from accept. */
+/** The Exploration run for one shower (SSL-658). It asks for that shower's own fragments, counted from accept. */
 export function showerRunMission(showerId: string): Mission {
   const shower = getShower(showerId) ?? getShower(ORIONIDS_SHOWER_ID)!
   const orionids = shower.id === ORIONIDS_SHOWER_ID
@@ -68,16 +68,16 @@ export function showerRunMission(showerId: string): Mission {
     brief: orionids
       ? `No client. Fly into the Orionids shower field and catch ${amount} fragments. The meteor points follow Orion's pattern, not a catalogue of named rocks. Mine any minerals you want while you are there. Peak night pays double.`
       : `No client. Fly into the ${shower.name} shower field and catch ${amount} ${shower.name} fragments. Fragments from other showers do not count. Mine any minerals you want while you are there.`,
-    tag: 'FREE OPS',
+    tag: 'SELF-DIRECTED',
     difficulty: 'L1',
     locked: false,
-    sequence: FREE_OPS_MISSION_SEQUENCE,
+    sequence: SELF_DIRECTED_MISSION_SEQUENCE,
     unlockAt: 'Reach Free Operations',
     targetId: shower.targetId,
     // Event evidence is the only required objective. Ordinary minerals are
     // optional discoveries in the shower field, never a named-rock order.
     requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 2 },
-    payout: { francs: normalizeMissionPayout((debris?.price ?? 0) * amount, FREE_OPS_MISSION_SEQUENCE), affinity: 0 },
+    payout: { francs: normalizeMissionPayout((debris?.price ?? 0) * amount, SELF_DIRECTED_MISSION_SEQUENCE), affinity: 0 },
   }
 }
 
@@ -85,7 +85,7 @@ export function showerRunMission(showerId: string): Mission {
 // picks between two clients offering a two-leg transport job (mine at the
 // pickup target, deliver to a second target, then fly home). The old M2
 // Prospector bulk-haul mission it replaced is retired; self-directed mining
-// lives in Free Ops (see generateFreeOpsMissions).
+// lives in Exploration (see generateSelfDirectedMissions).
 export const TRANSPORT_SEQUENCE = 2
 
 /** A mission as written in shared/authoring/missions/*.toml and compiled to authored-missions.json. */
@@ -108,7 +108,7 @@ interface AuthoredMissionDeclaration {
 const AUTHORED_DECLARATIONS = (authoredDeclarations as unknown as { missions: AuthoredMissionDeclaration[] }).missions
 
 /** Named sequences follow the game's own constants, so retuning them retunes authored missions too. */
-const NAMED_SEQUENCES = { transport: TRANSPORT_SEQUENCE, 'free-ops': FREE_OPS_MISSION_SEQUENCE } as const
+const NAMED_SEQUENCES = { transport: TRANSPORT_SEQUENCE, 'free-ops': SELF_DIRECTED_MISSION_SEQUENCE } as const
 
 export function missionFromDeclaration(d: AuthoredMissionDeclaration): Mission {
   return {
@@ -135,7 +135,7 @@ export function authoredMission(id: string): Mission {
   return missionFromDeclaration(declaration)
 }
 
-// Free Ops self-directed mining — no client, no daily limit, no cooldown.
+// Exploration self-directed mining — no client, no daily limit, no cooldown.
 export const SELF_DIRECTED_MINING_MISSION_ID = 'freeops-self-directed-mining'
 export const RESOURCE_FOCUS_MISSION_ID = 'focus-resource-mining'
 
@@ -174,7 +174,7 @@ export const AUTHORED_MISSIONS: Mission[] = [
     tag: 'TRANSPORT',
     difficulty: 'L2',
     locked: false,
-    sequence: FREE_OPS_MISSION_SEQUENCE,
+    sequence: SELF_DIRECTED_MISSION_SEQUENCE,
     unlockAt: 'Reach Free Operations',
     targetId: 'psyche',
     deliveryTargetId: 'ceres',
@@ -191,8 +191,8 @@ export const AUTHORED_MISSIONS: Mission[] = [
       affinity: 4,
     },
   },
-  // Free Ops self-directed mining: shared/authoring/missions/free-mining.toml
+  // Exploration self-directed mining: shared/authoring/missions/free-mining.toml
   authoredMission(SELF_DIRECTED_MINING_MISSION_ID),
 ]
 
-export const MISSIONS: Mission[] = [...generateMissions(), ...AUTHORED_MISSIONS, ...generateFreeOpsMissions(), ...generateSelfDirectedMiningPool()]
+export const MISSIONS: Mission[] = [...generateMissions(), ...AUTHORED_MISSIONS, ...generateSelfDirectedMissions(), ...generateSelfDirectedMiningPool()]

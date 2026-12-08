@@ -19,6 +19,24 @@
 .left { left: 0; border-left: 0; border-radius: 0 12px 12px 0; animation: nudge-left 1.8s ease-in-out infinite; }
 .right { right: 0; border-right: 0; border-radius: 12px 0 0 12px; animation: nudge-right 1.8s ease-in-out infinite; }
 
+/* Keep portrait controls off the buildings and runway while preserving a
+   clear 44px target in the open foreground above the bottom dock. */
+@media (orientation: portrait) and (max-width: 600px) {
+  .arrow {
+    bottom: 124px;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--ln-cyan-border);
+    border-radius: 999px;
+    background: rgba(10, 18, 40, 0.76);
+    box-shadow: none;
+    font-size: 26px;
+    opacity: .9;
+  }
+  .left { left: 12px; border-left: 1px solid var(--ln-cyan-border); animation: none; }
+  .right { right: 12px; border-right: 1px solid var(--ln-cyan-border); animation: none; }
+}
+
 @keyframes nudge-left { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
 @keyframes nudge-right { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-4px); } }
 

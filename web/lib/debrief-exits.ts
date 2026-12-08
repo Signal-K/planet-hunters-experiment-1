@@ -22,24 +22,21 @@ interface ExitInput {
   programOperation: boolean
   /** The player has at least one telescope or satellite online. */
   hasInstrument: boolean
-  /** Own-flight planning appears when Free Ops is available, independently of the optional coach. */
+  /** Own-flight planning appears when Exploration is available, independently of the optional coach. */
   guided: boolean
 }
 
-export function debriefExits({ programOperation, hasInstrument, guided, probeDeployment }: ExitInput): DebriefExit[] {
+export function debriefExits({ guided }: ExitInput): DebriefExit[] {
   const exits: DebriefExit[] = []
-  if (probeDeployment) exits.push({ id: 'probe', label: 'Open probe scanner', screen: 'probe-scan' })
   exits.push({ id: 'again', label: 'Choose next flight', screen: 'missions' })
-  if (!guided) exits.push({ id: 'plan', label: 'Plan my own flight', screen: 'mission-planner' })
-  if (hasInstrument) exits.push({ id: 'explore', label: 'Review telescope data', screen: 'instrument-hub' })
-  if (hasInstrument && programOperation) exits.push({ id: 'reposition', label: 'Reposition telescope', screen: 'sky-pointing' })
+  if (!guided) exits.push({ id: 'plan', label: 'Plan my own flight', screen: 'missions' })
   return exits
 }
 
 export function debriefExitScreen(id: DebriefExitId | undefined, input: Omit<ExitInput, 'guided'>): Screen | null {
   if (id === 'base') return 'hub'
-  if (id === 'plan') return 'mission-planner' // Preserve previously saved handoffs.
-  if (id === 'community') return 'community-research'
+  if (id === 'plan') return 'missions'
+  if (id === 'community' || id === 'probe' || id === 'explore' || id === 'reposition') return 'hub'
   if (!id) return null
   return debriefExits({ ...input, guided: false }).find(exit => exit.id === id)?.screen ?? null
 }

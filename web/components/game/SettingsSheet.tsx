@@ -10,10 +10,9 @@ import { readStoredOrientation, storeOrientation, type OrientationPreference } f
 import { orionidsSkyEarned, orionidsSkyOn } from '@/lib/orionids/access'
 import PageSurface from '@/components/ui/PageSurface'
 import { PushOptIn } from '@/components/game/PushOptIn'
-import { TRAINING_REPLAY_REWARD, TRAINING_TRY_IDS, currentTrainingTry, type TrainingTryId } from '@/lib/systems/FlightPlanSystem'
-import { trainingPatchProgress } from '@/lib/data/tutorial'
 import { EARTH_BIOMES, biomeLayers } from '@/lib/scene/base-world'
 import { SKY_EVENT_CITIES, deviceSkyLocation, sanitizePlayerLocation } from '@/lib/data/sky-event-window'
+import LandnamSyncStatus from '@/components/game/LandnamSyncStatus'
 
 interface SettingsSheetProps {
   onClose: () => void
@@ -28,7 +27,7 @@ const ORIENTATION_CHOICES: { id: OrientationPreference; label: string }[] = [
 const PATCH_NOTES: { title: string; lines: string[] }[] = [
   { title: 'Base and flight scenes', lines: ['Pixel-art launchpad, hangar and underground silo', 'Swipe down from the base to dig', 'Shared dock and HUD on every scene'] },
   { title: 'Laser mining', lines: ['Ship laser mining is the default', 'Buried deposits spaced across the dig', 'Layered strata ground'] },
-  { title: 'Training', lines: ['Replay the three tries from Settings', 'Free Ops opens when training is done'] },
+  { title: 'Solar-system map', lines: ['Choose a world or moon to explore', 'Build and launch a scanning satellite to chart new locations'] },
 ]
 
 function CloseButton({ onClick, label = 'Close' }: { onClick: () => void; label?: string }) {
@@ -48,7 +47,6 @@ function Row({ children }: { children: React.ReactNode }) {
 export default function SettingsSheet({ onClose }: SettingsSheetProps) {
   const game = useGame()
   const [confirmReset, setConfirmReset] = useState(false)
-  const [confirmSkipTraining, setConfirmSkipTraining] = useState(false)
   const [moveBiome, setMoveBiome] = useState(game.player.earthBiome ?? 'mountains')
   const [confirmMoveBase, setConfirmMoveBase] = useState(false)
   const initialSkyLocation = game.player.skyEventLocation ?? deviceSkyLocation()
@@ -60,7 +58,6 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
   const [orientation, setOrientation] = useState<OrientationPreference>('auto')
   const [showDebug, setShowDebug] = useState(false)
   const email = pbShared.authStore.record?.email as string | undefined
-  const freeOps = game.player.freeOperations
 
   useEffect(() => {
     setOrientation(readStoredOrientation())
@@ -100,11 +97,6 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
     const url = new URL(window.location.href)
     url.searchParams.set('preset', key)
     window.location.href = url.toString()
-  }
-
-  function replay(tryId: TrainingTryId) {
-    onClose()
-    game.openTrainingTry(tryId)
   }
 
   return (
@@ -178,50 +170,6 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
               </div>
             </section>
 
-            <section>
-              <h3 className="ops-settings__label">Training</h3>
-              <div className="ops-settings__panel ops-settings__training" style={{ padding: 12 }}>
-                <p className="ops-settings__replay-reward">Completed tries pay again on completion: +{TRAINING_REPLAY_REWARD.francs} francs · +{TRAINING_REPLAY_REWARD.researchXP} research XP · +{TRAINING_REPLAY_REWARD.stash.iron} iron</p>
-                <div className="patch-shelf" data-testid="training-patch-shelf" role="list" aria-label="Mission patches">
-                  {TRAINING_TRY_IDS.map(tryId => {
-                    const active = currentTrainingTry(game.player.flightPlan) === tryId
-                    const done = !!game.player.flightPlan?.completed?.[tryId]
-                    const { total, stitched } = trainingPatchProgress(tryId, game.screen, done, active)
-                    const status = done ? 'Done' : active ? 'On air' : `Locked · After ${TRAINING_TRY_IDS.indexOf(tryId)}`
-                    const label = tryId === 'part' ? 'Part tweak' : tryId === 'scan' ? 'Planet scan' : 'Mining'
-                    return (
-                      <div key={tryId} role="listitem" className="patch" data-state={done ? 'done' : active ? 'active' : 'standby'}>
-                        <svg className="patch-ring" style={done ? { color: 'var(--ln-blueprint-blue)' } : undefined} viewBox="0 0 44 44" role="img" aria-label={`${label}: ${stitched} of ${total} steps stitched`}>
-                          <circle className="patch-ring-track" cx="22" cy="22" r="16" />
-                          {Array.from({ length: total }, (_, index) => {
-                            const circumference = 2 * Math.PI * 16
-                            const length = circumference / total * 0.72
-                            return <circle key={index} className="patch-ring-segment" data-stitched={index < stitched} style={done && index < stitched ? { stroke: 'var(--ln-blueprint-blue)' } : undefined} cx="22" cy="22" r="16" strokeDasharray={`${length} ${circumference}`} transform={`rotate(${index * 360 / total} 22 22)`} />
-                          })}
-                          <text x="22" y="26" textAnchor="middle" style={{ fontSize: 14 }}>{String(stitched).padStart(2, '0')}</text>
-                        </svg>
-                        <div className="ops-settings__copy" data-testid={`training-${tryId}-status`}>
-                          <div className="patch-name">{label}</div><div className="patch-status" style={done ? { color: 'var(--ln-blueprint-blue)' } : undefined}>{status}</div>
-                        </div>
-                        <button type="button" className="ops-settings__btn ops-settings__btn--mini" onClick={() => replay(tryId)}>Replay</button>
-                      </div>
-                    )
-                  })}
-                  <div role="listitem" className="patch patch--free-ops" data-state={freeOps ? 'done' : 'standby'}>
-                    <span className="patch-ring patch-ring--silhouette" aria-hidden="true">◇</span>
-                    <div className="ops-settings__copy"><div className="patch-name">Free Ops</div><div className="patch-status">{freeOps ? 'Unlocked' : 'Locked · After 3'}</div></div>
-                  </div>
-                </div>
-                {!freeOps && <Row>
-                  <div className="ops-settings__copy"><div className="ops-settings__name">Skip</div><div className="ops-settings__sub">{confirmSkipTraining ? 'Confirm: mark all tries done' : 'Marks every try done'}</div></div>
-                  <button type="button" className="ops-settings__btn ops-settings__btn--mini" data-testid="skip-training" onClick={() => {
-                    if (!confirmSkipTraining) { setConfirmSkipTraining(true); return }
-                    game.skipFlightPlan(); onClose()
-                  }}>{confirmSkipTraining ? 'Confirm' : 'Skip'}</button>
-                </Row>}
-              </div>
-            </section>
-
             {game.player.placed.length > 0 && !game.player.earthBiomeMoveUsed && <section>
               <h3 className="ops-settings__label">Base landscape</h3>
               <div className="ops-settings__panel">
@@ -278,7 +226,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
               </div>
             </section>}
 
-            {game.player.freeOperations && <section>
+            {game.player.explorationUnlocked && <section>
               <h3 className="ops-settings__label">Game</h3>
               <div className="ops-settings__panel">
                 <Row>
@@ -301,6 +249,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                   </div>
                   <button type="button" className="ops-settings__btn" onClick={handleSignOut}>Sign out</button>
                 </Row>
+                <LandnamSyncStatus settings />
               </div>
             </section>
 

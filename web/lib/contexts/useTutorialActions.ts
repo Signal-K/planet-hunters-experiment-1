@@ -53,7 +53,7 @@ export function useTutorialActions(
   const skipFlightPlan = useCallback(() => {
     setState(s => {
       const flightPlan = applyFlightPlanSkip(s.player.flightPlan)
-      return { ...s, tutorial: false, player: { ...s.player, flightPlan, freeOperations: true } }
+      return { ...s, tutorial: false, player: { ...s.player, flightPlan, explorationUnlocked: true } }
     })
   }, [setState])
 

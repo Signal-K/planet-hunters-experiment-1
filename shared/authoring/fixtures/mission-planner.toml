@@ -1,3 +1,4 @@
+# Mission Board map-panel fixtures.
 # SSL-851: ui-mission-planner starts a nickel mining plan at Eros.
 # SSL-878: two downloaded Eros sectors provide mapped estimates; other bodies
 # retain composition-only planning. Elapsed probe time is not downloaded evidence.

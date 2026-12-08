@@ -2,23 +2,19 @@ import type { Screen } from '@/lib/game-types'
 export type HostScene = (typeof HOST_SCENES)[number]
 
 export function isHostScene(screen: Screen): screen is HostScene {
-  return screen === 'hub' || screen === 'launchpad'
+  return screen === 'hub'
 }
 
 /**
- * One logical parent per scene. This is a DAG: hosts never point at overlays,
- * so Launchpad → Hangar → Back cannot bounce. Wizard steps point at the
+ * One logical parent per scene. Hosts never point at overlays. Wizard steps point at the
  * previous setup step. Overlay rows are the default when no host is remembered.
  */
 export const LOGICAL_BACK: Record<Screen, Screen> = {
-  intro: 'hub',
   hub: 'hub',
   'surface-silo': 'hub',
   launchpad: 'hub',
-  'rocket-workshop': 'launchpad',
-  'mission-planner': 'missions',
   hangar: 'hub',
-  missions: 'launchpad',
+  missions: 'hub',
   targets: 'missions',
   'rocket-buy': 'targets',
   fab: 'hub',
@@ -29,7 +25,6 @@ export const LOGICAL_BACK: Record<Screen, Screen> = {
   'probe-scan': 'instrument-hub',
   'probe-watch': 'instrument-hub',
   'mission-history': 'hub',
-  'narrative-ledger': 'hub',
   'community-research': 'hub',
   'sky-pointing': 'hub',
   'instrument-hub': 'hub',
@@ -48,7 +43,7 @@ export function resolveLogicalBack(input: {
 }): Screen {
   const { current, fallback, lastHost, hangarReturn } = input
 
-  if (current === 'hub' || current === 'intro') return 'hub'
+  if (current === 'hub') return 'hub'
 
   if (current === 'hangar') return hangarReturn
 
@@ -64,4 +59,4 @@ export function resolveLogicalBack(input: {
 }
 
 /** Physical places that host overlay scenes. Overlays return here. */
-const HOST_SCENES = ['hub', 'launchpad'] as const
+const HOST_SCENES = ['hub'] as const

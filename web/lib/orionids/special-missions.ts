@@ -4,7 +4,7 @@
 // and every Mastery level adds to what all of them pay. Pure over the player, like probe-offers.ts.
 
 import { CARGO_BONUS_RATE } from '@/lib/data/economy'
-import { FREE_OPS_MISSION_SEQUENCE, requiredDrillTier } from '@/lib/data/mission-generator'
+import { SELF_DIRECTED_MISSION_SEQUENCE, requiredDrillTier } from '@/lib/data/mission-generator'
 import { MINERAL_META } from '@/lib/data/minerals'
 import { normalizeMissionPayout } from '@/lib/data/payouts'
 import { SHOWERS, getShower } from '@/lib/data/showers'
@@ -116,10 +116,10 @@ export function specialMissions(targets: readonly Target[], player: SpecialPlaye
       id,
       title: def.title(shower.name),
       brief: def.brief(shower.name, target.name),
-      tag: 'FREE OPS',
+      tag: 'SELF-DIRECTED',
       difficulty: target.difficulty,
       locked: false,
-      sequence: FREE_OPS_MISSION_SEQUENCE,
+      sequence: SELF_DIRECTED_MISSION_SEQUENCE,
       unlockAt: NEEDS[def.key],
       targetId: target.id,
       requires: {
@@ -128,7 +128,7 @@ export function specialMissions(targets: readonly Target[], player: SpecialPlaye
         drill_tier: requiredDrillTier(picks, 1, MINERAL_META),
         max_orbit: target.orbit,
       },
-      payout: { francs: normalizeMissionPayout(value * CARGO_BONUS_RATE * multiplier * (1 + bonus), FREE_OPS_MISSION_SEQUENCE), affinity: 0 },
+      payout: { francs: normalizeMissionPayout(value * CARGO_BONUS_RATE * multiplier * (1 + bonus), SELF_DIRECTED_MISSION_SEQUENCE), affinity: 0 },
     }
     return [mission]
   }))

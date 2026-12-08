@@ -2,10 +2,9 @@
 
 import BoardFrame from '@/components/layout/frame/BoardFrame'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Mission, Target, MineralMeta, Client, RocketConfig } from '@/lib/data'
 import { ORIONIDS_NIGHT_RUN_ID } from '@/lib/data/missions'
-import { SITE_RULES, missionSiteCredit } from '@/lib/community/site'
 import { showerForRunMission } from '@/lib/data/showers'
 import { PROBE_SECTOR_HOURS } from '@/lib/probes/survey-probe'
 import { calibrateOnboardingPayout, isOwnProgramMission, isFreeHaulMission, rocketDisplayForConfig, rocketModelForConfig } from '@/lib/data'
@@ -17,16 +16,18 @@ import styles from './DebriefScreen.module.css'
 import { useHelp } from '@/components/ui/useHelp'
 import { UI_ZONES } from '@/lib/ui-zones'
 import { ScrapSequenceCanvas } from '@/components/game/ScrapSequenceCanvas'
-import DestinationLandscape from '@/components/game/screens/DestinationLandscape'
 import { formatCurrency } from '@/lib/format'
-import type { PlayerBadge } from '@/lib/data/sky-events'
 import type { HomeSettlement } from '@/lib/game-types'
+import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import type { DebriefExit, DebriefExitId } from '@/lib/debrief-exits'
 import { debriefStatus } from '@/lib/debrief-status'
+import SolarOrbitGlobe from './SolarOrbitGlobe'
+import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
+import { supportsSolarField } from '@/lib/takeon/solarField'
 import { withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { chainInstrument, getShowerChain, ORIONIDS_CHAIN } from '@/lib/orionids/chain'
 
-export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, freeOperations: _freeOperations, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, showerRun, homeSettlement, exits = [] }: {
+export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, explorationUnlocked: _explorationUnlocked, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, showerRun, homeSettlement, exits = [], scene }: {
   mission: Mission
   target: Target
   cargo: Record<string, number>
@@ -34,7 +35,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   minerals: Record<string, MineralMeta>
   clients: Record<string, Client>
   clientMissions?: Record<string, number>
-  freeOperations?: boolean
+  explorationUnlocked?: boolean
   annotations?: number
   missionsDone?: number
   shipDestroyed?: boolean
@@ -46,7 +47,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   storageCapacity?: number
   storageUsed?: number
   stashUnits?: number
-  badges?: Record<string, PlayerBadge>
+  scene: RocketTravelSceneParameters
   /** SSL-651: a filled Orionids shower run. Its francs are paid and its fragments kept, not sold. */
   showerRun?: { francs: number; fragments: number } | null
   /** SSL-751: the Homecoming sheet's split, already settled for market and silo. The debrief shows it and closes the run. */
@@ -54,8 +55,6 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   /** SSL-818: the other places this run can end. The primary button explicitly returns to Base. */
   exits?: DebriefExit[]
 }) {
-  // SSL-758: what this run adds to the shared Community Site (the player keeps the haul).
-  const siteCredit = missionSiteCredit(mission, cargo)
   const settled = homeSettlement ?? null
   // A haul settled on the delivery sheet has no store/sell choice left to make here.
   const isFreeHaul = !settled && isFreeHaulMission(mission, cargo)
@@ -82,6 +81,11 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   const overflowUnits = Math.max(0, (storageUsed ?? 0) - (storageCapacity ?? 0))
   const [scrapping, setScrapping] = useState(false)
   const [dismantled, setDismantled] = useState(false)
+  const [, setObjectReady] = useState(false)
+  const onObjectReady = useCallback((ready: boolean) => setObjectReady(ready), [])
+  const objectColours = terrainLookForTarget(target).ground
+  const hasSurfaceTerrain = supportsSolarField(target.id)
+  const isPlanetScanMission = mission.id === 'story-planet-scan-satellite-launch'
   const rocketDisplay = rocketDisplayForConfig(rocket)
   const starterRocket = rocketModelForConfig(rocket)
   const vehicleCost = rocketSource === 'fabricated' ? 0 : starterRocket.costFrancs
@@ -123,12 +127,9 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
 
   return (
     <div className={`game-screen debrief-game ${styles.screen}`}>
-      <DestinationLandscape
-        className={styles.vista}
-        variant="scene"
-        target={{ id: target.id, type: target.type, archetype: target.archetype ?? null }}
-        cargo={cargoEntries.map(([id, units]) => ({ id, units }))}
-      />
+      <div className={styles.terrainBackdrop} aria-hidden="true" data-terrain-ready={hasSurfaceTerrain}>
+        <div className={styles.terrainShade} />
+      </div>
 
       <BoardFrame header={<div className={styles.navigation}>
       <div className={styles.hud}>
@@ -137,24 +138,24 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           <HubClockWidget />
         </div>
         <div className={styles.cluster}>
-          <span className="scene-chip">{haulUnits} U</span>
+          <span className="scene-chip">{haulUnits} {haulUnits === 1 ? 'unit' : 'units'}</span>
           {help.button}
         </div>
       </div>
-      </div>} overlay={help.layer}>
+      </div>} overlay={help.layer} scene={scene}>
 
       {/* Two tones like Community research: what the flight did on the left, settling up on the right. */}
       <article className={styles.workspace} data-ui-zone={UI_ZONES.screenContent}>
         <section className={styles.story} aria-label="Flight">
         {isOrbitalInstrumentDeployment ? (
           <section className={`debrief-result-panel ${styles.card}`} aria-label="Mission result" data-testid="debrief-result-panel" data-surface="cream">
-            <p className="debrief-result-panel__status"><span aria-hidden="true" /> Commissioned · instrument online</p>
+            <p className="debrief-result-panel__status"><span aria-hidden="true" /> {isPlanetScanMission ? 'Orbit reached · scan complete' : 'Commissioned · instrument online'}</p>
             <h2 className="debrief-result-panel__title">{mission.title}</h2>
             <p className="debrief-result-panel__kicker">Program Outcome</p>
             <p className="debrief-result-panel__outcome">{mission.programReward?.outcome}</p>
-            <details><summary>Deployment details</summary><p className="debrief-result-panel__note">{mission.payload?.instrumentId === 'survey-probe'
-              ? mission.customPlan ? `The probe stays in orbit at ${target.name} ready to map the planned ${mission.customPlan.amount} sectors. Press SCAN at the Data hub to start, then download its readings as they arrive.` : `The probe stays in orbit at ${target.name} and does not come home. Press SCAN at the Data hub to start timed mapping, one sector every ${PROBE_SECTOR_HOURS} hours.`
-              : `${mission.payload?.name ?? 'Instrument'} remains in Earth orbit. The sky-side status indicator marks the downlink. Stationed at ${target.name}.`}</p></details>
+            <p className="debrief-result-panel__note">{mission.payload?.instrumentId === 'survey-probe'
+              ? `Your probe reached ${target.name}. Its survey is paused; your progress has been preserved.`
+              : `${mission.payload?.name ?? 'Instrument'} is now in orbit around ${target.name}.`}</p>
           </section>
         ) : (
           <section className={styles.card} aria-label="Mission result" data-surface="cream">
@@ -208,19 +209,6 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           </section>
         )}
 
-        {siteCredit && !shipDestroyed && (mission.payload?.instrumentId === 'survey-probe' || mission.payload?.type === 'deep-space-survey') && (
-          <section className={styles.card} data-surface="cream" data-testid="debrief-community-site">
-            <p className={styles.kicker}>Community Site</p>
-            <div className={styles.row}>
-              <span>{SITE_RULES.components.find(c => c.id === siteCredit.component)?.label} · {SITE_RULES.components.find(c => c.id === siteCredit.component)?.feed.toLowerCase()}</span>
-              <span>+{siteCredit.units}</span>
-            </div>
-            <p className={styles.note}>A shared spaceport built by everyone’s completed missions. Completing this run adds {siteCredit.units} to its {SITE_RULES.components.find(c => c.id === siteCredit.component)?.label.toLowerCase()}. You keep your cargo and earnings.</p>
-            <p className={styles.note}>This is construction credit, separate from research stamps.</p>
-            {exits.length > 0 && <button type="button" className={styles.siteLink} data-testid="debrief-community-link" disabled={collecting} onClick={() => collect('community')}>Complete mission · view Community Site</button>}
-          </section>
-        )}
-
         {isOrionidsRun && (
           <section className={styles.card} data-surface="cream" data-testid="debrief-orionids-knowledge">
             <p className={styles.kicker}>Orionids knowledge log</p>
@@ -237,9 +225,14 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         </section>
 
         <section className={styles.settle} aria-label="Settle up">
+        {!isFreeHaulMission(mission, cargo) && <section className={styles.objectState} data-testid="debrief-object-state" aria-label={`${target.name} current state`}>
+          <header><span>Live object view</span><strong>{isPlanetScanMission ? 'Orbital scan complete' : result.status}</strong></header>
+          <div className={styles.objectRender}><SolarOrbitGlobe targetId={target.id} colours={objectColours} scale={1} opacity={1} onReady={onObjectReady} landable={false} /></div>
+          <p>{target.name} · {hasSurfaceTerrain ? 'Surface view' : 'Orbital view'}</p>
+        </section>}
         {(storyItem || mission.payload?.instrumentId === 'survey-probe' || exits.some(exit => exit.id !== 'again' && exit.id !== 'probe')) && <section className={styles.card} data-surface="cream">
           {(storyItem || mission.payload?.instrumentId === 'survey-probe') && <p className={styles.note} data-testid="mission-next-handoff">
-            {storyItem ? storyItem.unlocks : 'Probe released. Open the Data hub and press SCAN to start mapping its deposits.'}
+            {storyItem ? storyItem.unlocks : 'Probe released. Its survey is paused; your progress has been preserved.'}
           </p>}
           {exits.some(exit => exit.id !== 'again' && exit.id !== 'probe') && (
             <details><summary>More activities</summary><nav className={styles.exits} aria-label="Other next activities" data-testid="debrief-exits">
@@ -305,21 +298,18 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
             <p className={styles.note}>Order incomplete. The fee is paid on a full delivery.</p>
           </section>
         )}
-        </section>
         <div className={styles.dock} data-ui-zone={UI_ZONES.bottomActions}>
-          <GhostBtn testId="debrief-exit-again" full={false} disabled={collecting} onClick={() => collect('again')}>
-            Choose next flight
-          </GhostBtn>
         <PrimaryBtn
           kind="cyan"
           full={false}
           testId="collect-reward-btn"
           disabled={collecting}
-          onClick={() => collect(mission.payload?.instrumentId === 'survey-probe' ? 'probe' : 'base')}
+          onClick={() => collect('base')}
         >
-          {mission.payload?.instrumentId === 'survey-probe' ? 'Complete flight · open probe scanner' : 'Complete flight · return to Base'}
+          {mission.payload?.instrumentId === 'planet-scan-satellite' ? 'Return to map' : 'Return to Base'}
         </PrimaryBtn>
         </div>
+        </section>
       </article>
 
       {scrapping && (
@@ -403,23 +393,26 @@ function HomeSettlementLedger({ settlement, clientName, vehicleCost, vehicleName
   const leftUnits = units(settlement.left ?? {})
   const siloUnits = units(settlement.siloed)
   const clientUnits = units(settlement.consumed)
-  const net = settlement.payout - vehicleCost
+  const soldUnits = units(settlement.sold ?? {})
+  const unitLabel = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`
+  const net = settlement.payout + (settlement.marketPayout ?? 0) - vehicleCost
   return (
     <section className={styles.card} data-surface="cream" data-testid="debrief-home-ledger">
-      <p className={styles.kicker}>Ledger</p>
+      <p className={styles.kicker}>Cargo and earnings</p>
       {!freeHaul && (settlement.payout > 0
-        ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${clientUnits} U`} value={settlement.payout} />
+        ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${unitLabel(clientUnits)}`} value={settlement.payout} />
         : <p className={styles.note} data-testid="debrief-home-short">Order incomplete. The fee is paid on a full delivery.</p>)}
+      {(settlement.marketPayout ?? 0) > 0 && <PayRow label={`Sold · ${unitLabel(soldUnits)}`} value={settlement.marketPayout ?? 0} />}
       {leftUnits > 0 && (
         <div className={styles.row} data-testid="debrief-home-left">
           <span>Left behind</span>
-          <span>{leftUnits} U</span>
+          <span>{unitLabel(leftUnits)}</span>
         </div>
       )}
       {siloUnits > 0 && (
         <div className={styles.row} data-testid="debrief-home-silo">
           <span>Kept in silo</span>
-          <span>{siloUnits} U</span>
+          <span>{unitLabel(siloUnits)}</span>
         </div>
       )}
       {vehicleCost !== 0 && <PayRow label={`Vehicle · ${vehicleName}`} value={-vehicleCost} signed />}

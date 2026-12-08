@@ -36,7 +36,7 @@ function useHubSlot(): HTMLElement | null {
   return slot
 }
 
-export default function NotificationBell() {
+export default function NotificationBell({ baseNotices = [] }: { baseNotices?: Array<{ id: string; title: string; body: string }> }) {
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<PlayerNotification[]>([])
   const [busy, setBusy] = useState<string | null>(null)
@@ -44,7 +44,7 @@ export default function NotificationBell() {
   const slot = useHubSlot()
   const load = useCallback(async () => {
     try { setItems((await listNotifications()).notifications); setError(null) }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to load notifications.') }
+    catch { setError('Notifications could not load right now.') }
   }, [])
 
   useEffect(() => {
@@ -56,17 +56,20 @@ export default function NotificationBell() {
   async function respond(item: PlayerNotification, accept: boolean) {
     setBusy(item.id)
     try { await respondToFriendRequest(item.action.friendshipId, accept); await load() }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to update request.') }
+    catch { setError('That request could not be updated right now.') }
     finally { setBusy(null) }
   }
 
   return <>
-    {slot && createPortal(<BellButton count={items.length} onClick={() => { setOpen(true); void load() }} />, slot)}
+    {slot && createPortal(<BellButton count={items.length + baseNotices.length} onClick={() => { setOpen(true); void load() }} />, slot)}
     {open && <div aria-label="Notifications" style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(2, 8, 18, .65)', display: 'grid', placeItems: 'start end', padding: 16 }} onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false) }}>
       <section style={{ width: 'min(390px, 100%)', maxHeight: 'min(620px, calc(100vh - 32px))', overflow: 'auto', marginTop: 48, padding: 18, border: '1px solid var(--ln-cyan-border)', borderRadius: 10, background: 'var(--ln-panel)', boxShadow: '0 20px 50px rgba(0,0,0,.45)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><h2 style={{ margin: 0, fontFamily: 'var(--ln-font-display)', fontSize: 15, letterSpacing: '.12em' }}>NOTIFICATIONS</h2><button type="button" onClick={() => setOpen(false)} style={{ minWidth: 44, minHeight: 44, border: 0, background: 'transparent', color: 'var(--ln-text)', fontSize: 20, cursor: 'pointer' }} aria-label="Close notifications">×</button></div>
         {error && <p style={{ color: 'var(--ln-crimson-press)', fontSize: 14 }}>{error}</p>}
-        {items.length === 0 ? <p style={{ color: 'var(--ln-text-muted)', fontSize: 14 }}>No new notifications.</p> : items.map(item => <article key={item.id} style={{ padding: '14px 0', borderTop: '1px solid var(--ln-divider)' }}><strong style={{ fontSize: 14 }}>{item.title}</strong><p style={{ margin: '6px 0 12px', color: 'var(--ln-text-muted)', fontSize: 14 }}>{item.body}</p><div style={{ display: 'flex', gap: 8 }}><button type="button" disabled={busy === item.id} onClick={() => void respond(item, true)} style={actionStyle}>ACCEPT</button><button type="button" disabled={busy === item.id} onClick={() => void respond(item, false)} style={{ ...actionStyle, background: 'var(--ln-crimson-soft)', borderColor: 'var(--ln-crimson-border)', color: 'var(--ln-crimson-press)' }}>DECLINE</button></div></article>)}
+        {items.length === 0 && baseNotices.length === 0 ? <p style={{ color: 'var(--ln-text-muted)', fontSize: 14 }}>No new notifications.</p> : <>
+          {baseNotices.map(item => <article key={item.id} style={{ padding: '14px 0', borderTop: '1px solid var(--ln-divider)' }}><strong style={{ fontSize: 14 }}>{item.title}</strong><p style={{ margin: '6px 0 0', color: 'var(--ln-text-muted)', fontSize: 14 }}>{item.body}</p></article>)}
+          {items.map(item => <article key={item.id} style={{ padding: '14px 0', borderTop: '1px solid var(--ln-divider)' }}><strong style={{ fontSize: 14 }}>{item.title}</strong><p style={{ margin: '6px 0 12px', color: 'var(--ln-text-muted)', fontSize: 14 }}>{item.body}</p><div style={{ display: 'flex', gap: 8 }}><button type="button" disabled={busy === item.id} onClick={() => void respond(item, true)} style={actionStyle}>ACCEPT</button><button type="button" disabled={busy === item.id} onClick={() => void respond(item, false)} style={{ ...actionStyle, background: 'var(--ln-crimson-soft)', borderColor: 'var(--ln-crimson-border)', color: 'var(--ln-crimson-press)' }}>DECLINE</button></div></article>)}
+        </>}
       </section>
     </div>}
   </>

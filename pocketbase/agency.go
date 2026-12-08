@@ -47,16 +47,15 @@ type agencyProjectTotals struct {
 	DonatedPerDay int `json:"donatedPerDay"`
 }
 type agencyOverview struct {
-	Projects    map[string]*agencyProjectTotals `json:"projects"`
-	Surveys     map[string][]string             `json:"surveys"`
-	Worlds      map[string]json.RawMessage      `json:"worlds"`
-	SiteUnlocks []string                        `json:"siteUnlocks"`
+	Projects map[string]*agencyProjectTotals `json:"projects"`
+	Surveys  map[string][]string             `json:"surveys"`
+	Worlds   map[string]json.RawMessage      `json:"worlds"`
 }
 
 func emptyAgencyOverview() agencyOverview {
 	return agencyOverview{Projects: map[string]*agencyProjectTotals{
 		"exoplanet-hunters": {}, "asteroid-discovery": {}, "saturn-storms": {}, "deposit-survey": {}, "meteor-echoes": {},
-	}, Surveys: map[string][]string{}, Worlds: map[string]json.RawMessage{}, SiteUnlocks: []string{}}
+	}, Surveys: map[string][]string{}, Worlds: map[string]json.RawMessage{}}
 }
 
 func agencyCapacity(state agencyState, craft string, now time.Time) int {
@@ -194,39 +193,9 @@ func communityAgencyHandler(app core.App) func(*core.RequestEvent) error {
 		for _, world := range worlds {
 			out.Worlds[world.GetString("target_id")] = json.RawMessage(world.GetString("target"))
 		}
-		// A completed construction project grants a permanent launch licence to everyone.
-		projects := []struct {
-			Project string `db:"project"`
-		}{}
-		err = app.DB().NewQuery("SELECT DISTINCT project FROM community_contributions").All(&projects)
-		if err != nil {
-			return apis.NewApiError(500, "Could not read completed construction", nil)
-		}
-		for _, project := range projects {
-			month, err := time.Parse("2006-01", trimAgencySitePrefix(project.Project))
-			if err != nil {
-				continue
-			}
-			totals, err := siteSums(app, project.Project, "")
-			if err != nil {
-				continue
-			}
-			template := siteTemplateFor(app, month, now)
-			view := buildSiteView(siteLedger, project.Project, template, totals, map[string]int{}, true)
-			if view.Fill >= 1 {
-				out.SiteUnlocks = append(out.SiteUnlocks, project.Project+":"+template)
-			}
-		}
 		e.Response.Header().Set("Cache-Control", "private, max-age=30")
 		return e.JSON(http.StatusOK, out)
 	}
-}
-func trimAgencySitePrefix(project string) string {
-	const prefix = "community-site-"
-	if len(project) > len(prefix) && project[:len(prefix)] == prefix {
-		return project[len(prefix):]
-	}
-	return ""
 }
 func registerAgencyProgramme(app core.App) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {

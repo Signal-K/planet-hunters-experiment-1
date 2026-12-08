@@ -4,7 +4,8 @@ export interface AgencyCommunity {
   projects: Record<AgencyProjectId | 'meteor-echoes', { contributions: number; donatedPerDay: number }>
   surveys: Record<string, string[]>
   worlds: Record<string, Target>
-  siteUnlocks: string[]
+  /** Retained when merging older saves; retired Community Sites no longer issue new unlocks. */
+  siteUnlocks?: string[]
 }
 /** A shared snapshot is advisory. It never awards a stamp or replaces personal probe receipts. */
 export function communityWorlds(data: AgencyCommunity | undefined): Target[] {
@@ -28,5 +29,5 @@ export function scienceAccessPlayer(player: Player): Player {
 export function mergeAgencyCommunity(local: AgencyCommunity | undefined, remote: AgencyCommunity | undefined): AgencyCommunity | undefined {
   if (!local || !remote) return local ?? remote
   const surveys = Object.fromEntries([...new Set([...Object.keys(remote.surveys), ...Object.keys(local.surveys)])].map(id => [id, [...new Set([...(remote.surveys[id] ?? []), ...(local.surveys[id] ?? [])])].sort()]))
-  return { ...local, worlds: { ...remote.worlds, ...local.worlds }, surveys, siteUnlocks: [...new Set([...remote.siteUnlocks, ...local.siteUnlocks])] }
+  return { ...local, worlds: { ...remote.worlds, ...local.worlds }, surveys, siteUnlocks: [...new Set([...(remote.siteUnlocks ?? []), ...(local.siteUnlocks ?? [])])] }
 }

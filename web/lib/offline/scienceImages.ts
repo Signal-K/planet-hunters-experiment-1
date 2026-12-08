@@ -15,7 +15,7 @@ const MAX_IMAGES = 24
  * when the satellite launches or a frame is finished, so the cache keeps a week ahead.
  */
 export function useSaturnFramePrefetch(player: Player): void {
-  const launched = !!player.freeOperations && !!player.saturnImagerLaunchedAt
+  const launched = !!player.explorationUnlocked && !!player.saturnImagerLaunchedAt
   const done = Object.keys(player.saturnClassifications ?? {}).length
   useEffect(() => {
     if (!launched || typeof navigator === 'undefined' || !navigator.onLine || !navigator.serviceWorker?.controller) return

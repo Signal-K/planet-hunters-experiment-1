@@ -1,5 +1,6 @@
 import { stableSeed } from '@/lib/data/biomes'
 import { missionZone, zoneLongitude, type MissionZone } from '@/lib/data/mission-zone'
+import { loadSolarRuntime } from '@takeon/solar-preview'
 
 export interface SolarLandingPreview {
   bodyId: string
@@ -67,55 +68,10 @@ export function landingTerrain(landing: SolarLandingPreview, materials: Readonly
   return { ...dem, surfaceMaterials }
 }
 
-let solarTransport: Promise<SolarTransport> | undefined
 const landingCache = new Map<string, Promise<SolarLandingPreview>>()
 
-export async function loadSolarTransport(): Promise<SolarTransport> {
-  // The public assets are generated together by sync-takeon-go-wasm.sh.
-  solarTransport ??= (async () => {
-    // Next.js cannot bundle a runtime-computed import of the public Go shim.
-    // Load the matching shim as a script, then retain this VM's transport even
-    // if another Takeon runtime later installs its own global bridge.
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement('script')
-      script.src = '/takeon-go/wasm_exec.js'
-      script.onload = () => resolve()
-      script.onerror = () => { script.remove(); reject(new Error('Takeon Go shim failed to load')) }
-      document.head.appendChild(script)
-    })
-    const globals = globalThis as typeof globalThis & { Go?: new () => { importObject: WebAssembly.Imports; run(instance: WebAssembly.Instance): Promise<void> }; takeonCore?: SolarTransport }
-    if (!globals.Go) throw new Error('Takeon Go shim unavailable')
-    const go = new globals.Go()
-    // Cloudflare limits individual static assets to 25 MiB. Deployments split
-    // the runtime into parts; local development can still use the single file.
-    const manifest = await fetch('/takeon-go/parts.json')
-    let bytes: ArrayBuffer
-    if (manifest.ok) {
-      const parts = await manifest.json() as { files: string[] }
-      if (!Array.isArray(parts.files) || !parts.files.length || parts.files.some(file => !/^takeon\.wasm\.part-[0-9]+$/.test(file))) throw new Error('Invalid Takeon WASM manifest')
-      const chunks = await Promise.all(parts.files.map(async file => {
-        const response = await fetch(`/takeon-go/${file}`)
-        if (!response.ok) throw new Error(`Takeon Go WASM part failed to load (${response.status})`)
-        return new Uint8Array(await response.arrayBuffer())
-      }))
-      const joined = new Uint8Array(chunks.reduce((length, chunk) => length + chunk.length, 0))
-      let offset = 0
-      for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.length }
-      bytes = joined.buffer
-    } else {
-      const response = await fetch('/takeon-go/takeon.wasm')
-      if (!response.ok) throw new Error(`Takeon Go WASM failed to load (${response.status})`)
-      bytes = await response.arrayBuffer()
-    }
-    const { instance } = await WebAssembly.instantiate(bytes, go.importObject)
-    const previous = globals.takeonCore
-    const running = go.run(instance)
-    const transport = globals.takeonCore
-    if (!transport || transport === previous) throw new Error('Takeon Go bridge unavailable')
-    void running.catch(error => console.error('Takeon Go runtime stopped', error))
-    return transport
-  })().catch(error => { solarTransport = undefined; throw error })
-  return solarTransport
+export function loadSolarTransport(): Promise<SolarTransport> {
+  return loadSolarRuntime({ wasmURL: '/takeon-go/solar.wasm', wasmExecURL: '/takeon-go/wasm_exec.js' })
 }
 
 export function loadLandingPreview(targetId: string, zone?: MissionZone): Promise<SolarLandingPreview> {

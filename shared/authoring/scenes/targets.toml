@@ -5,13 +5,13 @@ format = 1
 id = "targets"
 type = "menu"
 name = "Solar System Map"
-summary = "Mission destination preparation. The routed setup adapter currently presents the Launchpad; the old standalone target-map asset is not the route renderer."
+summary = "Choose a destination on the Solar System Map, then review the mission in Flight Operations."
 tickets = ["SSL-426", "SSL-450", "SSL-411"]
 qa = ["launch-review"]
 
 [runtime]
 surface = "canvas"
-web = ["web/components/game/MissionSetupRoutes.tsx", "web/components/game/screens/LaunchpadScreen.tsx"]
+web = ["web/components/game/MissionSetupRoutes.tsx", "web/components/game/screens/MissionLaunchControl.tsx"]
 native = ["native/App/Screens/LaunchReview.swift"]
 engine = ["web/public/game/scenes/target-picker.scene.json"]
 

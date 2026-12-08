@@ -10,7 +10,7 @@ qa = ["sky-pointing", "sky-dialogue"]
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/SkyPointing.tsx"]
+web = ["web/components/game/GameScreenRouter.tsx"]
 native = []
 
 [preview]

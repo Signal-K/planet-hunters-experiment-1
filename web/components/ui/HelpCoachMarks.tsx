@@ -134,7 +134,7 @@ export default function HelpCoachMarks({ step, index, total, onNext, onStop }: {
       className="help-coach-dock"
       style={{
         position: flightPlan ? 'relative' : 'absolute', ...(flightPlan ? {} : pos), pointerEvents: 'auto',
-        padding: 'var(--ln-s-3) var(--ln-s-4)', background: 'var(--ln-blueprint-paper, #fff)', color: 'var(--ln-bp-ink, #0f2436)',
+        padding: 'var(--ln-s-3) var(--ln-s-4)', background: 'var(--dusk-panel)', color: 'var(--dusk-ink)',
         border: '2px solid var(--ln-cyan-border)', borderRadius: 'var(--ln-r-md)', boxShadow: 'none',
         ...(flightPlan ? { width: '100%', maxWidth: 'none', maxHeight: 'none' } : {}),
       }}
@@ -147,11 +147,11 @@ export default function HelpCoachMarks({ step, index, total, onNext, onStop }: {
         {step.hint}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button type="button" data-testid="help-coach-stop" onClick={onStop} style={{ ...buttonStyle, border: '2px solid var(--ln-cyan-border)', background: 'var(--ln-blueprint-paper, #fff)', color: 'var(--ln-bp-ink, #0f2436)' }}>
+        <button type="button" data-testid="help-coach-stop" onClick={onStop} style={{ ...buttonStyle, border: '2px solid var(--ln-cyan-border)', background: 'var(--dusk-panel)', color: 'var(--dusk-ink)' }}>
           Skip
         </button>
         {/* A step that waits for the player's own action has no Next: doing it is how the run moves on. */}
-        {!step.completeOn && <button type="button" data-testid="help-coach-next" onClick={onNext} style={{ ...buttonStyle, border: '2px solid var(--ln-cyan-border)', background: 'var(--ln-cyan-soft)', color: 'var(--ln-bp-ink, #0f2436)' }}>
+        {!step.completeOn && <button type="button" data-testid="help-coach-next" onClick={onNext} style={{ ...buttonStyle, border: '2px solid var(--ln-cyan-border)', background: 'var(--dusk-info)', color: 'var(--dusk-deep)' }}>
           {last ? 'Done' : 'Next'}
         </button>}
       </div>

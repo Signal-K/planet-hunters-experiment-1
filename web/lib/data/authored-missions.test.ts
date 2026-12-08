@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { AUTHORED_MISSIONS, FREE_OPS_MISSION_SEQUENCE, TRANSPORT_SEQUENCE, SELF_DIRECTED_MINING_MISSION_ID, authoredMission, missionFromDeclaration } from './missions'
+import { AUTHORED_MISSIONS, SELF_DIRECTED_MISSION_SEQUENCE, TRANSPORT_SEQUENCE, SELF_DIRECTED_MINING_MISSION_ID, authoredMission, missionFromDeclaration } from './missions'
 import { missionPayoutFloor } from './payouts'
 
 // The two missions below were literals in missions.ts before they moved to shared/authoring/missions/*.toml. These are
@@ -25,14 +25,14 @@ const BELT_COURIER_RUN = {
 
 const SELF_DIRECTED_MINING_RUN = {
   id: 'freeops-self-directed-mining',
-  title: 'Self-Directed Mining Run',
-  brief: 'No client, no daily limit. Pick any reachable target, mine what looks valuable, and sell the haul yourself at market price.',
+  title: 'Mining trip',
+  brief: 'Choose where to go, collect materials and bring them home to sell or store.',
   tag: 'FREE OPS',
   difficulty: 'L2',
   locked: false,
-  sequence: FREE_OPS_MISSION_SEQUENCE,
+  sequence: SELF_DIRECTED_MISSION_SEQUENCE,
   unlockAt: 'Reach Free Operations',
-  requires: { minerals: { nickel: 1 }, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
+  requires: { minerals: {}, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
   payout: { francs: 0, affinity: 0 },
 }
 
@@ -61,7 +61,7 @@ describe('missions compiled from shared/authoring/missions', () => {
     }
     expect(missionFromDeclaration({ ...base, payout: { floor_sequence: 4, affinity: 1 } }).payout.francs).toBe(missionPayoutFloor(4))
     expect(missionFromDeclaration({ ...base, payout: { francs: 123, affinity: 1 } }).payout.francs).toBe(123)
-    expect(missionFromDeclaration({ ...base, sequence: 'free-ops', payout: { francs: 0, affinity: 0 } }).sequence).toBe(FREE_OPS_MISSION_SEQUENCE)
+    expect(missionFromDeclaration({ ...base, sequence: 'free-ops', payout: { francs: 0, affinity: 0 } }).sequence).toBe(SELF_DIRECTED_MISSION_SEQUENCE)
   })
 
   it('stays identical to the shared copy that native reads', () => {

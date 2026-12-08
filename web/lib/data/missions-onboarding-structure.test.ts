@@ -46,7 +46,7 @@ describe('Onboarding mission structure (Extraction, Transport)', () => {
     }
   })
 
-  it('no guided mission exists past Transport — the storage silo, not a third mission, opens Free Ops', () => {
+  it('no guided mission exists past Transport — the storage silo, not a third mission, opens Exploration', () => {
     expect(MISSIONS.filter(m => m.sequence === 3)).toHaveLength(0)
   })
 

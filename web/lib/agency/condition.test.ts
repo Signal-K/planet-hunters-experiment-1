@@ -81,7 +81,7 @@ describe('servicing in the agency programme and the Agency path', async () => {
   it('names the worst-worn craft, halves its data, and puts servicing first on the Agency path', () => {
     const now = Date.parse('2026-12-20T00:00:00Z')
     const player = {
-      freeOperations: true, placed: [], transitSatelliteLaunchedAt: Date.parse('2026-12-01T00:00:00Z'), transitSatelliteLevel: 2,
+      explorationUnlocked: true, placed: [], transitSatelliteLaunchedAt: Date.parse('2026-12-01T00:00:00Z'), transitSatelliteLevel: 2,
       deepSpaceTelescopeBuilt: true, deepSpaceTelescopeLevel: 1, saturnImagerLaunchedAt: null, probes: {},
       tessClassifications: {}, asteroidClassifications: {}, saturnClassifications: {},
       spaceStorms: { '2026-12-10': 8 },

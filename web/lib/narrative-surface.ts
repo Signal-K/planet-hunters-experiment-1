@@ -9,19 +9,16 @@ import type { Screen } from '@/lib/game-types'
 export type NarrativeRole =
   | 'plan' | 'launch' | 'flight' | 'work' | 'result'
   | 'base'       // the yard the loop starts and ends in
-  | 'service'    // Free Ops base buildings: sell, store, refine, fit a ship
+  | 'service'    // Exploration base buildings: sell, store, refine, fit a ship
   | 'extension'  // optional, hangs off the loop, ships with its own fixture
 
 export const NARRATIVE_ROLE: Record<Screen, NarrativeRole> = {
-  intro: 'base',
   hub: 'base',
   'surface-silo': 'service',
   missions: 'plan',
   targets: 'plan',
   'rocket-buy': 'plan',
   launchpad: 'launch',
-  'rocket-workshop': 'launch',
-  'mission-planner': 'plan',
   fab: 'launch',
   flight: 'flight',
   landing: 'flight',
@@ -30,7 +27,6 @@ export const NARRATIVE_ROLE: Record<Screen, NarrativeRole> = {
   debrief: 'result',
   hangar: 'service',
   'mission-history': 'service',
-  'narrative-ledger': 'service',
   'community-research': 'service',
   'sky-pointing': 'service',
   'instrument-hub': 'extension',

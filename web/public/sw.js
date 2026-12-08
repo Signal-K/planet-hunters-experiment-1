@@ -305,9 +305,6 @@ self.addEventListener('message', event => {
   const cacheUrls = caches.open(CACHE).then(async cache => {
     await Promise.all(urls.map(async url => {
       try {
-        // Hashed Next.js chunks are immutable and may already have been cached
-        // by the fetch handler when the page imported them.
-        if (new URL(url).pathname.startsWith('/_next/static/') && await cache.match(url)) return
         const response = await fetch(url)
         if (response.ok) await cache.put(url, response)
       } catch {

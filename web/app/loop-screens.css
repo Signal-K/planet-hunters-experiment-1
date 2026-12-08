@@ -1,4 +1,4 @@
-/* SSL-453 / SSL-430: the six loop screens (mission setup/launchpad, transit,
+/* SSL-453 / SSL-430: the loop screens (mission setup, transit,
    landing, mining, delivery, debrief) sit on the light blueprint theme with a
    14px text floor, 4.5:1 contrast and 44px tap targets.
 
@@ -45,7 +45,7 @@ body:has([data-screen="hub"]) {
 .portrait-canvas:has(.theme-blueprint) .flight-plan-kicker,
 .portrait-canvas:has(.theme-blueprint) .flight-plan-btn,
 .portrait-canvas:has(.theme-blueprint) .flight-plan-skip,
-.portrait-canvas:has(.theme-blueprint) .flight-plan-chip { color: #175f9b; border-color: rgba(23, 95, 155, 0.45); }
+.portrait-canvas:has(.theme-blueprint) .flight-plan-chip { color: var(--dusk-info); border-color: var(--dusk-info); }
 .portrait-canvas:has(.theme-blueprint) .flight-plan-btn.is-primary { background: #175f9b; color: #ffffff; }
 .portrait-canvas:has(.theme-blueprint) .flight-plan .flight-plan-kicker,
 .portrait-canvas:has(.theme-blueprint) .flight-plan .flight-plan-action,
@@ -173,7 +173,7 @@ body:has([data-screen="hub"]) {
   box-shadow: none;
 }
 
-/* Dusk panels, chrome row, launchpad ground, and the desktop frame.
+/* Dusk panels, chrome row, and the desktop frame.
    Loaded after globals so these beat the paper token reset. */
 
 /* Approved base chrome is the cog, clock, chips, and dock. Suite hops, the
@@ -192,9 +192,7 @@ body:has([data-screen="missions"]) .game-stage-backdrop {
 body:has([data-screen="hub"]) .hub-friends-button,
 body:has([data-screen="hub"]) .hub-community-button,
 body:has([data-screen="hub"]) .suite-hop-rail a,
-body:has([data-screen="hub"]) .suite-identity-chip,
-body:has([data-screen="launchpad"]) .suite-hop-rail a,
-body:has([data-screen="launchpad"]) .suite-identity-chip {
+body:has([data-screen="hub"]) .suite-identity-chip {
   background: var(--dusk-panel) !important;
   color: var(--dusk-ink) !important;
   border-color: color-mix(in srgb, var(--dusk-ink) 42%, transparent) !important;
@@ -297,9 +295,7 @@ body:has([data-screen="launchpad"]) .suite-identity-chip {
   content: none;
 }
 
-.theme-blueprint.build-place-screen,
-.launchpad-visual-scene,
-.launchpad-scene-zoom {
+.theme-blueprint.build-place-screen {
   --hub-void: var(--dusk-deep);
   --hub-sky-top: var(--ln-world-dusk-top);
   --hub-sky-mid: var(--ln-world-dusk-mid);
@@ -338,15 +334,6 @@ body:has([data-screen="launchpad"]) .suite-identity-chip {
   background: var(--dusk-deep);
   color: var(--dusk-dim);
 }
-.launchpad-mission-menu {
-  background: var(--dusk-panel);
-  color: var(--dusk-ink);
-}
-.launchpad-mission-choice {
-  background: var(--dusk-raised);
-  color: var(--dusk-ink);
-}
-
 @media (max-width: 767px) {
   [data-testid="mission-history-page"] {
     display: flex;

@@ -13,7 +13,7 @@ const SHOWN = 6
  * right now (this device or the account), lists every change still waiting in
  * plain words, and offers an upload when there is a connection.
  */
-export default function SyncTray({ state, outbox, box, solarBox, lastUpload, online, anchor, onClose }: {
+export default function SyncTray({ state, outbox, box, solarBox, lastUpload, online, anchor, onClose, onReport }: {
   state: SyncState
   outbox: OutboxSnapshot
   box: Outbox
@@ -23,11 +23,13 @@ export default function SyncTray({ state, outbox, box, solarBox, lastUpload, onl
   /** The chip's box: the tray opens just under it. */
   anchor: { left: number; bottom: number } | null
   onClose: () => void
+  onReport?: () => boolean
 }) {
   const [now, setNow] = useState(() => Date.now())
   // A tap on Upload now that leaves changes queued says why, instead of doing nothing visible.
   const [problem, setProblem] = useState<string | null>(null)
   const [trying, setTrying] = useState(false)
+  const [reportStatus, setReportStatus] = useState<string | null>(null)
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(t) }, [])
   // Not a modal: the scene stays live, and a tap anywhere outside (or Escape) folds the tray away.
   const trayRef = useRef<HTMLElement>(null)
@@ -80,6 +82,12 @@ export default function SyncTray({ state, outbox, box, solarBox, lastUpload, onl
             setProblem(uploadProblemCopy([...box.pending(), ...(solarBox?.pending() ?? [])], { online: navigator.onLine !== false, timedOut }))
           }}>{trying ? 'Trying…' : 'Upload now'}</button>
         )}
+        {state === 'problem' && onReport && <div className={styles.report}>
+          <button type="button" className={styles.upload} data-testid="sync-report-issue" onClick={() => {
+            setReportStatus(onReport() ? 'Report sent. Thanks for helping us investigate.' : 'Reporting is unavailable in this build. Please try again later.')
+          }}>Send error report</button>
+          {reportStatus && <p className={styles.meta} role="status">{reportStatus}</p>}
+        </div>}
       </section>,
     document.body,
   )

@@ -15,7 +15,7 @@ import { STATIC_CATALOG } from './catalog'
 import { STARTING_FRANCS } from './data/economy'
 import { PARTS, validateBuild } from './data/parts'
 import { CLIENT_SLOTS, MINERAL_META } from './data'
-import { DEFAULT_COMPLEXITY_BANDS, DEFAULT_MISSION_TEMPLATES, FREE_OPS_START_MISSIONS_DONE, ONBOARDING_SEQUENCE_COUNT, generateFreeOpsMissionsFromRules, generateMissionsFromRules } from './data/mission-generator'
+import { DEFAULT_COMPLEXITY_BANDS, DEFAULT_MISSION_TEMPLATES, SELF_DIRECTED_START_MISSIONS_DONE, ONBOARDING_SEQUENCE_COUNT, generateSelfDirectedMissionsFromRules, generateMissionsFromRules } from './data/mission-generator'
 import { CUSTOMIZER_PARTS } from './data/shipCustomizer'
 import { loadoutBonuses, rocketBuilderStats } from './launchpad/rocketBuilder'
 import type { Mission, Target } from './data/types'
@@ -28,12 +28,14 @@ const nearestTarget = (mission: Mission): Target => {
 }
 
 describe('fresh account, first minutes', () => {
-  it('starts in the tutorial with the free Explorer, starting francs and nothing placed', () => {
-    expect(fresh.tutorial).toBe(true)
+  it('starts on the solar-system map with the starter base and no legacy tutorial', () => {
+    expect(fresh.screen).toBe('missions')
+    expect(fresh.tutorial).toBe(false)
     expect(fresh.player.francs).toBe(STARTING_FRANCS)
     expect(fresh.player.missionsDone).toBe(0)
-    expect(fresh.player.freeOperations).toBeFalsy()
-    expect(fresh.player.placed ?? []).toEqual([])
+    expect(fresh.player.explorationUnlocked).toBe(false)
+    expect(fresh.player.placed).toContain('launchpad')
+    expect(fresh.player.placed).toContain('control-station')
     expect(explorer).toEqual({ chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' })
   })
 
@@ -78,9 +80,9 @@ describe('fresh account, first minutes', () => {
     }
   })
 
-  it('the Free Ops board has contracts with a cargo target', () => {
-    expect(FREE_OPS_START_MISSIONS_DONE).toBe(2)
-    const board = generateFreeOpsMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META })
+  it('the Exploration board has contracts with a cargo target', () => {
+    expect(SELF_DIRECTED_START_MISSIONS_DONE).toBe(2)
+    const board = generateSelfDirectedMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META })
     expect(board.length).toBeGreaterThan(0)
     for (const mission of board) expect(mission.requires.cargo_min).toBeGreaterThan(0)
   })

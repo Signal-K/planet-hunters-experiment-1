@@ -12,7 +12,9 @@ import type { Screen } from '@/lib/game-types'
 // blocklist of "screens to avoid" rots the same way: miss one screen and a
 // survey slides up over it the moment that's the one screen not blocked.
 export const SURVEY_SAFE_SCREENS: Screen[] = [
-  'hub', 'missions', 'hangar', 'tess-discovery', 'instrument-hub',
+  // The Base is the only resting scene with room for the survey card. Mission
+  // selection and rocket setup stay fully visible and interactive.
+  'hub',
 ]
 
 export function isSurveySafeScreen(screen: Screen | string): boolean {

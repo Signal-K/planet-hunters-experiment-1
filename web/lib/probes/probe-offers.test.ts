@@ -40,14 +40,17 @@ describe('what a probe survey opens (SSL-773)', () => {
     expect(probeContracts(eros, full, flown).some(c => c.id === contracts[0].id)).toBe(false)
   })
 
-  it('puts the run and contracts on the board once the survey is downloaded', () => {
+  it('retains downloaded data and resolves only an existing probe follow-up', () => {
     const now = Date.parse('2026-11-11T12:00:00Z')
     const start: Pick<Player, 'probes' | 'researchStamps' | 'completedMissions'> = { researchStamps: {} }
     let player = startProbeScan(placeProbe(start, 'eros', now), 'eros', now)
     player = collectProbeData(player, TARGETS, now + 30 * 3_600_000)
     expect(downloadedSurvey(eros, player.probes!.eros).length).toBeGreaterThan(0)
-    const catalog = buildRuntimeCatalog({ catalog: CATALOG, freeOperations: true, missionsDone: 6, player })
-    expect(catalog.missions.some(m => m.id === probeRunId('eros'))).toBe(true)
-    expect(catalog.missions.some(m => m.id.startsWith('probe-contract-eros-'))).toBe(true)
+    const catalog = buildRuntimeCatalog({ catalog: CATALOG, explorationUnlocked: true, missionsDone: 6, player })
+    expect(catalog.missions.some(m => m.id === probeRunId('eros') || m.id.startsWith('probe-contract-eros-'))).toBe(false)
+    const active = buildRuntimeCatalog({ catalog: CATALOG, explorationUnlocked: true, missionsDone: 6, missionId: probeRunId('eros'), targetId: 'eros', player })
+    expect(active.missions.some(m => m.id === probeRunId('eros'))).toBe(true)
+    expect(active.missions.some(m => m.id.startsWith('probe-contract-eros-'))).toBe(false)
+    expect(downloadedSurvey(eros, player.probes!.eros).length).toBeGreaterThan(0)
   })
 })

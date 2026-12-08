@@ -1,21 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { canonicalGamePath, canonicalGameRoute, entryScreenForPath } from './game-route'
+import { GAME_SCREENS, LEGACY_SCREEN_IDS } from './game-screens'
+import { screenForPath } from './offline/offlineNav'
 
-describe('canonical mission setup route', () => {
-  it.each(['missions', 'targets', 'rocket-buy'] as const)(
-    'keeps the %s step on the single missions route',
+describe('canonical gameplay scene route', () => {
+  it.each(GAME_SCREENS.filter(screen => !(screen in LEGACY_SCREEN_IDS)))(
+    'keeps the %s scene on its own route',
     screen => {
       expect(canonicalGamePath({ screen, missionId: 'mission-1', targetId: 'eros' }))
-        .toBe('/game/missions')
+        .toBe(`/game/${screen}`)
     },
   )
 
-  it('keeps mission preflight on the missions route', () => {
+  it('keeps mission preflight on its own route', () => {
     expect(canonicalGameRoute({ screen: 'fab', missionId: 'mission-1', targetId: 'eros' }))
-      .toBe('missions')
+      .toBe('fab')
   })
 
-  it('preserves the separate bare Free Ops build route', () => {
+  it('preserves the separate bare Exploration build route', () => {
     expect(canonicalGameRoute({ screen: 'fab', missionId: null, targetId: null }))
       .toBe('fab')
   })
@@ -38,24 +40,27 @@ describe('trayScreenFromPath', () => {
 })
 
 describe('entryScreenForPath (SSL-476)', () => {
-  it('opens the intro on a cold load of /game/intro', () => {
-    expect(entryScreenForPath('/game/intro', ['launchpad'])).toBe('intro')
+  it('routes the retired intro link to solar-system exploration', () => {
+    expect(entryScreenForPath('/game/intro', ['launchpad'])).toBe('missions')
   })
 
-  it('a cold load of /game/launchpad opens the Launchpad, never the saved underground', () => {
-    expect(entryScreenForPath('/game/launchpad', ['launchpad'])).toBe('launchpad')
+  it('sends old Launchpad bookmarks straight to the mission map', () => {
+    expect(entryScreenForPath('/game/launchpad', ['launchpad'])).toBe('missions')
+    expect(entryScreenForPath('/game/launchpad', [])).toBe('missions')
+    expect(screenForPath('/game/launchpad')).toBe('missions')
   })
-  it('does not open a Launchpad the player has not built', () => {
-    expect(entryScreenForPath('/game/launchpad', [])).toBeNull()
-  })
-  it('opens the full silo page on a cold link only when that silo is built', () => {
+  it('keeps the selected silo route regardless of build state', () => {
     expect(entryScreenForPath('/game/surface-silo', ['surface-silo'])).toBe('surface-silo')
-    expect(entryScreenForPath('/game/surface-silo', [])).toBeNull()
+    expect(entryScreenForPath('/game/surface-silo', [])).toBe('surface-silo')
+  })
+  it('folds retired utility pages into common scenes', () => {
+    expect(entryScreenForPath('/game/mission-planner', ['launchpad'])).toBe('missions')
+    expect(entryScreenForPath('/game/narrative-ledger', ['launchpad'])).toBe('hub')
   })
   it('keeps Base and the tray routes pinned', () => {
     expect(entryScreenForPath('/game/hub', [])).toBe('hub')
     expect(entryScreenForPath('/game/hub-subsurface', [])).not.toBe('hub-subsurface')
-    expect(entryScreenForPath('/game/missions', ['launchpad'])).toBeNull()
+    expect(entryScreenForPath('/game/missions', ['launchpad'])).toBe('missions')
   })
   it('lets the development follow route override the saved gameplay screen', () => {
     expect(entryScreenForPath('/game/missions', ['launchpad'], true)).toBe('missions')

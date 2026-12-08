@@ -9,7 +9,7 @@ export type OrionidsProgressEvidence = {
 function isLegacyHydrogenEventRun(record: Partial<CompletedMissionRecord>): boolean {
   const at = record.completedAt
   return typeof at === 'number' && at >= LEGACY_HYDROGEN_EVENT_START_MS && at < LEGACY_HYDROGEN_EVENT_END_MS
-    && /^freeops-/.test(record.id ?? '') && /hydrogen/i.test(record.title ?? '')
+    && /^self-directed-/.test(record.id ?? '') && /hydrogen/i.test(record.title ?? '')
 }
 
 const hasEntries = (value: unknown): boolean =>

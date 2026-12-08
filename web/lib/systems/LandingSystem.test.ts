@@ -16,7 +16,7 @@ function game(player: Partial<Player> = {}, overrides: Partial<GameState> = {}):
     player: {
       ...DEFAULT_STATE.player,
       francs: 100_000_000,
-      freeOperations: true,
+      explorationUnlocked: true,
       missionsDone: 2,
       ...player,
     },

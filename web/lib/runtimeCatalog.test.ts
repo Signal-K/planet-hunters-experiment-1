@@ -4,6 +4,7 @@ import {
   buildRuntimeCatalog,
   DEEP_SPACE_TELESCOPE_MISSION_ID,
   DEEP_SPACE_TELESCOPE_TARGET_ID,
+  PLANET_SCAN_SATELLITE_MISSION_ID,
   TRANSIT_TELESCOPE_MISSION_ID,
   TRANSIT_TELESCOPE_TARGET_ID,
 } from './runtimeCatalog'
@@ -16,10 +17,28 @@ import { validateBuild } from './data/parts'
 import { applyHomeSplit } from './systems/HomeDeliverySystem'
 
 describe('buildRuntimeCatalog', () => {
+  it('offers the planetary scanning satellite before Free Operations until it is deployed', () => {
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: false, planetScanSatelliteLaunchedAt: null }
+    const available = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 0, player })
+    expect(available.missions.find(mission => mission.id === PLANET_SCAN_SATELLITE_MISSION_ID)).toMatchObject({
+      title: 'Launch scanning satellite',
+      targetId: 'earth-orbit-planet-scan-satellite',
+      payload: { type: 'satellite', instrumentId: 'planet-scan-satellite' },
+    })
+
+    const deployed = buildRuntimeCatalog({
+      catalog: STATIC_CATALOG,
+      explorationUnlocked: false,
+      missionsDone: 0,
+      player: { ...player, planetScanSatelliteLaunchedAt: 123 },
+    })
+    expect(deployed.missions.some(mission => mission.id === PLANET_SCAN_SATELLITE_MISSION_ID)).toBe(false)
+  })
+
   it('keeps an active Orionids run resolvable when a remote catalog omits the event row', () => {
     const catalog = buildRuntimeCatalog({
       catalog: { ...STATIC_CATALOG, missions: STATIC_CATALOG.missions.filter(mission => mission.id !== 'self-directed-orionids-night-run') },
-      freeOperations: false,
+      explorationUnlocked: false,
       missionId: 'self-directed-orionids-night-run',
       missionsDone: 0,
     })
@@ -30,18 +49,18 @@ describe('buildRuntimeCatalog', () => {
   it('does not offer the finished Orionids shower mission to a player who never took part', () => {
     const closed = buildRuntimeCatalog({
       catalog: { ...STATIC_CATALOG, missions: STATIC_CATALOG.missions.filter(mission => mission.id !== 'self-directed-orionids-night-run') },
-      freeOperations: true,
+      explorationUnlocked: true,
       missionsDone: 3,
-      player: { ...DEFAULT_STATE.player, freeOperations: true, orionidsEventStage: 0, fireballSpotter: { readAt: 1, passedAt: 1 } },
+      player: { ...DEFAULT_STATE.player, explorationUnlocked: true, orionidsEventStage: 0, fireballSpotter: { readAt: 1, passedAt: 1 } },
     })
     expect(closed.missions.find(mission => mission.id === 'self-directed-orionids-night-run')).toBeUndefined()
   })
   it('offers the Orionids shower mission to a player who took part, or bought the archive', () => {
-    const base = { ...DEFAULT_STATE.player, freeOperations: true, orionidsEventStage: 0 as const, fireballSpotter: { readAt: 1, passedAt: 1 } }
+    const base = { ...DEFAULT_STATE.player, explorationUnlocked: true, orionidsEventStage: 0 as const, fireballSpotter: { readAt: 1, passedAt: 1 } }
     for (const extra of [{ orionidsFragments: { caught: 3, redeemed: 0 } }, { researchPurchases: { 'orionids-archive': 1 } }]) {
       const ready = buildRuntimeCatalog({
         catalog: { ...STATIC_CATALOG, missions: STATIC_CATALOG.missions.filter(mission => mission.id !== 'self-directed-orionids-night-run') },
-        freeOperations: true,
+        explorationUnlocked: true,
         missionsDone: 3,
         player: { ...base, ...extra },
       })
@@ -49,7 +68,7 @@ describe('buildRuntimeCatalog', () => {
     }
     const ready = buildRuntimeCatalog({
       catalog: { ...STATIC_CATALOG, missions: STATIC_CATALOG.missions.filter(mission => mission.id !== 'self-directed-orionids-night-run') },
-      freeOperations: true,
+      explorationUnlocked: true,
       missionsDone: 3,
       player: { ...base, orionidsFragments: { caught: 3, redeemed: 0 } },
     })
@@ -59,11 +78,11 @@ describe('buildRuntimeCatalog', () => {
   it('adds a stored-haul mission for missing construction focus materials', () => {
     const catalog = buildRuntimeCatalog({
       catalog: STATIC_CATALOG,
-      freeOperations: true,
+      explorationUnlocked: true,
       missionsDone: 3,
       player: {
         ...DEFAULT_STATE.player,
-        freeOperations: true,
+        explorationUnlocked: true,
         stash: { aluminium: 4 },
         resourceFocus: { label: 'Mineral Vault', minerals: { aluminium: 15, copper: 8 } },
       },
@@ -74,8 +93,8 @@ describe('buildRuntimeCatalog', () => {
   })
   it('keeps a construction focus available across partial hauls and separate mineral sources', () => {
     const focus = { label: 'Vault', minerals: { aluminium: 12, copper: 2 } }
-    const player = { ...DEFAULT_STATE.player, freeOperations: true, resourceFocus: focus, stash: {} }
-    const build = (p: typeof player, missionId?: string) => buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 3, player: p, missionId })
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, resourceFocus: focus, stash: {} }
+    const build = (p: typeof player, missionId?: string) => buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: p, missionId })
     const first = build(player).missions.find(m => m.id === 'focus-resource-mining')!
     expect(first.requires.cargo_min).toBe(1)
     expect(applyFreeRunGoal(first, { missionId: first.id, mineral: 'aluminium', amount: 12 }, STATIC_CATALOG.minerals)).toBe(first)
@@ -97,36 +116,28 @@ describe('buildRuntimeCatalog', () => {
   it('offers no satellite or telescope launch until a control station is built', () => {
     const catalog = buildRuntimeCatalog({
       catalog: STATIC_CATALOG,
-      freeOperations: true,
+      explorationUnlocked: true,
       transitSatelliteLaunchedAt: null,
       missionsDone: 3,
-      player: { ...DEFAULT_STATE.player, placed: [], freeOperations: true },
+      player: { ...DEFAULT_STATE.player, placed: [], explorationUnlocked: true },
     })
     expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
   })
-  it('adds the space telescope launch mission before the satellite is launched', () => {
+  it('does not offer the retired telescope mission to a new player', () => {
     const catalog = buildRuntimeCatalog({
       catalog: STATIC_CATALOG,
-      freeOperations: true,
-      transitSatelliteLaunchedAt: null,
+      explorationUnlocked: true,
       missionsDone: 3,
-      player: { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] },
+      player: { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] },
     })
-
-    expect(catalog.targets.some(target => target.id === TRANSIT_TELESCOPE_TARGET_ID)).toBe(true)
-    const telescopeMission = catalog.missions.find(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)
-    expect(telescopeMission).not.toHaveProperty('client')
-    expect(telescopeMission).toMatchObject({
-      payout: { francs: 0, affinity: 0 },
-      programReward: expect.objectContaining({ outcome: expect.stringContaining('daily instrument feed') }),
-    })
-    expect(catalog.clients['mission-control']).toBeUndefined()
+    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
+    expect(catalog.targets.some(target => target.id === TRANSIT_TELESCOPE_TARGET_ID)).toBe(false)
   })
 
   it('keeps the active space telescope target in the catalog during route repair', () => {
     const catalog = buildRuntimeCatalog({
       catalog: STATIC_CATALOG,
-      freeOperations: true,
+      explorationUnlocked: true,
       transitSatelliteLaunchedAt: Date.now(),
       missionId: TRANSIT_TELESCOPE_MISSION_ID,
       targetId: TRANSIT_TELESCOPE_TARGET_ID,
@@ -139,38 +150,38 @@ describe('buildRuntimeCatalog', () => {
     expect(activeTelescopeMission).toMatchObject({ programReward: expect.any(Object) })
   })
 
-  it('has no separate deep space telescope launch: one telescope covers transits and asteroids', () => {
-    const player = { ...DEFAULT_STATE.player, freeOperations: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] }
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 4, player })
+  it('does not offer retired telescope launches', () => {
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 4, player })
 
     expect(catalog.targets.some(target => target.id === DEEP_SPACE_TELESCOPE_TARGET_ID)).toBe(false)
     expect(catalog.missions.some(mission => mission.id === DEEP_SPACE_TELESCOPE_MISSION_ID)).toBe(false)
-    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(true)
+    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
   })
 
   it('stops offering the Space Telescope mission once launched or already owned in a legacy save', () => {
     const completedPlayer = {
       ...DEFAULT_STATE.player,
-      freeOperations: true,
+      explorationUnlocked: true,
       transitSatelliteLevel: 2,
       clientMissions: { 'client-a': 10 },
       deepSpaceTelescopeLaunchedAt: Date.now(),
     }
     const placedPlayer = {
       ...DEFAULT_STATE.player,
-      freeOperations: true,
+      explorationUnlocked: true,
       transitSatelliteLevel: 2,
       clientMissions: { 'client-a': 10 },
       placed: ['deep-space-telescope'],
     }
     const flagOnlyLegacyPlayer = {
       ...DEFAULT_STATE.player,
-      freeOperations: true,
+      explorationUnlocked: true,
       deepSpaceTelescopeBuilt: true,
     }
 
     for (const player of [completedPlayer, placedPlayer, flagOnlyLegacyPlayer]) {
-      const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, freeOperations: true, missionsDone: 4, player })
+      const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 4, player })
       expect(catalog.missions.some(mission => mission.id === DEEP_SPACE_TELESCOPE_MISSION_ID)).toBe(false)
     }
   })
@@ -178,9 +189,9 @@ describe('buildRuntimeCatalog', () => {
   it('does not generate a retired scan-station operation', () => {
     const catalog = buildRuntimeCatalog({
       catalog: STATIC_CATALOG,
-      freeOperations: true,
+      explorationUnlocked: true,
       missionsDone: 4,
-      player: { ...DEFAULT_STATE.player, freeOperations: true },
+      player: { ...DEFAULT_STATE.player, explorationUnlocked: true },
     })
     expect(catalog.missions.some(mission => mission.id === 'story-scan-station-commission')).toBe(false)
   })
@@ -199,7 +210,7 @@ describe('buildRuntimeCatalog', () => {
     const catalog = buildRuntimeCatalog({
       catalog: STATIC_CATALOG,
       discoveredTargets: { [discovered.id]: discovered },
-      freeOperations: true,
+      explorationUnlocked: true,
       transitSatelliteLaunchedAt: Date.now(),
       missionsDone: 4,
     })
@@ -209,18 +220,18 @@ describe('buildRuntimeCatalog', () => {
     expect(surveyMission).toBeUndefined()
   })
 
-  it('keeps a self-directed launchpad run when the remote catalog omits owned mining rows', () => {
+  it('keeps the mining trip when the remote catalog omits it', () => {
     const remoteCatalog = {
       ...STATIC_CATALOG,
       missions: STATIC_CATALOG.missions.filter(mission =>
-        !(mission.tag === 'FREE OPS' && !mission.client && !mission.payload && !mission.construction),
+        mission.id !== 'freeops-self-directed-mining',
       ),
     }
     const catalog = buildRuntimeCatalog({
       catalog: remoteCatalog,
-      freeOperations: true,
+      explorationUnlocked: true,
       missionsDone: 4,
-      player: { ...DEFAULT_STATE.player, freeOperations: true },
+      player: { ...DEFAULT_STATE.player, explorationUnlocked: true },
     })
 
     expect(catalog.missions.some(mission => mission.id === 'freeops-self-directed-mining')).toBe(true)

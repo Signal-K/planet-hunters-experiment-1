@@ -221,7 +221,7 @@ async function seedShot(key: string, label: string, sharedToken: string, landnam
 
 async function main() {
   const arg = process.argv[2]
-  const allShots = DEV_GROUPS.flatMap(g => g.shots.filter(shot => !shot.stageOnly))
+  const allShots = DEV_GROUPS.flatMap(g => g.shots)
   // A few keys (e.g. ui-tess-discovery) are cross-listed in two groups —
   // dedupe by key so "all" doesn't seed the same account twice.
   const uniqueShots = Array.from(new Map(allShots.map(s => [s.key, s])).values())

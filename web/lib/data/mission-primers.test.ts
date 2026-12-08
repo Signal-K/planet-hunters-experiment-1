@@ -72,7 +72,7 @@ describe('own-program missions', () => {
     expect(primer.summary).not.toMatch(CLIENT_ATTRIBUTION)
   })
 
-  it('treats a clientless Free Ops run as the player\'s own operation', () => {
+  it('treats a clientless Exploration run as the player\'s own operation', () => {
     const selfDirected = MISSIONS.find(m => m.id === SELF_DIRECTED_MINING_MISSION_ID)!
     expect(isOwnProgramMission(selfDirected)).toBe(true)
     expect(missionTypePrimer(selfDirected).label).toBe('Self-directed run')
@@ -82,7 +82,7 @@ describe('own-program missions', () => {
     expect(isOwnProgramMission(base)).toBe(false)
   })
 
-  it('keeps owned operations off the Free Ops Mission Board', () => {
+  it('keeps owned operations off the Exploration Mission Board', () => {
     expect(isMissionBoardMission(telescope, true)).toBe(false)
     expect(isMissionBoardMission({ ...telescope, client: undefined }, true)).toBe(false)
     expect(isMissionBoardMission(base, true)).toBe(true)

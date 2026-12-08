@@ -12,7 +12,7 @@ const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16
 
 /** Compose the actual launch art into Takeon's flight, at the simulated ship position. */
 export function installRocketSprite(scene: FlightSceneHandle, canvas: HTMLCanvasElement) {
-  const asset = resolvePrefab(authoredScene('launchpad')!, 'launchpad-complex', 100, 100)
+  const asset = resolvePrefab(authoredScene('rocket-pad')!, 'launchpad-complex', 100, 100)
     .find(object => object.id === 'staged-rocket')?.asset
   if (!asset) return { setCraft: (craft: FlightCraftLook) => scene.setCraft(craft), destroy: () => {} }
 

@@ -1,0 +1,48 @@
+.root { position: relative; width: 100%; height: 100%; min-height: 100dvh; overflow: clip; background: #8bc9d3; color: #183039; }
+.scene { position: absolute; inset: 0; overflow: hidden; isolation: isolate; }
+.canvas { position: absolute; z-index: 1; inset: 0; display: block; width: 100%; height: 100%; }
+.facilityLayer { position: absolute; z-index: 3; inset: 0; pointer-events: none; }
+.facility { position: absolute; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
+.facility span { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); white-space: nowrap; padding: 7px 10px; border: 1px solid rgba(22,49,57,.55); border-radius: 4px; background: rgba(237,240,222,.95); color: #183039; font: 800 14px/1.2 var(--ln-font-display); letter-spacing: .04em; }
+.facility:focus-visible { outline: 3px solid #f5d154; outline-offset: 2px; }
+.hud { position: absolute; z-index: 20; top: max(10px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); display: flex; align-items: center; justify-content: flex-start; gap: 8px; pointer-events: none; }
+.hud > * { pointer-events: auto; }
+.menuButton, .balance { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 13px; border: 1px solid rgba(226,240,225,.6); border-radius: 6px; background: rgba(18,43,54,.88); color: #f1f1df; font: 800 14px var(--ln-font-display); box-shadow: 0 3px 8px rgba(20,41,42,.2); }
+.menuButton { min-width: 64px; cursor: pointer; }
+.launchButton { position: absolute; z-index: 25; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); min-height: 52px; min-width: 104px; padding: 0 18px; border: 1px solid rgba(226,240,225,.8); border-radius: 8px; background: rgba(18,43,54,.94); color: #f1f1df; font: 800 15px var(--ln-font-display); box-shadow: 0 4px 12px rgba(20,41,42,.28); cursor: pointer; }
+.launchButton:focus-visible { outline: 3px solid #f5d154; outline-offset: 3px; }
+.balance { font-family: var(--ln-font-mono); }
+.clock { display: flex; align-items: center; min-height: 44px; }
+.clock :global(.scene-chip) { min-height: 44px; }
+.notifications { width: 44px; height: 44px; display: grid; place-items: center; }
+.help { width: 44px; height: 44px; display: grid; place-items: center; }
+.portalSlot { position: absolute; inset: 0 auto auto 0; width: 44px; height: 44px; display: grid; place-items: center; }
+.choiceBackdrop { position: absolute; inset: 0; z-index: 60; background: var(--ln-overlay); display: grid; place-items: center; padding: 72px 16px 24px; }
+.choiceTray { width: min(680px,100%); max-height: 100%; overflow-y: auto; background: var(--dusk-panel); color: var(--dusk-ink); border: 1px solid var(--dusk-muted); border-radius: 20px; padding: 20px; display: grid; gap: 16px; font-size: 16px; }
+.choiceTray header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.choiceTray h2, .choiceTray p { margin: 0; }
+.choiceTray button { min-height: 44px; min-width: 44px; font-size: 14px; border: 1px solid var(--dusk-muted); border-radius: 10px; color: var(--dusk-ink); background: var(--dusk-deep); padding: 8px; }
+.choiceTray nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.biomeChoices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.biomeChoices small { display: block; font-size: 14px; margin-top: 8px; }
+.biomeChoices p { grid-column: 1 / -1; }
+@media (max-width: 500px) {
+  .hud { gap: 5px; }
+  .menuButton, .balance { padding: 0 8px; font-size: 12px; }
+  .balance { max-width: 29vw; overflow: hidden; }
+  .facility span { max-width: 78px; white-space: normal; text-align: center; font-size: 11px; line-height: 1.1; padding: 5px; }
+  .choiceTray { padding: 16px; }
+  .biomeChoices { grid-template-columns: 1fr; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud { top: 6px; }
+}
+
+/* The upper stage returns independently of the expended launch boosters. */
+.returningStage { position: absolute; z-index: 2; pointer-events: none; transform: translate(-50%, -50%); }
+.returningStage[data-landing='true'] { animation: returningStage 6.2s cubic-bezier(.22,.7,.3,1) both; }
+.returningStage img { position: absolute; left: 50%; top: 50%; width: var(--stage-height); height: var(--stage-width); object-fit: contain; clip-path: inset(14% 0); transform: translate(-50%, -50%) rotate(90deg); }
+.returnFlame { position: absolute; left: 43%; top: 91%; width: 14%; height: 45%; background: linear-gradient(var(--dusk-ink), var(--ln-cyan), transparent); clip-path: polygon(0 0,100% 0,50% 100%); animation: landingFlame 6.2s linear both; }
+@keyframes returningStage { 0% { transform: translate(-50%, calc(-50% - 60vh)); } 82%,100% { transform: translate(-50%, -50%); } }
+@keyframes landingFlame { 0%, 8% { opacity: 0; } 15%, 72% { opacity: 1; } 85%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .returningStage[data-landing='true'] { animation: none; } .returnFlame { display: none; } }

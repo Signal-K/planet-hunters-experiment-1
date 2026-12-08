@@ -22,8 +22,10 @@ import {
   type GameStateLoadDecision,
 } from '@/lib/game-state-sync'
 import { accountGameStateStorageKey, gameStateStorageKey } from '@/lib/game-state-storage'
-import { isResumableMissionScreen } from '@/lib/initial-route'
+import { screenForPath } from '@/lib/offline/offlineNav'
 import type { GameState } from '@/lib/game-types'
+import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
+import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
 import type { Toast } from '@/components/ui/ToastLayer'
 import { MISSIONS, TARGETS, travelDurationMs } from '@/lib/data'
 import {
@@ -188,6 +190,10 @@ export function useAuthSync({
   const routeLoadedState = useRef<(state: GameState) => void>(() => {})
   // Kept in sync with authUserId's deferred-to-mount initialization above.
   const knownAuthRecordId = useRef<string | null>(null)
+  // The URL can be rewritten from a saved screen while auth exchange and
+  // remote-state loading are still in flight. Keep the destination the player
+  // opened before credentials resolve, so auth restoration cannot replace it.
+  const authEntryPath = useRef<string | null>(null)
   const landnamAuthAttemptedFor = useRef<string | null>(null)
   const landnamRetryDelay = useRef(60_000)
   const landnamRetryInFlight = useRef(false)
@@ -619,8 +625,10 @@ export function useAuthSync({
               }
               return dropSettledMissionRuns(current)
             }
-            if (current.player.activeMission) return current
-            const arrivalAt = phase === 'transit' && target && transitStartedAt !== null && current.player.freeOperations
+            // A receipt may arrive while the player is choosing a new flight.
+            // Do not attach an older run over that preparation and clear its staged rocket.
+            if (current.player.activeMission || ['targets', 'rocket-buy', 'fab'].includes(current.screen)) return current
+            const arrivalAt = phase === 'transit' && target && transitStartedAt !== null && current.player.explorationUnlocked
               ? transitStartedAt + travelDurationMs(target, 42 * 1000)
               : null
             const label = `${mission?.title ?? 'Active mission'} → ${target?.name ?? targetId}`
@@ -705,7 +713,7 @@ export function useAuthSync({
       // Only unblock persisting if the device already has a real local save.
       // The sign-in placeholder is written into the account slot before this
       // fetch returns, and treating that string as a save overwrites a native
-      // or web record with screen 'intro' and placed [].
+      // or web record with the uninitialized map state and no buildings.
       const hasLocalState = localAccountSlotIsRealSave(localStorage.getItem(localStateKey))
       if (hasLocalState) {
         backendLoadedFor.current = authUserId!
@@ -804,16 +812,15 @@ export function useAuthSync({
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [authUserId, backendReady, isPreview, persistRemoteState, stateRef])
 
-  // Signing in lands the player on the solar system, never wherever the
-  // auth gate happened to be sitting on top of (e.g. a deep-linked or
-  // bookmarked /game/missions). The one exception is a genuinely resumable
-  // in-flight mission, matching returningScreen's rule for the root /game
-  // bridge — see isResumableMissionScreen.
-  const landOnHubUnlessResumable = useCallback((next?: GameState) => {
+  // Auth restoration adopts the save without choosing a new screen. The
+  // route the player opened remains authoritative; only the retired intro
+  // URL is migrated to the current map-first entry point.
+  const preserveRequestedRoute = useCallback((next?: GameState, pathOverride?: string) => {
     const current = next ?? stateRef.current
+    const requestedPath = pathOverride ?? authEntryPath.current ?? window.location.pathname
     // Cursor's live-follow route is an explicit development destination. Auth
     // restoration may merge the real account state, but it must not replace
-    // that route with Hub or the preview appears to disconnect after every
+    // that route or the preview appears to disconnect after every
     // refresh/container restart.
     const followsEditor = process.env.NODE_ENV !== 'production'
       && (new URLSearchParams(window.location.search).get('follow') === '1'
@@ -823,31 +830,41 @@ export function useAuthSync({
     // adopted or confirmed missing, and never let a stale placeholder steer
     // the URL after a native/web save has already been protected.
     if (isSignInPlaceholder(current) && (remoteSaveProtected.current || backendLoadedFor.current !== authUserId)) return
-    // An explicit /game/intro stays on the intro: a returning player sees Resume operations
-    // there, and it takes them to the Base. The Orionids handoff has its own landing below.
-    if (window.location.pathname === '/game/intro' && window.sessionStorage.getItem('landnam-entry') !== 'orionids') {
-      if (current.screen !== 'intro') setState(s => ({ ...s, screen: 'intro' }))
+    // /game/intro is a legacy link. The new first-run destination is the
+    // solar-system map, while the Orionids handoff keeps its own landing.
+    if (requestedPath === '/game/intro' && window.sessionStorage.getItem('landnam-entry') !== 'orionids') {
+      if (current.screen !== 'missions') setState(s => ({ ...s, screen: 'missions' }))
+      router.replace('/game/missions')
+      if (authUserId && backendLoadedFor.current === authUserId) authEntryPath.current = null
       return
     }
-    if (isResumableMissionScreen(current.screen, current.missionId, current.targetId)) return
-    // Auth can complete while the route page is still rendering the old
-    // deep-linked screen. Replace the URL here as well as the game state so
-    // that the route's URL -> state effect cannot put the player straight
-    // back onto Contracts after the gate closes (especially on mobile).
-    //
-    // A player with no launchpad yet has not finished first-time placement:
-    // Base would show the "Tap the Launchpad" coach over an empty scene. Keep
-    // them on the intro/build flow instead (SSL-365).
-    if (current.player.placed.length === 0 && !current.player.freeOperations) {
-      const firstTimeScreen = 'intro'
-      if (current.screen !== firstTimeScreen) setState(s => ({ ...s, screen: firstTimeScreen }))
-      router.replace(`/game/${firstTimeScreen}`)
-      return
+    const requestedScreen = screenForPath(requestedPath)
+    if (requestedScreen) {
+      const missionSetupInProgress = requestedScreen === 'missions'
+        && ['targets', 'rocket-buy', 'fab'].includes(current.screen)
+        && !!current.missionId
+        && !!current.targetId
+      if (!missionSetupInProgress && current.screen !== requestedScreen) {
+        setState(s => ({ ...s, screen: requestedScreen }))
+      }
     }
-    if (current.screen !== 'missions') setState(s => ({ ...s, screen: 'missions' }))
-    router.replace('/game/missions')
+    // Provision the standard starting pad during first-run hydration without
+    // changing the player's requested destination.
+    if (current.player.placed.length === 0 && !current.player.explorationUnlocked) {
+      setState(s => ({
+        ...s,
+        player: {
+          ...s.player,
+          placed: [...STARTER_BASE_PLACED],
+          placementPlots: { ...STARTER_BASE_PLOTS },
+          agencyUnlocks: mergeAgencyUnlocks(s.player.agencyUnlocks, constructionUnlocks({ ...s.player, placed: [...STARTER_BASE_PLACED] })),
+          explorationUnlocked: false,
+        },
+      }))
+    }
+    if (authUserId && backendLoadedFor.current === authUserId) authEntryPath.current = null
   }, [authUserId, router, setState, stateRef])
-  routeLoadedState.current = landOnHubUnlessResumable
+  routeLoadedState.current = preserveRequestedRoute
 
   const noteWarming = useCallback(() => setAuthGateError(WARMING_STATUS), [])
 
@@ -865,6 +882,8 @@ export function useAuthSync({
   }, [noteWarming])
 
   const signInFromGate = useCallback(async (email: string, password: string) => {
+    const requestedPath = window.location.pathname
+    authEntryPath.current = requestedPath
     setAuthGateError(null)
     try {
       await waitForBackendHealth(() => pbShared.health.check(), { onWait: noteWarming })
@@ -883,13 +902,14 @@ export function useAuthSync({
       }
       await openSession(userId)
       setAuthGateOpen(false)
-      landOnHubUnlessResumable()
+      preserveRequestedRoute(undefined, requestedPath)
     } catch (e) {
+      authEntryPath.current = null
       const msg = clerkErrorMessage(e) ?? signInGateMessage(authErrorMessage(e, 'Sign in failed'), e)
       setAuthGateError(msg)
       throw new Error(msg)
     }
-  }, [landOnHubUnlessResumable, noteWarming, openSession])
+  }, [preserveRequestedRoute, noteWarming, openSession])
 
   // Set while a Clerk reset code is out, so the confirm step uses it rather
   // than a PocketBase reset-link token.
@@ -927,7 +947,7 @@ export function useAuthSync({
         clerkResetPending.current = false
         await openSession(record.id)
         setAuthGateOpen(false)
-        landOnHubUnlessResumable()
+        preserveRequestedRoute()
       } catch (e) {
         const msg = clerkErrorMessage(e) ?? (isTransientAuthFailure(e) ? WARMING_GAVE_UP : 'Could not set the new password. Try again.')
         setAuthGateError(msg)
@@ -949,12 +969,12 @@ export function useAuthSync({
       setAuthGateError(msg)
       throw new Error(msg)
     }
-  }, [landOnHubUnlessResumable, noteWarming, openSession])
+  }, [preserveRequestedRoute, noteWarming, openSession])
 
   // Everything a brand-new account needs once its shared auth exists.
   const finishNewAccount = useCallback(async (userId: string) => {
     // Brand-new account: discard any local guest/dev state so the player
-    // starts from scratch with the intro tutorial.
+    // starts at the solar-system map with the scanning satellite objective.
     localStorage.removeItem(storageKey)
     localStorage.removeItem(accountGameStateStorageKey(storageKey, userId))
     setState(DEFAULT_STATE)

@@ -1,62 +1,145 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { BASE_SCENE_ASSET_MANIFEST, drawBaseScene } from '@takeon/base-scene'
+import { ASSET_ROOT } from '@/lib/scene/base-site'
 import styles from './LaunchSequence.module.css'
 
 interface Props {
   rocketName: string
+  rocketImage: string
   targetName: string
+  placed?: string[]
   onComplete: () => void
 }
 export const LAUNCH_COMPLETE_MS = 4_600
-const FADE_FROM_MS = 3_300
-const FAILSAFE_MS = 18_000
+const FADE_FROM_MS = 4_000
 
-export function LaunchSequenceCanvas({ rocketName, targetName, onComplete }: Props) {
+/** Launch is an action the player holds through the full ascent. Releasing early resets ignition. */
+export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, placed, onComplete }: Props) {
   const [elapsed, setElapsed] = useState(0)
+  const [holding, setHolding] = useState(false)
+  const baseRef = useRef<HTMLCanvasElement>(null)
+  const [pad, setPad] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
   const completeRef = useRef(onComplete)
   const firedRef = useRef(false)
+  const heldRef = useRef(false)
+  const elapsedRef = useRef(0)
   completeRef.current = onComplete
 
-  const finish = useRef(() => {
-    if (firedRef.current) return
-    firedRef.current = true
-    completeRef.current()
-  }).current
+  useEffect(() => {
+    const canvas = baseRef.current
+    if (!canvas) return
+    let cancelled = false
+    const assets = Object.fromEntries(Object.entries(BASE_SCENE_ASSET_MANIFEST).map(([key, path]) => {
+      const image = new Image()
+      image.src = `${ASSET_ROOT}${path}`
+      return [key, image]
+    })) as Record<string, HTMLImageElement>
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2)
+      if (!rect.width || !rect.height) return
+      canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const types: Record<string, string> = { launchpad: 'launchpad', hangar: 'workshop', 'control-station': 'control', 'surface-silo': 'storage' }
+      const owned = new Set(placed ?? ['launchpad', 'hangar', 'control-station'])
+      if (owned.has('launchpad')) owned.add('control-station')
+      const facilities = Object.entries(types).filter(([id]) => owned.has(id)).map(([id, type]) => ({ id, type }))
+      const layout = drawBaseScene(ctx, rect.width, rect.height, { facilities, seed: 12612, dpr, assets })
+      const site = layout.find(item => item.id === 'launchpad')
+      if (site && !cancelled) setPad({ x: site.x + site.width * .35, y: site.y + site.height * .06, width: site.width * .30, height: site.height * .91 })
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(draw)
+    observer?.observe(canvas)
+    void Promise.all(Object.values(assets).map(image => image.decode?.().catch(() => undefined))).then(() => { if (!cancelled) draw() })
+    return () => { cancelled = true; observer?.disconnect() }
+  }, [placed])
 
   useEffect(() => {
-    const started = performance.now()
     let frame = 0
+    let last = 0
     const tick = (now: number) => {
-      const next = Math.min(LAUNCH_COMPLETE_MS, now - started)
-      setElapsed(next)
-      if (next >= LAUNCH_COMPLETE_MS) finish()
-      else frame = requestAnimationFrame(tick)
+      const dt = last ? now - last : 0
+      last = now
+      if (heldRef.current && !firedRef.current) {
+        const next = Math.min(LAUNCH_COMPLETE_MS, elapsedRef.current + dt)
+        elapsedRef.current = next
+        setElapsed(next)
+        if (next >= LAUNCH_COMPLETE_MS && !firedRef.current) {
+          firedRef.current = true
+          completeRef.current()
+        }
+      }
+      frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
-    const failsafe = window.setTimeout(finish, FAILSAFE_MS)
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(failsafe)
-    }
-  }, [finish])
+    return () => cancelAnimationFrame(frame)
+  }, [])
 
+  const start = (event: React.PointerEvent<HTMLButtonElement>) => {
+    event.preventDefault()
+    if (firedRef.current) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    heldRef.current = true
+    setHolding(true)
+  }
+  const release = () => {
+    if (!heldRef.current || firedRef.current) return
+    heldRef.current = false
+    elapsedRef.current = 0
+    setHolding(false)
+    setElapsed(0)
+  }
+  const keyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return
+    event.preventDefault()
+    if (firedRef.current) return
+    heldRef.current = true
+    setHolding(true)
+  }
+  const keyUp = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === ' ' || event.key === 'Enter') release()
+  }
+
+  const progress = elapsed / LAUNCH_COMPLETE_MS
   const fade = Math.max(0, Math.min(1, (elapsed - FADE_FROM_MS) / (LAUNCH_COMPLETE_MS - FADE_FROM_MS)))
-  const phase = elapsed < LAUNCH_IGNITION_MS ? 'Countdown · guidance locked' : elapsed < 2_000 ? 'Ignition · engines nominal' : 'Lift-off · clear of the tower'
+  const phase = elapsed < 900 ? 'Ignition · hold to light engines' : elapsed < 2_000 ? 'Liftoff · keep holding' : elapsed < FADE_FROM_MS ? 'Ascent · leaving the atmosphere' : 'Heading out · keep holding'
+  const ascent = Math.max(0, (elapsed - 900) / (LAUNCH_COMPLETE_MS - 900))
 
   return (
-    <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < LAUNCH_IGNITION_MS ? 'countdown' : 'ascent'}>
+    <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < 900 ? 'countdown' : 'ascent'}>
       <div aria-hidden="true" className={styles.fade} data-testid="launch-fade" style={{ opacity: fade }} />
+      <div className={styles.starfield} data-testid="launch-starfield" aria-hidden="true" />
+      <div className={styles.horizon} aria-hidden="true" />
+      <canvas ref={baseRef} className={styles.base} aria-hidden="true" style={{ opacity: Math.max(0, 1 - ascent * 1.4) }} />
+      {pad && <div className={styles.padRocket} style={{ left: pad.x, top: pad.y, width: pad.width, height: pad.height, '--rocket-length': `${pad.height}px`, '--rocket-width': `${pad.width}px`, transform: `translateY(-${ascent * (pad.y + pad.height + 80)}px)` } as React.CSSProperties}>
+        <img src={rocketImage} alt="" aria-hidden="true" />
+        <div className={styles.padFlame} aria-hidden="true" style={{ opacity: holding && elapsed >= 900 ? 1 : 0 }} />
+      </div>}
       <p className={styles.caption} role="status"><span>{rocketName}</span><span>{phase}</span></p>
-      <p className={styles.route}>Transit → {targetName}</p>
-      {process.env.NODE_ENV === 'development' && <button type="button" className={styles.skip} data-testid="launch-sequence-skip-btn" onClick={finish}>Skip ▸</button>}
+      <p className={styles.route}>Orbit → {targetName}</p>
+      <button
+        type="button"
+        className={styles.ignition}
+        aria-label="Hold ignition until the rocket reaches orbit"
+        aria-pressed={holding}
+        data-testid="hold-ignition"
+        data-holding={holding}
+        disabled={firedRef.current}
+        style={{ '--ignition-progress': progress } as React.CSSProperties}
+        onPointerDown={start}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
+        onContextMenu={event => event.preventDefault()}
+        onKeyDown={keyDown}
+        onKeyUp={keyUp}
+        onBlur={release}
+      >
+        <span>{holding ? `${Math.ceil((LAUNCH_COMPLETE_MS - elapsed) / 1000)}s · HOLD` : elapsed ? 'Hold to resume ignition' : 'HOLD TO IGNITE'}</span>
+        <i aria-hidden="true" />
+      </button>
     </div>
   )
 }
-
-// The launch plays on the launchpad the player is already looking at: the
-// rocket they built lifts off its own mount (the host animates it from
-// `data-launching`), and the sky closes into the black the flight scene opens
-// on. This layer only keeps time, captions the ascent and fades. It draws no
-// second pad and no second rocket (SSL-848).
-const LAUNCH_IGNITION_MS = 900

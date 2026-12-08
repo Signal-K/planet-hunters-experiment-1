@@ -14,9 +14,15 @@
   gap: 4px;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 /* Two-tone pads: dark translucent rounded tiles with a cream edge, like the menu buttons. */
 .pad {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
   min-width: 56px;
   min-height: 56px;
   padding: 0;
@@ -114,6 +120,7 @@
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 .fireRing {
@@ -132,7 +139,8 @@
 }
 .fireLabel { font: 800 18px/1 var(--ln-font-display, system-ui); letter-spacing: 0.12em; text-transform: uppercase; }
 .fireCount { font: 700 14px/1 var(--ln-font-display, system-ui); color: color-mix(in srgb, var(--ln-bp-paper) 72%, transparent); font-variant-numeric: tabular-nums; text-align: center; }
-.fire[data-firing] .fireFace, .fire:active .fireFace { transform: scale(0.93); background: var(--ln-cyan-soft); }
+.fire[data-firing] .fireFace, .fire:active .fireFace { transform: scale(0.93); background: var(--ln-cyan); color: var(--dusk-deep); }
+.fire[data-firing] .fireCount, .fire:active .fireCount { color: var(--dusk-deep); }
 .fire[data-charging] .fireFace { border-color: color-mix(in srgb, var(--ln-cyan) 45%, transparent); }
 .fire[data-state='low'] .fireRing { background: conic-gradient(var(--ln-crit) var(--charge), color-mix(in srgb, var(--ln-bp-paper) 22%, transparent) 0); }
 .fire[data-state='empty'] .fireFace { border-color: var(--ln-crit); color: var(--ln-crit); }
@@ -141,8 +149,8 @@
 .fire[data-meter][data-state='empty'] .fireFace { border-color: color-mix(in srgb, var(--ln-cyan) 45%, transparent); color: var(--ln-bp-paper); }
 .fire:disabled { cursor: default; opacity: 0.55; }
 /* SSL-710: a seam is under the aim line, so the button says "now". */
-.fire[data-ready] .fireFace { background: var(--ln-cyan); color: var(--ln-bp-ink); border-color: var(--ln-bp-paper); }
-.fire[data-ready] .fireCount { color: var(--ln-bp-ink); }
+.fire[data-ready] .fireFace { background: var(--ln-cyan); color: var(--dusk-deep); border-color: var(--dusk-ink); }
+.fire[data-ready] .fireCount { color: var(--dusk-deep); }
 .fire[data-ready] { animation: fireReady 0.7s ease-in-out infinite; }
 @keyframes fireReady { 50% { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) { .fire[data-ready] { animation: none; } }
@@ -171,7 +179,7 @@
   transition: transform 80ms ease-out, background 120ms ease-out;
 }
 .action[data-pressed], .action:active { transform: scale(0.93); }
-.action[data-ready] { background: var(--ln-cyan); color: var(--ln-bp-ink); border-color: var(--ln-bp-paper); box-shadow: 0 0 16px var(--ln-cyan-border); }
+.action[data-ready] { background: var(--ln-cyan); color: var(--dusk-deep); border-color: var(--dusk-ink); box-shadow: 0 0 16px var(--ln-cyan-border); }
 .action:disabled { cursor: default; opacity: 0.55; }
 .action:focus-visible { outline: 2px solid var(--ln-cyan); outline-offset: 4px; }
 
@@ -253,14 +261,14 @@
   display: grid; gap: 4px; justify-items: center; text-align: center;
   border: 1.5px solid var(--ln-bp-paper);
   border-radius: 10px;
-  background: color-mix(in srgb, var(--ln-bp-ink) 88%, transparent);
-  color: var(--ln-bp-paper);
+  background: var(--dusk-deep);
+  color: var(--dusk-ink);
   font: 400 14px/1.4 var(--ln-font-body, system-ui);
   cursor: pointer;
   animation: briefIn 260ms ease-out both;
 }
 :global(.mining-start-brief) strong { font: 800 20px/1.15 var(--ln-font-display, system-ui); letter-spacing: 0.06em; text-transform: uppercase; }
-:global(.mining-start-brief__eyebrow), :global(.mining-menu-eyebrow) { font: 800 14px/1 var(--ln-font-display, system-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ln-cyan); }
+:global(.mining-start-brief__eyebrow), :global(.mining-menu-eyebrow) { font: 800 14px/1 var(--ln-font-display, system-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dusk-info); }
 /* The menu is two-tone (cream on translucent purple and teal): cyan eyebrow, warm dim line. */
 :global(.mining-guide-dock) :global(.mining-menu-eyebrow) { color: #9de7ef; }
 :global(.mining-guide-dock) :global(.mining-menu-head) span:last-child { color: #d9d4c8; font-weight: 600; }

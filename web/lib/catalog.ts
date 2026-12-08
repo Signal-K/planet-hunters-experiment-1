@@ -1,6 +1,6 @@
 import { pbLandnam } from './pb-landnam'
 import type { Target, Mission, Part, MineralMeta, Client, StructureBlueprint } from './data'
-import { TARGETS, MISSIONS, AUTHORED_MISSIONS, TRANSPORT_SEQUENCE, PARTS, MINERAL_META, CLIENTS, CLIENT_SLOTS, STRUCTURES, toClient as slotToClient, generateFreeOpsMissions, generateMissions, generateSelfDirectedMiningPool, isOwnProgramMission } from './data'
+import { TARGETS, MISSIONS, AUTHORED_MISSIONS, TRANSPORT_SEQUENCE, PARTS, MINERAL_META, CLIENTS, CLIENT_SLOTS, STRUCTURES, toClient as slotToClient, generateSelfDirectedMissions, generateMissions, generateSelfDirectedMiningPool, isOwnProgramMission } from './data'
 import { normalizeMissionPayout } from './data/payouts'
 import { tagMissionCategories } from './data/mission-generator'
 
@@ -252,15 +252,15 @@ export async function fetchCatalog(): Promise<Catalog> {
   const catalogClients = Object.fromEntries(
     clients.map(r => [r.slug, toClient(r)])
   )
-  // Always include generated onboarding + freeops missions — PocketBase only seeds authored missions.
+  // Always include generated onboarding + self-directed missions — PocketBase only seeds authored missions.
   const baseMissions = catalogMissions.length > 0 ? catalogMissions : generatedFallbackMissions
   const generatedMissions = generateMissions()
-  const freeOpsMissions = generateFreeOpsMissions()
+  const selfDirectedMissions = generateSelfDirectedMissions()
   const selfDirectedPoolMissions = generateSelfDirectedMiningPool()
   const pbIds = new Set(baseMissions.map(m => m.id))
   const generatedToMerge = generatedMissions.filter(m => !pbIds.has(m.id))
-  const freeOpsIds = new Set(freeOpsMissions.map(m => m.id))
-  const selfDirectedIds = new Set(selfDirectedPoolMissions.map(m => m.id))
+  const selfDirectedContractIds = new Set(selfDirectedMissions.map(m => m.id))
+  const openProspectingIds = new Set(selfDirectedPoolMissions.map(m => m.id))
   // PocketBase's missions_catalog schema requires a non-empty client_slug on
   // every record (main.go), so it can only ever seed client-contracted
   // missions — own-program missions (build refinery, academy
@@ -269,12 +269,12 @@ export async function fetchCatalog(): Promise<Catalog> {
   // silently making every own-program operation unreachable in any real
   // deployment. Always fold them back in, deduped against everything else.
   const ownProgramMissions = generatedFallbackMissions.filter(isOwnProgramMission)
-  const ownProgramToMerge = ownProgramMissions.filter(m => !pbIds.has(m.id) && !freeOpsIds.has(m.id) && !selfDirectedIds.has(m.id))
+  const ownProgramToMerge = ownProgramMissions.filter(m => !pbIds.has(m.id) && !selfDirectedContractIds.has(m.id) && !openProspectingIds.has(m.id))
   const allMissions = [
-    ...baseMissions.filter(m => !freeOpsIds.has(m.id) && !selfDirectedIds.has(m.id)),
-    ...generatedToMerge.filter(m => !freeOpsIds.has(m.id) && !selfDirectedIds.has(m.id)),
+    ...baseMissions.filter(m => !selfDirectedContractIds.has(m.id) && !openProspectingIds.has(m.id)),
+    ...generatedToMerge.filter(m => !selfDirectedContractIds.has(m.id) && !openProspectingIds.has(m.id)),
     ...ownProgramToMerge,
-    ...freeOpsMissions,
+    ...selfDirectedMissions,
     ...selfDirectedPoolMissions,
   ]
 

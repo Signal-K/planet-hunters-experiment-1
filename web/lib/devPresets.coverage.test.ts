@@ -6,19 +6,13 @@ import { GAME_SCREENS } from './game-screens'
 // The stage can only show a scene that has a fixture. If this fails, add a preset for the new screen.
 describe('dev preset coverage', () => {
   const keys = DEV_GROUPS.flatMap(g => g.shots.map(s => s.key))
-  const presetKeys = DEV_GROUPS.flatMap(g => g.shots.filter(s => !s.stageOnly).map(s => s.key))
 
   it('has unique preset keys', () => {
     expect(new Set(keys).size).toBe(keys.length)
   })
 
   it('resolves every listed preset', () => {
-    for (const k of presetKeys) expect(resolvePreset(k), k).not.toBeNull()
-  })
-
-  it('registers solar visuals as a standalone stage scene', () => {
-    expect(DEV_GROUPS.flatMap(g => g.shots).find(shot => shot.key === 'solar-visual')?.stageOnly).toBe(true)
-    expect(resolvePreset('solar-visual')).toBeNull()
+    for (const k of keys) expect(resolvePreset(k), k).not.toBeNull()
   })
 
   it('resolves each mission path checkpoint to a registered fixture', () => {

@@ -11,7 +11,7 @@ qa = ["first-fab", "transport-fab", "telescope-fab"]
 
 [runtime]
 surface = "dom"
-web = ["web/components/game/screens/RocketBuilderScene.tsx", "web/components/game/MissionSetupRoutes.tsx"]
+web = ["web/components/game/screens/MissionLaunchControl.tsx", "web/components/game/MissionSetupRoutes.tsx"]
 native = ["native/App/Screens/LaunchReview.swift"]
 
 [preview]
@@ -19,8 +19,7 @@ route = "fab"
 state = "telescope-fab"
 
 # ---------------------------------------------------------------------------------------------------------------
-# Everything that can be in the assembly and launch plan. Switch things on in the Studio (Things tab), then save the
-# combination as a preset.
+# Mission and payload details are shown in Flight Operations before ignition.
 # ---------------------------------------------------------------------------------------------------------------
 
 [[objects]]

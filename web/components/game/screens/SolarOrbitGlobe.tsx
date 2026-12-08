@@ -60,7 +60,13 @@ export default function SolarOrbitGlobe({ targetId, zone, colours, scale, opacit
       const extent = Math.max(1, ...orbit.patch.map(sample => sample.radius))
       const vertices = mesh.map((point, index) => {
         const sample = orbit.patch[index]
-        const p = gasGiantPoint(targetId, point.x / extent, -point.y / extent, point.depth * sample.radius / extent)
+        // The terrain samples are vertically exaggerated for the surface view.
+        // On the Moon, use the spherical direction for the outline while retaining
+        // those samples below for colour and lighting.
+        const sphericalMoon = targetId === 'moon'
+        const horizontalScale = sphericalMoon ? Math.max(sample.radius, .0001) : extent
+        const depthScale = sphericalMoon ? 1 : sample.radius / extent
+        const p = gasGiantPoint(targetId, point.x / horizontalScale, -point.y / horizontalScale, point.depth * depthScale)
         const normalLength = Math.hypot(p.x, p.y, p.z)
         const diffuse = Math.max(0, (-p.x * .48 + p.y * .42 + p.z * .77) / normalLength)
         const light = mapIcon || gas ? .24 + diffuse * .82 : Math.max(.42, .64 + point.depth * .3 + (sample.radius - 1) * 1.5)
@@ -117,7 +123,7 @@ export default function SolarOrbitGlobe({ targetId, zone, colours, scale, opacit
       if (!cancelled) {
         console.warn('Takeon orbital terrain unavailable; using the existing view', error)
         setFailed(true)
-        onError?.('Takeon terrain unavailable. Return to the map and retry.')
+        onError?.('Surface view unavailable. Return to the map and retry.')
       }
     })
     return () => { cancelled = true; onReady(false) }

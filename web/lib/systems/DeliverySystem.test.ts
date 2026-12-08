@@ -30,7 +30,7 @@ function state(overrides: Partial<GameState> = {}): GameState {
       placementPlots: { launchpad: 0 },
       controlBuilt: false,
       missionsDone: 2,
-      freeOperations: false,
+      explorationUnlocked: false,
       clientMissions: {},
       clientCooldowns: {},
       researchAnnotations: 0,

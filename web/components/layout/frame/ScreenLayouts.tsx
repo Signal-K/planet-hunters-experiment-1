@@ -1,7 +1,10 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import ScreenFrame, { type FrameSurface } from './ScreenFrame'
+import type { GameSceneParameters } from '@/lib/game-scenes'
+import PlanetSurfaceScene from '@/components/game/scenes/PlanetSurfaceScene'
+import SolarSystemMapScene from '@/components/game/scenes/SolarSystemMapScene'
+import RocketTravelScene from '@/components/game/scenes/RocketTravelScene'
 
 /** Slots a layout type accepts. Per-type props are added as each type gets
  * its own chrome (SSL-35 follow-up PRs). */
@@ -13,10 +16,13 @@ export interface LayoutSlots {
 }
 
 /**
- * Route-driven entry point used by the game shell. It always renders the one
- * `ScreenFrame` element type, so moving between screens of different layout
- * types re-labels the frame instead of remounting the screen tree under it.
+ * Route-driven scene parent. Child routes can change while keeping the same
+ * world scene mounted; only a change of scene kind remounts the parent.
  */
-export function SurfaceLayout({ surface, ...slots }: LayoutSlots & { surface: FrameSurface }) {
-  return <ScreenFrame surface={surface} {...slots} />
+export function SurfaceLayout({ scene, ...slots }: LayoutSlots & { scene: GameSceneParameters }) {
+  switch (scene.kind) {
+    case 'planet-surface': return <PlanetSurfaceScene scene={scene} {...slots} />
+    case 'solar-system-map': return <SolarSystemMapScene scene={scene} {...slots} />
+    case 'rocket-travel': return <RocketTravelScene scene={scene} {...slots} />
+  }
 }

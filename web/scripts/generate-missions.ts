@@ -5,7 +5,7 @@ import { CLIENT_SLOTS } from '../lib/data/clients.ts'
 import { MINERAL_META } from '../lib/data/minerals.ts'
 import {
   DEFAULT_MISSION_TEMPLATES,
-  generateFreeOpsMissionsFromRules,
+  generateSelfDirectedMissionsFromRules,
   generateMissionsFromRules,
   missionTemplatesToPocketBaseRows,
   missionsToPocketBaseRows,
@@ -13,7 +13,7 @@ import {
   type PocketBaseMissionTemplateSeed,
 } from '../lib/data/mission-generator.ts'
 
-type OutputKind = 'templates' | 'generated' | 'freeops' | 'all'
+type OutputKind = 'templates' | 'generated' | 'self-directed' | 'all'
 type OutputFormat = 'summary' | 'json'
 
 interface Options {
@@ -25,7 +25,7 @@ interface Options {
 interface MissionGeneratorOutputs {
   templates?: PocketBaseMissionTemplateSeed[]
   generated?: PocketBaseMissionSeed[]
-  freeops?: PocketBaseMissionSeed[]
+  'self-directed'?: PocketBaseMissionSeed[]
 }
 
 function parseArgs(argv: string[]): Options {
@@ -37,7 +37,7 @@ function parseArgs(argv: string[]): Options {
       process.exit(0)
     }
     if (arg === '--kind') {
-      options.kind = requireValue<OutputKind>(arg, argv[++i], ['templates', 'generated', 'freeops', 'all'])
+      options.kind = requireValue<OutputKind>(arg, argv[++i], ['templates', 'generated', 'self-directed', 'all'])
       continue
     }
     if (arg === '--format') {
@@ -67,24 +67,24 @@ function printHelp() {
 Deterministically emits Landnam mission generator outputs. No AI calls.
 
 Options:
-  --kind templates|generated|freeops|all   Output group to emit (default: all)
+  --kind templates|generated|self-directed|all   Output group to emit (default: all)
   --format summary|json                    Output format (default: summary)
   --out <path>                             Write output to a file instead of stdout
   -h, --help                               Show this help
 
 Examples:
   npm run missions:emit
-  npm run missions:emit -- --kind freeops --format json
+  npm run missions:emit -- --kind self-directed --format json
   npm run missions:emit -- --format json --out /tmp/landnam-missions.json`)
 }
 
 function buildOutputs(kind: OutputKind): MissionGeneratorOutputs {
   const generated = generateMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META })
-  const freeops = generateFreeOpsMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META })
+  const selfDirected = generateSelfDirectedMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META })
   const outputs = {
     templates: missionTemplatesToPocketBaseRows(DEFAULT_MISSION_TEMPLATES),
     generated: missionsToPocketBaseRows(generated),
-    freeops: missionsToPocketBaseRows(freeops),
+    'self-directed': missionsToPocketBaseRows(selfDirected),
   }
   if (kind === 'all') return outputs
   return { [kind]: outputs[kind] }
@@ -94,9 +94,9 @@ function summarize(outputs: MissionGeneratorOutputs): string {
   const lines = ['Landnam mission generator output']
   if (outputs.templates) lines.push(`- templates: ${outputs.templates.length}`)
   if (outputs.generated) lines.push(`- generated fallback missions: ${outputs.generated.length}`)
-  if (outputs.freeops) {
-    lines.push(`- free ops offers: ${outputs.freeops.length}`)
-    const byClient = outputs.freeops.reduce<Record<string, number>>((acc, mission) => {
+  if (outputs['self-directed']) {
+    lines.push(`- self-directed offers: ${outputs['self-directed'].length}`)
+    const byClient = outputs['self-directed'].reduce<Record<string, number>>((acc, mission) => {
       acc[mission.client_slug] = (acc[mission.client_slug] ?? 0) + 1
       return acc
     }, {})
