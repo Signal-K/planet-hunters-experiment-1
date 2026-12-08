@@ -27,8 +27,8 @@ it('reuses the catalog for shots and currency, but invalidates instrument and re
     expect(result.missions.some(m => m.id === 'story-saturn-imager-launch')).toBe(false)
     state = { ...state, player: { ...state.player, agencyUnlocks: ['data-hub'] } }
     await render()
-    expect(result.missions.some(m => m.id === 'story-transit-telescope-launch')).toBe(true)
-    expect(result.missions.some(m => m.id === 'story-saturn-imager-launch')).toBe(true)
+    expect(result.missions.some(m => m.id === 'story-transit-telescope-launch')).toBe(false)
+    expect(result.missions.some(m => m.id === 'story-saturn-imager-launch')).toBe(false)
     const beforeFocus = result
     state = { ...state, player: { ...state.player, resourceFocus: { label: 'Refinery', minerals: { iron: 5 } } } }
     await render()

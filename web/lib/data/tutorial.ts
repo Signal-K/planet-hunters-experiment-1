@@ -65,7 +65,7 @@ export function trainingStepOnPath(step: TrainingTryStep, screen: string): boole
 /** Five stops on the first-run spine: choose the base, take a contract, launch,
  * mine, debrief. Flight and landing carry no coach step. */
 const MINING_OPS_STEP_BY_SCREEN: Readonly<Record<string, number>> = {
-  hub: 2, launchpad: 2, missions: 2,
+  hub: 1, launchpad: 1, missions: 2,
   'rocket-buy': 3, fab: 3, targets: 3,
   mining: 4,
   debrief: 5,

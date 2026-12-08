@@ -5,11 +5,10 @@ import type { Screen } from '@/lib/game-types'
  * page for `/game/[screen]` imports it while building static shells, and must
  * not pull in the catalog, Pixi, or the screen router.
  */
-const SCREEN_LIST = {
+const SCREEN_LIST: Partial<Record<Screen, true>> = {
   hub: true,
   'surface-silo': true,
   missions: true,
-  'tess-discovery': true,
   targets: true,
   fab: true,
   flight: true,
@@ -19,17 +18,8 @@ const SCREEN_LIST = {
   debrief: true,
   hangar: true,
   'rocket-buy': true,
-  launchpad: true,
-  'asteroid-discovery': true,
-  'saturn-storm-search': true,
-  'radio-meteors': true,
-  'probe-scan': true,
-  'probe-watch': true,
-  'instrument-hub': true,
   'mission-history': true,
-  'community-research': true,
-  'sky-pointing': true,
-} as const satisfies Record<Screen, true>
+}
 
 export const GAME_SCREENS: readonly Screen[] = Object.keys(SCREEN_LIST) as Screen[]
 
@@ -55,4 +45,9 @@ export function gameScreenParams(): { screen: Screen }[] {
  * Screens removed from the game (SSL-892, cycle 11). A save that rests on one of these lands on the Base
  * (`repairStateRoute`). Their saved fields stay in the data model. The code is in git tag `pre-simplification-cycle11`.
  */
-export const RETIRED_SCREENS = ['hub-subsurface', 'build', 'market', 'refinery', 'mission-planner', 'narrative-ledger', 'rocket-workshop'] as const
+export const RETIRED_SCREENS = [
+  'hub-subsurface', 'build', 'market', 'refinery', 'launchpad', 'mission-planner',
+  'narrative-ledger', 'rocket-workshop', 'instrument-hub', 'tess-discovery',
+  'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan',
+  'probe-watch', 'sky-pointing', 'community-research',
+] as const

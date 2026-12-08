@@ -12,6 +12,7 @@ import { missionResumeScreen } from '@/lib/mission-resume'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
 import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig, validateBuild } from '@/lib/data'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
+import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
 import MissionLaunchControl from '@/components/game/screens/MissionLaunchControl'
 import { LaunchSequenceCanvas } from '@/components/game/LaunchSequenceCanvas'
 import MissionBoard from '@/components/game/MissionBoard'
@@ -79,7 +80,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
       onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
-      onOpenEvent={() => game.goToMissions()}
+      onOpenEvent={eventId => { requestMissionBoardEvent(eventId); game.goToMissions() }}
       onPickTarget={game.onPickTarget}
       onRedeemFragments={game.onRedeemFragments}
       onCombineFragments={game.onCombineFragments}

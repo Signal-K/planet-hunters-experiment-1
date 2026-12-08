@@ -22,7 +22,7 @@ describe('core loop analytics', () => {
     expect(newlyCompletedTrainingTries(
       { mining: true },
       { mining: true, scan: true, part: true },
-    )).toEqual(['scan', 'part'])
+    )).toEqual(['part'])
   })
 
   it('counts each loop step once and starts a new loop after debrief', () => {

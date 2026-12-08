@@ -72,7 +72,7 @@ interface MissionBoardProps {
   onResumeCurrentMission?: () => void
   onClose: () => void
   onSavePlan?: (plan: MissionPlan) => void
-  onOpenEvent: () => void
+  onOpenEvent: (eventId: string) => void
   onPickTarget?: (id: string) => void
   onRedeemFragments?: () => void
   onCombineFragments?: () => void
@@ -825,14 +825,16 @@ export default function MissionBoard({
   }
 
   const openEvent = (event: SkyBoardCard) => {
-    if (event.paused) return
+    // A paused chained shower still needs to open its next step (the retired
+    // radio-meteors screen is routed through the event reader now).
+    if (event.paused && !getShowerChain(event.id)) return
     if (event.id === 'leonids-2026' || event.id === 'geminids-2026') {
       if (event.status === 'upcoming') return
     }
     // SSL-831: a chained shower (Leonids) starts its run directly, then opens its receiver.
     const chain = getShowerChain(event.id)
     if (chain) {
-      if (chainNextScreen(player, chain) === 'radio-meteors') return
+      if (chainNextScreen(player, chain) === 'radio-meteors') { onOpenEvent(event.id); return }
       const runId = getShower(chain.eventId)?.runMissionId
       if (runId && catalog.missions.some(mission => mission.id === runId)) { onAccept(runId); return }
     }
@@ -860,7 +862,7 @@ export default function MissionBoard({
       setRunId(null)
       return
     }
-    onOpenEvent()
+    onOpenEvent(event.id)
   }
 
   const signalColor = 'var(--ln-board-amber)'
@@ -879,7 +881,7 @@ export default function MissionBoard({
       <h1>{liveMapEvent.name}</h1>
       <p data-testid="map-event-objective">{liveMapEvent.steps?.find(step => step.state === 'next')?.label ?? liveMapEvent.blurb}</p>
       <p data-testid="map-event-result">{liveMapEvent.steps?.filter(step => step.state === 'done').length ?? 0} / {liveMapEvent.steps?.length ?? 1} activities complete · {liveMapEvent.rewardLabel}</p>
-      <button type="button" disabled={liveMapEvent.paused} className={discoveryStyles.discoveryAction} data-testid="map-event-start" onClick={() => openEvent(liveMapEvent)}>{liveMapEvent.actionLabel}</button>
+      <button type="button" disabled={liveMapEvent.paused && !getShowerChain(liveMapEvent.id)} className={discoveryStyles.discoveryAction} data-testid="map-event-start" onClick={() => openEvent(liveMapEvent)}>{liveMapEvent.actionLabel}</button>
     </section>
   </article>
 
@@ -994,7 +996,7 @@ export default function MissionBoard({
           </>}
         </div>}
       </article> : null) : <div className={`${styles.sheet} ${tab === 'events' ? styles.eventSheet : ''}`}>
-          {tab === 'events' && <button type="button" className={styles.eventBack} onClick={() => chooseTab('free')}>‹ Back to map</button>}
+          {tab === 'events' && <button type="button" className={styles.eventBack} data-testid="events-back-map" onClick={() => chooseTab('free')}>‹ Back to map</button>}
           {tab === 'events' && <div className={styles.events} data-testid="mission-board-events">
             <nav className={styles.eventList} aria-label="Choose an event">
               {events.groups.map(group => <section key={group.status} aria-label={group.title} data-testid={`events-group-${group.status}`}>

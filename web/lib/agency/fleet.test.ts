@@ -29,10 +29,10 @@ describe('agency launch and research loop', () => {
     expect(communityWorlds(merged.player.agencyCommunity)).toHaveLength(1)
   })
 
-  it('offers another launch and the construction reward, and keeps shared-world plans on cold load', () => {
+  it('does not reopen retired launch rewards and keeps shared-world plans on cold load', () => {
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], transitSatelliteLaunchedAt: now, agencyCommunity: community }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, transitSatelliteLaunchedAt: now, targetId: 'exo-shared', player, missionsDone: 5 })
-    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(true)
+    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
     expect(catalog.missions.some(mission => mission.id === 'community-science-launch')).toBe(false)
     expect(catalog.targets.some(target => target.id === 'exo-shared')).toBe(true)
     expect(communityWorlds(community)).toHaveLength(1)

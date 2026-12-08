@@ -93,7 +93,7 @@ describe('FlightPlanSystem', () => {
     }
     expect(trainingTryStep('part', 'hub')?.objective).toBe('Open the Hangar from Base')
     expect(trainingTryStep('scan', 'hub')).toBeUndefined()
-    expect(trainingTryStep('mining', 'intro')?.objective).toBe('Choose where to build')
+    expect(trainingTryStep('mining', 'hub')?.objective).toBe('Prepare your first flight')
     // Screens without their own step point back to the mission map.
     expect(trainingTryStep('mining', 'instrument-hub')?.objective).toBe('Open the mission map')
     expect(trainingTryStep('mining', 'hub')?.beacon).toBe('base-next-flight')
@@ -101,7 +101,7 @@ describe('FlightPlanSystem', () => {
 
   it('SSL-675: puts the laser at stop 4 of the five-stop spine', () => {
     const position = (screen: string) => trainingTryPosition(trainingTryStep('mining', screen)!)
-    expect(position('intro')).toEqual({ index: 1, total: 5 })
+    expect(position('hub')).toEqual({ index: 1, total: 5 })
     expect(position('missions')).toEqual({ index: 2, total: 5 })
     expect(position('fab')).toEqual({ index: 3, total: 5 })
     expect(position('targets')).toEqual({ index: 3, total: 5 })

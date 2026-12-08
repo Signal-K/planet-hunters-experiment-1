@@ -50,7 +50,16 @@ describe('SSL-569 legacy players are in Exploration', () => {
       missionsDone: state.player.missionsDone,
       player: state.player,
     })
-    expect(catalog.missions.some(m => m.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(true)
+    expect(catalog.missions.some(m => m.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
+    const recoveryCatalog = buildRuntimeCatalog({
+      catalog: STATIC_CATALOG,
+      explorationUnlocked: state.player.explorationUnlocked,
+      missionId: TRANSIT_TELESCOPE_MISSION_ID,
+      targetId: 'earth-orbit-transit-telescope',
+      missionsDone: state.player.missionsDone,
+      player: { ...state.player, activeMission: { id: TRANSIT_TELESCOPE_MISSION_ID, label: 'legacy launch' } },
+    })
+    expect(recoveryCatalog.missions.some(m => m.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(true)
 
     const { cardModels } = useMissionRelayModels({
       catalog,

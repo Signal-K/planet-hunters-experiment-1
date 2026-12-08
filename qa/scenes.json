@@ -28,16 +28,6 @@
   {"id":"timed-asteroid","name":"Timed asteroid mining","flow":"core-loop","web":"ui-timed-asteroid","tickets":["SSL-911","SSL-912"],"objective":"Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."},
   {"id":"timed-comet","name":"Timed comet gas capture","flow":"core-loop","web":"ui-timed-comet","tickets":["SSL-911","SSL-912"],"objective":"Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."},
   {
-   "id": "intro",
-   "name": "Intro",
-   "flow": "onboarding",
-   "web": "m1-intro",
-   "native": "intro-phone",
-   "tickets": [
-    "SSL-451", "SSL-895"
-   ]
-  },
-  {
    "id": "ground-telescope-upgrades",
    "name": "Ground telescope upgrades",
    "flow": "progression",
@@ -324,14 +314,6 @@
    "aliasOf": "mission-history"
   },
   {
-   "id": "narrative-ledger",
-   "name": "Ledger",
-   "flow": "records",
-   "web": "ui-ledger",
-   "native": "ledger-phone",
-   "tickets": []
-  },
-  {
    "id": "research-passport",
    "name": "Research: This week tab",
    "flow": "progression",
@@ -507,14 +489,6 @@
    "web": "transport-mining",
    "native": "transport-mining-live",
    "tickets": []
-  },
-  {
-   "id": "solar-visual",
-   "name": "Solar body and surface coverage",
-   "flow": "field",
-   "web": "solar-visual",
-   "tickets": ["SSL-898"],
-   "objective": "Review the supported bodies through shared Takeon orbit and surface samples; compare observed imagery only where available."
   },
   {
    "id": "solar-site-mining",
@@ -741,16 +715,6 @@
    "web": "sandbox-transit",
    "native": "transit-live",
    "tickets": []
-  },
-  {
-   "id": "community-research-site",
-   "name": "Community research: Community Site",
-   "flow": "events",
-   "web": "ui-community-research-site",
-   "tickets": [
-    "SSL-758"
-   ],
-   "native": "community-research-phone"
   },
   {
    "id": "community-research-event-before",
@@ -1089,18 +1053,10 @@
     "SSL-880"
    ],
    "objective": "Select the verified world again; open its existing probe readings without granting another reward."
-  }
+  },
+  {"id":"rocket-pad","name":"Rocket pad structure","flow":"core-loop","web":"hub-first-run","tickets":["SSL-942"],"objective":"Inspect the pad structure as part of the Base scene."}
  ],
  "missions": [
-  {
-   "id": "flight-plan",
-   "name": "First flight plan",
-   "scene": "intro",
-   "web": "m1-intro",
-   "native": "intro-phone",
-   "objective": "Place the launchpad and accept the first client run.",
-   "complete": "The launchpad is placed and a mission is accepted."
-  },
   {
    "id": "client-contract",
    "name": "Client contract",

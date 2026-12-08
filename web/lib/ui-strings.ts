@@ -10,7 +10,6 @@ export const SCENE_NAMES = {
   hub: sceneNames.hub,
   exchange: sceneNames.exchange,
   build: sceneNames.build,
-  launchpad: sceneNames.launchpad,
   market: sceneNames.market,
   mining: sceneNames.mining,
   transit: sceneNames.transit,

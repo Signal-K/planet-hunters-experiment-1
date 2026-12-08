@@ -7,7 +7,7 @@ type = "travel"
 name = "Landing"
 summary = "Touchdown at the target before mining begins."
 tickets = ["SSL-898"]
-qa = ["landing", "solar-visual"]
+qa = ["landing"]
 
 [runtime]
 surface = "canvas"

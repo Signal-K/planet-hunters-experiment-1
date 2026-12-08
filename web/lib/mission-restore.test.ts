@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
-import { MISSIONS, ORIONIDS_NIGHT_RUN_ID, ORIONIDS_SHOWER_TARGET_ID, RESOURCE_FOCUS_MISSION_ID, TARGETS } from './data'
+import { MISSIONS, ORIONIDS_NIGHT_RUN_ID, ORIONIDS_SHOWER_TARGET_ID, RESOURCE_FOCUS_MISSION_ID, SELF_DIRECTED_MINING_MISSION_ID, TARGETS } from './data'
 import type { Mission } from './data'
 import type { GameState, Screen } from './game-types'
 
@@ -22,7 +22,7 @@ const CASES = [
   aMissionOf('onboarding contract', bySeq(m => m.id.startsWith('generated-') && !m.id.startsWith('generated-s2-'))),
   aMissionOf('authored transport relay', bySeq(m => m.id === 'lnm_m3_relay_itokawa_eros')),
   aMissionOf('self-directed client run', bySeq(m => m.id.startsWith('self-directed-') && m.id !== 'self-directed-self-directed-mining')),
-  aMissionOf('self-directed mining', bySeq(m => m.id === 'self-directed-self-directed-mining')),
+  aMissionOf('self-directed mining', bySeq(m => m.id === SELF_DIRECTED_MINING_MISSION_ID)),
   aMissionOf('self-directed pool run', bySeq(m => m.id.startsWith('self-directed-') && m.id !== ORIONIDS_NIGHT_RUN_ID)),
   { label: 'orionids shower run', missionId: ORIONIDS_NIGHT_RUN_ID, targetId: ORIONIDS_SHOWER_TARGET_ID },
   { label: 'resource focus haul', missionId: RESOURCE_FOCUS_MISSION_ID, targetId: firstTargetId },

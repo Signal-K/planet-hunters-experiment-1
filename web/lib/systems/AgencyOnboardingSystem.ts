@@ -54,7 +54,9 @@ function flightPlanStarted(plan: AgencyTrainingPlayer['flightPlan']): boolean {
  * equipment and does not expose the whole solar system. */
 export function explorationUnlockedByProgression(player: AgencyTrainingPlayer): boolean {
   const completedMoonExpedition = player.completedMissions?.some(record => record.targetId === 'moon' && record.id !== 'story-planet-scan-satellite-launch') ?? false
-  return completedMoonExpedition || trainingFinished(player)
+  // Mission count is the durable boundary for pre-SSL-332 saves. A flight
+  // plan added later must not make a veteran account replay onboarding.
+  return completedMoonExpedition || isTrainingComplete(player.flightPlan) || finiteMissionsDone(player) >= LEGACY_SELF_DIRECTED_MISSIONS_DONE
 }
 
 /** The optional training track is done (or the save predates it). */

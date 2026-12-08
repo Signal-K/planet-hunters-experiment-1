@@ -43,16 +43,15 @@ describe('saturn candidates', () => {
   })
 })
 
-describe('saturn imager launch offer', () => {
+describe('retired saturn imager launch offer', () => {
   const opts = { catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 4 }
 
-  it('offers a no-payout satellite mission once and stops after launch', () => {
+  it('keeps the old launch mission only while recovering an active run', () => {
     const offered = buildRuntimeCatalog({ ...opts, player: { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] } })
-    expect(offered.targets.some(t => t.id === SATURN_IMAGER_TARGET_ID)).toBe(true)
-    expect(offered.missions.find(m => m.id === SATURN_IMAGER_MISSION_ID)).toMatchObject({
-      payload: { type: 'satellite', instrumentId: 'saturn-imager' },
-      payout: { francs: 0, affinity: 0 },
-    })
+    expect(offered.missions.some(m => m.id === SATURN_IMAGER_MISSION_ID)).toBe(false)
+    const recovery = buildRuntimeCatalog({ ...opts, missionId: SATURN_IMAGER_MISSION_ID, targetId: SATURN_IMAGER_TARGET_ID, player: { ...DEFAULT_STATE.player, explorationUnlocked: true, activeMission: { id: SATURN_IMAGER_MISSION_ID, label: 'legacy launch' } } })
+    expect(recovery.targets.some(t => t.id === SATURN_IMAGER_TARGET_ID)).toBe(true)
+    expect(recovery.missions.find(m => m.id === SATURN_IMAGER_MISSION_ID)).toMatchObject({ payload: { type: 'satellite', instrumentId: 'saturn-imager' } })
     const launched = buildRuntimeCatalog({ ...opts, player: { ...DEFAULT_STATE.player, placed: [], explorationUnlocked: true, saturnImagerLaunchedAt: Date.now() } })
     expect(launched.missions.some(m => m.id === SATURN_IMAGER_MISSION_ID)).toBe(false)
   })

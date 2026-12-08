@@ -64,7 +64,7 @@ describe('useUIActions logical back', () => {
     await act(async () => root.unmount())
   })
 
-  it('returns from Missions to Launchpad, not to a stale earlier screen', async () => {
+  it('returns from Missions to Base, not to the retired Launchpad screen', async () => {
     const host = document.createElement('div')
     const root = createRoot(host)
     const handleRef: { current: UiHandle | null } = { current: null }
@@ -78,7 +78,7 @@ describe('useUIActions logical back', () => {
     }
 
     await act(async () => { handleRef.current?.goBack() })
-    expect(handleRef.current?.screen).toBe('launchpad')
+    expect(handleRef.current?.screen).toBe('hub')
 
     await act(async () => root.unmount())
   })
@@ -95,7 +95,7 @@ describe('useUIActions logical back', () => {
     await act(async () => { handleRef.current?.go('launchpad') })
     await act(async () => { handleRef.current?.go('hangar') })
     await act(async () => { handleRef.current?.goBack() })
-    expect(handleRef.current?.screen).toBe('launchpad')
+    expect(handleRef.current?.screen).toBe('hub')
     await act(async () => { handleRef.current?.goBack() })
     expect(handleRef.current?.screen).toBe('hub')
     await act(async () => { handleRef.current?.goBack() })
@@ -104,7 +104,7 @@ describe('useUIActions logical back', () => {
     await act(async () => { handleRef.current?.go('launchpad') })
     await act(async () => { handleRef.current?.go('hangar') })
     await act(async () => { handleRef.current?.goBack() })
-    expect(handleRef.current?.screen).toBe('launchpad')
+    expect(handleRef.current?.screen).toBe('hub')
     await act(async () => { handleRef.current?.goBack() })
     expect(handleRef.current?.screen).toBe('hub')
 

@@ -58,15 +58,6 @@ export const HELP_TOPICS: Partial<Record<Screen, HelpTopic>> = {
       { title: 'Ops list', body: 'Buildings on the ground open their own work. The dock switches operation, opens Build, or opens Hub.' },
     ],
   },
-  launchpad: {
-    id: 'launchpad',
-    title: 'Start a run',
-    cards: [
-      { title: 'Start a run', body: 'The launch tower opens Exploration: your own satellite, a mining haul, or a build. No client is required.' },
-      { title: 'Contracts stay optional', body: 'AVAILABLE CONTRACTS lists client work. Taking one is a choice. The pad still flies your own missions if you skip it.' },
-      { title: 'A run already out', body: 'RESUME jumps back in. SCRUB abandons that run after you confirm. Cargo and laser charges from it are cleared.' },
-    ],
-  },
   targets: LAUNCH_HELP,
   'rocket-buy': LAUNCH_HELP,
   fab: LAUNCH_HELP,

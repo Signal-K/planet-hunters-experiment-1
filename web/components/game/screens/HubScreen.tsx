@@ -23,6 +23,7 @@ import { ASSET_ROOT, structureSprite } from '@/lib/scene/base-site'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
 import { missionResumeScreen } from '@/lib/mission-resume'
+import { SCENE_NAMES } from '@/lib/ui-strings'
 
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 
@@ -160,7 +161,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     if (id === 'hangar') return onFocusBuilding('hangar')
   }
 
-  return <main className={styles.root} data-screen="hub" aria-label="Earth base">
+  return <main className={styles.root} data-screen="hub" aria-label={SCENE_NAMES.base}>
     <div ref={sceneRef} className={styles.scene} data-testid="base-camera">
       <BaseWorldCanvas px={Math.min(3, Math.max(1.5, size.width / 460))} camera={{ x: size.width / 2 - 260 * Math.min(3, Math.max(1.5, size.width / 460)), y: 0, zoom: 1 }} time={timeGrade} biome={baseBiome} groundLine={0.54} />
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />

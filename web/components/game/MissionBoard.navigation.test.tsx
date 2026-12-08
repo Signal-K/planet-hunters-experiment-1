@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TARGETS } from '@/lib/data/targets'
 import { STATIC_CATALOG } from '@/lib/catalog'
 import { DEFAULT_STATE } from '@/lib/game-state'
+import type { Player } from '@/lib/game-types'
 import { buildRuntimeCatalog } from '@/lib/runtimeCatalog'
 import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
 import MissionBoard, { GalaxyMap } from './MissionBoard'
@@ -38,11 +39,8 @@ describe('solar system navigation', () => {
     pick.mockClear(); openMoons.mockClear()
     render('system')
     click('earth')
-    expect(openMoons).toHaveBeenCalledWith('earth')
-    expect(pick).not.toHaveBeenCalled()
-    render('moons', 'earth')
-    click('earth')
     expect(pick).toHaveBeenCalledWith('earth')
+    expect(openMoons).not.toHaveBeenCalled()
     render('system')
     click('venus')
     expect(pick).toHaveBeenCalledWith('venus')
@@ -61,15 +59,16 @@ describe('solar system navigation', () => {
 })
 
 describe('location mission list', () => {
-  it('opens a new agency at the Moon with the exploration-led satellite objective', () => {
+  it('opens a new agency at the Moon and offers the scanning satellite before other work', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
-    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 0 }
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 0, player })
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 0 }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 0, player })
     try {
       act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
-      expect(element.querySelector('[data-testid="map-node-moon"]')).not.toBeNull()
-      expect(element.querySelector('[data-testid="solar-system-onboarding"]')?.textContent).toContain('Start with the Moon')
+      act(() => (element.querySelector('[data-testid="map-node-moon"]') as HTMLButtonElement).click())
+      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Moon')
+      expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Build a rocket with the scanning satellite')
       expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Launch scanning satellite')).toBe(true)
     } finally { act(() => root.unmount()) }
   })
@@ -90,7 +89,7 @@ describe('location mission list', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('shows flyby and orbit missions when a player opens Mars', () => {
+  it('keeps retired flyby cards off an uncharted location', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 0 } } }
@@ -99,32 +98,28 @@ describe('location mission list', () => {
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={accept} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
-    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')?.textContent).toContain('Flyby')
-    expect(element.querySelector('[data-testid="location-step-probe-launch-mars"]')?.textContent).toContain('Survey probe')
-    act(() => (element.querySelector('[data-testid="map-back"]') as HTMLButtonElement).click())
-    click('mercury')
-    const flyby = element.querySelector('[data-testid="location-step-flyby-mercury"] button') as HTMLButtonElement
-    expect(flyby.disabled).toBe(false)
-    act(() => flyby.click())
-    expect(accept).toHaveBeenCalledWith('flyby-mercury')
+    expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Build a rocket with the scanning satellite')
+    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).toBeNull()
+    expect(accept).not.toHaveBeenCalled()
     act(() => root.unmount())
   })
 
   it('launches the scanning satellite directly from a location before Free Operations', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
-    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 3 }
-    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 3, player })
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 0 }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 0, player })
     const accept = vi.fn()
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={accept} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     try {
-      click('mars'); click('mars')
+      click('moon')
       const launch = Array.from(element.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Launch scanning satellite') as HTMLButtonElement
       expect(launch).not.toBeNull()
       expect(launch.dataset.testid).toBe('launch-scanning-satellite')
       act(() => launch.click())
-      expect(accept).toHaveBeenCalledWith('story-planet-scan-satellite-launch', 'mars')
+      expect(accept).toHaveBeenCalledWith('story-planet-scan-satellite-launch', 'moon')
     } finally { act(() => root.unmount()) }
   })
 })
@@ -134,20 +129,21 @@ describe('live event map handoff', () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-17T12:00:00Z'))
     const element = document.createElement('div')
     const root = createRoot(element)
-    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, orionidsEventStage: 3 as const }
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, showerChains: { 'leonids-2026': { stage: 1 as const, at: Date.parse('2026-11-16T00:00:00Z') } } }
     const before = structuredClone(player)
     const accept = vi.fn()
     const open = vi.fn()
-    const render = (p: typeof player) => act(() => root.render(<MissionBoard catalog={buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: p })} player={p} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={accept} onClose={() => {}} onOpenEvent={open} tutorialBlocked={false} onboardingComplete />))
+    const render = (p: Player) => act(() => root.render(<MissionBoard catalog={buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: p })} player={p} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={accept} onClose={() => {}} onOpenEvent={open} tutorialBlocked={false} onboardingComplete />))
     const click = (testId: string) => act(() => (element.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())
     try {
       render(player)
       click('map-live-event')
-      expect(element.querySelector('[data-testid="map-event-objective"]')?.textContent).toContain('catch 20 fragments')
-      expect(element.querySelector('[data-testid="map-event-result"]')?.textContent).toContain('0 / 2')
+      expect(element.querySelector('[data-testid="map-event-objective"]')?.textContent).toContain('LEO-1')
+      expect(element.querySelector('[data-testid="map-event-result"]')?.textContent).toContain('1 / 2')
       expect(player).toEqual(before)
       click('map-event-start')
-      expect(accept).toHaveBeenCalledWith('self-directed-leonids-shower-run')
+      expect(accept).not.toHaveBeenCalled()
+      expect(open).toHaveBeenCalledWith('leonids-2026')
       clock.mockReturnValue(Date.parse('2026-12-01T12:00:00Z'))
       const earned = { ...player, badges: { 'leonids-2026': { eventId: 'leonids-2026', tier: 'gold' as const, earnedAt: 100 } }, showerChains: { 'leonids-2026': { stage: 2 as const, at: 100 } } }
       render(earned)
@@ -159,8 +155,8 @@ describe('live event map handoff', () => {
       click('event-select-leonids-2026')
       expect(element.querySelector('[data-testid="events-card-leonids-2026"]')?.textContent).toContain('GOLD BADGE EARNED')
       expect(earned.badges['leonids-2026'].tier).toBe('gold')
-      click('events-back-research')
-      expect(open).toHaveBeenCalledWith('community-research')
+      click('events-back-map')
+      expect(element.querySelector('[data-testid="mission-board-events"]')).toBeNull()
     } finally { act(() => root.unmount()); clock.mockRestore() }
   })
 })

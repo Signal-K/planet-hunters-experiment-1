@@ -99,7 +99,6 @@ export const DEV_GROUPS: DevGroup[] = [
     shots: [
       { key: 'ui-timed-asteroid', label: 'Timed asteroid', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-timed-comet', label: 'Timed comet', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
-      { key: 'solar-visual', label: 'Solar visuals', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-map-live-event', label: 'Live map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-map-event-expired', label: 'Expired map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-discovery-follow-up', label: 'Discovery follow-up', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
@@ -380,7 +379,7 @@ function fixture(name: string): Partial<GameState> | null {
           ...BASE_PLAYER,
           placed: [...STARTER_BASE_PLACED],
           placementPlots: { ...STARTER_BASE_PLOTS },
-          explorationUnlocked: true,
+          explorationUnlocked: false,
           planetScanSatelliteLaunchedAt: Date.now() - 60_000,
           chartedBodies: { moon: { chartedAt: Date.now() - 30_000, researchXpAwarded: 12 } },
         },

@@ -13,7 +13,7 @@ describe('hour path has no dead end', () => {
       const parts = { chassis: unlocked(PARTS.chassis), propulsion: unlocked(PARTS.propulsion), drill: unlocked(PARTS.drill) }
       const flyable = board.filter(m => !m.locked && feasibleTargetsFor(m, TARGETS, parts, done, 1).length > 0)
       expect(flyable.filter(m => m.client).length).toBeGreaterThanOrEqual(3)
-      expect(flyable.filter(m => !m.client).length).toBeGreaterThanOrEqual(2)
+      expect(flyable.filter(m => !m.client).length).toBeGreaterThanOrEqual(1)
     })
   }
 })

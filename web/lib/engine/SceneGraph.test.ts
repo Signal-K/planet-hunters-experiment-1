@@ -4,7 +4,8 @@ import { GAME_SCREENS } from '../game-screens'
 
 describe('shared authored scene graph', () => {
   it('contains every authored scene and makes engine migration gaps explicit', () => {
-    expect([...new Set(authoredSceneFile.scenes.map(scene => scene.route))].sort()).toEqual(GAME_SCREENS.filter(screen => screen !== 'launchpad').sort())
+    const activeRoutes = new Set(GAME_SCREENS)
+    expect([...new Set(authoredSceneFile.scenes.filter(scene => activeRoutes.has(scene.route as never)).map(scene => scene.route))].sort()).toEqual([...GAME_SCREENS].sort())
     for (const scene of authoredSceneFile.scenes) {
       expect(scene.objects.length, scene.id).toBeGreaterThan(0)
       for (const object of scene.objects) {

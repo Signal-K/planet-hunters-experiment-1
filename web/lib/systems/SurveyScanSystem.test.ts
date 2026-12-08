@@ -7,7 +7,7 @@ const state = (player: object) => ({ player } as unknown as GameState)
 
 it('requires three aligned manual captures; waiting alone never charts a location', () => {
   const start = 1000
-  let scanning = applyStartScan(state({ explorationUnlocked: true, transitSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
+  let scanning = applyStartScan(state({ explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
   expect(SURVEY_SCAN_DURATION_MS).toBe(16_000)
   expect(applyResolveScan(scanning, start + 240_000)).toBe(scanning)
   expect(applyCaptureScan(scanning, 'mars', start + 2000)).toBe(scanning)
@@ -17,7 +17,7 @@ it('requires three aligned manual captures; waiting alone never charts a locatio
     scanning = applyCaptureScan(scanning, 'mercury', start + offset)
   }
   expect(scanProgress(scanning.player, start)).toBe(1)
-  const done = applyResolveScan(scanning, start + 14000)
+  const done = applyResolveScan(scanning, start + SURVEY_SCAN_DURATION_MS)
   expect(done.player.activeScan).toBeNull()
   expect(done.player.chartedBodies?.mercury).toBeDefined()
   expect(done.player.chartedBodies?.mars).toBeUndefined()
@@ -65,7 +65,7 @@ describe('scan follow-up', () => {
 })
 
 it('preserves captured readings and completed location unlocks across save reload and stale cloud state', () => {
-  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, transitSatelliteLaunchedAt: 1 } }
+  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1 } }
   const scanning = applyCaptureScan(applyStartScan(base, 'mars', 1000), 'mars', 3667)
   const reloaded = normalizeAndRepair(JSON.parse(JSON.stringify(scanning)))
   expect(reloaded.player.activeScan?.readings).toBe(1)

@@ -12,13 +12,12 @@ export type NarrativeRole =
   | 'service'    // Exploration base buildings: sell, store, refine, fit a ship
   | 'extension'  // optional, hangs off the loop, ships with its own fixture
 
-export const NARRATIVE_ROLE: Record<Screen, NarrativeRole> = {
+export const NARRATIVE_ROLE: Partial<Record<Screen, NarrativeRole>> = {
   hub: 'base',
   'surface-silo': 'service',
   missions: 'plan',
   targets: 'plan',
   'rocket-buy': 'plan',
-  launchpad: 'launch',
   fab: 'launch',
   flight: 'flight',
   landing: 'flight',
@@ -27,15 +26,6 @@ export const NARRATIVE_ROLE: Record<Screen, NarrativeRole> = {
   debrief: 'result',
   hangar: 'service',
   'mission-history': 'service',
-  'community-research': 'service',
-  'sky-pointing': 'service',
-  'instrument-hub': 'extension',
-  'tess-discovery': 'extension',
-  'asteroid-discovery': 'extension',
-  'saturn-storm-search': 'extension',
-  'radio-meteors': 'extension',
-  'probe-scan': 'extension',
-  'probe-watch': 'extension',
 }
 
 export const SPINE: readonly NarrativeRole[] = ['plan', 'launch', 'flight', 'work', 'result']

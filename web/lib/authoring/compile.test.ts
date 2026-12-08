@@ -48,7 +48,7 @@ describe('compileAll in a scratch repo', () => {
     expect(first.ok).toBe(true)
     expect(first.files.map(f => f.status)).toEqual(['written', 'written', 'written'])
     const declared = JSON.parse(readFileSync(join(root, 'shared/missions/authored-missions.json'), 'utf8'))
-    expect(declared.missions.map((m: { id: string }) => m.id)).toEqual(['lnm_m3_relay_bennu_vesta', 'self-directed-self-directed-mining'])
+    expect(declared.missions.map((m: { id: string }) => m.id)).toEqual(['lnm_m3_relay_bennu_vesta', 'freeops-self-directed-mining'])
     expect(declared.missions[0].payout).toEqual({ floor_sequence: 3, affinity: 3 })
     expect(declared.missions[0].preview).toBeUndefined()
     const swift = readFileSync(join(root, 'native/LandnamCore/Sources/LandnamCore/Data/AuthoredMissions.generated.swift'), 'utf8')
@@ -86,7 +86,7 @@ describe('compileAll in a scratch repo', () => {
 
   it('rejects a duplicate mission id across files', () => {
     const file = join(root, 'shared/authoring/missions/free-mining.toml')
-    writeFileSync(file, readFileSync(file, 'utf8').replace('self-directed-self-directed-mining', 'lnm_m3_relay_bennu_vesta'))
+    writeFileSync(file, readFileSync(file, 'utf8').replace('freeops-self-directed-mining', 'lnm_m3_relay_bennu_vesta'))
     const result = compileAll({ root, write: false })
     expect(result.diagnostics.some(d => d.code === 'duplicate-id' && d.message.includes('already defined'))).toBe(true)
   })

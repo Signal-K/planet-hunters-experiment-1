@@ -48,7 +48,7 @@ describe('resolvePreset — Mission 1 arc', () => {
     const p = resolvePreset('solar-system-onboarding')!
     expect(p.screen).toBe('missions')
     expect(p.player!.placed).toContain('launchpad')
-    expect(p.player!.explorationUnlocked).toBe(true)
+    expect(p.player!.explorationUnlocked).toBe(false)
     expect(p.tutorial).toBe(false)
     expect(p.player!.missionsDone).toBe(0)
     expect(p.popup).toBeNull()
