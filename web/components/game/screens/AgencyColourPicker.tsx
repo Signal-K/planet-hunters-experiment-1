@@ -28,7 +28,7 @@ export function AgencyColourPicker({ value, onChange, player, targets = [] }: { 
     return () => { cancelled = true }
   }, [colour, value, player, targets])
   return <div className={styles.colourPicker}>
-    <canvas ref={canvasRef} width={520} height={260} className={styles.roverPreview} role="img" aria-label="Takeon rover in your agency colour" />
+    <canvas ref={canvasRef} width={520} height={260} className={styles.roverPreview} role="img" aria-label="Rover in your agency colour" />
     <p className={styles.colourLabel}>Agency accent · {value.replace(':', ' · ')}</p>
     <div className={styles.swatches} role="group" aria-label="16 starter colours">
       {Object.entries(STARTER_ACCENTS).map(([id, hex]) => <button key={id} type="button" aria-label={id} title={id} aria-pressed={value === id} onClick={() => onChange(id)} style={{ '--swatch': hex } as CSSProperties}><span /></button>)}

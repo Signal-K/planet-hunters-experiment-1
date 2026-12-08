@@ -2403,7 +2403,7 @@ body[data-pwa="standalone"]::before {
 }
 .theme-blueprint.mining-screen {
   --ln-mining-control-fill: rgba(255, 255, 255, 0.72);
-  --ln-mining-control-fill-strong: #ffffff;
+  --ln-mining-control-fill-strong: var(--dusk-panel);
   --ln-mining-overlay: rgba(238, 243, 248, 0.88);
   --ln-mining-action: var(--ln-bp-blue);
   --ln-mining-action-press: #145f8f;
@@ -2486,10 +2486,10 @@ body[data-pwa="standalone"]::before {
 .theme-blueprint.mining-screen .mining-success-primary {
   border: 0;
   background: var(--ln-cyan);
-  color: var(--ln-text);
+  color: var(--dusk-deep);
 }
 .theme-blueprint.mining-screen .mining-failure-overlay {
-  background: rgba(238, 243, 248, 0.94);
+  background: color-mix(in srgb, var(--dusk-deep) 94%, transparent);
 }
 .theme-blueprint.mining-screen .mining-failure-retry,
 .theme-blueprint.mining-screen .mining-failure-abandon {
@@ -2504,7 +2504,7 @@ body[data-pwa="standalone"]::before {
 .theme-blueprint.mining-screen .mining-failure-retry {
   border: 0;
   background: var(--ln-cyan);
-  color: var(--ln-text-on-cyan);
+  color: var(--dusk-deep);
 }
 .theme-blueprint.mining-screen .mining-failure-abandon {
   border: 1px solid var(--ln-crimson-border);
@@ -3236,8 +3236,8 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 .flight-plan-hint-dock span { font-size: 14px; line-height: 1.3; color: var(--ln-bp-ink, #0f2436); }
 .help-coach-dock { box-sizing: border-box; width: min(340px, calc(100vw - 32px)); max-height: min(220px, calc(100dvh - 32px)); overflow: auto; }
 .help-coach-dock-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.help-coach-dock-head .ops-badge { width: 44px; height: 44px; }
-.help-coach-dock-kicker { font: 800 14px/1.25 var(--ln-font-display); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--ln-bp-blue, #1f78c1) 85%, var(--ln-bp-ink, #0f2436)); }
+.help-coach-dock-head .ops-badge { width: 44px; height: 44px; border-color: var(--dusk-info); background: var(--dusk-panel); color: var(--dusk-info); }
+.help-coach-dock-kicker { font: 800 14px/1.25 var(--ln-font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--dusk-info); }
 
 .base-biome-choice { border: 2px solid var(--ln-bp-ink); border-radius: 12px; margin: 16px 0; padding: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .base-biome-option { min-width: 0; min-height: 72px; padding: 4px; display: grid; grid-template-rows: 44px auto; gap: 4px; justify-items: stretch; align-items: center; border: 2px solid var(--ln-bp-ink); border-radius: 8px; color: var(--ln-bp-ink); background: var(--ln-bp-paper); font: 800 14px/1.15 var(--ln-font-display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
@@ -3709,7 +3709,7 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 
 /* SSL-430: the mining loading status sits on a light panel, so its eyebrow and
    retry text use blueprint ink/blue instead of the old cyan (1.5:1). */
-.mining-scene-status .mining-scene-status__eyebrow { color: #14598f !important; }
+.mining-scene-status .mining-scene-status__eyebrow { color: var(--ln-bp-blue) !important; }
 .mining-scene-status__retry { color: var(--ln-bp-ink, #0f2436); min-height: 44px; }
 
 /* SSL-429: the hidden Flight Plan chip used to float over the bottom-right of the

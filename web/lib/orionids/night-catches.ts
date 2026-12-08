@@ -58,7 +58,7 @@ export function mergeNightCatches(
 /** True when one more unit of `adding` fits. A zero-weight fragment always fits. */
 export function holdHasRoom(cargo: Record<string, number>, capacity: number, adding?: string): boolean {
   if (adding && cargoUnits(adding) === 0) return true
-  return cargoMass(cargo) < capacity
+  return cargoMass(cargo) + (adding ? cargoUnits(adding) : 1) <= capacity
 }
 
 function cargoMass(cargo: Record<string, number>): number {

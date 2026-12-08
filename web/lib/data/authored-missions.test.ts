@@ -24,15 +24,15 @@ const BELT_COURIER_RUN = {
 }
 
 const SELF_DIRECTED_MINING_RUN = {
-  id: 'self-directed-self-directed-mining',
-  title: 'Self-Directed Mining Run',
-  brief: 'No client, no daily limit. Pick any reachable target, mine what looks valuable, and sell the haul yourself at market price.',
-  tag: 'SELF-DIRECTED',
+  id: 'freeops-self-directed-mining',
+  title: 'Mining trip',
+  brief: 'Choose where to go, collect materials and bring them home to sell or store.',
+  tag: 'FREE OPS',
   difficulty: 'L2',
   locked: false,
   sequence: SELF_DIRECTED_MISSION_SEQUENCE,
   unlockAt: 'Reach Free Operations',
-  requires: { minerals: { nickel: 1 }, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
+  requires: { minerals: {}, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
   payout: { francs: 0, affinity: 0 },
 }
 
@@ -50,7 +50,7 @@ describe('missions compiled from shared/authoring/missions', () => {
       'lnm_m3_relay_bennu_vesta',
       'lnm_m3_relay_itokawa_eros',
       'lnm_relay_psyche_ceres',
-      'self-directed-self-directed-mining',
+      'freeops-self-directed-mining',
     ])
   })
 

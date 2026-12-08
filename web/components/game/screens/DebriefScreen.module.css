@@ -81,7 +81,7 @@
   inset: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   background: rgba(16, 24, 44, .3);
 }
 
@@ -96,10 +96,10 @@
   padding: 84px clamp(16px, 4vw, 48px) 24px;
 }
 
-.story { grid-row: 1 / -1; justify-content: flex-start; background: rgba(60, 44, 118, .62); }
-.settle { justify-content: flex-start; padding-bottom: 12px; background: rgba(22, 104, 148, .58); }
+.story { justify-content: flex-start; background: rgba(60, 44, 118, .62); }
+.settle { justify-content: flex-start; padding-bottom: 20px; background: rgba(22, 104, 148, .58); }
 /* Settling up sits just above the buttons; an auto margin (not flex-end) keeps an overflowing half scrollable to its top. */
-.settle > :first-child { margin-top: auto; }
+.settle > .dock { margin-top: auto; }
 /* Earned badges sit in the story column's flow, after the cards. Pinned to the screen they spread over the Next build card and the dock, blocking the way out. */
 .story .badges { position: static; order: 99; left: auto; bottom: auto; z-index: auto; max-width: 480px; }
 .story > *,
@@ -262,12 +262,7 @@
 
 /* The two ways out sit at the foot of the settle-up half: a quiet outline and the cream call to action. */
 .dock {
-  grid-column: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 10px;
-  padding: 0 max(clamp(16px, 4vw, 48px), calc((100% - 480px) / 2)) 20px;
-  background: rgba(22, 104, 148, .58);
+  padding: 0;
 }
 
 .dock :global(button) {
@@ -319,7 +314,7 @@
   .note { font-size: 14px; }
   .storyIcon { width: 48px; height: 48px; }
   .launchArt { width: 72px; height: 48px; }
-  .dock { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); padding: 6px 16px 8px; }
+  .dock { padding: 0; }
   .dock :global(button) { min-height: 48px; padding-left: 8px; padding-right: 8px; }
 }
 
@@ -331,7 +326,7 @@
   /* A short result centres in the free height instead of leaving a gap above the dock. */
   .story { flex: 1 0 auto; justify-content: center; }
   /* The way out stays in reach while the cards scroll under it. */
-  .dock { position: sticky; z-index: 2; bottom: 0; padding: 10px 16px 14px; background: rgba(22, 82, 118, .96); box-shadow: 0 -6px 18px rgba(8, 16, 34, .35); }
+  .dock { position: static; padding: 0; }
 }
 
 /* SSL-818: where else the run can end. Same collect as the main button, different next stop. */

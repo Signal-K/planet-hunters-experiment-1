@@ -44,6 +44,7 @@ interface HubScreenProps {
   onOpenCommunity?: () => void
   padLanding?: boolean
   homecoming?: boolean
+  homecomingRocketImage?: string
 }
 
 const BASE_FACILITY_TYPES: Record<string, string> = {
@@ -56,7 +57,7 @@ const FACILITY_LABEL: Record<string, string> = {
   launchpad: 'Launchpad', hangar: 'Workshop', 'control-station': 'Agency hub', 'surface-silo': 'Surface storage',
 }
 
-export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onServiceLaunchpad, padLanding = false, homecoming = false }: HubScreenProps) {
+export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
   const sceneRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [layout, setLayout] = useState<BaseFacilityLayout[]>([])
@@ -130,7 +131,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const selectedRocket = player.stagedRockets?.find(rocket => rocket.id === player.selectedStagedRocketId)
-    const rocketOnPad = padLanding || homecoming || selectedRocket?.location === 'launchpad'
+    const rocketOnPad = !homecoming && selectedRocket?.location === 'launchpad'
     const positions = drawBaseScene(ctx, size.width, size.height, { facilities, seed: 12612, dpr, rocketOnPad, debugCoordinates, environment: false, assets: sceneAssets })
     setLayout(positions)
   }, [debugCoordinates, facilities, homecoming, padLanding, player.selectedStagedRocketId, player.stagedRockets, sceneAssets, size])
@@ -163,6 +164,10 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     <div ref={sceneRef} className={styles.scene} data-testid="base-camera">
       <BaseWorldCanvas px={Math.min(3, Math.max(1.5, size.width / 460))} camera={{ x: size.width / 2 - 260 * Math.min(3, Math.max(1.5, size.width / 460)), y: 0, zoom: 1 }} time={timeGrade} biome={baseBiome} groundLine={0.54} />
       <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+      {homecoming && homecomingRocketImage && layout.filter(item => item.id === 'launchpad').map(pad => <div key={pad.id} className={styles.returningStage} data-testid="pad-rocket" data-landing={padLanding ? 'true' : 'false'} style={{ left: pad.x + pad.width * .5, top: pad.y + pad.height * .515, width: pad.width * .6, height: pad.height * 1.82, '--stage-height': `${pad.height * 1.82}px`, '--stage-width': `${pad.width * .6}px` } as React.CSSProperties}>
+        <img src={homecomingRocketImage} alt="" />
+        {padLanding && <span className={styles.returnFlame} />}
+      </div>)}
       <div className={styles.facilityLayer}>
         {layout.map(item => {
           const isPad = item.id === 'launchpad'

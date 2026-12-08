@@ -373,7 +373,7 @@ function GameChrome({ children }: { children: ReactNode }) {
               </SceneErrorBoundary>
             )}
           </div>
-          {!game.authGateOpen && currentScreen !== 'mining' && currentScreen !== 'hub' && (
+          {!game.authGateOpen && currentScreen !== 'mining' && currentScreen !== 'hub' && currentScreen !== 'debrief' && (
             <footer className="program-footer">
               <button onClick={() => programMenu.current?.showModal()}>Menu</button>
               <strong>{PROGRAM_PHASE[currentScreen]}</strong>

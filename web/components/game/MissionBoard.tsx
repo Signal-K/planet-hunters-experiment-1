@@ -24,7 +24,7 @@ import {
   skyEventNow,
   isOrionidsWindow,
 } from '@/lib/data/sky-events'
-import { ORIONIDS_NIGHT_RUN_ID } from '@/lib/data/missions'
+import { ORIONIDS_NIGHT_RUN_ID, SELF_DIRECTED_MINING_MISSION_ID } from '@/lib/data/missions'
 import { getShower, } from '@/lib/data/showers'
 import { masteryBonus, showerSpecials, type SpecialView } from '@/lib/orionids/special-missions'
 import { chainNextScreen, getShowerChain } from '@/lib/orionids/chain'
@@ -50,7 +50,6 @@ import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
 import { locationScanned, missionNeedsScan, scanSignal, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
 import { moonParent } from '@/lib/solar-moons'
-import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 
 const MissionPlannerScreen = dynamic(() => import('@/components/game/screens/MissionPlannerScreen'))
 
@@ -618,7 +617,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onSurveyM
         </g>
       </svg>
       {renderError && <p className={styles.scanLoading} role="status">{renderError}</p>}
-      {!ready && !renderError && <p className={styles.scanLoading} role="status">Preparing Takeon terrain…</p>}
+      {!ready && !renderError && <p className={styles.scanLoading} role="status">Preparing surface…</p>}
     </div>
     <footer>
       <div aria-live="polite"><h2>{done ? 'Location unlocked' : other ? 'Another scan is active' : !active ? scanInstrumentLaunched(player) ? 'Satellite in orbit · start scan' : 'Map before you fly' : signal.ready ? 'Signal aligned · capture now' : 'Follow the next lit arc'}</h2>
@@ -785,14 +784,9 @@ export default function MissionBoard({
   const locationName = pickedId === 'earth' ? 'Earth' : picked ? shortName(picked.name) : null
   const locationSteps = pickedId ? steps.filter(step => agencyStepLocation(step, catalog.missions) === pickedId) : []
   const locationCards = pickedId ? cards.filter(item => item.targetIds.includes(pickedId)) : []
-  const agencyCards = locationCards.filter(item => !item.client && !locationSteps.some(step => step.id === item.mission.id))
+  const agencyCards = locationCards.filter(item => !item.client && item.mission.category !== 'free-mining' && !item.mission.id.startsWith('self-directed-') && !locationSteps.some(step => step.id === item.mission.id))
   const clientCards = locationCards.filter(item => item.client)
   // A run tied to one body (a probe's targeted run) is offered only there.
-  const pickedRuns = picked ? freeRuns.filter(run => supportsMissionAtTarget(run, picked) && (!run.targetId || run.targetId === picked.id) &&
-    (run.id === 'self-directed-prospecting' || (sourceMineral
-      ? sourceMineral in run.requires.minerals && picked.minerals.includes(sourceMineral)
-      : Object.keys(run.requires.minerals).some(m => picked.minerals.includes(m))))
-  ) : []
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
   const visibleTargets = sourceMineral
     ? mineralSources.filter(target => player.explorationUnlocked || target.id === 'moon')
@@ -808,7 +802,6 @@ export default function MissionBoard({
     ? locationSteps.filter(step => step.state === 'available' || step.state === 'current').length
       + agencyCards.filter(item => item.unlocked).length
       + clientCards.filter(item => item.unlocked).length
-      + pickedRuns.length
     : 0
   const locationPanelWidth = !selectedLocationScanned
     ? 'min(380px, calc(100vw - 56px))'
@@ -972,18 +965,14 @@ export default function MissionBoard({
           </section>}
 
           {selectedLocationScanned && <>
+          {player.explorationUnlocked && picked && <section className={styles.miningTrip} aria-label="Mining trip"><h3>Mining trip</h3><p>Mine what you find and bring it home.</p><button type="button" disabled={tutorialBlocked} onClick={() => onAccept(SELF_DIRECTED_MINING_MISSION_ID, picked.id)}>Launch mining trip</button></section>}
           <section aria-label="Operations" data-testid="location-agency-missions">
-            {locationSteps.length === 0 && agencyCards.length === 0 && pickedRuns.length === 0 && <p>No missions available here yet.</p>}
+            {locationSteps.length === 0 && agencyCards.length === 0 && <p>No missions available here yet.</p>}
             {locationSteps.map(step => { const mission = catalog.missions.find(item => item.id === step.id); return <article className={styles.locationMission} key={step.id} data-testid={`location-step-${step.id}`}>
               {mission ? <><span className={styles.locationIcon} data-kind={contractGroup(mission)}><MissionGlyph mission={mission} /></span><div><strong>{step.title}</strong><small>{STEP_STATE_LABEL[step.state]}</small><MissionAtAGlance mission={mission} /></div></> : <ProgramStepFallback step={step} />}
               <button type="button" disabled={step.state === 'locked' || step.state === 'done' || tutorialBlocked || (!!mission && !!pickedId && missionNeedsScan(player, mission, pickedId))} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : step.state === 'done' ? 'Done' : 'Select'}</button>
               <details><summary>Mission details</summary><p>{step.brief}</p><p>{step.state === 'locked' ? step.lockLine : step.detail}</p></details>
             </article> })}
-            {pickedRuns.map(run => <article className={styles.locationMission} key={run.id} data-testid={`location-run-${run.id}`}>
-              <span className={styles.locationIcon} data-kind={contractGroup(run)}><MissionGlyph mission={run} /></span><div><strong>{run.title}</strong><MissionAtAGlance mission={run} /></div>
-              <button type="button" disabled={tutorialBlocked || (!!pickedId && missionNeedsScan(player, run, pickedId))} data-testid={`location-accept-${run.id}`} onClick={() => { onAccept(run.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
-              <details><summary>Mission details</summary><p>{run.brief}</p></details>
-            </article>)}
             {agencyCards.map(item => <article className={styles.locationMission} key={item.mission.id}>
               <span className={styles.locationIcon} data-kind={contractGroup(item.mission)}><MissionGlyph mission={item.mission} /></span><div><strong>{item.mission.title}</strong><MissionAtAGlance mission={item.mission} /></div>
               <button type="button" disabled={!item.unlocked || tutorialBlocked || (!!pickedId && missionNeedsScan(player, item.mission, pickedId))} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
@@ -1001,7 +990,7 @@ export default function MissionBoard({
               <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{Object.entries(item.mission.requires.minerals).length > 0 && <p>Requires: {Object.entries(item.mission.requires.minerals).map(([id, amount]) => `${amount} ${catalog.minerals[id]?.name ?? id}`).join(', ')}</p>}</details>
             </article>)}
           </section>
-          {player.explorationUnlocked && <section aria-label="Custom mission planning"><h3>Plan a flight</h3><button type="button" onClick={() => setPlannerOpen(true)}>Create mission</button></section>}
+          {player.explorationUnlocked && <section aria-label="Custom mission planning"><h3>Delivery</h3><button type="button" onClick={() => setPlannerOpen(true)}>Plan delivery</button></section>}
           </>}
         </div>}
       </article> : null) : <div className={`${styles.sheet} ${tab === 'events' ? styles.eventSheet : ''}`}>

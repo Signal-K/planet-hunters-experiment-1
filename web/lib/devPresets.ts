@@ -343,17 +343,20 @@ function fixture(name: string): Partial<GameState> | null {
       }
 
     case 'sandbox-transit': {
-      // Outbound to Eros, an hour long, 20 minutes in. The scene's things move the destination, the ship and the progress.
-      const transitStartedAt = Date.now() - 20 * 60_000
+      // A current early-game flight, long enough to inspect and steer.
+      const transitStartedAt = Date.now() - 10_000
+      const plan: MissionPlan = { id: 'self-plan-moon-flight', work: 'mine', targetId: 'moon', mineral: 'iron', amount: 3, createdAt: 100, zone: 'east' }
+      const target = TARGETS.find(body => body.id === plan.targetId)!
+      const mission = missionFromPlan(plan, target, MINERAL_META)
       return {
         screen: 'flight',
         player: {
           ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true,
-          activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'transit',
-          transitStartedAt, arrivalAt: transitStartedAt + 60 * 60_000,
+          missionPlans: { [plan.id]: plan }, activeMission: { id: plan.id, label: mission.title, mission, target }, missionPhase: 'transit',
+          transitStartedAt, arrivalAt: transitStartedAt + 120_000,
         },
         tutorial: false, doneSteps: TRAINING_DONE,
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: plan.id, targetId: target.id,
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
         lastCargo: null, popup: null,
       }
@@ -564,7 +567,7 @@ function fixture(name: string): Partial<GameState> | null {
       }
 
     case 'm1-home': {
-      const haul = { ...FIRST_MISSION.requires.minerals, [FIRST_MINERAL]: (FIRST_MISSION.requires.minerals[FIRST_MINERAL] ?? 1) + 3, nickel: 2 }
+      const haul = { ...FIRST_MISSION.requires.minerals, [FIRST_MINERAL]: (FIRST_MISSION.requires.minerals[FIRST_MINERAL] ?? 1) + 3, nickel: 2, iron: 2, silicon: 1 }
       return {
         screen: 'debrief',
         player: {

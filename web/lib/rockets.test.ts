@@ -101,8 +101,9 @@ describe('rocket asset family', () => {
     expect(ROCKET_ASSETS.explorer.blueprint).toContain('sr1_cutaway.png')
     expect(ROCKET_ASSETS.prospector.exterior).toContain('ship_sr2.png')
     expect(ROCKET_ASSETS.prospector.blueprint).toContain('sr2_cutaway.png')
-    expect(new Set(Object.values(ROCKET_ASSETS).map(assets => assets.exterior)).size).toBe(2)
-    expect(new Set(Object.values(ROCKET_ASSETS).map(assets => assets.blueprint)).size).toBe(2)
+    expect(new Set(Object.values(ROCKET_ASSETS).map(assets => assets.exterior)).size).toBe(3)
+    expect(ROCKET_ASSETS.surveyor.blueprint).toContain('surveyor_cutaway.png')
+    expect(new Set(Object.values(ROCKET_ASSETS).map(assets => assets.blueprint)).size).toBe(3)
   })
 })
 

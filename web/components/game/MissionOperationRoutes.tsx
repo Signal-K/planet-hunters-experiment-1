@@ -1,7 +1,6 @@
 'use client'
 import { accentColour } from '@/lib/launchpad/workshop'
 
-import { LAUNCH_ROCKET_SPRITE } from '@/lib/rocket-assets'
 
 import { useEffect, useRef, useState } from 'react'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
@@ -13,7 +12,7 @@ import { ORIONIDS_NIGHT_RUN_ID, RESOURCE_FOCUS_MISSION_ID } from '@/lib/data/mis
 import TransitScreen from '@/components/game/screens/TransitScreen'
 import LandingScreen from '@/components/game/screens/LandingScreen'
 import MiningScreen from '@/components/game/screens/MiningScreen'
-import { supportsSolarField } from '@/lib/takeon/solarField'
+import MiningTrip from '@/components/game/screens/MiningTrip'
 import SolarMiningPreview from '@/components/game/screens/SolarMiningPreview'
 import HomecomingScreen from '@/components/game/screens/HomecomingScreen'
 import DeliveryScreen from '@/components/game/screens/DeliveryScreen'
@@ -193,6 +192,7 @@ export default function MissionOperationRoutes({
       return (
         <TransitScreen
           target={transitTarget}
+          rocketImageSrc={rocketDisplay.img}
           arrivalAt={game.player.arrivalAt}
           transitStartedAt={game.player.transitStartedAt}
           returning={!!game.player.returningToEarth}
@@ -302,6 +302,14 @@ export default function MissionOperationRoutes({
 
     case 'mining': {
       if (!game.mission || !game.target) return <MissionRunUnavailable game={game} />
+      if ((game.mission.id === 'freeops-self-directed-mining' || game.mission.customPlan?.work === 'mine' || game.mission.category === 'free-mining' || game.mission.id.startsWith('self-directed-')) && !showerForRunMission(game.mission.id)) {
+        const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)
+        const capacity = (chassis?.cargo ?? 1) + loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).capacity
+        return <MiningTrip target={game.target} minerals={game.catalog.minerals} rocketImageSrc={rocketDisplay.img} capacity={capacity} laserTier={Math.max(game.catalog.parts.drill.find(part => part.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).laserTier ?? 0)} initialCargo={game.player.miningCargoInProgress} initialCharges={game.player.miningLaserCharges}
+          onPersist={(cargo, charges) => game.setPlayer(player => ({ ...player, miningCargoInProgress: Object.keys(cargo).length ? cargo : undefined, miningLaserCharges: charges }))}
+          onBack={(cargo, charges) => { game.setPlayer(player => ({ ...player, missionPhase: 'mining', miningCargoInProgress: Object.keys(cargo).length ? cargo : undefined, miningLaserCharges: charges })); game.go('hub') }}
+          onComplete={cargo => { game.completeStep(6); if (game.player.shipCustomizerParts?.lander) { game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo })); game.go('landing') } else game.onMiningDone(cargo) }} />
+      }
       if (game.visualFixture === 'solar-mining' && game.mission.customPlan?.zone) {
         return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} onComplete={typeof window !== 'undefined' && window.location.pathname === '/game/stage' ? cargo => {
           game.completeStep(6)
@@ -311,24 +319,9 @@ export default function MissionOperationRoutes({
           } else game.onMiningDone(cargo)
         } : undefined} />
       }
-      // Only explicitly selected solar sites use persistent rover fields.
-      if (process.env.NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW === '1'
-        && supportsSolarField(game.target.id)
-        // Finish an older laser haul in its original screen; never replace its hold.
-        && !Object.values(game.player.miningCargoInProgress ?? {}).some(amount => amount > 0)
-        && game.mission.customPlan?.work === 'mine' && game.mission.customPlan.zone) {
-        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent runId={game.player.missionRunId} onComplete={cargo => {
-          game.completeStep(6)
-          game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo }))
-          game.go('landing')
-        }} onPause={() => {
-          game.setPlayer(player => ({ ...player, missionPhase: 'mining' }))
-          game.go('hub')
-        }} />
-      }
       const miningTargetId = game.target.id
       const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)
-      const limitedHold = (showerForRunMission(game.mission.id) || game.mission.id === RESOURCE_FOCUS_MISSION_ID) && chassis
+      const limitedHold = (showerForRunMission(game.mission.id) || game.mission.id === RESOURCE_FOCUS_MISSION_ID || isFreeHaulEligibleMission(game.mission)) && chassis
         ? (chassis.cargo ?? 0) + loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).capacity
         : undefined
       return (
@@ -336,7 +329,7 @@ export default function MissionOperationRoutes({
           mission={game.mission}
           target={game.target}
           probeEvidence={game.player}
-          rocketImageSrc={LAUNCH_ROCKET_SPRITE}
+          rocketImageSrc={rocketDisplay.img}
           initialCargo={game.player.miningCargoInProgress}
           initialCharges={game.player.miningLaserCharges}
           francs={game.player.francs}
@@ -486,6 +479,8 @@ export default function MissionOperationRoutes({
             minerals={game.catalog.minerals}
             clientName={game.mission.client ? game.catalog.clients[game.mission.client]?.name : undefined}
             onConfirm={game.onHomeDelivery}
+            onLanded={() => game.setPlayer(player => ({ ...player, homeDeliveryPending: false }))}
+            rocketImageSrc={rocketDisplay.img}
           />
         )
       }

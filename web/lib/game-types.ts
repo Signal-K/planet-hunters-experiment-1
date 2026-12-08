@@ -17,6 +17,8 @@ export interface HomeSettlement {
   /** Client units the debrief ledger takes out of the stash. */
   consumed: Record<string, number>
   siloed: Record<string, number>
+  sold?: Record<string, number>
+  marketPayout?: number
   /** Units that fit neither the contract nor the silo. They stay behind. */
   left: Record<string, number>
 }

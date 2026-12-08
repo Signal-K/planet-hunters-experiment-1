@@ -93,6 +93,14 @@ describe('applyMiningDone', () => {
 })
 
 describe('applyReturnArrived', () => {
+  it('sends an empty returning ship to the pad without changing its delivery receipt', () => {
+    const afterMining = applyMiningDone(makeState({ screen: 'mining', deliveryTargetId: 'ceres' }), { nickel: 2 }, 1_000)
+    const afterDelivery = applyDeliveryUnloadComplete(applyDeliveryArrived(afterMining, 2_000), 3_000, 2_500)
+    const home = applyReturnArrived(afterDelivery)
+    expect(home.player.homeDeliveryPending).toBe(true)
+    expect(home.lastCargo).toEqual({})
+    expect(home.deliveredCargo).toEqual({ nickel: 2 })
+  })
   it('keeps delivered cargo out of the Earth stash and retains its receipt for debrief', () => {
     const afterMining = applyMiningDone(makeState({ screen: 'mining', deliveryTargetId: 'ceres' }), { nickel: 2 }, 1_000)
     const unloading = applyDeliveryArrived(afterMining, 2_000)

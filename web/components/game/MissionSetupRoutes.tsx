@@ -32,7 +32,7 @@ interface MissionSetupRoutesProps {
   onMapSceneChange: (scene: { view: 'inner' | 'outer'; selectedLocationId: string | null }) => void
 }
 
-export default function MissionSetupRoutes({ screen, game, rocketDisplay, launchPending, onTransferToLaunchpad, onLaunch, onLaunchComplete, onMapSceneChange }: MissionSetupRoutesProps) {
+export default function MissionSetupRoutes({ screen, game, launchPending, onTransferToLaunchpad, onLaunch, onLaunchComplete, onMapSceneChange }: MissionSetupRoutesProps) {
   const relay = useMissionRelayModels({ catalog: game.catalog, missionsDone: game.player.missionsDone, explorationUnlocked: game.player.explorationUnlocked, francs: game.player.francs, player: game.player, sceneScope: game.sceneScope })
   const selectedVehicle = game.player.stagedRockets?.find(vehicle => vehicle.id === game.player.selectedStagedRocketId)
   const prepareAgencyRocket = game.prepareAgencyRocket
@@ -109,6 +109,7 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own
   // parts, so the job is checked against it, not against the design the builder would make for this job.
   const flyingRocket = selectedVehicle?.rocket ?? game.rocket
+  const flyingDisplay = rocketDisplayForConfig(flyingRocket)
   const check = validateBuild({ mission: game.mission, target, rocket: flyingRocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(game.player.shipCustomizerParts)), fuelFraction: communityBonusRate(game.player).fuel, launchpadLevel: agencyTier(game.player, 'launch') })
   const padWorn = padNeedsService(game.player)
   const customHold = missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
@@ -130,10 +131,10 @@ export default function MissionSetupRoutes({ screen, game, rocketDisplay, launch
         primaryLabel={actionLabel}
         primaryDisabled={actionDisabled}
         primaryAction={onLaunch}
-        rocketImage={rocketDisplay.img}
-        rocketName={rocketDisplay.name}
+        rocketImage={flyingDisplay.img}
+        rocketName={flyingDisplay.name}
       />}
-      {launchPending && <LaunchSequenceCanvas rocketName={rocketDisplay.name} rocketImage={rocketDisplay.img} targetName={target.name} onComplete={onLaunchComplete} />}
+      {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} targetName={target.name} placed={game.player.placed} onComplete={onLaunchComplete} />}
     </div>
   )
 }

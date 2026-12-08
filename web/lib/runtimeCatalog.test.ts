@@ -21,7 +21,7 @@ describe('buildRuntimeCatalog', () => {
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: false, planetScanSatelliteLaunchedAt: null }
     const available = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 0, player })
     expect(available.missions.find(mission => mission.id === PLANET_SCAN_SATELLITE_MISSION_ID)).toMatchObject({
-      title: 'Launch planetary survey satellite',
+      title: 'Launch scanning satellite',
       targetId: 'earth-orbit-planet-scan-satellite',
       payload: { type: 'satellite', instrumentId: 'planet-scan-satellite' },
     })
@@ -123,23 +123,15 @@ describe('buildRuntimeCatalog', () => {
     })
     expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
   })
-  it('adds the space telescope launch mission before the satellite is launched', () => {
+  it('does not offer the retired telescope mission to a new player', () => {
     const catalog = buildRuntimeCatalog({
       catalog: STATIC_CATALOG,
       explorationUnlocked: true,
-      transitSatelliteLaunchedAt: null,
       missionsDone: 3,
       player: { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] },
     })
-
-    expect(catalog.targets.some(target => target.id === TRANSIT_TELESCOPE_TARGET_ID)).toBe(true)
-    const telescopeMission = catalog.missions.find(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)
-    expect(telescopeMission).not.toHaveProperty('client')
-    expect(telescopeMission).toMatchObject({
-      payout: { francs: 0, affinity: 0 },
-      programReward: expect.objectContaining({ outcome: expect.stringContaining('daily instrument feed') }),
-    })
-    expect(catalog.clients['mission-control']).toBeUndefined()
+    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
+    expect(catalog.targets.some(target => target.id === TRANSIT_TELESCOPE_TARGET_ID)).toBe(false)
   })
 
   it('keeps the active space telescope target in the catalog during route repair', () => {
@@ -158,13 +150,13 @@ describe('buildRuntimeCatalog', () => {
     expect(activeTelescopeMission).toMatchObject({ programReward: expect.any(Object) })
   })
 
-  it('has no separate deep space telescope launch: one telescope covers transits and asteroids', () => {
+  it('does not offer retired telescope launches', () => {
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, placed: ['control-station'], agencyUnlocks: ['data-hub'] }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 4, player })
 
     expect(catalog.targets.some(target => target.id === DEEP_SPACE_TELESCOPE_TARGET_ID)).toBe(false)
     expect(catalog.missions.some(mission => mission.id === DEEP_SPACE_TELESCOPE_MISSION_ID)).toBe(false)
-    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(true)
+    expect(catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
   })
 
   it('stops offering the Space Telescope mission once launched or already owned in a legacy save', () => {
@@ -228,11 +220,11 @@ describe('buildRuntimeCatalog', () => {
     expect(surveyMission).toBeUndefined()
   })
 
-  it('keeps a self-directed launchpad run when the remote catalog omits owned mining rows', () => {
+  it('keeps the mining trip when the remote catalog omits it', () => {
     const remoteCatalog = {
       ...STATIC_CATALOG,
       missions: STATIC_CATALOG.missions.filter(mission =>
-        !(mission.tag === 'SELF-DIRECTED' && !mission.client && !mission.payload && !mission.construction),
+        mission.id !== 'freeops-self-directed-mining',
       ),
     }
     const catalog = buildRuntimeCatalog({
@@ -242,7 +234,7 @@ describe('buildRuntimeCatalog', () => {
       player: { ...DEFAULT_STATE.player, explorationUnlocked: true },
     })
 
-    expect(catalog.missions.some(mission => mission.id === 'self-directed-self-directed-mining')).toBe(true)
+    expect(catalog.missions.some(mission => mission.id === 'freeops-self-directed-mining')).toBe(true)
   })
 
 })

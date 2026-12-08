@@ -8,9 +8,9 @@ describe('debrief rocket lifecycle', () => {
     expect(debriefStatus(completed)).toEqual({ status: 'Mission complete', destinationLabel: 'Mission destination', canTeardown: true })
   })
 
-  it('a home settlement describes the returned, recycled rocket and prevents another teardown', () => {
+  it('a home settlement describes the returned cargo and prevents another teardown', () => {
     expect(debriefStatus({ ...completed, homeSettled: true })).toEqual({
-      status: 'Returned to Earth · rocket recycled', destinationLabel: 'Returned from', canTeardown: false,
+      status: 'Returned to Earth · cargo unloaded', destinationLabel: 'Returned from', canTeardown: false,
     })
   })
 

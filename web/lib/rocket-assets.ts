@@ -12,6 +12,10 @@ export const ROCKET_ASSETS = {
     exterior: '/game/assets/ships/ship_sr1.png',
     blueprint: '/game/assets/ships/containers/sr1_cutaway.png',
   },
+  surveyor: {
+    exterior: '/game/assets/ships/ship_surveyor.png',
+    blueprint: '/game/assets/ships/containers/surveyor_cutaway.png',
+  },
   prospector: {
     exterior: '/game/assets/ships/ship_sr2.png',
     blueprint: '/game/assets/ships/containers/sr2_cutaway.png',

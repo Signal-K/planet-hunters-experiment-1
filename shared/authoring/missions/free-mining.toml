@@ -3,8 +3,8 @@
 # the haul at market price. Compiled into shared/missions/authored-missions.json for web and native.
 format = 1
 id = "freeops-self-directed-mining"
-title = "Self-Directed Mining Run"
-brief = "No client, no daily limit. Pick any reachable target, mine what looks valuable, and sell the haul yourself at market price."
+title = "Mining trip"
+brief = "Choose where to go, collect materials and bring them home to sell or store."
 tag = "FREE OPS"
 difficulty = "L2"
 locked = false
@@ -20,7 +20,6 @@ drill_tier = 1
 max_orbit = 2
 
 [requires.minerals]
-nickel = 1
 
 [payout]
 francs = 0

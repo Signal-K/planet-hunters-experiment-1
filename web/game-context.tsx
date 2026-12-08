@@ -27,7 +27,6 @@ import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
-import { applyFreeRunGoal } from '@/lib/freeRunGoal'
 import { addStamp } from '@/lib/research/stamps'
 import { applyFriendGiftToPlayer, friendGiftToastMessage } from '@/lib/friends/applyGift'
 import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
@@ -396,11 +395,13 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
        ?? (state.player.activeMission?.id === state.missionId ? state.player.activeMission.mission : undefined)
        ?? null)
     : null
-  // Free mining: the player's own ore and amount replace the authored placeholder (nickel x1).
+  // Old saved free-mining goals do not impose an ore quota on a new trip.
   const mission = useMemo(
     () => {
       if (!baseMission) return null
-      const planned = applyFreeRunGoal(baseMission, state.player.freeRunGoal, runtimeCatalog.minerals)
+      const planned = baseMission.id === 'freeops-self-directed-mining' || baseMission.customPlan?.work === 'mine' || baseMission.category === 'free-mining'
+        ? { ...baseMission, requires: { ...baseMission.requires, minerals: {}, cargo_min: 1, drill_tier: 1 } }
+        : baseMission
       if (planned.payload?.instrumentId !== 'planet-scan-satellite' || !state.targetId) return planned
       const destination = runtimeCatalog.targets.find(target => target.id === state.targetId)
       return destination ? {
@@ -411,7 +412,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
         programReward: planned.programReward ? { ...planned.programReward, outcome: `Orbital survey of ${destination.name} complete. The scanning satellite remains in orbit.` } : planned.programReward,
       } : planned
     },
-    [baseMission, state.player.freeRunGoal, state.targetId, runtimeCatalog.minerals, runtimeCatalog.targets],
+    [baseMission, state.targetId, runtimeCatalog.targets],
   )
   const target = state.targetId
     ? runtimeCatalog.targets.find(t => t.id === state.targetId)

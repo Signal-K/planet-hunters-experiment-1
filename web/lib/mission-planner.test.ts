@@ -13,6 +13,14 @@ const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId
 const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 } })
 
 describe('self-planned missions', () => {
+  it('does not turn a saved mining choice into a quota or rocket requirement', () => {
+    const mining = { ...plan, work: 'mine' as const, mineral: 'gold', amount: 999 }
+    const mission = missionFromPlan(mining, target, STATIC_CATALOG.minerals)
+    expect(mission.requires.minerals).toEqual({})
+    expect(mission.requires.cargo_min).toBe(1)
+    expect(mission.requires.drill_tier).toBe(1)
+    expect(planQuote(mining, player(), STATIC_CATALOG).issues).toEqual([])
+  })
   it('blocks unscanned mining and deliveries before cargo can be deducted', () => {
     const p = { ...player(), chartedBodies: {} }
     for (const work of ['mine', 'deliver'] as const) expect(planQuote({ ...plan, work }, p, STATIC_CATALOG).issues).toContain('Scan this location from the map first.')
@@ -130,7 +138,8 @@ describe('self-planned missions', () => {
     const home = applyReturnArrived(returning)
     expect(home.player.stash?.iron).toBe(9)
     expect(home.deliveredCargo).toEqual({ iron: 3 })
-    expect(home.player.homeDeliveryPending).toBe(false)
+    // Even an empty returning ship visits the pad before its debrief.
+    expect(home.player.homeDeliveryPending).toBe(true)
     const merged = mergeRemoteState(home, DEFAULT_STATE)
     expect(deliveryCache(merged.player, target.id)).toEqual({ iron: 3 })
     expect(loadPlannedCargo({ ...state, player: { ...state.player, stash: { iron: 2 } } }, mission)).toBeNull()

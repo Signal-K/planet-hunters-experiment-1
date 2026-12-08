@@ -45,7 +45,7 @@ body:has([data-screen="hub"]) {
 .portrait-canvas:has(.theme-blueprint) .flight-plan-kicker,
 .portrait-canvas:has(.theme-blueprint) .flight-plan-btn,
 .portrait-canvas:has(.theme-blueprint) .flight-plan-skip,
-.portrait-canvas:has(.theme-blueprint) .flight-plan-chip { color: #175f9b; border-color: rgba(23, 95, 155, 0.45); }
+.portrait-canvas:has(.theme-blueprint) .flight-plan-chip { color: var(--dusk-info); border-color: var(--dusk-info); }
 .portrait-canvas:has(.theme-blueprint) .flight-plan-btn.is-primary { background: #175f9b; color: #ffffff; }
 .portrait-canvas:has(.theme-blueprint) .flight-plan .flight-plan-kicker,
 .portrait-canvas:has(.theme-blueprint) .flight-plan .flight-plan-action,

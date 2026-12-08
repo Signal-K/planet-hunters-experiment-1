@@ -421,8 +421,9 @@ export async function buildLaserField(opts: {
   const hull = new Sprite(orbitalTexture)
   hull.anchor.set(0.5)
   shipTex.source.scaleMode = 'linear'
-  hull.scale.set(64 / orbitalTexture.height)
-  hull.rotation = Math.PI / 2
+  const isLaunchSprite = !opts.rocketImageSrc || opts.rocketImageSrc === LAUNCH_ROCKET_SPRITE
+  hull.scale.set(64 / (isLaunchSprite ? orbitalTexture.height : orbitalTexture.width))
+  hull.rotation = isLaunchSprite ? Math.PI / 2 : Math.PI
   ship.addChild(hull)
   // Retro burn: the same flame, flipped to fire forward from the nose, under the hull.
   const retroArt = flameCanvas(48, 24, 3.7)

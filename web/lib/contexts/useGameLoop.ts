@@ -380,6 +380,11 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ?? entryMission
         ?? null
       if (!mission) return s
+      if (id === 'freeops-self-directed-mining' && destinationId) {
+        const destination = catalog.targets.find(target => target.id === destinationId)
+        if (!destination || !destination.minerals.length) return s
+        mission = { ...mission, targetId: destination.id }
+      }
       if (id === 'story-planet-scan-satellite-launch' && destinationId) {
         const destination = catalog.targets.find(target => target.id === destinationId)
         if (!destination) return s

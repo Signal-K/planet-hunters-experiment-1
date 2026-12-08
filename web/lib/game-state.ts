@@ -818,7 +818,8 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
     && remoteState.player.missionsDone < current.player.missionsDone
   const remoteStageIsAhead = typeof remoteState.player?.missionsDone === 'number'
     && remoteState.player.missionsDone > current.player.missionsDone
-  if (!current.player.activeMission && remoteActiveMission && !remoteStageIsOlder) {
+  const remoteRunIsParked = !!remoteState.player?.missionRunId && (current.player.pausedMissionRuns ?? []).some(run => run.missionRunId === remoteState.player?.missionRunId)
+  if (!current.player.activeMission && remoteActiveMission && !remoteStageIsOlder && !remoteRunIsParked) {
     merged.player.activeMission = remoteActiveMission
     merged.player.missionRunId = remoteState.player?.missionRunId
     merged.player.missionStartedAt = remoteState.player?.missionStartedAt

@@ -122,7 +122,7 @@ export default function TakeOnPocket({ kind, seed, start, hits, active, onReady,
         raf = requestAnimationFrame(draw)
       }
       draw(performance.now()); setReady(true); latest.current.onReady()
-    }).catch(() => { if (!cancelled) latest.current.onError('The Takeon renderer could not load. Reopen the target to retry.') })
+    }).catch(() => { if (!cancelled) latest.current.onError('The surface view could not load. Reopen the location to retry.') })
     return () => { cancelled = true; cancelAnimationFrame(raf); observer?.disconnect() }
   }, [kind, seed, survey])
   const tap = (event: React.PointerEvent<HTMLCanvasElement>) => {

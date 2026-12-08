@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { Target } from '@/lib/data'
 import type { RocketLivery } from '@/lib/flight/looks'
+import type { FlightState } from '@takeon/flight-engine'
 
 type Vec3 = [number, number, number]
 type Mesh = { vertices: Float32Array; count: number; mode: number }
@@ -83,9 +84,10 @@ const PLANET_COLORS: Record<string,Vec3> = { earth:[.1,.4,.74], moon:[.51,.53,.5
 function styleFor(target:Target){if(target.id==='earth')return 2;if(['jupiter','saturn','uranus','neptune'].includes(target.id))return 3;if(['europa','enceladus','titan'].includes(target.id))return 4;return 1}
 
 /** Full 3D transit landscape: lit body, orbit and ship are geometry, not sprites composited over a plane. */
-export default function Transit3DScene({target,progress,livery,boosting=false}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean}) {
+export default function Transit3DScene({target,progress,livery,boosting=false,flightState,rocketImageSrc}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean;flightState:()=>FlightState|null;rocketImageSrc?:string}) {
   const canvasRef=useRef<HTMLCanvasElement>(null)
-  const latest=useRef({target,progress,livery,boosting}); latest.current={target,progress,livery,boosting}
+  const shipRef=useRef<HTMLDivElement>(null)
+  const latest=useRef({target,progress,livery,boosting,flightState,rocketImageSrc}); latest.current={target,progress,livery,boosting,flightState,rocketImageSrc}
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas)return
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl){canvas.dataset.failed='true';return}
@@ -100,31 +102,43 @@ export default function Transit3DScene({target,progress,livery,boosting=false}: 
     const resize=()=>{const r=canvas.getBoundingClientRect(),dpr=Math.min(2,window.devicePixelRatio||1),w=Math.max(1,Math.floor(r.width*dpr)),h=Math.max(1,Math.floor(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h)}}
     const observer=new ResizeObserver(resize);observer.observe(canvas);resize()
     const stars:Vec3[]=Array.from({length:250},(_,i)=>{const a=i*2.39996,z=2*((i*0.61803398875)%1)-1,r=Math.sqrt(1-z*z);return[Math.cos(a)*r*90,Math.sin(a)*r*90,z*90]})
+    const points:number[]=[];for(const s of stars)points.push(s[0],s[1],s[2],0,1,0)
+    const starMesh:Mesh={vertices:new Float32Array(points),count:stars.length,mode:gl.POINTS}
+    const starBuf=gl.createBuffer()
+    if(starBuf){buffers.set(starMesh,starBuf);gl.bindBuffer(gl.ARRAY_BUFFER,starBuf);gl.bufferData(gl.ARRAY_BUFFER,starMesh.vertices,gl.STATIC_DRAW)}
     const drawMesh=(mesh:Mesh,model:number[],vp:number[],color:Vec3,style=0,seed=0)=>{const buffer=buffers.get(mesh);if(!buffer)return;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(loc.model,false,new Float32Array(model));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(multiply(vp,model)));gl.uniform3fv(loc.color,new Float32Array(color));gl.uniform3f(loc.light,-.55,.85,.38);gl.uniform1f(loc.style,style);gl.uniform1f(loc.seed,seed);gl.drawArrays(mesh.mode,0,mesh.count)}
     const draw=()=>{if(disposed)return;resize();rotation+=.003;const w=canvas.width,h=canvas.height;gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(.012,.021,.048,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.bindVertexArray(vao)
-      const progress=Math.max(0,Math.min(1,latest.current.progress)),cam:Vec3=[0,2.15,11],view=lookAt(cam,[0,0,-7]),proj=perspective(.82,w/h,.1,180),vp=multiply(proj,view)
+      const progress=Math.max(0,Math.min(1,latest.current.progress)),flight=latest.current.flightState(),cam:Vec3=[0,2.15,11],view=lookAt(cam,[0,0,-7]),proj=perspective(.82,w/h,.1,180),vp=multiply(proj,view)
       // Deep field, rendered as real points with no flat sky card.
-      const points:number[]=[];for(const s of stars)points.push(s[0],s[1],s[2],0,1,0);const starMesh:Mesh={vertices:new Float32Array(points),count:stars.length,mode:gl.POINTS};let starBuf=buffers.get(starMesh);if(!starBuf){starBuf=gl.createBuffer()??undefined;if(starBuf){buffers.set(starMesh,starBuf);gl.bindBuffer(gl.ARRAY_BUFFER,starBuf);gl.bufferData(gl.ARRAY_BUFFER,starMesh.vertices,gl.STATIC_DRAW)}}
-      if(starBuf){gl.bindBuffer(gl.ARRAY_BUFFER,starBuf);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(loc.model,false,new Float32Array(matIdentity()));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(vp));gl.uniform3f(loc.color,.58,.72,.96);gl.uniform3f(loc.light,0,1,0);gl.uniform1f(loc.style,0);gl.uniform1f(loc.seed,0);gl.drawArrays(gl.POINTS,0,starMesh.count)}
+      if(starBuf){const starsModel=translate(0,0,(flight?.scroll??0)%40);gl.bindBuffer(gl.ARRAY_BUFFER,starBuf);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(loc.model,false,new Float32Array(starsModel));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(multiply(vp,starsModel)));gl.uniform3f(loc.color,.58,.72,.96);gl.uniform3f(loc.light,0,1,0);gl.uniform1f(loc.style,0);gl.uniform1f(loc.seed,0);gl.drawArrays(gl.POINTS,0,starMesh.count)}
       const bodyZ=-21+progress*12,bodyRadius=5.8+progress*1.5,target=latest.current.target,color=PLANET_COLORS[target.id]??[.48,.47,.52],style=styleFor(target)
       drawMesh(meshes.sphere,multiply(translate(.25,0,bodyZ),multiply(rotateY(rotation),scale(bodyRadius,bodyRadius,bodyRadius))),vp,color,style,target.orbit)
       // Saturn's ring system and destination orbit are volumetric torus meshes.
       if(target.id==='saturn')drawMesh(meshes.ring,multiply(translate(.25,0,bodyZ),multiply(rotateX(1.27),scale(bodyRadius*.9,bodyRadius*.22,bodyRadius*.9))),vp,[.71,.62,.44],0,0)
       const orbitScale=bodyRadius*1.38;drawMesh(meshes.ring,multiply(translate(.25,0,bodyZ),multiply(rotateX(1.08),scale(orbitScale,orbitScale*.16,orbitScale))),vp,[.17,.76,.91],0,0)
-      // A few rocks drift through depth, each with its own rotation and mass.
-      for(let i=0;i<6;i++){const t=(i/6+rotation*.035)%1,x=Math.sin(i*13.7+rotation*.34)*3.6,y=Math.cos(i*8.2+rotation*.24)*2.4,z=-3-t*14,r=.15+(i%3)*.12;drawMesh(meshes.sphere,multiply(translate(x,y,z),multiply(rotateY(rotation*(i%2?1:-1)),scale(r*1.35,r,r))),vp,[.29,.32,.39],1,i)}
-      // Three-dimensional staged vehicle, including a distinct payload fairing, solar wings and an animated plume.
-      const bob=Math.sin(rotation*2)*.06,rocket=multiply(translate(-.15,bob,2.7),rotateX(-Math.PI/2));drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(0,0,0),scale(.42,1.55,.42))),vp,[...hexColor(latest.current.livery.hull)],0,0)
+      // Use the simulation's objects: visible rings and debris occupy the same lanes as collisions.
+      for(const o of flight?.objects ?? []){if(o.done||o.z<0||o.z>80)continue;const x=o.x*3.1,y=o.y*1.75,z=2.7-o.z*.3,r=Math.max(.18,o.r);if(o.kind==='debris')drawMesh(meshes.sphere,multiply(translate(x,y,z),multiply(rotateY(rotation),scale(r*1.35,r,r))),vp,[.29,.32,.39],1,o.id);else drawMesh(meshes.ring,multiply(translate(x,y,z),multiply(rotateX(Math.PI/2),scale(r*.45,r*.45,r*.45))),vp,[.17,.76,.91],0,o.id)}
+      // Keep the selected ship on the same simulated steering path as the hazards.
+      if (shipRef.current) {
+        shipRef.current.style.left = `${50 + (flight?.x ?? 0) * 27}%`
+        shipRef.current.style.top = `${70 - (flight?.y ?? 0) * 22}%`
+      }
+      if (!latest.current.rocketImageSrc) {
+      const bob=Math.sin(rotation*2)*.06,rocket=multiply(translate(-.15+(flight?.x??0)*3.1,bob+(flight?.y??0)*1.75,2.7),rotateX(-Math.PI/2));drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(0,0,0),scale(.42,1.55,.42))),vp,[...hexColor(latest.current.livery.hull)],0,0)
       drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,.78,0),scale(.42,.72,.42))),vp,[.85,.88,.9],0,0)
       drawMesh(meshes.engine,multiply(rocket,multiply(translate(0,-.72,0),scale(.23,.38,.23))),vp,[.2,.26,.32],0,0)
-      for(const side of [-1,1]){drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(side*.77,-.02,0),scale(.52,.035,.3))),vp,[...hexColor(latest.current.livery.trim)],0,0);drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(side*.3,-.16,0),scale(.07,.4,.12))),vp,[.5,.56,.62],0,0)}
+      for(const side of [-1,1]){drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(side*.48,-.18,0),scale(.17,1.0,.17))),vp,[...hexColor(latest.current.livery.hull)],0,0);drawMesh(meshes.cone,multiply(rocket,multiply(translate(side*.48,.38,0),scale(.17,.3,.17))),vp,[...hexColor(latest.current.livery.trim)],0,0);drawMesh(meshes.engine,multiply(rocket,multiply(translate(side*.48,-.75,0),scale(.12,.2,.12))),vp,[.2,.26,.32],0,0)}
       const plumeScale=latest.current.boosting?1.45:1;drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,-1.22,0),scale(.2,.8*plumeScale,.2))),vp,latest.current.boosting?[.12,.75,1]:[1,.42,.08],0,rotation)
+      }
       raf=requestAnimationFrame(draw)
     }
     canvas.dataset.ready='true';raf=requestAnimationFrame(draw)
     return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();gl.deleteProgram(p);for(const buffer of buffers.values())gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao)}
   },[])
-  return <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" aria-label={`${target.name} and the scanning rocket in orbit`} />
+  return <>
+    <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" aria-label={`${target.name} and the rocket in flight`} />
+    {rocketImageSrc && <div ref={shipRef} className="transit-ship" aria-hidden="true"><span className={boosting ? 'boosting' : ''} /><img src={rocketImageSrc} alt="" /></div>}
+  </>
 }
 
 function hexColor(value:string):[number,number,number]{const clean=value.replace('#','');return[0,2,4].map(start=>parseInt(clean.slice(start,start+2),16)/255) as [number,number,number]}

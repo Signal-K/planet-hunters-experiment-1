@@ -26,6 +26,18 @@ function stateWithRun(runId: string | undefined): GameState {
   })
 }
 
+describe('parked runs during preparation', () => {
+  it('does not reactivate a parked remote run over a new launch', () => {
+    const remote = stateWithRun('parked-run')
+    const snapshot = { key: 'parked-run', activeMission: remote.player.activeMission!, missionId: mission.id, targetId: target.id, rocket: remote.rocket, lastCargo: null, missionRunId: 'parked-run', missionPhase: 'mining' as const }
+    const current = { ...remote, screen: 'fab' as const, missionId: 'new-trip', player: { ...remote.player, activeMission: null, missionRunId: undefined, missionPhase: undefined, pausedMissionRuns: [snapshot] } }
+    const merged = mergeRemoteState(current, remote)
+    expect(merged.player.activeMission).toBeNull()
+    expect(merged.missionId).toBe('new-trip')
+    expect(merged.player.pausedMissionRuns?.some(run => run.missionRunId === 'parked-run')).toBe(true)
+  })
+})
+
 describe('scrubbed runs stay scrubbed', () => {
   it.each([['with a run id', 'run-1'], ['without a run id', undefined]])('a scrub survives a merge with a stale server copy %s', (_label, runId) => {
     const withRun = stateWithRun(runId)

@@ -123,21 +123,20 @@ export function buildRuntimeCatalog({
   // catalog responses are allowed to lag the authored frontend catalog; do
   // not let that transient gap render GO MINING disabled on the Program tab.
   const fallbackSelfDirectedMining: Mission = MISSIONS.find(mission => mission.id === SELF_DIRECTED_MINING_MISSION_ID)
-    ?? MISSIONS.find(mission => mission.tag === 'SELF-DIRECTED' && !mission.client && !mission.payload && !mission.construction)
     ?? {
       id: SELF_DIRECTED_MINING_MISSION_ID,
-      title: 'Self-Directed Mining Run',
-      brief: 'No client, no daily limit. Pick any reachable target, mine what looks valuable, and sell the haul yourself at market price.',
-      tag: 'SELF-DIRECTED',
+      title: 'Mining trip',
+      brief: 'Choose a destination, mine what you find, and bring it home.',
+      tag: 'FREE OPS',
       difficulty: 'L2',
       locked: false,
       sequence: missionsDone + 1,
       unlockAt: 'Reach Free Operations',
-      requires: { minerals: { nickel: 1 }, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
+      requires: { minerals: {}, cargo_min: 1, drill_tier: 1, max_orbit: 2 },
       payout: { francs: 0, affinity: 0 },
     }
   const hasSelfDirectedMining = catalog.missions.some(mission =>
-    mission.tag === 'SELF-DIRECTED' && !mission.client && !mission.payload && !mission.construction,
+    mission.id === SELF_DIRECTED_MINING_MISSION_ID,
   )
   let relationshipMissions = hasSelfDirectedMining || !fallbackSelfDirectedMining
     ? catalog.missions

@@ -41,10 +41,14 @@ export function MiningDPad({ disabled, onAltitude, onSpeed, obstacleAhead = fals
     }
     const stop = () => (dir === 'up' || dir === 'down' ? onAltitude(0) : onSpeed(0))
     return {
-      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { e.currentTarget.setPointerCapture?.(e.pointerId); go() },
+      onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => { e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId); go() },
       onPointerUp: stop,
       onPointerCancel: stop,
       onLostPointerCapture: stop,
+      onContextMenu: (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault(),
+      onKeyDown: (e: React.KeyboardEvent<HTMLButtonElement>) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) go() } },
+      onKeyUp: (e: React.KeyboardEvent<HTMLButtonElement>) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stop() } },
+      onBlur: stop,
     }
   }
   const label: Record<Dir, string> = { up: 'Climb', down: 'Descend', left: 'Reverse', right: 'Forward', ...labels }
@@ -92,6 +96,7 @@ export function MiningFireButton({ charges, max, charging, firing, ready = false
       className={styles.fire}
       data-testid={testId}
       data-beacon="mining-fire-laser"
+      data-coach-target="mining-fire-laser"
       data-state={state}
       data-meter={meter || undefined}
       data-charging={charging || undefined}
@@ -104,6 +109,7 @@ export function MiningFireButton({ charges, max, charging, firing, ready = false
       onPointerUp={onRelease}
       onPointerCancel={onRelease}
       onLostPointerCapture={onRelease}
+      onContextMenu={e => e.preventDefault()}
       onClick={e => { if (e.detail === 0) onKeyFire() }}
     >
       <span className={styles.fireRing} aria-hidden="true" />

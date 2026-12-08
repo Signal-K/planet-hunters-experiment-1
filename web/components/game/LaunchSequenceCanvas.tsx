@@ -1,26 +1,60 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { BASE_SCENE_ASSET_MANIFEST, drawBaseScene } from '@takeon/base-scene'
+import { ASSET_ROOT } from '@/lib/scene/base-site'
 import styles from './LaunchSequence.module.css'
 
 interface Props {
   rocketName: string
   rocketImage: string
   targetName: string
+  placed?: string[]
   onComplete: () => void
 }
 export const LAUNCH_COMPLETE_MS = 4_600
-const FADE_FROM_MS = 3_300
+const FADE_FROM_MS = 4_000
 
 /** Launch is an action the player holds through the full ascent. Releasing early resets ignition. */
-export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, onComplete }: Props) {
+export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, placed, onComplete }: Props) {
   const [elapsed, setElapsed] = useState(0)
   const [holding, setHolding] = useState(false)
+  const baseRef = useRef<HTMLCanvasElement>(null)
+  const [pad, setPad] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
   const completeRef = useRef(onComplete)
   const firedRef = useRef(false)
   const heldRef = useRef(false)
   const elapsedRef = useRef(0)
   completeRef.current = onComplete
+
+  useEffect(() => {
+    const canvas = baseRef.current
+    if (!canvas) return
+    let cancelled = false
+    const assets = Object.fromEntries(Object.entries(BASE_SCENE_ASSET_MANIFEST).map(([key, path]) => {
+      const image = new Image()
+      image.src = `${ASSET_ROOT}${path}`
+      return [key, image]
+    })) as Record<string, HTMLImageElement>
+    const draw = () => {
+      const rect = canvas.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2)
+      if (!rect.width || !rect.height) return
+      canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      const types: Record<string, string> = { launchpad: 'launchpad', hangar: 'workshop', 'control-station': 'control', 'surface-silo': 'storage' }
+      const owned = new Set(placed ?? ['launchpad', 'hangar', 'control-station'])
+      if (owned.has('launchpad')) owned.add('control-station')
+      const facilities = Object.entries(types).filter(([id]) => owned.has(id)).map(([id, type]) => ({ id, type }))
+      const layout = drawBaseScene(ctx, rect.width, rect.height, { facilities, seed: 12612, dpr, assets })
+      const site = layout.find(item => item.id === 'launchpad')
+      if (site && !cancelled) setPad({ x: site.x + site.width * .35, y: site.y + site.height * .06, width: site.width * .30, height: site.height * .91 })
+    }
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(draw)
+    observer?.observe(canvas)
+    void Promise.all(Object.values(assets).map(image => image.decode?.().catch(() => undefined))).then(() => { if (!cancelled) draw() })
+    return () => { cancelled = true; observer?.disconnect() }
+  }, [placed])
 
   useEffect(() => {
     let frame = 0
@@ -70,15 +104,19 @@ export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, onCo
 
   const progress = elapsed / LAUNCH_COMPLETE_MS
   const fade = Math.max(0, Math.min(1, (elapsed - FADE_FROM_MS) / (LAUNCH_COMPLETE_MS - FADE_FROM_MS)))
-  const phase = elapsed < 900 ? 'Ignition · hold to light engines' : elapsed < 2_000 ? 'Liftoff · keep holding' : elapsed < FADE_FROM_MS ? 'Ascent · climbing to orbit' : 'Orbit insertion · keep holding'
+  const phase = elapsed < 900 ? 'Ignition · hold to light engines' : elapsed < 2_000 ? 'Liftoff · keep holding' : elapsed < FADE_FROM_MS ? 'Ascent · leaving the atmosphere' : 'Heading out · keep holding'
+  const ascent = Math.max(0, (elapsed - 900) / (LAUNCH_COMPLETE_MS - 900))
 
   return (
     <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < 900 ? 'countdown' : 'ascent'}>
       <div aria-hidden="true" className={styles.fade} data-testid="launch-fade" style={{ opacity: fade }} />
       <div className={styles.starfield} data-testid="launch-starfield" aria-hidden="true" />
       <div className={styles.horizon} aria-hidden="true" />
-      <img className={styles.rocket} src={rocketImage} alt="" aria-hidden="true" style={{ transform: `translate(-50%, ${-progress * 35}vh) rotate(-90deg)` }} />
-      <div className={styles.flame} aria-hidden="true" style={{ opacity: holding ? 1 : 0.18, transform: `translateY(${-progress * 35}vh)` }} />
+      <canvas ref={baseRef} className={styles.base} aria-hidden="true" style={{ opacity: Math.max(0, 1 - ascent * 1.4) }} />
+      {pad && <div className={styles.padRocket} style={{ left: pad.x, top: pad.y, width: pad.width, height: pad.height, '--rocket-length': `${pad.height}px`, '--rocket-width': `${pad.width}px`, transform: `translateY(-${ascent * (pad.y + pad.height + 80)}px)` } as React.CSSProperties}>
+        <img src={rocketImage} alt="" aria-hidden="true" />
+        <div className={styles.padFlame} aria-hidden="true" style={{ opacity: holding && elapsed >= 900 ? 1 : 0 }} />
+      </div>}
       <p className={styles.caption} role="status"><span>{rocketName}</span><span>{phase}</span></p>
       <p className={styles.route}>Orbit → {targetName}</p>
       <button
@@ -94,6 +132,7 @@ export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, onCo
         onPointerUp={release}
         onPointerCancel={release}
         onLostPointerCapture={release}
+        onContextMenu={event => event.preventDefault()}
         onKeyDown={keyDown}
         onKeyUp={keyUp}
         onBlur={release}

@@ -169,7 +169,6 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
     cargoRef.current = next
     setCargo(next)
   }, [])
-  // Free mining only ever stores: the haul goes into the Earth silo, and anything past its room is left behind.
   const fireRef = useRef<(() => void) | null>(null)
   const scrollRef = useRef<((dx: number) => void) | null>(null)
   const steerRef = useRef<((dir: number) => void) | null>(null)
@@ -240,7 +239,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   // lights up for ore whose mineral is still short of the order — not any
   // ore in the deposit's full mineral pool.
   const neededMineralsRef = useRef<Set<string> | null>(null)
-  neededMineralsRef.current = new Set(
+  neededMineralsRef.current = isFreeHaulEligible ? null : new Set(
     nightRun
       ? (shownCatches < ORIONIDS_FRAGMENT_GOAL ? [fragmentId] : [])
       : Object.entries(mission.requires.minerals)
@@ -443,7 +442,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
 
   // Downloaded/shared sectors supply the mix. Required ore still leads the field;
   // unmapped bodies use composition, and shower fragments never become seams.
-  const seamRequired = Object.keys(mission.requires.minerals).filter(id => !(nightRun && id === fragmentId))
+  const seamRequired = Object.keys(isFreeHaulEligible ? {} : mission.requires.minerals).filter(id => !(nightRun && id === fragmentId))
   const seamPool = miningSeamPool(probeEvidence, target, seamRequired, nightRun ? [fragmentId] : [])
   const depositMinerals = seamPool.minerals
 
@@ -532,11 +531,11 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
         <div className="mining-success-overlay" data-testid="self-directed-first-success-popup" style={{ position: 'absolute', inset: 0, zIndex: 75, display: 'flex', alignItems: 'flex-start', padding: '72px 16px 16px', pointerEvents: 'none' }}>
           <Panel className="mining-success-panel" accent="var(--ln-cyan)" surface="glass" style={{ padding: 14, width: '100%', maxWidth: 520, margin: '0 auto', pointerEvents: 'auto' }}>
             <div style={{ fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800, letterSpacing: '0.22em', color: 'var(--ln-text)', textTransform: 'uppercase', marginBottom: 6 }}>
-              First Exploration Haul Secured · {totalCollected}/{totalNeeded}
+              First haul secured
             </div>
             <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-dim)', lineHeight: 1.45 }}>
-              This cargo is yours. Return to Earth and it goes into your silo, ready to craft with.
-              {' '}The goal is {totalNeeded}. Keep mining, or return any time.
+              This cargo is yours. Back on Earth, you can store it if there is room or sell it.
+              Keep mining until your hold is full or you run out of charges, or return any time.
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
               <button
@@ -593,7 +592,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
           <span className="mining-start-brief__eyebrow">{nightRun ? `${showerName} shower` : isSelfDirected ? 'Free mining · no client' : mission.title}</span>
           <strong>{briefGoal}</strong>
           <span>{secondaryAction ? secondaryAction.brief
-            : isSelfDirected ? (storageFree !== undefined ? `Steer over any seam and fire. The haul goes into your Earth silo · ${storageFree} free.` : 'Steer over any seam and fire. The haul goes into your Earth silo.')
+            : isSelfDirected ? (storageFree !== undefined ? `Steer over any seam and fire. Store or sell your haul back home · ${storageFree} silo spaces free.` : 'Steer over any seam and fire. Store or sell your haul back home.')
             : 'Steer over a labelled seam, then press Fire.'}</span>
         </button>
       )}

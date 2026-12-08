@@ -9,7 +9,7 @@ export function debriefStatus({ shipDestroyed, orbitalDeployment, homeSettled, d
   return {
     status: shipDestroyed ? 'Hull lost · cargo recovered'
       : orbitalDeployment ? 'Commissioned · instrument online'
-      : homeSettled ? 'Returned to Earth · rocket recycled'
+      : homeSettled ? 'Returned to Earth · cargo unloaded'
       : dismantled ? 'Rocket recycled · mission complete' : 'Mission complete',
     destinationLabel: homeSettled ? 'Returned from' : 'Mission destination',
     canTeardown: !shipDestroyed && !orbitalDeployment && !recycled,

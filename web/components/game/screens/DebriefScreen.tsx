@@ -16,7 +16,6 @@ import styles from './DebriefScreen.module.css'
 import { useHelp } from '@/components/ui/useHelp'
 import { UI_ZONES } from '@/lib/ui-zones'
 import { ScrapSequenceCanvas } from '@/components/game/ScrapSequenceCanvas'
-import SolarSurface from '@/components/game/screens/SolarSurface'
 import { formatCurrency } from '@/lib/format'
 import type { HomeSettlement } from '@/lib/game-types'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
@@ -129,7 +128,6 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   return (
     <div className={`game-screen debrief-game ${styles.screen}`}>
       <div className={styles.terrainBackdrop} aria-hidden="true" data-terrain-ready={hasSurfaceTerrain}>
-        {hasSurfaceTerrain && <SolarSurface targetId={target.id} ground={objectColours} onReady={onObjectReady} />}
         <div className={styles.terrainShade} />
       </div>
 
@@ -140,7 +138,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           <HubClockWidget />
         </div>
         <div className={styles.cluster}>
-          <span className="scene-chip">{haulUnits} U</span>
+          <span className="scene-chip">{haulUnits} {haulUnits === 1 ? 'unit' : 'units'}</span>
           {help.button}
         </div>
       </div>
@@ -227,11 +225,11 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         </section>
 
         <section className={styles.settle} aria-label="Settle up">
-        <section className={styles.objectState} data-testid="debrief-object-state" aria-label={`${target.name} current state`}>
+        {!isFreeHaulMission(mission, cargo) && <section className={styles.objectState} data-testid="debrief-object-state" aria-label={`${target.name} current state`}>
           <header><span>Live object view</span><strong>{isPlanetScanMission ? 'Orbital scan complete' : result.status}</strong></header>
           <div className={styles.objectRender}><SolarOrbitGlobe targetId={target.id} colours={objectColours} scale={1} opacity={1} onReady={onObjectReady} landable={false} /></div>
-          <p>{target.name} · {hasSurfaceTerrain ? 'Takeon terrain model' : 'orbital view'}</p>
-        </section>
+          <p>{target.name} · {hasSurfaceTerrain ? 'Surface view' : 'Orbital view'}</p>
+        </section>}
         {(storyItem || mission.payload?.instrumentId === 'survey-probe' || exits.some(exit => exit.id !== 'again' && exit.id !== 'probe')) && <section className={styles.card} data-surface="cream">
           {(storyItem || mission.payload?.instrumentId === 'survey-probe') && <p className={styles.note} data-testid="mission-next-handoff">
             {storyItem ? storyItem.unlocks : 'Probe released. Its survey is paused; your progress has been preserved.'}
@@ -300,11 +298,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
             <p className={styles.note}>Order incomplete. The fee is paid on a full delivery.</p>
           </section>
         )}
-        </section>
         <div className={styles.dock} data-ui-zone={UI_ZONES.bottomActions}>
-          <GhostBtn testId="debrief-exit-again" full={false} disabled={collecting} onClick={() => collect('again')}>
-            Choose next flight
-          </GhostBtn>
         <PrimaryBtn
           kind="cyan"
           full={false}
@@ -312,9 +306,10 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           disabled={collecting}
           onClick={() => collect('base')}
         >
-          {mission.payload?.instrumentId === 'planet-scan-satellite' ? 'Complete mission · return to map' : 'Complete flight · return to Base'}
+          {mission.payload?.instrumentId === 'planet-scan-satellite' ? 'Return to map' : 'Return to Base'}
         </PrimaryBtn>
         </div>
+        </section>
       </article>
 
       {scrapping && (
@@ -398,23 +393,26 @@ function HomeSettlementLedger({ settlement, clientName, vehicleCost, vehicleName
   const leftUnits = units(settlement.left ?? {})
   const siloUnits = units(settlement.siloed)
   const clientUnits = units(settlement.consumed)
-  const net = settlement.payout - vehicleCost
+  const soldUnits = units(settlement.sold ?? {})
+  const unitLabel = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`
+  const net = settlement.payout + (settlement.marketPayout ?? 0) - vehicleCost
   return (
     <section className={styles.card} data-surface="cream" data-testid="debrief-home-ledger">
-      <p className={styles.kicker}>Ledger</p>
+      <p className={styles.kicker}>Cargo and earnings</p>
       {!freeHaul && (settlement.payout > 0
-        ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${clientUnits} U`} value={settlement.payout} />
+        ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${unitLabel(clientUnits)}`} value={settlement.payout} />
         : <p className={styles.note} data-testid="debrief-home-short">Order incomplete. The fee is paid on a full delivery.</p>)}
+      {(settlement.marketPayout ?? 0) > 0 && <PayRow label={`Sold · ${unitLabel(soldUnits)}`} value={settlement.marketPayout ?? 0} />}
       {leftUnits > 0 && (
         <div className={styles.row} data-testid="debrief-home-left">
           <span>Left behind</span>
-          <span>{leftUnits} U</span>
+          <span>{unitLabel(leftUnits)}</span>
         </div>
       )}
       {siloUnits > 0 && (
         <div className={styles.row} data-testid="debrief-home-silo">
           <span>Kept in silo</span>
-          <span>{siloUnits} U</span>
+          <span>{unitLabel(siloUnits)}</span>
         </div>
       )}
       {vehicleCost !== 0 && <PayRow label={`Vehicle · ${vehicleName}`} value={-vehicleCost} signed />}

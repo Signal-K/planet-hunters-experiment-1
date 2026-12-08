@@ -625,7 +625,9 @@ export function useAuthSync({
               }
               return dropSettledMissionRuns(current)
             }
-            if (current.player.activeMission) return current
+            // A receipt may arrive while the player is choosing a new flight.
+            // Do not attach an older run over that preparation and clear its staged rocket.
+            if (current.player.activeMission || ['targets', 'rocket-buy', 'fab'].includes(current.screen)) return current
             const arrivalAt = phase === 'transit' && target && transitStartedAt !== null && current.player.explorationUnlocked
               ? transitStartedAt + travelDurationMs(target, 42 * 1000)
               : null

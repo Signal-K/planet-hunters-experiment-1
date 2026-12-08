@@ -1,8 +1,6 @@
 'use client'
 
-// SSL-553: back home. The rocket touches down on the Earth Base pad, then a roomy
-// delivery sheet over the base settles the haul: per mineral, units go to the
-// client (fulfils the contract) or the Surface Silo. Ore that fits neither stays behind.
+// Back home, allocate the returned haul after the rocket lands.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MineralMeta, Mission } from '@/lib/data'
@@ -11,12 +9,9 @@ import { formatCurrency } from '@/lib/format'
 import HubScreen from './HubScreen'
 import {
   clientDemand, clientPayout, contractFulfilled, defaultHomeSplit, leftBehind, releaseUnit, shiftUnit,
-  siloRoomFor, splitTotals, type HomeDestination, type HomeSplit,
+  siloRoomFor, splitTotals, homeMineralPrice, type HomeDestination, type HomeSplit,
 } from '@/lib/systems/HomeDeliverySystem'
 import styles from './HomecomingScreen.module.css'
-const MAX_CRATES = 8
-
-interface Crate { id: string; kind: 'silo' | 'left'; color: string; x: number; y: number; delay: number }
 
 interface Props {
   player: Player
@@ -25,6 +20,8 @@ interface Props {
   minerals: Record<string, MineralMeta>
   clientName?: string
   onConfirm: (split: HomeSplit) => void
+  onLanded: () => void
+  rocketImageSrc: string
   /** Skip the touchdown (fixtures, reduced motion). */
   landed?: boolean
 }
@@ -32,9 +29,10 @@ interface Props {
 const CHOICES: { key: HomeDestination; label: string; hint: string }[] = [
   { key: 'client', label: 'Deliver to client', hint: 'Fulfils the contract' },
   { key: 'silo', label: 'Store in silo', hint: 'Surface storage' },
+  { key: 'market', label: 'Sell', hint: 'Open market' },
 ]
 
-export default function HomecomingScreen({ player, mission, cargo, minerals, clientName, onConfirm, landed = false }: Props) {
+export default function HomecomingScreen({ player, mission, cargo, minerals, clientName, onConfirm, onLanded, rocketImageSrc, landed = false }: Props) {
   const [down, setDown] = useState(landed)
   useEffect(() => {
     if (down) return
@@ -43,9 +41,20 @@ export default function HomecomingScreen({ player, mission, cargo, minerals, cli
     return () => window.clearTimeout(id)
   }, [down])
 
+  const hasCargo = !player.cargoSettledOffworld && Object.values(cargo).some(units => units > 0)
+  const landedCallback = useRef(onLanded)
+  landedCallback.current = onLanded
+  useEffect(() => { if (down && !hasCargo) landedCallback.current() }, [down, hasCargo])
+
   const demand = useMemo(() => clientDemand(mission, cargo), [mission, cargo])
   const silo = useMemo(() => siloRoomFor(player, cargo), [player, cargo])
-  const [split, setSplit] = useState<HomeSplit>(() => defaultHomeSplit(cargo, demand, silo.free))
+  const [split, setSplit] = useState<HomeSplit>(() => {
+    const initial = defaultHomeSplit(cargo, demand, silo.free)
+    for (const id of Object.keys(initial)) {
+      if (homeMineralPrice(id, player) > 0) initial[id].market = leftBehind(initial, cargo, id)
+    }
+    return initial
+  })
   const totals = splitTotals(split)
   const payout = clientPayout(mission, split, demand, player.missionsDone)
   const fulfilled = contractFulfilled(split, demand)
@@ -53,42 +62,20 @@ export default function HomecomingScreen({ player, mission, cargo, minerals, cli
   const leftUnits = Object.keys(cargo).reduce((n, id) => n + leftBehind(split, cargo, id), 0)
   const shortBy = Object.entries(demand).reduce((n, [id, want]) => n + Math.max(0, want - (split[id]?.client ?? 0)), 0)
 
-  const rootRef = useRef<HTMLDivElement>(null)
-  const [crates, setCrates] = useState<Crate[] | null>(null)
-  const settling = crates !== null
-  const settledTimer = useRef<number | null>(null)
   const settlementStarted = useRef(false)
-  useEffect(() => () => { if (settledTimer.current) window.clearTimeout(settledTimer.current) }, [])
-
-  // Settle: crates leave the rocket (stored ones sink into the ground, sold ones fly to the francs counter), the rocket is
-  // dismantled from the top, then the settlement is confirmed.
   const settle = () => {
-    if (settlementStarted.current) return
+    if (settlementStarted.current || leftUnits > 0) return
     settlementStarted.current = true
-    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const root = rootRef.current
-    const rocket = root?.querySelector('[data-testid="pad-rocket"]')?.getBoundingClientRect()
-    const box = root?.getBoundingClientRect()
-    if (reduced || !rocket || !box) { onConfirm(split); return }
-    const out: Crate[] = []
-    for (const [id, row] of Object.entries(split)) {
-      const color = minerals[id]?.color ?? '#c8ccd2'
-      for (let i = 0; i < row.silo && out.length < MAX_CRATES; i++) out.push({ id: `${id}-s${i}`, kind: 'silo', color, x: 0, y: 0, delay: 0 })
-    }
-    const startX = rocket.left - box.left + rocket.width / 2
-    const startY = rocket.top - box.top + rocket.height * 0.7
-    setCrates(out.map((c, i) => ({ ...c, x: startX + (i % 4) * 10 - 15, y: startY, delay: i * 140 })))
-    settledTimer.current = window.setTimeout(() => onConfirm(split), SETTLE_MS)
+    onConfirm(split)
   }
-  const storedUnits = totals.silo
-
-  const available = (key: HomeDestination) => key === 'client' ? hasClient : silo.capacity > 0
+  const marketPayout = Object.entries(split).reduce((total, [id, row]) => total + (row.market ?? 0) * homeMineralPrice(id, player), 0)
+  const available = (key: HomeDestination) => key === 'client' ? hasClient : key === 'silo' ? silo.capacity > 0 : true
 
   return (
-    <div ref={rootRef} className={styles.root} data-testid="homecoming-screen" data-landed={down ? 'true' : 'false'} data-settling={settling ? 'true' : undefined}>
-      <HubScreen player={player} homecoming padLanding={!down} onFocusBuilding={() => {}} onOpenScene={() => {}} />
-      {!down && <p className={styles.settleNote} role="status" data-testid="recovery-status">Capsule parachutes · booster returning to the catch tower</p>}
-      {down && !settling && (
+    <div className={styles.root} data-testid="homecoming-screen" data-landed={down ? 'true' : 'false'}>
+      <HubScreen player={player} homecoming homecomingRocketImage={rocketImageSrc} padLanding={!down} onFocusBuilding={() => {}} onOpenScene={() => {}} />
+      {!down && <p className={styles.settleNote} role="status" data-testid="recovery-status">Returning to the launchpad</p>}
+      {down && hasCargo && (
         <div className={styles.scrim}>
           <section className={styles.sheet} aria-label="Deliver cargo" data-testid="delivery-sheet">
             <header className={styles.head}>
@@ -115,23 +102,21 @@ export default function HomecomingScreen({ player, mission, cargo, minerals, cli
                       <span className={styles.units}>{cargo[id]} {cargo[id] === 1 ? 'unit' : 'units'}</span>
                     </div>
                     <div className={styles.choices}>
-                      {CHOICES.map(choice => {
+                      {CHOICES.filter(choice => available(choice.key) && (choice.key !== 'client' || (demand[id] ?? 0) > 0) && (choice.key !== 'market' || homeMineralPrice(id, player) > 0)).map(choice => {
                         const on = available(choice.key) && (choice.key !== 'client' || (demand[id] ?? 0) > 0)
-                        const note = choice.key === 'client'
-                          ? (demand[id] ? `Needs ${demand[id]}` : 'Not ordered')
-                          : `${silo.free - totals.silo} free`
+                        const note = choice.key === 'client' ? `Needs ${demand[id]}` : choice.key === 'silo' ? `${silo.free - totals.silo} free` : `${formatCurrency(homeMineralPrice(id, player))} each`
                         const canAdd = on && !(choice.key === 'client' && row.client >= (demand[id] ?? 0))
                           && !(choice.key === 'silo' && totals.silo >= silo.free)
-                          && (leftBehind(split, cargo, id) > 0 || row[choice.key === 'client' ? 'silo' : 'client'] > 0)
-                        const canRemove = on && row[choice.key] > 0
+                          && (leftBehind(split, cargo, id) > 0 || CHOICES.some(other => other.key !== choice.key && (row[other.key] ?? 0) > 0))
+                        const canRemove = on && (row[choice.key] ?? 0) > 0
                         return (
                           <div key={choice.key} className={styles.choice} data-kind={choice.key} data-disabled={on ? undefined : 'true'}>
-                            <span className={styles.choiceLabel}>{choice.label}</span>
+                            <span className={styles.choiceLabel}>{choice.key === 'client' ? 'Client' : choice.key === 'silo' ? 'Silo' : 'Sell'}</span>
                             <span className={styles.choiceNote}>{note}</span>
                             <div className={styles.stepper}>
                               <button type="button" aria-label={`Fewer ${meta?.name ?? id} to ${choice.label}`} disabled={!canRemove}
                                 onClick={() => setSplit(s => releaseUnit(s, id, choice.key))}>−</button>
-                              <output data-testid={`split-${id}-${choice.key}`}>{row[choice.key]}</output>
+                              <output data-testid={`split-${id}-${choice.key}`}>{row[choice.key] ?? 0}</output>
                               <button type="button" aria-label={`More ${meta?.name ?? id} to ${choice.label}`} disabled={!canAdd}
                                 onClick={() => setSplit(s => shiftUnit(s, cargo, id, choice.key, demand, silo.free))}>+</button>
                             </div>
@@ -146,33 +131,21 @@ export default function HomecomingScreen({ player, mission, cargo, minerals, cli
 
             <footer className={styles.foot}>
               <dl className={styles.summary}>
-                <div><dt>Client</dt><dd data-testid="summary-client">{hasClient ? (fulfilled ? formatCurrency(payout) : `Short ${shortBy}`) : '—'}</dd></div>
+                {hasClient && <div><dt>Client</dt><dd data-testid="summary-client">{fulfilled ? formatCurrency(payout) : `Short ${shortBy}`}</dd></div>}
                 <div><dt>Silo</dt><dd>{totals.silo} {totals.silo === 1 ? 'unit' : 'units'}</dd></div>
-                <div><dt>Left behind</dt><dd data-testid="summary-left">{leftUnits} {leftUnits === 1 ? 'unit' : 'units'}</dd></div>
+                {totals.market > 0 && <div><dt>Sell</dt><dd>{formatCurrency(marketPayout)}</dd></div>}
+                {leftUnits > 0 && <div><dt>Choose a destination</dt><dd data-testid="summary-left">{leftUnits} {leftUnits === 1 ? 'unit' : 'units'}</dd></div>}
               </dl>
-              <button type="button" className={styles.confirm} data-testid="delivery-confirm" onClick={settle}>
+              <button type="button" className={styles.confirm} data-testid="delivery-confirm" onClick={settle} disabled={leftUnits > 0}>
                 Settle cargo
               </button>
             </footer>
           </section>
         </div>
       )}
-      {settling && (
-        <>
-          {crates!.map(c => (
-            <i key={c.id} className={styles.crate} data-kind={c.kind} data-testid={`crate-${c.kind}`}
-              style={{ left: c.x, top: c.y, background: c.color, animationDelay: `${c.delay}ms` }} />
-          ))}
-          <p className={styles.settleNote} role="status" data-testid="settle-note">
-            {[storedUnits > 0 ? `Stored ${storedUnits} in the silo` : '', leftUnits > 0 ? `Left ${leftUnits} behind` : '', 'Rocket recycled'].filter(Boolean).join(' · ')}
-          </p>
-        </>
-      )}
+
     </div>
   )
 }
 
 const TOUCHDOWN_MS = 6200
-
-/** Cargo leaves the hold and the rocket is taken apart before the base returns. */
-const SETTLE_MS = 2400

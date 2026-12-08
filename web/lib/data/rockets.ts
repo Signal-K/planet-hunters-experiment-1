@@ -53,7 +53,7 @@ export const ROCKET_MODELS: RocketModel[] = [
     missionsRequired: 6,
     locked: false,
     stats: { cargo: 18, maxOrbit: 9, drillTier: 3 },
-    img: '/parts/hull_mk3_heavy_t3.png',
+    img: ROCKET_ASSETS.surveyor.exterior,
     unlockHint: 'Unlocks after 6 missions',
   },
   {
