@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { drawBaseScene, BASE_SCENE_ASSET_MANIFEST, type BaseFacility, type BaseFacilityLayout } from '@takeon/base-scene'
-import type { Target } from '@/lib/data'
+import { ROCKET_MODELS, type Target } from '@/lib/data'
+import { rocketPadLevel } from '@/lib/data/rockets'
 import type { Player, Screen } from '@/game-context'
 import { BaseMenuSheet, type BaseMenuItem } from '@/components/game/hub/BaseMenuSheet'
 import { HubClockWidget } from '@/components/game/hub/HubClockWidget'
@@ -24,6 +25,7 @@ import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { SCENE_NAMES } from '@/lib/ui-strings'
+import { agencyRocket } from '@/lib/rockets'
 
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 
@@ -67,6 +69,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
   const [debugCoordinates, setDebugCoordinates] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [servicingPad, setServicingPad] = useState(false)
+  const [launchpadOpen, setLaunchpadOpen] = useState(false)
   const [agencyTray, setAgencyTray] = useState(false)
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
@@ -138,6 +141,12 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
   }, [debugCoordinates, facilities, homecoming, padLanding, player.selectedStagedRocketId, player.stagedRockets, sceneAssets, size])
 
   const padWorn = padNeedsService(player)
+  const launchpadLevel = agencyTier(player, 'launch')
+  const selectedPadRocket = player.stagedRockets?.find(rocket => rocket.id === player.selectedStagedRocketId && rocket.location === 'launchpad')
+  const padRocketName = selectedPadRocket ? ROCKET_MODELS.find(model => model.id === selectedPadRocket.rocketId)?.name ?? 'Rocket on the pad' : undefined
+  const nextRocket = ROCKET_MODELS
+    .filter(model => model.tier > agencyRocket(player).tier)
+    .sort((a, b) => a.tier - b.tier)[0]
   const launchAction = player.pendingLaunch
     ? () => onOpenScene('fab')
     : player.activeMission
@@ -155,7 +164,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },
   ]
   const handleFacility = (id: string) => {
-    if (id === 'launchpad') return padWorn && onServiceLaunchpad ? setServicingPad(true) : onFocusBuilding('launchpad')
+    if (id === 'launchpad') return setLaunchpadOpen(true)
     if (id === 'control-station') return onOpenScene('mission-history')
     if (id === 'surface-silo') return onOpenScene('surface-silo')
     if (id === 'hangar') return onFocusBuilding('hangar')
@@ -186,7 +195,7 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
       </header>
     </div>
 
-    {!homecoming && <button
+    {!homecoming && !launchpadOpen && <button
       className={styles.launchButton}
       type="button"
       data-testid="base-launch-btn"
@@ -195,6 +204,22 @@ export default function HubScreen({ player, onUpdatePlayer, targets = [], onFocu
     >{launchLabel}</button>}
 
     {help.layer}
+    {launchpadOpen && <section className={styles.launchpadDetail} aria-label="Launchpad details" data-testid="launchpad-detail">
+      <div className={styles.launchpadCopy}>
+        <div className={styles.launchpadEyebrow}>Launchpad · Level {launchpadLevel}</div>
+        <h2>Launch site</h2>
+        <p className={styles.launchpadStatus} data-state={padWorn ? 'service' : player.pendingLaunch ? 'preparing' : player.activeMission ? 'flight' : 'ready'}>
+          <span aria-hidden="true" />{padWorn ? 'Service needed' : player.pendingLaunch ? 'Rocket preparation in progress' : player.activeMission ? 'Flight in progress' : padRocketName ? `${padRocketName} on the pad` : 'Ready for mission preparation'}
+        </p>
+        {nextRocket && <p className={styles.launchpadNext}>Next rocket: <strong>{nextRocket.name}</strong> · requires {nextRocket.missionsRequired} missions and level {rocketPadLevel(nextRocket)} launchpad</p>}
+      </div>
+      <div className={styles.launchpadActions}>
+        <button className={styles.launchpadClose} type="button" onClick={() => setLaunchpadOpen(false)} aria-label="Close launchpad details">Close</button>
+        {padWorn && onServiceLaunchpad
+          ? <button className={styles.launchpadPrimary} type="button" onClick={() => { setLaunchpadOpen(false); setServicingPad(true) }}>Service launchpad</button>
+          : <button className={styles.launchpadPrimary} type="button" onClick={() => { setLaunchpadOpen(false); launchAction() }}>{player.pendingLaunch ? 'Continue preparation' : player.activeMission ? 'Resume flight' : 'Plan a launch'}</button>}
+      </div>
+    </section>}
     {menuOpen && <BaseMenuSheet onClose={() => setMenuOpen(false)} items={menuItems} />}
     {agencyTray && onUpdatePlayer && <div className={styles.choiceBackdrop}><section className={styles.choiceTray} role="dialog" aria-modal="true" aria-label="Your agency">
       <header><h2>Your agency</h2><button onClick={() => setAgencyTray(false)}>Close</button></header>

@@ -73,11 +73,6 @@ export function ScreenContent(props: ScreenContentProps) {
   if (['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
   const [mapScene, setMapScene] = useState<{ view: 'inner' | 'outer'; selectedLocationId: string | null }>({ view: 'inner', selectedLocationId: null })
   useEffect(() => {
-    if (props.screen !== 'launchpad' || !props.game.hydrated) return
-    if (props.game.mission && props.game.target) props.game.go('fab')
-    else props.game.goToMissions()
-  }, [props.screen, props.game.hydrated, props.game.mission, props.game.target, props.game.go, props.game.goToMissions])
-  useEffect(() => {
     if (sceneParametersForScreen(props.screen, props.game).kind === 'solar-system-map') {
       setMapScene({ view: 'inner', selectedLocationId: null })
     }
@@ -256,15 +251,14 @@ function ScreenBody({
           coachVisible={coachVisible}
           onOpenScene={s => {
             if (s === 'missions') { game.goToMissions(); return }
-            if (s === 'launchpad') { game.goToMissions(); return }
             game.go(s)
           }}
           onDismissHubPrompt={key => game.setPlayer(current => dismissHubPrompt(current, key))}
           onFocusBuilding={building => {
             if (building === 'control-station') return game.go('mission-history')
-            // Mission first: the hangar opens on its rocket choice only once a mission and
-            // destination are set up. Otherwise it starts at the contract board.
-            if (building === 'hangar') return game.mission && game.target ? game.go('hangar') : game.goToMissions()
+            // The workshop is a building screen in its own right. Mission setup
+            // can be started from there when the player is ready.
+            if (building === 'hangar') return game.go('hangar')
             if (building === 'deep-space-telescope') return game.go('hub')
             if (building === 'missions') {
               // A run in flight does NOT bounce the player away from the
@@ -274,13 +268,6 @@ function ScreenBody({
               // back into the active mission, so the Board doesn't need to
               // also gate on it (KES-262).
               if (game.player.pendingLaunch) return game.go('fab')
-              return game.goToMissions()
-            }
-            if (building === 'launchpad') {
-              // A Base pad tap enters the same map-first mission flow as the
-              // quick Launch action, including when a run can be resumed.
-              if (game.player.pendingLaunch) return game.go('fab')
-              // The physical pad is a shortcut into the map-first mission flow.
               return game.goToMissions()
             }
           }}
@@ -377,9 +364,6 @@ function ScreenBody({
       </section>
     }
 
-
-    case 'launchpad':
-      return <div className="game-screen-loading" role="status" aria-label="Opening mission map"><span>OPENING MISSION MAP</span></div>
 
     default:
       return null
