@@ -339,7 +339,11 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates,
   }
   const style = (p: MapPoint | ResponsiveMapPoint, v?: MapPoint) => ({ left: `${p.x}%`, top: `${p.y}%`, ...('portrait' in p ? { '--px': `${p.portrait.x}%`, '--py': `${p.portrait.y}%` } : {}), ...(v ? { '--vx': `${v.x}%`, '--vy': `${v.y}%` } : {}) }) as CSSProperties
   const line = (pts: { x: number; y: number }[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join(' ')
-  const views: MapView[] = ['inner', ...(showOuterSystem ? ['outer' as const] : []), ...(showAsteroidBelt ? ['belt' as const] : [])]
+  const views: { id: Exclude<MapView, 'system' | 'moons'>; unlocked: boolean }[] = [
+    { id: 'inner', unlocked: true },
+    { id: 'outer', unlocked: showOuterSystem },
+    { id: 'belt', unlocked: showAsteroidBelt },
+  ]
   const chooseLocation = (id: string) => {
     // Enter a planet's system first; a second click on the planet or a moon
     // selects that location. Other map consumers can still select directly.
@@ -367,8 +371,8 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates,
     <div className={styles.mapSpace}>
     <div className={styles.gxNebula} aria-hidden="true">{NEBULA_CLOUDS.map(cloud => <i key={cloud.id} style={{ left: `${cloud.x}%`, top: `${cloud.y}%`, width: `${cloud.size}%`, height: `${cloud.size * .7}%`, '--nebula-hue': cloud.hue } as CSSProperties} />)}</div>
     {pickable && <nav className={styles.mapViews} aria-label="Solar system map views">
-      {views.map(next => <button key={next} type="button" data-testid={`map-view-${next}`} aria-pressed={view === next} onClick={() => onView(next)}>
-        {next === 'inner' ? 'Inner system' : next === 'outer' ? 'Outer system' : 'Asteroid belt'}
+      {views.map(({ id, unlocked }) => <button key={id} type="button" data-testid={`map-view-${id}`} aria-pressed={view === id} disabled={!unlocked} onClick={() => onView(id)}>
+        {id === 'inner' ? 'Inner system' : id === 'outer' ? 'Outer system' : 'Asteroid belt'}{!unlocked ? ' · Locked' : ''}
       </button>)}
     </nav>}
     {STARS.map((s, i) => <i key={i} className={styles.gxStar} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, opacity: s.glow, background: s.tint, color: s.tint }} />)}
@@ -414,8 +418,8 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates,
         {earth(EARTH_POS, SYSTEM_TALL.earth)}
         {pickable && liveEvent && <button type="button" className={styles.liveEventMarker} style={style(EARTH_POS, SYSTEM_TALL.earth)} data-testid="map-live-event" aria-label={`${liveEvent.name} · live at Earth orbit`} onClick={liveEvent.onOpen}><span className={styles.liveEventName}>{liveEvent.name} · </span>Live</button>}
         {shownPlanets.map(t => node(t, planetPos(t), t.name, SYSTEM_TALL[t.id]))}
-        <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" onClick={() => onView('belt')}>
-          <i /><span>Asteroid belt<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5M10.5 8v5M8 10.5h5" /></svg></span>
+        <button type="button" className={styles.gxBelt} data-lit={litAsteroid ? true : undefined} style={style(anchor, BELT_TALL)} data-testid="map-belt" disabled={!showAsteroidBelt} onClick={() => onView('belt')}>
+          <i /><span>Asteroid belt{!showAsteroidBelt ? ' · Locked' : ''}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5M10.5 8v5M8 10.5h5" /></svg></span>
         </button>
         <aside className={styles.mapTelemetry} aria-label="Account and local time"><span><small>Balance</small><strong>{formatCurrency(balance, { compact: true })}</strong></span><span><small>Local time</small><time>{localTime || '—'}</time></span></aside>
       </>}

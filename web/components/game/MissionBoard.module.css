@@ -673,6 +673,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .mapViews { position: absolute; z-index: 10; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; border: 1px solid rgba(126, 205, 242, .3); border-radius: 10px; background: rgba(4, 13, 28, .88); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
 .mapViews button { min-height: 44px; padding: 0 13px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ln-text-primary, #ecebe8); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .mapViews button[aria-pressed='true'] { border-color: rgba(105, 211, 238, .58); background: rgba(40, 119, 151, .4); color: #fff; }
+.mapViews button:disabled { color: rgba(236, 235, 232, .58); border-color: rgba(236, 235, 232, .16); background: rgba(236, 235, 232, .06); cursor: not-allowed; }
 .mapViews button:focus-visible { outline: 2px solid var(--ln-cyan, #69d3ee); outline-offset: 2px; }
 .gxPlanetLight { position: absolute; z-index: 1; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.28), transparent 30%), linear-gradient(130deg, transparent 45%, rgba(3,9,22,.62) 100%); box-shadow: inset -5px -7px 10px rgba(0, 8, 22, .55), inset 2px 2px 4px rgba(223, 244, 255, .3); }
 .gxNode[data-lit] > i.gxPlanet, .gxNode[data-home] > i.gxPlanet { background: #4b5864; }
@@ -685,6 +686,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gxNode[data-selected] > span { background: #ecebe8; color: #16171a; border-color: #ecebe8; }
 .gxNode[data-selected] > i::after { inset: -11px; border-width: 2px; border-color: #ecebe8; }
 .gxBelt > span { display: flex; align-items: center; gap: 8px; border-style: dashed; }
+.gxBelt:disabled { opacity: .52; cursor: not-allowed; }
 .gxBelt svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .gxBack { left: 12px; top: 80px; transform: none; gap: 6px; padding: 0 16px 0 10px; border-radius: 999px; background: rgba(22, 23, 26, 0.78); border: 2px solid #34363c; }
 .gxBack svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
