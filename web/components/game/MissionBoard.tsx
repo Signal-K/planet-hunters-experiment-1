@@ -969,7 +969,7 @@ export default function MissionBoard({
         {plannerOpen && pickedId ? <MissionPlannerScreen embedded player={player} catalog={catalog} initialPlan={initialPlan} initialTargetId={pickedId} onBack={() => setPlannerOpen(false)} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setScanTarget(id) }} /> : locationName && <div className={styles.locationMissions}>
           {picked && <section className={styles.locationScanGate} aria-label="Location scan">
             <h3>{locationScanned(player, picked.id) ? 'Location scan complete' : 'Scan to unlock missions'}</h3>
-            <p>{locationScanned(player, picked.id) ? 'This location is charted.' : scanInstrumentLaunched(player) ? 'Capture three orbital readings to chart this location.' : 'Build a rocket with the scanning satellite, hold ignition to reach orbit, then scan the Moon.'}</p>
+            <p>{locationScanned(player, picked.id) ? 'This location is charted.' : scanInstrumentLaunched(player) ? 'Capture three orbital readings to chart this location.' : 'Launch a scanning satellite to chart the Moon and unlock its missions.'}</p>
             {locationScanned(player, picked.id) ? null : scanInstrumentLaunched(player) ? <button type="button" onClick={() => setScanTarget(player.activeScan?.targetId ?? picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button> : tutorialBlocked && player.activeMission ? <>
               <p>Finish your current flight before starting the survey satellite launch.</p>
               <button type="button" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
