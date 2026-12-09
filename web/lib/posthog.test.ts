@@ -59,4 +59,31 @@ describe('PostHog idle init', () => {
     initPostHog()
     expect(init).toHaveBeenCalledOnce()
   })
+
+  it('keeps the isolated stage fixture out of analytics', async () => {
+    vi.stubGlobal('window', {
+      location: { origin: 'http://localhost', pathname: '/game/stage' },
+      setTimeout: (cb: () => void) => { cb(); return 0 },
+    })
+    const { captureGameEvent, initPostHog, isPostHogConfigured } = await import('./posthog')
+    captureGameEvent('rocket_launched')
+    initPostHog()
+    expect(isPostHogConfigured()).toBe(false)
+    expect(init).not.toHaveBeenCalled()
+    expect(capture).not.toHaveBeenCalled()
+  })
+
+  it('keeps staging builds out of production analytics', async () => {
+    vi.stubEnv('NEXT_PUBLIC_LANDNAM_ENV', 'staging')
+    vi.stubGlobal('window', {
+      location: { origin: 'https://staging.playlandnam.space', pathname: '/game' },
+      setTimeout: (cb: () => void) => { cb(); return 0 },
+    })
+    const { captureGameEvent, initPostHog, isPostHogConfigured } = await import('./posthog')
+    captureGameEvent('rocket_launched')
+    initPostHog()
+    expect(isPostHogConfigured()).toBe(false)
+    expect(init).not.toHaveBeenCalled()
+    expect(capture).not.toHaveBeenCalled()
+  })
 })

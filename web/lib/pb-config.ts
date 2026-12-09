@@ -12,11 +12,14 @@
 // compile check do not set that env, so they keep talking to localhost.
 // Set NEXT_PUBLIC_PB_ALLOW_LOOPBACK=1 to force loopback even on a deployed build.
 
+import { isIsolatedFixtureRoute } from '@/lib/devAccess'
+
 const DEPLOYED_SHARED_PB_URL = 'https://signal-k-pocketbase.fly.dev'
 const DEPLOYED_LANDNAM_PB_URL = 'https://signal-k-pocketbase.fly.dev'
 
 const DEV_SHARED_PB_URL = 'http://localhost:8090'
 const DEV_LANDNAM_PB_URL = 'http://localhost:8096'
+const ISOLATED_FIXTURE_PB_URL = 'http://127.0.0.1:0'
 
 export function isLoopbackPbUrl(url: string): boolean {
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(url)
@@ -55,10 +58,12 @@ function cloudDevProxy(service: 'shared' | 'landnam'): string | null {
 }
 
 export function sharedPbUrl(): string {
+  if (isIsolatedFixtureRoute()) return ISOLATED_FIXTURE_PB_URL
   return cloudDevProxy('shared') ?? readUrl(process.env.NEXT_PUBLIC_SHARED_PB_URL, DEV_SHARED_PB_URL, DEPLOYED_SHARED_PB_URL)
 }
 
 export function landnamPbUrl(): string {
+  if (isIsolatedFixtureRoute()) return ISOLATED_FIXTURE_PB_URL
   return cloudDevProxy('landnam') ?? readUrl(process.env.NEXT_PUBLIC_LANDNAM_PB_URL, DEV_LANDNAM_PB_URL, DEPLOYED_LANDNAM_PB_URL)
 }
 

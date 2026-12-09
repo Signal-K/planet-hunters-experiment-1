@@ -66,6 +66,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   // local-only.
   const isPreview = useRef(
     typeof window !== 'undefined'
+      && isDevLauncherEnabled()
       && (new URLSearchParams(window.location.search).has('preview')
         || new URLSearchParams(window.location.search).has('preset')
         || window.location.pathname.endsWith('/game/ship-customizer')),
@@ -87,9 +88,13 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     hydrationRanOnce.current = true
     const params = new URLSearchParams(window.location.search)
     lockBaseWorldPreview(params)
-    const previewScreen = params.get('preview')
-    const routePreset = window.location.pathname.endsWith('/game/ship-customizer') ? 'ship-customizer' : null
-    const presetName = routePreset ?? params.get('preset')
+    // Fixture query routes are local previews, never an account bypass on a
+    // production host. Keep the check here as well as in the route pages:
+    // ordinary game routes can also receive ?preset= or ?preview= directly.
+    const devPreview = isDevLauncherEnabled()
+    const previewScreen = devPreview ? params.get('preview') : null
+    const routePreset = devPreview && window.location.pathname.endsWith('/game/ship-customizer') ? 'ship-customizer' : null
+    const presetName = devPreview ? routePreset ?? params.get('preset') : null
     if (previewScreen) {
       isPreview.current = true
       const art = params.get('baseArt')

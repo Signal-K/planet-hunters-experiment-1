@@ -1,10 +1,16 @@
 import posthog from 'posthog-js'
+import { isIsolatedFixtureRoute, isStagingDeployment } from '@/lib/devAccess'
 
 let initialised = false
 let initialisationScheduled = false
 const pendingCalls: Array<() => void> = []
 
+function analyticsDisabled(): boolean {
+  return isStagingDeployment() || isIsolatedFixtureRoute()
+}
+
 function runWhenReady(call: () => void) {
+  if (analyticsDisabled()) return
   if (initialised) {
     call()
     return
@@ -62,6 +68,7 @@ function initialise() {
 }
 
 export function initPostHog() {
+  if (analyticsDisabled()) return
   if (initialised || initialisationScheduled || typeof window === 'undefined') return
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY
   if (!key) return
@@ -109,7 +116,7 @@ export function captureGameEvent(name: string, props?: Record<string, unknown>) 
 }
 
 export function isPostHogConfigured(): boolean {
-  return !!process.env.NEXT_PUBLIC_POSTHOG_KEY
+  return !analyticsDisabled() && !!process.env.NEXT_PUBLIC_POSTHOG_KEY
 }
 
 // The coach hides while sheets or popups are open, so its effect re-runs and

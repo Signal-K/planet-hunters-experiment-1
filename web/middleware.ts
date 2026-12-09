@@ -11,8 +11,28 @@ import type { NextRequest } from 'next/server'
 // a literal static file served straight off the Workers ASSETS binding and
 // never reaches the Worker/middleware at all.)
 export function middleware(request: NextRequest) {
-  const response = NextResponse.next()
   const { pathname } = request.nextUrl
+  const deployEnv = process.env.NEXT_PUBLIC_LANDNAM_ENV ?? process.env.NEXT_PUBLIC_DEPLOY_ENV
+  const stagingFixtureHost = deployEnv === 'staged' || deployEnv === 'staging' || deployEnv === 'preview'
+
+  // The staging Worker is a public, account-free fixture host. Keep its page
+  // surface on the local scene gallery and make every API unreachable there;
+  // app routes, signup, analytics submissions and shared-backend writes belong
+  // to the production host only.
+  if (stagingFixtureHost) {
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'API routes are unavailable on the fixture host.' }, { status: 404 })
+    }
+    if (pathname === '/' || (pathname.startsWith('/game') && !/^\/game\/stage(?:\/|$)/.test(pathname))) {
+      const fixtureUrl = request.nextUrl.clone()
+      fixtureUrl.pathname = '/game/stage'
+      fixtureUrl.search = ''
+      fixtureUrl.searchParams.set('preset', 'cp-mid')
+      return NextResponse.redirect(fixtureUrl)
+    }
+  }
+
+  const response = NextResponse.next()
 
   if (pathname === '/') {
     response.headers.set('Cache-Control', 'no-cache')
@@ -27,5 +47,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/', '/game', '/game/:path*'],
+  matcher: ['/', '/game', '/game/:path*', '/api', '/api/:path*'],
 }

@@ -2,6 +2,7 @@ import { captureGameEvent, initPostHog, posthog } from '@/lib/posthog'
 import { pbShared } from '@/lib/pb'
 import { queueCreate } from '@/lib/offline/pbOutbox'
 import { SURVEY_DEFS, type Survey, } from '@/lib/survey-defs'
+import { isIsolatedFixtureRoute, isStagingDeployment } from '@/lib/devAccess'
 
 export { SURVEY_DEFS, type Survey, type SurveyQuestion } from '@/lib/survey-defs'
 
@@ -11,7 +12,7 @@ type SurveyResponses = Record<string, SurveyResponseValue>
 const SHOWN_STORAGE_KEY = 'landnam-surveys-shown'
 
 export function isSurveyRuntimeEnabled(): boolean {
-  return process.env.NODE_ENV === 'production'
+  return process.env.NODE_ENV === 'production' && !isStagingDeployment() && !isIsolatedFixtureRoute()
 }
 
 function getShownSurveys(): Set<string> {
@@ -128,6 +129,7 @@ export function buildPostHogSurveyPayload(def: Survey, responses: SurveyResponse
 }
 
 export function submitSurveyResponse(surveyKey: string, responses: SurveyResponses) {
+  if (!isSurveyRuntimeEnabled()) return
   const def = SURVEY_DEFS[surveyKey]
   if (!def) return
   initPostHog()
