@@ -192,7 +192,6 @@ export default function MissionOperationRoutes({
       return (
         <TransitScreen
           target={transitTarget}
-          rocketImageSrc={rocketDisplay.img}
           arrivalAt={game.player.arrivalAt}
           transitStartedAt={game.player.transitStartedAt}
           returning={!!game.player.returningToEarth}

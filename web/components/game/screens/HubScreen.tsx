@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { drawBaseScene, BASE_SCENE_ASSET_MANIFEST, type BaseFacility, type BaseFacilityLayout } from '@takeon/base-scene'
 import { CLIENTS, CLIENT_AFFINITY_MISSION_THRESHOLD, ROCKET_MODELS, rocketModelForConfig, type Client, type RocketConfig, type Target } from '@/lib/data'
 import { rocketPadLevel } from '@/lib/data/rockets'
@@ -29,6 +29,9 @@ import { agencyRocket } from '@/lib/rockets'
 import { useResearchPassport } from '@/lib/research/useResearchPassport'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { BatteryCharging, Building2, Gem, Orbit, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
+import MapPlanet3D from './MapPlanet3D'
+import TakeonBodyPlaceholder from './TakeonBodyPlaceholder'
+import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 
@@ -71,6 +74,16 @@ interface AgencyOrbitUnit {
   destination: string
   status: string
   image?: string
+}
+
+function AgencyEarth() {
+  const [ready, setReady] = useState(false)
+  const onReady = useCallback((value: boolean) => setReady(value), [])
+  const earth = { id: 'earth', type: 'planet' as const }
+  return <span className={styles.agencyPlanet} data-rendered={ready || undefined} aria-hidden="true">
+    {!ready && <TakeonBodyPlaceholder target={earth} />}
+    <MapPlanet3D targetId="earth" colours={terrainLookForTarget(earth).ground} onReady={onReady} />
+  </span>
 }
 
 export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
@@ -285,7 +298,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
             <div className={styles.agencyOrbitView} data-empty={agencyOrbitUnits.length === 0} aria-label="Orbital fleet display">
               <span className={styles.agencyOrbitRing} />
               <span className={styles.agencyOrbitRing} data-orbit="far" />
-              <span className={styles.agencyPlanet} aria-hidden="true" />
+              <AgencyEarth />
               {agencyOrbitUnits.slice(0, 5).map((unit, index) => {
                 const points = [[18, 28, 26], [78, 24, 110], [87, 68, 188], [47, 82, 256], [12, 69, 330]]
                 const [left, top, heading] = points[index]

@@ -84,10 +84,9 @@ const PLANET_COLORS: Record<string,Vec3> = { earth:[.1,.4,.74], moon:[.51,.53,.5
 function styleFor(target:Target){if(target.id==='earth')return 2;if(['jupiter','saturn','uranus','neptune'].includes(target.id))return 3;if(['europa','enceladus','titan'].includes(target.id))return 4;return 1}
 
 /** Full 3D transit landscape: lit body, orbit and ship are geometry, not sprites composited over a plane. */
-export default function Transit3DScene({target,progress,livery,boosting=false,flightState,rocketImageSrc}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean;flightState:()=>FlightState|null;rocketImageSrc?:string}) {
+export default function Transit3DScene({target,progress,livery,boosting=false,flightState}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean;flightState:()=>FlightState|null}) {
   const canvasRef=useRef<HTMLCanvasElement>(null)
-  const shipRef=useRef<HTMLDivElement>(null)
-  const latest=useRef({target,progress,livery,boosting,flightState,rocketImageSrc}); latest.current={target,progress,livery,boosting,flightState,rocketImageSrc}
+  const latest=useRef({target,progress,livery,boosting,flightState}); latest.current={target,progress,livery,boosting,flightState}
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas)return
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl){canvas.dataset.failed='true';return}
@@ -106,9 +105,9 @@ export default function Transit3DScene({target,progress,livery,boosting=false,fl
     const starMesh:Mesh={vertices:new Float32Array(points),count:stars.length,mode:gl.POINTS}
     const starBuf=gl.createBuffer()
     if(starBuf){buffers.set(starMesh,starBuf);gl.bindBuffer(gl.ARRAY_BUFFER,starBuf);gl.bufferData(gl.ARRAY_BUFFER,starMesh.vertices,gl.STATIC_DRAW)}
-    const drawMesh=(mesh:Mesh,model:number[],vp:number[],color:Vec3,style=0,seed=0)=>{const buffer=buffers.get(mesh);if(!buffer)return;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(loc.model,false,new Float32Array(model));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(multiply(vp,model)));gl.uniform3fv(loc.color,new Float32Array(color));gl.uniform3f(loc.light,-.55,.85,.38);gl.uniform1f(loc.style,style);gl.uniform1f(loc.seed,seed);gl.drawArrays(mesh.mode,0,mesh.count)}
+    const drawMesh=(mesh:Mesh,model:number[],vp:number[],color:Vec3,style=0,seed=0,light:Vec3=[-.55,.85,.38])=>{const buffer=buffers.get(mesh);if(!buffer)return;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(loc.model,false,new Float32Array(model));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(multiply(vp,model)));gl.uniform3fv(loc.color,new Float32Array(color));gl.uniform3fv(loc.light,new Float32Array(light));gl.uniform1f(loc.style,style);gl.uniform1f(loc.seed,seed);gl.drawArrays(mesh.mode,0,mesh.count)}
     const draw=()=>{if(disposed)return;resize();rotation+=.003;const w=canvas.width,h=canvas.height;gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.clearColor(.012,.021,.048,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(p);gl.bindVertexArray(vao)
-      const progress=Math.max(0,Math.min(1,latest.current.progress)),flight=latest.current.flightState(),cam:Vec3=[0,2.15,11],view=lookAt(cam,[0,0,-7]),proj=perspective(.82,w/h,.1,180),vp=multiply(proj,view)
+      const progress=Math.max(0,Math.min(1,latest.current.progress)),flight=latest.current.flightState(),cam:Vec3=[3.4,2.8,11],view=lookAt(cam,[0,0,-7]),proj=perspective(.82,w/h,.1,180),vp=multiply(proj,view)
       // Deep field, rendered as real points with no flat sky card.
       if(starBuf){const starsModel=translate(0,0,(flight?.scroll??0)%40);gl.bindBuffer(gl.ARRAY_BUFFER,starBuf);gl.vertexAttribPointer(pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(normal,3,gl.FLOAT,false,24,12);gl.uniformMatrix4fv(loc.model,false,new Float32Array(starsModel));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(multiply(vp,starsModel)));gl.uniform3f(loc.color,.58,.72,.96);gl.uniform3f(loc.light,0,1,0);gl.uniform1f(loc.style,0);gl.uniform1f(loc.seed,0);gl.drawArrays(gl.POINTS,0,starMesh.count)}
       const bodyZ=-21+progress*12,bodyRadius=5.8+progress*1.5,target=latest.current.target,color=PLANET_COLORS[target.id]??[.48,.47,.52],style=styleFor(target)
@@ -118,18 +117,11 @@ export default function Transit3DScene({target,progress,livery,boosting=false,fl
       const orbitScale=bodyRadius*1.38;drawMesh(meshes.ring,multiply(translate(.25,0,bodyZ),multiply(rotateX(1.08),scale(orbitScale,orbitScale*.16,orbitScale))),vp,[.17,.76,.91],0,0)
       // Use the simulation's objects: visible rings and debris occupy the same lanes as collisions.
       for(const o of flight?.objects ?? []){if(o.done||o.z<0||o.z>80)continue;const x=o.x*3.1,y=o.y*1.75,z=2.7-o.z*.3,r=Math.max(.18,o.r);if(o.kind==='debris')drawMesh(meshes.sphere,multiply(translate(x,y,z),multiply(rotateY(rotation),scale(r*1.35,r,r))),vp,[.29,.32,.39],1,o.id);else drawMesh(meshes.ring,multiply(translate(x,y,z),multiply(rotateX(Math.PI/2),scale(r*.45,r*.45,r*.45))),vp,[.17,.76,.91],0,o.id)}
-      // Keep the selected ship on the same simulated steering path as the hazards.
-      if (shipRef.current) {
-        shipRef.current.style.left = `${50 + (flight?.x ?? 0) * 27}%`
-        shipRef.current.style.top = `${70 - (flight?.y ?? 0) * 22}%`
-      }
-      if (!latest.current.rocketImageSrc) {
-      const bob=Math.sin(rotation*2)*.06,rocket=multiply(translate(-.15+(flight?.x??0)*3.1,bob+(flight?.y??0)*1.75,2.7),rotateX(-Math.PI/2));drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(0,0,0),scale(.42,1.55,.42))),vp,[...hexColor(latest.current.livery.hull)],0,0)
-      drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,.78,0),scale(.42,.72,.42))),vp,[.85,.88,.9],0,0)
-      drawMesh(meshes.engine,multiply(rocket,multiply(translate(0,-.72,0),scale(.23,.38,.23))),vp,[.2,.26,.32],0,0)
-      for(const side of [-1,1]){drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(side*.48,-.18,0),scale(.17,1.0,.17))),vp,[...hexColor(latest.current.livery.hull)],0,0);drawMesh(meshes.cone,multiply(rocket,multiply(translate(side*.48,.38,0),scale(.17,.3,.17))),vp,[...hexColor(latest.current.livery.trim)],0,0);drawMesh(meshes.engine,multiply(rocket,multiply(translate(side*.48,-.75,0),scale(.12,.2,.12))),vp,[.2,.26,.32],0,0)}
+      const bob=Math.sin(rotation*2)*.06,rocket=multiply(translate(-.15+(flight?.x??0)*3.1,bob+(flight?.y??0)*1.75,2.7),multiply(rotateX(-Math.PI/2),scale(.68,.68,.68))),hull=hexColor(latest.current.livery.hull).map(channel=>Math.min(1,channel*1.2+.18)) as Vec3;drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(0,0,0),scale(.42,1.55,.42))),vp,hull,0,0,[0,.22,1])
+      drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,.78,0),scale(.42,.72,.42))),vp,[.85,.88,.9],0,0,[0,.22,1])
+      drawMesh(meshes.engine,multiply(rocket,multiply(translate(0,-.72,0),scale(.23,.38,.23))),vp,[.2,.26,.32],0,0,[0,.22,1])
+      for(const side of [-1,1]){drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(side*.48,-.18,0),scale(.17,1.0,.17))),vp,hull,0,0,[0,.22,1]);drawMesh(meshes.cone,multiply(rocket,multiply(translate(side*.48,.38,0),scale(.17,.3,.17))),vp,[...hexColor(latest.current.livery.trim)],0,0,[0,.22,1]);drawMesh(meshes.engine,multiply(rocket,multiply(translate(side*.48,-.75,0),scale(.12,.2,.12))),vp,[.2,.26,.32],0,0,[0,.22,1])}
       const plumeScale=latest.current.boosting?1.45:1;drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,-1.22,0),scale(.2,.8*plumeScale,.2))),vp,latest.current.boosting?[.12,.75,1]:[1,.42,.08],0,rotation)
-      }
       raf=requestAnimationFrame(draw)
     }
     canvas.dataset.ready='true';raf=requestAnimationFrame(draw)
@@ -137,7 +129,6 @@ export default function Transit3DScene({target,progress,livery,boosting=false,fl
   },[])
   return <>
     <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" aria-label={`${target.name} and the rocket in flight`} />
-    {rocketImageSrc && <div ref={shipRef} className="transit-ship" aria-hidden="true"><span className={boosting ? 'boosting' : ''} /><img src={rocketImageSrc} alt="" /></div>}
   </>
 }
 

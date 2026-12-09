@@ -5,6 +5,30 @@ import { loadOrbitPreview, gasGiantPoint, gasGiantRings } from '@/lib/takeon/sol
 import { solarBiomeColour, gasGiantColour } from '@/lib/takeon/solarBiomeColour'
 import type { Ramp } from '@/lib/takeon/terrainColour'
 
+function generatedOrbitBody(targetId: string): Awaited<ReturnType<typeof loadOrbitPreview>> {
+  // Rendering stays volumetric when the optional Takeon image pack has no
+  // source for a body (for example Neptune). This is a visual-only texture;
+  // it is never handed to the landing or mining simulation.
+  const width = 119, height = 119
+  const patch = Array.from({ length: width * height }, (_, index) => {
+    const x = index % width, y = Math.floor(index / width)
+    const latitude = (y / (height - 1) - .5) * Math.PI
+    const longitude = (x / (width - 1) - .5) * Math.PI * 2
+    const terrain = Math.sin(longitude * 2.7 + Math.sin(latitude * 3.4))
+      + .46 * Math.sin(longitude * 5.1 - latitude * 6.2)
+      + .2 * Math.sin(longitude * 11 + latitude * 13)
+    const biome = targetId === 'earth'
+      ? terrain > .13 ? 'grassland' : 'ocean'
+      : targetId === 'mars' ? 'drylands'
+        : ['europa', 'enceladus', 'titan'].includes(targetId) ? 'ice-ridges'
+          : ['jupiter', 'saturn', 'uranus', 'neptune'].includes(targetId) ? 'cloud-band'
+            : 'crater-highlands'
+    return { radius: 1 + terrain * .004, biome }
+  })
+  return { bodyId: targetId, seed: 0, styleVersion: 1, latitude: 0, longitude: 0, stepDegrees: 1.5, width, height,
+    center: patch[(height >> 1) * width + (width >> 1)], patch }
+}
+
 /** A small WebGL globe built from Takeon's orbital samples. */
 export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: string; colours: readonly string[]; onReady: (ready: boolean) => void }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -21,7 +45,10 @@ export default function MapPlanet3D({ targetId, colours, onReady }: { targetId: 
     const onContextLost = () => { contextLost = true; cancelAnimationFrame(frame); onReady(false) }
     canvas?.addEventListener('webglcontextlost', onContextLost)
     async function start() {
-      const orbit = await loadOrbitPreview(targetId)
+      const orbit = await loadOrbitPreview(targetId).catch(error => {
+        console.warn(`Using generated 3D body texture for ${targetId}`, error)
+        return generatedOrbitBody(targetId)
+      })
       if (cancelled || !ref.current) return
       gl = ref.current.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false })
       if (!gl) return

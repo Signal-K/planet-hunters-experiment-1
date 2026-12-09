@@ -43,6 +43,7 @@ import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
 import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
+import MapPlanet3D from './screens/MapPlanet3D'
 import TakeonBodyPlaceholder from './screens/TakeonBodyPlaceholder'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
@@ -187,7 +188,7 @@ const DEEP_FIELD = (() => {
   })))
 })()
 
-const NEBULA_CLOUDS = Array.from({ length: 8 }, (_, index) => ({ id: index, x: 5 + (index * 37) % 90, y: 8 + (index * 53) % 84, hue: [198, 224, 267, 335][index % 4], size: 22 + (index * 13) % 25 }))
+const NEBULA_CLOUDS = Array.from({ length: 8 }, (_, index) => ({ id: index, x: 5 + (index * 37) % 90, y: 8 + (index * 53) % 84, hue: [28, 340, 42, 185][index % 4], size: 22 + (index * 13) % 25 }))
 
 const SCENE_SUN = mapPoint({ x: 505, y: 300 }, { x: 285, y: 330 })
 const REGION_EARTH_POS = mapPoint({ x: 575, y: 165 }, { x: 165, y: 435 })
@@ -248,8 +249,13 @@ function regionLayout(list: Target[], view: 'inner' | 'outer'): Record<string, R
 const shortName = (name: string) => name.replace(/^\d+\s+/, '')
 
 function MapGlobe({ target }: { target?: Target }) {
-  return <i className={styles.gxPlanet} data-planet={target?.id ?? 'earth'}>
-    <TakeonBodyPlaceholder target={target ?? { id: 'earth', type: 'planet' }} />
+  const body = target ?? { id: 'earth', type: 'planet' as const }
+  const [ready, setReady] = useState(false)
+  const onReady = useCallback((value: boolean) => setReady(value), [])
+  const colours = terrainLookForTarget(body).ground
+  return <i className={styles.gxPlanet} data-planet={body.id} data-rendered={ready || undefined}>
+    {!ready && <TakeonBodyPlaceholder target={body} />}
+    <MapPlanet3D targetId={body.id} colours={colours} onReady={onReady} />
     <b className={styles.gxPlanetLight} aria-hidden="true" />
   </i>
 }

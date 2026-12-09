@@ -8,7 +8,7 @@
  * This is for using the site, not for tests: no assertions, no scripted
  * flows, nothing to run in CI. See "Cloud sessions" in AGENTS.md.
  *
- *   node scripts/scene-drive.mjs open <scene-id|/route> [--size 926x428]   (phone landscape by default)
+ *   node scripts/scene-drive.mjs open <scene-id|/route> [--size 1440x900]   (desktop by default)
  *   node scripts/scene-drive.mjs look                 list the buttons and labels on screen
  *   node scripts/scene-drive.mjs click "<text>"       click a button or label by its text
  *   node scripts/scene-drive.mjs click css=<selector>
@@ -40,6 +40,7 @@ const PORT = Number(process.env.SCENE_DRIVE_PORT ?? 9333)
 const profileDir = join(root, '.scene-shots', `.browser-${PORT}`)
 const WEB = `http://localhost:${process.env.LANDNAM_WEB_PORT ?? 4320}`
 const VIEWPORTS = { phone: [390, 844], landscape: [926, 428], ipad: [1180, 820], 'ipad-portrait': [820, 1180], desktop: [1440, 900] }
+const DEFAULT_VIEWPORT = '1440x900'
 
 const require = createRequire(join(execFileSync('npm', ['root', '-g']).toString().trim(), 'noop.js'))
 const { chromium } = require('playwright')
@@ -50,7 +51,7 @@ const positional = rest.filter((a, i) => !a.startsWith('--') && !(i > 0 && rest[
 
 // The browser runs in a detached `serve` process so it outlives each command.
 if (command === 'serve') {
-  const [w, h] = (flag('--size') ?? '926x428').split('x').map(Number)
+  const [w, h] = (flag('--size') ?? DEFAULT_VIEWPORT).split('x').map(Number)
   const context = await chromium.launchPersistentContext(profileDir, {
     viewport: { width: w, height: h },
     args: [`--remote-debugging-port=${PORT}`],
@@ -72,7 +73,7 @@ async function connect() {
     return await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 1500 })
   } catch {
     mkdirSync(shotsDir, { recursive: true })
-    spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve', '--size', flag('--size') ?? '926x428'], { detached: true, stdio: 'ignore' }).unref()
+    spawn(process.execPath, [fileURLToPath(import.meta.url), 'serve', '--size', flag('--size') ?? DEFAULT_VIEWPORT], { detached: true, stdio: 'ignore' }).unref()
     for (let i = 0; i < 40; i++) {
       await new Promise(r => setTimeout(r, 250))
       try { return await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 1500 }) } catch {}
@@ -152,9 +153,8 @@ if (command === 'open') {
 
 const browser = await connect()
 const page = browser.contexts()[0].pages()[0] ?? await browser.contexts()[0].newPage()
-if (existsSync(viewportFile)) {
-  try { await page.setViewportSize(JSON.parse(readFileSync(viewportFile, 'utf8'))) } catch {}
-}
+// Each `open` chooses its own viewport below. Do not inherit a stale phone-sized
+// viewport from a previous capture session.
 const errors = []
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
 page.on('pageerror', e => errors.push(String(e)))
@@ -163,7 +163,10 @@ let label = command
 switch (command) {
   case 'open': {
     const size = flag('--size')
-    if (size) { const [w, h] = size.split('x').map(Number); const viewport = { width: w, height: h }; await page.setViewportSize(viewport); mkdirSync(shotsDir, { recursive: true }); writeFileSync(viewportFile, JSON.stringify(viewport)) }
+    const [w, h] = (size ?? DEFAULT_VIEWPORT).split('x').map(Number)
+    const viewport = { width: w, height: h }
+    await page.setViewportSize(viewport)
+    mkdirSync(shotsDir, { recursive: true }); writeFileSync(viewportFile, JSON.stringify(viewport))
     const route = resolveRoute(positional[0] ?? '/game/stage')
     await page.goto(WEB + route, { waitUntil: 'domcontentloaded', timeout: 90_000 })
     mkdirSync(shotsDir, { recursive: true })

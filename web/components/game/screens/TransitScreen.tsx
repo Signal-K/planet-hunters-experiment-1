@@ -22,7 +22,6 @@ const GOAL_MS = 5000
 
 interface Props {
   target: Target
-  rocketImageSrc?: string
   arrivalAt?: number | null
   transitStartedAt?: number | null
   returnNote?: string
@@ -50,7 +49,6 @@ interface Props {
  */
 export default function TransitScreen({
   target,
-  rocketImageSrc,
   arrivalAt,
   transitStartedAt,
   returning = false,
@@ -193,7 +191,7 @@ export default function TransitScreen({
 
   return (
     <div ref={rootRef} className={styles.screen} data-screen="transit" data-testid="transit-screen" data-phase={snapshot?.phase ?? 'departure'} aria-label="Flight">
-      <Transit3DScene rocketImageSrc={rocketImageSrc} target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} flightState={() => flightRef.current?.state() ?? null} />
+      <Transit3DScene target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} flightState={() => flightRef.current?.state() ?? null} />
       {/* Takeon's flight engine still owns steering and travel timing. Its legacy canvas is kept offscreen as the
           simulation host; the destination and hazards are rendered by Transit3DScene. */}
       <div className={styles.simulationHost} aria-hidden="true">

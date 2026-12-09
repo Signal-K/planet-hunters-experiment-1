@@ -67,8 +67,10 @@
 .agencyOrbitView::after { inset:17% 9%; border-color:rgba(92,104,79,.24); transform:rotate(23deg); }
 .agencyOrbitRing { position:absolute; z-index:1; inset:20% 26%; border:1px dashed rgba(78,126,87,.28); border-radius:50%; transform:rotate(30deg); pointer-events:none; }
 .agencyOrbitRing[data-orbit='far'] { inset:11% 14%; border-style:solid; transform:rotate(-25deg); }
-.agencyPlanet { position:absolute; z-index:2; left:50%; top:50%; width:52px; height:52px; border:2px solid #637d69; border-radius:50%; background:radial-gradient(circle at 35% 32%,#c9d6a6,#91ad7c 42%,#647b5d 78%); box-shadow:0 0 0 5px rgba(83,123,91,.13),inset -8px -6px 0 rgba(39,62,45,.2); transform:translate(-50%,-50%); }
-.agencyOrbitView[data-empty='true'] .agencyPlanet { left:18%; width:42px; height:42px; }
+.agencyPlanet { position:absolute; z-index:2; left:50%; top:50%; width:60px; height:60px; overflow:visible; border-radius:50%; background:transparent; box-shadow:0 0 0 5px rgba(83,123,91,.13); transform:translate(-50%,-50%); }
+.agencyPlanet > svg { display:block; width:100%; height:100%; border-radius:50%; }
+.agencyPlanet[data-rendered='true'] { box-shadow:0 0 0 5px rgba(83,123,91,.13), 0 0 24px rgba(105,155,121,.26); }
+.agencyOrbitView[data-empty='true'] .agencyPlanet { left:18%; width:48px; height:48px; }
 .agencyCraftMark { position:absolute; z-index:3; display:grid; place-items:center; width:24px; height:18px; filter:drop-shadow(1px 2px 0 rgba(40,54,45,.35)); transform:translate(-50%,-50%) rotate(var(--orbit-heading, 0deg)); }
 .agencyCraftMark img { width:100%; height:100%; object-fit:contain; }
 .agencyCraftMark > span { width:26px; height:26px; display:grid; place-items:center; border:1px solid #82987f; border-radius:50%; background:#f0eddf; color:#46634d; font:800 17px/1 var(--ln-font-display); }
