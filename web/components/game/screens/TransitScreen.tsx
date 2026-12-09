@@ -32,6 +32,7 @@ interface Props {
   onNext?: () => void
   onHub?: () => void
   onAbandon?: () => void
+  onBoost?: () => void
   isDelivery?: boolean
   francs?: number
   parts?: InstalledCustomizerPartsByKind | null
@@ -53,6 +54,7 @@ export default function TransitScreen({
   transitStartedAt,
   returning = false,
   returnNote,
+  onBoost,
   onArrive,
   onBack,
   isDelivery = false,
@@ -150,6 +152,10 @@ export default function TransitScreen({
   const onFlightEvent = useCallback((event: FlightEvent) => {
     if (event.kind !== 'boost') return
     if (isTimed && arrivalAt) {
+      if (onBoost) {
+        onBoost()
+        return
+      }
       setBoostMs(spent => {
         const remain = Math.max(0, arrivalAt - (Date.now() + spent))
         return spent + Math.max(2500, remain * 0.22)
@@ -157,7 +163,7 @@ export default function TransitScreen({
       return
     }
     setBoostExtra(extra => extra + 14)
-  }, [isTimed, arrivalAt])
+  }, [isTimed, arrivalAt, onBoost])
 
   const config = useMemo(() => ({
     seed: seedFromText(`${target.id}:${returning ? 'home' : 'out'}:${transitStartedAt ?? 0}`),

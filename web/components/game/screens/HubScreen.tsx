@@ -28,7 +28,7 @@ import { SCENE_NAMES } from '@/lib/ui-strings'
 import { agencyRocket } from '@/lib/rockets'
 import { useResearchPassport } from '@/lib/research/useResearchPassport'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
-import { BatteryCharging, Building2, Gem, Orbit, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
+import { BatteryCharging, Building2, Gem, Orbit, Radar, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
 import MapPlanet3D from './MapPlanet3D'
 import TakeonBodyPlaceholder from './TakeonBodyPlaceholder'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
@@ -47,6 +47,7 @@ interface HubScreenProps {
   coachVisible?: boolean
   onFocusBuilding: (building: string) => void
   onOpenScene: (scene: Screen) => void
+  onResumeFlight?: () => void
   onPointTelescope?: (instrument: { id: string }) => void
   onDismissHubPrompt?: (key: HubPromptKey) => void
   onServiceLaunchpad?: () => void
@@ -86,7 +87,7 @@ function AgencyEarth() {
   </span>
 }
 
-export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
+export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onResumeFlight, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
   const sceneRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [layout, setLayout] = useState<BaseFacilityLayout[]>([])
@@ -102,9 +103,16 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
   const [baseBiome, setBaseBiome] = useState(sanitizeEarthBiome(player.earthBiome))
+  const [flightNow, setFlightNow] = useState(() => Date.now())
   const help = useHelp('hub')
   const { grade: timeGrade } = useTimeOfDay()
   const { data: passportData, status: passportStatus } = useResearchPassport(agencyOverviewOpen, player.researchStamps)
+
+  useEffect(() => {
+    if (player.missionPhase !== 'transit' || !player.activeMission || player.arrivalAt == null) return
+    const timer = window.setInterval(() => setFlightNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [player.missionPhase, player.activeMission?.id, player.arrivalAt])
 
   useEffect(() => {
     setDebugCoordinates(new URLSearchParams(window.location.search).get('terrainDebug') === '1')
@@ -196,6 +204,13 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const activeFlightRocket = rocket ? rocketModelForConfig(rocket) : ROCKET_MODELS[0]
   const activeFlightTarget = player.activeMission?.target?.name
     ?? targets.find(target => target.id === (player.activeMission?.target?.id ?? player.activeMission?.mission?.targetId))?.name
+  const activeTransit = player.missionPhase === 'transit' && !!player.activeMission && player.arrivalAt != null && player.transitStartedAt != null
+  const transitDuration = activeTransit ? Math.max(1, player.arrivalAt! - player.transitStartedAt!) : 1
+  const transitProgress = activeTransit ? Math.min(100, Math.max(0, (flightNow - player.transitStartedAt!) / transitDuration * 100)) : 0
+  const transitRemainingMs = activeTransit ? Math.max(0, player.arrivalAt! - flightNow) : 0
+  const transitTimeLabel = transitProgress >= 100 ? 'ARRIVED' : transitRemainingMs >= 60_000
+    ? `${Math.floor(transitRemainingMs / 60_000)}m ${Math.ceil((transitRemainingMs % 60_000) / 1000)}s`
+    : `${Math.ceil(transitRemainingMs / 1000)}s`
   const activeUnits: AgencyOrbitUnit[] = [
     ...(player.activeMission ? [{
       id: 'current-flight', name: activeFlightRocket.name,
@@ -273,13 +288,24 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       </header>
     </div>
 
-    {!homecoming && !launchpadOpen && <button
+    {!homecoming && !launchpadOpen && !activeTransit && <button
       className={styles.launchButton}
       type="button"
       data-testid="base-launch-btn"
       aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'}
       onClick={launchAction}
     >{launchLabel}</button>}
+
+    {!homecoming && activeTransit && <section className={styles.transitFooter} aria-label="Rocket in transit" data-testid="base-flight-progress">
+      <div className={styles.transitBadge} aria-hidden="true"><Radar size={22} /></div>
+      <div className={styles.transitDetails}>
+        <div className={styles.transitHeading}><strong>{activeFlightRocket.name}</strong><span>{activeFlightTarget ?? 'Destination'} · {transitTimeLabel}</span></div>
+        <div className={styles.transitTrack} role="progressbar" aria-label={`Flight to ${activeFlightTarget ?? 'destination'}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(transitProgress)}>
+          <span style={{ width: `${transitProgress}%` }} /><i className={styles.transitMarker} style={{ left: `${transitProgress}%` }} aria-hidden="true" />
+        </div>
+      </div>
+      <button type="button" className={styles.transitResume} onClick={onResumeFlight ?? (() => onOpenScene('flight'))}>Jump in</button>
+    </section>}
 
     {help.layer}
     {agencyOverviewOpen && <div className={styles.agencyBackdrop} onClick={() => setAgencyOverviewOpen(false)}>

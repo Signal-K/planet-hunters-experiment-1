@@ -25,6 +25,7 @@ const SCREENS = [
   ['takeonpocket', 'ui-timed-asteroid'],
   ['timed-asteroid', 'ui-timed-asteroid'],
   ['timed-comet', 'ui-timed-comet'],
+  ['flight-base', 'sandbox-transit-base'],
   ['mining-survey', 'ui-mining-survey'],
   ['mission-planner', 'ui-mission-planner'],
   ['planner-survey', 'ui-mission-planner-survey'],
@@ -63,7 +64,7 @@ const SCREENS = [
 const ROUTE_PRESETS = {
   'surface-silo': 'ui-surface-silo',
   hub: 'cp-mid', mining: 'm1-mining', hangar: 'ui-hangar-assembly',
-  transit: 'sandbox-transit', landing: 'ui-landing', delivery: 'transport-delivery', debrief: 'm1-debrief',
+  transit: 'sandbox-transit', 'flight-base': 'sandbox-transit-base', landing: 'ui-landing', delivery: 'transport-delivery', debrief: 'm1-debrief',
   'probe-watch': 'ui-probe-watch', 'instrument-hub': 'ui-instrument-hub', 'second-ground-telescope': 'ui-second-ground-telescope', 'flight-return': 'ui-flight-return', 'craft-service': 'ui-craft-service', 'agency-programme': 'ui-agency-programme', 'agency-research': 'ui-agency-research', refinery: 'ui-refinery', missions: 'ui-mission-board', galaxy: 'ui-tess-discovery',
   targets: 'ui-target-picker', intro: 'm1-intro',
 }

@@ -107,6 +107,7 @@ function ScreenBody({
   // Dev-only: `?launchscene=1` mounts the launch sequence so it can be rendered headless.
   const [launchPending, setLaunchPending] = useState(() =>
     process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('launchscene'))
+  const launchAutoReturnTimer = useRef<number | null>(null)
   useEffect(() => {
     if (screen !== 'hub') return
     const warmCommonDestinations = () => {
@@ -170,6 +171,14 @@ function ScreenBody({
   const handleLaunchComplete = useCallback(() => {
     setLaunchPending(false)
     game.onLaunch()
+    // Let ignition and the opening flight play, then return to Base where the
+    // flight ticker and manual jump-in remain available.
+    if (launchAutoReturnTimer.current != null) window.clearTimeout(launchAutoReturnTimer.current)
+    launchAutoReturnTimer.current = window.setTimeout(() => {
+      launchAutoReturnTimer.current = null
+      const current = gameRef.current
+      if (current.screen === 'flight' && current.player.missionPhase === 'transit') current.go('hub')
+    }, 7000)
   }, [game.onLaunch])
   const rocketDisplay = rocketDisplayForConfig(game.rocket)
   const transitTarget = game.player.headingToDelivery && game.deliveryTargetId
@@ -246,6 +255,7 @@ function ScreenBody({
           clients={game.catalog.clients}
           rocket={game.rocket}
           onUpdatePlayer={game.setPlayer}
+          onResumeFlight={() => game.go('flight')}
           targets={game.catalog.targets}
           rocketVariant={rocketModelForConfig(game.rocket).tier >= 2 ? 'prospector' : 'explorer'}
           onboardingActive={onboardingActive}

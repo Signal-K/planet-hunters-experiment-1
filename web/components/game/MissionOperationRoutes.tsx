@@ -206,6 +206,13 @@ export default function MissionOperationRoutes({
           onPrev={() => stepFlightDock(game, -1)}
           onNext={() => stepFlightDock(game, 1)}
           onHub={() => game.go('hub')}
+          onBoost={() => game.setPlayer(player => {
+            if (player.arrivalAt == null) return player
+            const now = Date.now()
+            const remain = Math.max(0, player.arrivalAt - now)
+            const cut = Math.min(remain, Math.max(2500, remain * 0.22))
+            return { ...player, arrivalAt: now + remain - cut }
+          })}
           onArrive={() => {
             if (game.player.returningToEarth) {
               game.onReturnArrived()

@@ -64,6 +64,7 @@ import { requestMissionBoardTab } from '@/lib/mission-board-nav'
 // full round trips were running long enough that players felt locked out of
 // the game for the whole leg.
 const ORBIT_MS_PER_UNIT = MISSION_ORBIT_MS
+const INTRO_TRANSIT_MS = 18_000
 interface GameLoopOpts {
   stateRef: React.RefObject<GameState>
   setState: React.Dispatch<React.SetStateAction<GameState>>
@@ -641,8 +642,8 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       launchedTransitStartedAt = transitStartedAt
       const remainingStagedRockets = (s.player.stagedRockets ?? []).filter(candidate => candidate.id !== vehicle.id)
       const nextStagedRocket = remainingStagedRockets[0]
-      const arrivalAt = (timedTransit && target)
-        ? transitStartedAt + travelDurationMs(target, ORBIT_MS_PER_UNIT)
+      const arrivalAt = target
+        ? transitStartedAt + (timedTransit ? travelDurationMs(target, ORBIT_MS_PER_UNIT) : INTRO_TRANSIT_MS)
         : null
       // SSL-491: the Rocket Revolution tier follows the launch, not the later
       // debrief, so a flight inside the window stays gold.
@@ -714,12 +715,12 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       const nextLegTarget = hasDelivery
         ? catalog.targets.find(t => t.id === s.deliveryTargetId)
         : (s.targetId ? catalog.targets.find(t => t.id === s.targetId) : null)
-      // SSL-553: the trip home is a short playable flight (boost to arrive); only a delivery leg runs on the clock.
+      // Tutorial return legs stay short; later delivery legs keep their normal orbital ETA.
       const timedTransit = s.player.explorationUnlocked && hasDelivery
-      const arrivalAt = (timedTransit && nextLegTarget)
-        ? transitStartedAt + travelDurationMs(nextLegTarget, ORBIT_MS_PER_UNIT)
+      const arrivalAt = nextLegTarget
+        ? transitStartedAt + (timedTransit ? travelDurationMs(nextLegTarget, ORBIT_MS_PER_UNIT) : INTRO_TRANSIT_MS)
         : null
-      return applyMiningDone(s, cargo, arrivalAt, timedTransit ? transitStartedAt : null)
+      return applyMiningDone(s, cargo, arrivalAt, transitStartedAt)
     })
     const runId = stateRef.current.player.missionRunId ?? missionRunIdRef.current
     if (runId && stateRef.current.visualFixture !== 'solar-mining') {
@@ -751,8 +752,8 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     setState(s => {
       const deliveryTarget = s.deliveryTargetId ? catalog.targets.find(t => t.id === s.deliveryTargetId) : null
       const timedTransit = s.player.explorationUnlocked
-      const arrivalAt = (timedTransit && deliveryTarget)
-        ? transitStartedAt + travelDurationMs(deliveryTarget, ORBIT_MS_PER_UNIT)
+      const arrivalAt = deliveryTarget
+        ? transitStartedAt + (timedTransit ? travelDurationMs(deliveryTarget, ORBIT_MS_PER_UNIT) : INTRO_TRANSIT_MS)
         : null
       return applyDeliveryUnloadComplete(s, arrivalAt, transitStartedAt)
     })
@@ -797,12 +798,12 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       const nextLegTarget = hasDelivery
         ? catalog.targets.find(t => t.id === s.deliveryTargetId)
         : (s.targetId ? catalog.targets.find(t => t.id === s.targetId) : null)
-      // Same return leg as onMiningDone (SSL-553): only a delivery leg runs on the clock.
+      // Match the mining completion path: delivery keeps its ETA, intro return stays short.
       const timedTransit = s.player.explorationUnlocked && hasDelivery
-      const arrivalAt = (timedTransit && nextLegTarget)
-        ? transitStartedAt + travelDurationMs(nextLegTarget, ORBIT_MS_PER_UNIT)
+      const arrivalAt = nextLegTarget
+        ? transitStartedAt + (timedTransit ? travelDurationMs(nextLegTarget, ORBIT_MS_PER_UNIT) : INTRO_TRANSIT_MS)
         : null
-      return applyRedockComplete(s, cargo, arrivalAt, timedTransit ? transitStartedAt : null)
+      return applyRedockComplete(s, cargo, arrivalAt, transitStartedAt)
     })
     const runId = current.player.missionRunId ?? missionRunIdRef.current
     if (runId && current.visualFixture !== 'solar-mining') {

@@ -361,6 +361,11 @@ function fixture(name: string): Partial<GameState> | null {
       }
     }
 
+    case 'sandbox-transit-base': {
+      const transit = resolvePresetState('sandbox-transit')!
+      return { ...transit, screen: 'hub' }
+    }
+
     // ── Mission 1 ──
     case 'solar-system-onboarding':
       return {

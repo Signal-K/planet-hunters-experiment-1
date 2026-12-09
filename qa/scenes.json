@@ -27,6 +27,7 @@
   {"id":"agency-gradient","name":"Earned agency gradient","flow":"onboarding","web":"ui-agency-gradient","tickets":["SSL-895"],"objective":"Preview and save the earned Mars gradient on the shared Takeon rover."},
   {"id":"timed-asteroid","name":"Timed asteroid mining","flow":"core-loop","web":"ui-timed-asteroid","tickets":["SSL-911","SSL-912"],"objective":"Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."},
   {"id":"timed-comet","name":"Timed comet gas capture","flow":"core-loop","web":"ui-timed-comet","tickets":["SSL-911","SSL-912"],"objective":"Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."},
+  {"id":"flight-base","name":"Base with active flight","flow":"core-loop","web":"sandbox-transit-base","tickets":["SSL-942"],"objective":"Review live orbital progress from Base and use Jump in to return to manual flight control."},
   {
    "id": "ground-telescope-upgrades",
    "name": "Ground telescope upgrades",
