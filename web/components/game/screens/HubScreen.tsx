@@ -28,6 +28,7 @@ import { SCENE_NAMES } from '@/lib/ui-strings'
 import { agencyRocket } from '@/lib/rockets'
 import { useResearchPassport } from '@/lib/research/useResearchPassport'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
+import { BatteryCharging, Building2, Gem, Orbit, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
 
 export { EARTH_BASE_STRUCTURE_SIZES } from '@/components/game/hub/EarthBaseModules'
 
@@ -83,6 +84,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const [servicingPad, setServicingPad] = useState(false)
   const [launchpadOpen, setLaunchpadOpen] = useState(false)
   const [agencyOverviewOpen, setAgencyOverviewOpen] = useState(false)
+  const [expandedClientId, setExpandedClientId] = useState<string | null>(null)
   const [agencyTray, setAgencyTray] = useState(false)
   const [choiceTab, setChoiceTab] = useState<'colour' | 'landscape'>('colour')
   const [accent, setAccent] = useState(player.agencyAccent?.id ?? 'blue')
@@ -210,6 +212,16 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const currentRocketPart = currentPassport ? weeklyRocketPart(currentPassport.week) : undefined
   const availableClientTier = player.missionsDone >= 12 ? 5 : player.missionsDone >= 9 ? 4 : player.missionsDone >= 6 ? 3 : player.missionsDone >= 5 ? 2 : 1
   const clientRoster = Object.values(clients).filter(client => client.unlockTier <= availableClientTier).sort((a, b) => (player.clientMissions?.[b.id] ?? 0) - (player.clientMissions?.[a.id] ?? 0))
+  const clientIcons: Record<string, LucideIcon> = {
+    'helios-propulsion-depot': Rocket,
+    'arcturus-battery-systems': BatteryCharging,
+    'ferrum-orbital-construction': Building2,
+    'atlas-aggregate': Orbit,
+    'ceres-volatiles-collective': Snowflake,
+    'helioforge-metals': Gem,
+    'kepler-materials': Orbit,
+    'nightjar-systems': RadioTower,
+  }
   const affinityValue = (id: string) => Math.max(0, player.clientMissions?.[id] ?? 0)
   const menuItems: BaseMenuItem[] = [
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Calls, requests, gifts and visits', onSelect: openFriends },
@@ -263,25 +275,25 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
           <div className={styles.agencyHeading}><span>CONTROL STATION · AGENCY HUB</span><h2>Operations overview</h2></div>
           <nav className={styles.agencyActions} aria-label="Agency Hub destinations">
             <button type="button" onClick={() => { setAgencyOverviewOpen(false); onOpenScene('mission-history') }}>Mission log</button>
-            <button type="button" className={styles.agencyPrimary} onClick={() => { setAgencyOverviewOpen(false); onOpenScene('missions') }}>Mission Board</button>
+            <button type="button" className={styles.agencyPrimary} onClick={() => { setAgencyOverviewOpen(false); onOpenScene('missions') }}>Plan a mission</button>
             <button type="button" onClick={() => setAgencyOverviewOpen(false)} aria-label="Close Agency Hub">Close</button>
           </nav>
         </header>
         <div className={styles.agencyBody}>
           <section className={styles.agencyFleet} aria-label="Spacecraft and orbital equipment">
             <div className={styles.agencySectionHeading}><h3>Orbit &amp; transit</h3><span>{agencyOrbitUnits.length} deployed</span></div>
-            <div className={styles.agencyOrbitView} aria-label="Orbital fleet display">
+            <div className={styles.agencyOrbitView} data-empty={agencyOrbitUnits.length === 0} aria-label="Orbital fleet display">
               <span className={styles.agencyOrbitRing} />
               <span className={styles.agencyOrbitRing} data-orbit="far" />
               <span className={styles.agencyPlanet} aria-hidden="true" />
               {agencyOrbitUnits.slice(0, 5).map((unit, index) => {
-                const points = [[18, 28], [78, 24], [87, 68], [47, 82], [12, 69]]
-                const [left, top] = points[index]
-                return <span key={unit.id} className={styles.agencyCraftMark} style={{ left: left + '%', top: top + '%' }} aria-label={unit.name + ' · ' + unit.destination + ' · ' + unit.status}>
+                const points = [[18, 28, 26], [78, 24, 110], [87, 68, 188], [47, 82, 256], [12, 69, 330]]
+                const [left, top, heading] = points[index]
+                return <span key={unit.id} className={styles.agencyCraftMark} style={{ left: left + '%', top: top + '%', '--orbit-heading': `${heading}deg` } as React.CSSProperties} aria-label={unit.name + ' · ' + unit.destination + ' · ' + unit.status}>
                   {unit.image ? <img src={unit.image} alt="" /> : <span aria-hidden="true">◇</span>}
                 </span>
               })}
-              {agencyOrbitUnits.length === 0 && <div className={styles.agencyFleetReady}><img src={activeFlightRocket.img} alt="" /><span>No active deployments<br /><small>Launch to place a craft in orbit.</small></span></div>}
+              {agencyOrbitUnits.length === 0 && <div className={styles.agencyFleetReady}><span className={styles.agencyFleetEmptyIcon}><Orbit size={28} aria-hidden="true" /></span><span>No active deployments<br /><small>Craft appear here after launch.</small></span></div>}
             </div>
             {agencyOrbitUnits.length > 0 && <div className={styles.agencyUnitList}>
               {agencyOrbitUnits.map(unit => <div key={unit.id} className={styles.agencyUnitRow}>
@@ -298,9 +310,19 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
                 const value = affinityValue(client.id)
                 const level = 1 + Math.floor(value / CLIENT_AFFINITY_MISSION_THRESHOLD)
                 const withinLevel = value % CLIENT_AFFINITY_MISSION_THRESHOLD
-                return <article key={client.id} className={styles.agencyClientRow} style={{ '--client-color': client.color } as React.CSSProperties}>
-                  <span className={styles.agencyClientMark}>{client.initial}</span>
-                  <span className={styles.agencyClientData}><strong>{client.name}</strong><span className={styles.agencyAffinity}>Affinity {level}<span>{withinLevel}/{CLIENT_AFFINITY_MISSION_THRESHOLD} to next</span></span><span className={styles.agencyAffinityTrack}><span style={{ width: (withinLevel / CLIENT_AFFINITY_MISSION_THRESHOLD * 100) + '%' }} /></span></span>
+                const ClientIcon = clientIcons[client.id] ?? Building2
+                const expanded = expandedClientId === client.id
+                return <article key={client.id} className={styles.agencyClientRow} data-expanded={expanded} style={{ '--client-color': client.color } as React.CSSProperties}>
+                  <button type="button" className={styles.agencyClientToggle} aria-expanded={expanded} aria-controls={`client-details-${client.id}`} onClick={() => setExpandedClientId(expanded ? null : client.id)}>
+                    <span className={styles.agencyClientMark}><ClientIcon size={21} strokeWidth={2.2} aria-hidden="true" /></span>
+                    <span className={styles.agencyClientData}><strong>{client.name}</strong><span className={styles.agencyAffinity}>Affinity {level}<span>{withinLevel}/{CLIENT_AFFINITY_MISSION_THRESHOLD} to next</span></span><span className={styles.agencyAffinityTrack}><span style={{ width: (withinLevel / CLIENT_AFFINITY_MISSION_THRESHOLD * 100) + '%' }} /></span></span>
+                    <span className={styles.agencyClientChevron} aria-hidden="true">{expanded ? '−' : '+'}</span>
+                  </button>
+                  {expanded && <div className={styles.agencyClientDetails} id={`client-details-${client.id}`}>
+                    <p><strong>Current project</strong>{client.projectType}</p>
+                    <p><strong>Preferred cargo</strong>{client.mineralPreferences.join(' · ')}</p>
+                    <p><strong>Contract bonus</strong>{client.payoutNotes ?? `${Math.round(client.payoutPremium * 100)}% payout premium`} · {client.affinityNotes ?? `+${Math.round(client.affinityBonusPerMission * 100)}% affinity per completed job`}</p>
+                  </div>}
                 </article>
               })}
             </div>
@@ -308,7 +330,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         </div>
         <footer className={styles.agencyResearch} aria-label="Community research progress">
           <span className={styles.agencyResearchIcon}><img src={currentRocketPart?.img ?? '/game/assets/rooms/booster_t1_icon.png'} alt="" /></span>
-          <span className={styles.agencyResearchCopy}><strong>Community research{currentRocketPart ? ' · ' + currentRocketPart.name.split(' · ')[0] : ''}</strong><small>{currentPassport ? currentPassport.total + '/' + currentPassportGoal + ' player-days · your contribution ' + currentPassport.mine + '/7 days' : passportStatus === 'offline' ? 'Offline · community total unavailable' : passportStatus === 'signed-out' ? 'Sign in to sync the shared passport' : 'Shared weekly passport syncing'}</small></span>
+          <span className={styles.agencyResearchCopy}><strong>Community research{currentRocketPart ? ' · ' + currentRocketPart.name.split(' · ')[0] : ''}</strong><small>{currentPassport ? currentPassport.total + '/' + currentPassportGoal + ' player-days · your contribution ' + currentPassport.mine + '/7 days' : passportStatus === 'offline' ? 'Connection lost · research total unavailable' : 'Weekly research tally loading'}</small></span>
           <span className={styles.agencyResearchTrack} aria-label={currentPassport ? currentPassport.total + ' of ' + currentPassportGoal + ' player-days' : 'Community progress unavailable'}><span style={{ width: currentPassportPct + '%' }} /></span>
         </footer>
       </section>
