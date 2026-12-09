@@ -58,7 +58,7 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
   }
   if (!player.explorationUnlocked && !scanInstrumentLaunched(player)) return {
     title: 'Your first destination: the Moon',
-    detail: 'Choose the Moon, build a rocket with the scanning satellite, then hold ignition until it reaches orbit.',
+    detail: 'Launch a scanning satellite to chart the Moon and unlock its missions.',
     cta: 'Open Moon map', screen: 'missions',
   }
   if (!player.explorationUnlocked && scanInstrumentLaunched(player) && !locationScanned(player, 'moon')) return {

@@ -306,7 +306,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           disabled={collecting}
           onClick={() => collect('base')}
         >
-          {mission.payload?.instrumentId === 'planet-scan-satellite' ? 'Return to map' : 'Return to Base'}
+          {mission.payload?.instrumentId === 'planet-scan-satellite' ? 'Continue' : 'Return to Base'}
         </PrimaryBtn>
         </div>
         </section>
