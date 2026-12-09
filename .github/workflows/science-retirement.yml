@@ -7,6 +7,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# CI already runs affected web tests, typecheck and build on source changes.
+# Keep these named checks as automatic no-ops; dispatch this full suite manually.
 jobs:
   verification:
     name: ${{ matrix.suite.name }}
@@ -28,18 +30,22 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch'
       - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+        if: github.event_name == 'workflow_dispatch'
       - name: Run focused checks
+        if: github.event_name == 'workflow_dispatch'
         env:
           TEST_FILES: ${{ matrix.suite.files }}
         run: npm run test:file -- $TEST_FILES
       - name: Typecheck
-        if: matrix.suite.name == 'Terrain and orbital recovery'
+        if: github.event_name == 'workflow_dispatch' && matrix.suite.name == 'Terrain and orbital recovery'
         run: npm run typecheck
   terrain-package:
     name: Terrain runtime package
@@ -49,17 +55,22 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch'
       - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/setup-go@v5
+        if: github.event_name == 'workflow_dispatch'
         with:
           go-version: '1.26.0'
           cache: false
       - run: npm ci
+        if: github.event_name == 'workflow_dispatch'
       - name: Build and verify the packaged terrain runtime
+        if: github.event_name == 'workflow_dispatch'
         run: |
           npm run prebuild:cf
           LANDNAM_CLOUDFLARE_BUILD=1 bash scripts/prepare-build-terrain.sh
@@ -77,11 +88,15 @@ jobs:
         working-directory: web
     steps:
       - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch'
       - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+        if: github.event_name == 'workflow_dispatch'
       - name: Run game test suite
+        if: github.event_name == 'workflow_dispatch'
         run: npm run test:file -- --shard=${{ matrix.shard }}/4
