@@ -2,9 +2,14 @@ name: SSL-695 desktop screenshot
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'cycle/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'shared/**'
+      - 'scripts/authoring.mjs'
+      - 'scripts/sync*.mjs'
+      - '.github/workflows/ssl-695-cypress.yml'
 
 jobs:
   marketplace-screenshot:
@@ -24,15 +29,15 @@ jobs:
         run: |
           npm run dev > /tmp/landnam-next.log 2>&1 &
           for attempt in {1..60}; do
-            if curl --fail --silent http://127.0.0.1:3001/game/stage?preview=market > /dev/null; then
+            if curl --fail --silent 'http://127.0.0.1:3001/game/stage?preset=ui-orionids-shower-debrief' > /dev/null; then
               exit 0
             fi
             sleep 2
           done
           cat /tmp/landnam-next.log
           exit 1
-      - name: Run SSL-695 Cypress screenshot
-        run: npm run test:cypress:ssl-695
+      - name: Run Orionids Cypress flow
+        run: npm run test:cypress:orionids
         env:
           CYPRESS_BASE_URL: http://127.0.0.1:3001
       - name: Upload SSL-695 screenshot
@@ -41,4 +46,5 @@ jobs:
         with:
           name: ssl-695-marketplace-desktop
           path: web/cypress/screenshots/**
-          if-no-files-found: error
+          if-no-files-found: ignore
+          retention-days: 7
