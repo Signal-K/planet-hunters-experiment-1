@@ -676,8 +676,6 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .mapViews button:disabled { color: rgba(236, 235, 232, .58); border-color: rgba(236, 235, 232, .16); background: rgba(236, 235, 232, .06); cursor: not-allowed; }
 .mapViews button:focus-visible { outline: 2px solid var(--ln-cyan, #69d3ee); outline-offset: 2px; }
 .gxPlanetLight { position: absolute; z-index: 1; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(circle at 30% 24%, rgba(255,255,255,.28), transparent 30%), linear-gradient(130deg, transparent 45%, rgba(3,9,22,.62) 100%); box-shadow: inset -5px -7px 10px rgba(0, 8, 22, .55), inset 2px 2px 4px rgba(223, 244, 255, .3); }
-.gxPlanet[data-rendered='true'] { background: transparent !important; }
-.gxPlanet[data-rendered='true'] .gxPlanetLight { display: none; }
 .gxNode[data-lit] > i.gxPlanet, .gxNode[data-home] > i.gxPlanet { background: #4b5864; }
 .gxNode > i::after, .gxBelt > i::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 1px solid rgba(236, 235, 232, 0.4); }
 .gxNode > span, .gxBelt > span { padding: 4px 7px; border-radius: 4px; background: rgba(5, 16, 35, 0.78); border: 1px solid rgba(126, 205, 242, 0.38); box-shadow: 0 0 12px rgba(36, 132, 188, .14); white-space: nowrap; }
@@ -1339,10 +1337,10 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 }
 
 /* Procedural scene finish: a layered nebula and the authored responsive canvas. */
-.gx { background: radial-gradient(ellipse at 52% 45%, #342a32 0%, #201d24 46%, #101115 100%); }
-.gx[data-view='belt'] { background: radial-gradient(ellipse at 52% 45%, #302a2b 0%, #1d1c21 54%, #101115 100%); }
-.gxNebula { background: radial-gradient(ellipse 38% 30% at 30% 36%, rgba(164,103,68,.14), transparent 72%), radial-gradient(ellipse 40% 35% at 78% 72%, rgba(120,59,88,.15), transparent 75%); overflow: hidden; }
-.gxNebula > i { position:absolute; display:block; transform:translate(-50%,-50%); border-radius:50%; filter:blur(28px); opacity:.28; background:radial-gradient(ellipse, hsla(var(--nebula-hue),58%,57%,.32), hsla(var(--nebula-hue),48%,42%,.11) 44%, transparent 72%); animation:nebulaDrift 38s ease-in-out infinite alternate; }
+.gx { background: radial-gradient(ellipse at 48% 42%, #152a48 0%, #0c1a30 46%, #050a17 100%); }
+.gx[data-view='belt'] { background: radial-gradient(ellipse at 48% 42%, #14273d 0%, #0b1728 54%, #050a17 100%); }
+.gxNebula { background: radial-gradient(ellipse 38% 30% at 30% 36%, rgba(38,84,136,.19), transparent 72%), radial-gradient(ellipse 40% 35% at 78% 72%, rgba(86,44,105,.2), transparent 75%); overflow: hidden; }
+.gxNebula > i { position:absolute; display:block; transform:translate(-50%,-50%); border-radius:50%; filter:blur(28px); opacity:.28; background:radial-gradient(ellipse, hsla(var(--nebula-hue),78%,62%,.42), hsla(var(--nebula-hue),65%,46%,.14) 44%, transparent 72%); animation:nebulaDrift 38s ease-in-out infinite alternate; }
 @keyframes nebulaDrift { from { translate:-2% 1%; scale:.94; } to { translate:3% -2%; scale:1.08; } }
 @media (prefers-reduced-motion: reduce) { .gxNebula > i { animation:none; } }
 .gx[data-mode='pick']:is([data-view='inner'],[data-view='outer']) .gxNode { flex-direction:column; gap:8px; transform:translate(-50%,-50%); min-width:64px; min-height:76px; letter-spacing:0; text-transform:none; }
@@ -1495,8 +1493,8 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   border-radius: 28px 10px 28px 10px;
   clip-path: none;
   border: 1px solid rgba(113, 215, 237, .43);
-  background: linear-gradient(145deg, rgba(31, 31, 35, .97), rgba(43, 39, 43, .96));
-  box-shadow: -18px 0 48px rgba(0, 0, 0, .34), inset 0 1px rgba(255, 236, 216, .08);
+  background: linear-gradient(145deg, rgba(7, 23, 39, .96), rgba(9, 32, 49, .92));
+  box-shadow: -18px 0 48px rgba(0, 10, 25, .34), inset 0 1px rgba(201, 246, 255, .08);
 }
 .locationPanel::before { border-radius: inherit; clip-path: none; opacity: .22; }
 .locationMission { border-radius: 16px 8px 16px 8px; }
@@ -1621,3 +1619,33 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   .gx[data-view='inner'][data-mode='pick'] [data-testid='map-node-venus'],
   .gx[data-view='inner'][data-mode='pick'] [data-testid='map-node-mars'] { top: 65% !important; }
 }
+
+/* When a destination is open, keep the controls that change the map but let
+   the selected Moon and its next action carry the screen. */
+.gx[data-location-open] .mapViews {
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.gx[data-location-open] .mapViews button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: rgba(237, 244, 249, .78);
+  background: transparent;
+  box-shadow: none;
+}
+.gx[data-location-open] .mapViews button[aria-pressed='true'] {
+  border-bottom-color: #8fe7f3;
+  color: #fff;
+  background: transparent;
+}
+.gx[data-location-open] .mapViews button:focus-visible {
+  outline: 2px solid #8fe7f3;
+  outline-offset: 2px;
+}
+.scene:has(.locationPanel) .eventsCorner { display: none; }
