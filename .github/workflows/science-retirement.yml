@@ -39,6 +39,7 @@ jobs:
           TEST_FILES: ${{ matrix.suite.files }}
         run: npm run test:file -- $TEST_FILES
       - name: Typecheck
+        if: matrix.suite.name == 'Terrain and orbital recovery'
         run: npm run typecheck
   terrain-package:
     name: Terrain runtime package
