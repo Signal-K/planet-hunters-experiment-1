@@ -1649,3 +1649,11 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   outline-offset: 2px;
 }
 .scene:has(.locationPanel) .eventsCorner { display: none; }
+@media (orientation: landscape) and (max-height: 520px) {
+  /* Venus would sit partly behind the left-hand destination card at this
+     height. Move its target into the open lower map area. */
+  .gx[data-location-open][data-view='inner'][data-mode='pick'] [data-testid='map-node-venus'] {
+    left: 50% !important;
+    top: 85% !important;
+  }
+}
