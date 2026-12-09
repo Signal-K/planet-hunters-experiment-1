@@ -68,7 +68,7 @@ describe('location mission list', () => {
       act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
       act(() => (element.querySelector('[data-testid="map-node-moon"]') as HTMLButtonElement).click())
       expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Moon')
-      expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Build a rocket with the scanning satellite')
+      expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Launch a scanning satellite')
       expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Launch scanning satellite')).toBe(true)
     } finally { act(() => root.unmount()) }
   })
@@ -99,7 +99,7 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
     expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
-    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Build a rocket with the scanning satellite')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Launch a scanning satellite')
     expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).toBeNull()
     expect(accept).not.toHaveBeenCalled()
     act(() => root.unmount())
