@@ -2,8 +2,9 @@
 /**
  * Visual test of the core loop, requested by Liam (27 Nov): Base → Map → pick a
  * place → launch review → launch → flight → mine → return → settle cargo →
- * debrief → Base → Surface Silo. It plays the real game through
- * `scripts/scene-drive.mjs` (one browser, real clicks), saves a screenshot at
+ * debrief → Base → Surface Silo. It is a seeded visual smoke, not unseeded
+ * release evidence. It plays the real game through `scripts/scene-drive.mjs`
+ * (one browser, real clicks), saves a screenshot at
  * every step, and writes a contact sheet to `.scene-shots/loop/index.html`.
  *
  *   node scripts/loop-play.mjs [--place mars] [--ore 4]

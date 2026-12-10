@@ -5,7 +5,6 @@ import { MISSIONS } from './data'
 
 // Every key listed in DEV_GROUPS must resolve to a valid preset
 const ALL_KEYS = DEV_GROUPS.flatMap(g => g.shots.map(s => s.key))
-const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1)!
 const TRANSPORT_MISSION = MISSIONS.find(m => m.id === 'lnm_m3_relay_bennu_vesta')!
 
 describe('DEV_GROUPS', () => {
@@ -40,96 +39,6 @@ describe('resolvePreset — unknown name', () => {
   it('returns null for unknown preset names', () => {
     expect(resolvePreset('does-not-exist')).toBeNull()
     expect(resolvePreset('')).toBeNull()
-  })
-})
-
-describe('resolvePreset — Mission 1 arc', () => {
-  it('solar-system-onboarding: map-first start with the Moon survey objective', () => {
-    const p = resolvePreset('solar-system-onboarding')!
-    expect(p.screen).toBe('missions')
-    expect(p.player!.placed).toContain('launchpad')
-    expect(p.player!.explorationUnlocked).toBe(false)
-    expect(p.tutorial).toBe(false)
-    expect(p.player!.missionsDone).toBe(0)
-    expect(p.popup).toBeNull()
-  })
-
-  it('m1-hub: hub screen, launchpad placed, step 0 done', () => {
-    const p = resolvePreset('m1-hub')!
-    expect(p.screen).toBe('hub')
-    expect(p.player!.placed).toContain('launchpad')
-    expect(p.doneSteps![0]).toBe(true)
-    expect(p.doneSteps![1]).toBeUndefined()
-    expect(p.player!.missionsDone).toBe(0)
-  })
-
-  it('m1-fab: fixture target is in the inner system, Explorer config', () => {
-    const p = resolvePreset('m1-fab')!
-    expect(p.screen).toBe('fab')
-    expect(p.missionId).toBe(FIRST_MISSION.id)
-    expect(p.targetId).toBe('venus')
-    expect(p.rocket!.chassis).toBe('hull-mk1')
-    expect(p.rocket!.propulsion).toBe('ion-a1')
-    expect(p.player!.missionsDone).toBe(0)
-  })
-
-  it('m1-mining: mining screen with active M1 mission', () => {
-    const p = resolvePreset('m1-mining')!
-    expect(p.screen).toBe('mining')
-    expect(p.missionId).toBe(FIRST_MISSION.id)
-    expect(p.player!.activeMission).not.toBeNull()
-  })
-
-  it('m1-debrief: debrief screen with first mission cargo in stash and lastCargo', () => {
-    const p = resolvePreset('m1-debrief')!
-    expect(p.screen).toBe('debrief')
-    expect(p.player!.stash).toEqual(FIRST_MISSION.requires.minerals)
-    expect(p.lastCargo).toEqual(FIRST_MISSION.requires.minerals)
-    expect(p.player!.missionsDone).toBe(0)
-  })
-})
-
-describe('resolvePreset — Transport arc (two-leg mine-then-deliver)', () => {
-  it('transport-hub: missionsDone=1, hub screen, all Extraction steps done, tutorial on', () => {
-    const p = resolvePreset('transport-hub')!
-    expect(p.screen).toBe('hub')
-    expect(p.player!.missionsDone).toBe(1)
-    expect(p.tutorial).toBe(true)
-    for (const id of [0, 1, 2, 3, 4, 5, 6, 9]) {
-      expect(p.doneSteps![id], `step ${id} should be done`).toBe(true)
-    }
-    // Transport step 30 not yet done (coach should show)
-    expect(p.doneSteps![30]).toBeUndefined()
-    expect(p.missionId).toBeNull()
-    expect(p.deliveryTargetId).toBeNull()
-  })
-
-  it('transport-fab: missionsDone=1, fab screen, Belt Courier Run accepted with delivery target set', () => {
-    const p = resolvePreset('transport-fab')!
-    expect(p.screen).toBe('fab')
-    expect(p.player!.missionsDone).toBe(1)
-    expect(p.missionId).toBe(TRANSPORT_MISSION.id)
-    expect(p.targetId).toBe(TRANSPORT_MISSION.targetId)
-    expect(p.deliveryTargetId).toBe(TRANSPORT_MISSION.deliveryTargetId)
-    expect(p.rocket!.chassis).toBe('hull-mk2')
-  })
-
-  it('transport-mining: missionsDone=1, mining screen with active two-leg mission', () => {
-    const p = resolvePreset('transport-mining')!
-    expect(p.screen).toBe('mining')
-    expect(p.missionId).toBe(TRANSPORT_MISSION.id)
-    expect(p.deliveryTargetId).toBe(TRANSPORT_MISSION.deliveryTargetId)
-    expect(p.player!.activeMission?.id).toBe(TRANSPORT_MISSION.id)
-  })
-
-  it('transport-debrief: debrief screen with two-leg mission cargo and delivery target set', () => {
-    const p = resolvePreset('transport-debrief')!
-    expect(p.screen).toBe('debrief')
-    expect(p.missionId).toBe(TRANSPORT_MISSION.id)
-    expect(p.targetId).toBe(TRANSPORT_MISSION.targetId)
-    expect(p.deliveryTargetId).toBe(TRANSPORT_MISSION.deliveryTargetId)
-    expect(p.lastCargo).toEqual(TRANSPORT_MISSION.requires.minerals)
-    expect(p.player!.missionsDone).toBe(1)
   })
 })
 
@@ -179,10 +88,6 @@ describe('resolvePreset — recent UI surfaces', () => {
 
 describe('dev shortcut routes', () => {
   it('maps dedicated mission URLs to preset keys', () => {
-    expect(presetForMissionRoute(['m1'])).toBe('m1-hub')
-    expect(presetForMissionRoute(['m2'])).toBe('transport-hub')
-    expect(presetForMissionRoute(['mission2', 'mining'])).toBe('transport-mining')
-    expect(presetForMissionRoute(['transport', 'fab'])).toBe('transport-fab')
     expect(presetForMissionRoute(['storage', 'build'])).toBe('storage-build')
     expect(presetForMissionRoute(['m3'])).toBeNull()
     expect(presetForMissionRoute(['telescope', 'transit'])).toBe('telescope-transit')

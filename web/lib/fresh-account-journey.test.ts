@@ -18,13 +18,15 @@ import { CLIENT_SLOTS, MINERAL_META } from './data'
 import { DEFAULT_COMPLEXITY_BANDS, DEFAULT_MISSION_TEMPLATES, SELF_DIRECTED_START_MISSIONS_DONE, ONBOARDING_SEQUENCE_COUNT, generateSelfDirectedMissionsFromRules, generateMissionsFromRules } from './data/mission-generator'
 import { CUSTOMIZER_PARTS } from './data/shipCustomizer'
 import { loadoutBonuses, rocketBuilderStats } from './launchpad/rocketBuilder'
+import { agencyTargets } from './rockets'
 import type { Mission, Target } from './data/types'
 
 const fresh = normalizeState({} as PartialSave)
 const explorer = fresh.rocket
-const nearestTarget = (mission: Mission): Target => {
-  const reachable = STATIC_CATALOG.targets.filter(target => target.orbit <= 4)
-  return reachable.find(target => target.id === (mission as { targetId?: string }).targetId) ?? reachable[0]
+const firstLaunchableTarget = (mission: Mission): Target => {
+  const target = agencyTargets(mission, STATIC_CATALOG, fresh.player)[0]
+  if (!target) throw new Error(`${mission.id} has no normal inner-system launch destination`)
+  return target
 }
 
 describe('fresh account, first minutes', () => {
@@ -44,7 +46,7 @@ describe('fresh account, first minutes', () => {
       .filter(mission => (mission.sequence ?? 1) <= ONBOARDING_SEQUENCE_COUNT)
     expect(guided.length).toBeGreaterThan(0)
     for (const mission of guided) {
-      const check = validateBuild({ mission, target: nearestTarget(mission), rocket: explorer })
+      const check = validateBuild({ mission, target: firstLaunchableTarget(mission), rocket: explorer })
       expect(check.problems, `${mission.id} needs ${mission.requires.cargo_min}U`).toEqual([])
     }
   })
@@ -67,7 +69,7 @@ describe('fresh account, first minutes', () => {
 
   it('the Capacity and Range chips agree with the launch gate for every starter part', () => {
     const [mission] = generateMissionsFromRules({ clients: CLIENT_SLOTS, minerals: MINERAL_META }, 1)
-    const target = nearestTarget(mission)
+    const target = firstLaunchableTarget(mission)
     for (const part of CUSTOMIZER_PARTS.filter(p => (p.unlockedAtMissions ?? 0) === 0)) {
       const installed = { [part.kind]: part.id } as Parameters<typeof rocketBuilderStats>[1]
       const stats = rocketBuilderStats(explorer, installed)
