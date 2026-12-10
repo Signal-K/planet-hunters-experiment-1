@@ -181,6 +181,20 @@ export default function MissionOperationRoutes({
   const travelScene = travelSceneParametersForScreen(screen, game)
   const debriefCargo = game.deliveredCargo ?? game.lastCargo ?? {}
   const debriefIsFreeHaul = game.mission ? isFreeHaulMission(game.mission, debriefCargo) && !game.player.cargoSettledOffworld : false
+  const completeMiningActivity = (cargo: Record<string, number>) => {
+    game.completeStep(6)
+    if (game.player.shipCustomizerParts?.lander) {
+      game.setPlayer(player => ({
+        ...player,
+        missionPhase: 'landing',
+        landingReturnStartedAt: Date.now(),
+        miningCargoInProgress: cargo,
+      }))
+      game.go('landing')
+      return
+    }
+    game.onMiningDone(cargo)
+  }
   // SSL-651: a filled shower run pays its francs and keeps the fragments, so the debrief shows both and leaves them out of the sale.
   const runShower = showerForRunMission(game.mission?.id)
   const showerRun = runShower && showerRunFilled(game.player, runShower.id)
@@ -313,16 +327,10 @@ export default function MissionOperationRoutes({
         return <MiningTrip target={game.target} minerals={game.catalog.minerals} rocketImageSrc={rocketDisplay.img} capacity={capacity} laserTier={Math.max(game.catalog.parts.drill.find(part => part.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).laserTier ?? 0)} initialCargo={game.player.miningCargoInProgress} initialCharges={game.player.miningLaserCharges}
           onPersist={(cargo, charges) => game.setPlayer(player => ({ ...player, miningCargoInProgress: Object.keys(cargo).length ? cargo : undefined, miningLaserCharges: charges }))}
           onBack={(cargo, charges) => { game.setPlayer(player => ({ ...player, missionPhase: 'mining', miningCargoInProgress: Object.keys(cargo).length ? cargo : undefined, miningLaserCharges: charges })); game.go('hub') }}
-          onComplete={cargo => { game.completeStep(6); if (game.player.shipCustomizerParts?.lander) { game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo })); game.go('landing') } else game.onMiningDone(cargo) }} />
+          onComplete={completeMiningActivity} />
       }
       if (game.visualFixture === 'solar-mining' && game.mission.customPlan?.zone) {
-        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} onComplete={typeof window !== 'undefined' && window.location.pathname === '/game/stage' ? cargo => {
-          game.completeStep(6)
-          if (game.player.shipCustomizerParts?.lander) {
-            game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo }))
-            game.go('landing')
-          } else game.onMiningDone(cargo)
-        } : undefined} />
+        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} onComplete={typeof window !== 'undefined' && window.location.pathname === '/game/stage' ? completeMiningActivity : undefined} />
       }
       const miningTargetId = game.target.id
       const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)
@@ -365,20 +373,7 @@ export default function MissionOperationRoutes({
             }))
             game.go('missions')
           }}
-          onComplete={cargo => {
-            game.completeStep(6)
-            if (game.player.shipCustomizerParts?.lander) {
-              game.setPlayer(player => ({
-                ...player,
-                missionPhase: 'landing',
-                landingReturnStartedAt: Date.now(),
-                miningCargoInProgress: cargo,
-              }))
-              game.go('landing')
-              return
-            }
-            game.onMiningDone(cargo)
-          }}
+          onComplete={completeMiningActivity}
           minerals={game.catalog.minerals}
           laserChargeCap={game.laserChargeCap}
           laserTier={Math.max(game.catalog.parts.drill.find(p => p.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).laserTier ?? 0)}

@@ -58,10 +58,24 @@ export function plannerTargets(player: Player, catalog: Catalog, work: PlannedWo
   const range = Math.max(0, ...plannerRockets(player).map(model => rocketBuilderStats(rocketConfigForModel(model), asLoadout(player.shipCustomizerParts), catalog.parts, communityBonusRate(player).fuel).range))
   const confirmed = work === 'survey' ? communityWorlds(player.agencyCommunity) : []
   const targets = [...catalog.targets.filter(target => target.type !== 'exoplanet'), ...confirmed]
-  return targets.filter(target => isInnerSystemDestination(target) && target.minerals.length > 0 && target.orbit <= range
-    && supportsMissionAtTarget(missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target)
-    && (work === 'survey' || target.id !== 'venus')
-    && plannerRockets(player).some(model => validateBuild({ mission: missionFromPlan({ id: 'self-plan-range', targetId: target.id, work: 'survey', mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target, rocket: rocketConfigForModel(model), parts: catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(player.shipCustomizerParts)), fuelFraction: communityBonusRate(player).fuel, launchpadLevel: agencyTier(player, 'launch') }).ok)).sort((a, b) => a.orbit - b.orbit || a.name.localeCompare(b.name))
+  const rockets = plannerRockets(player)
+  const loadoutBonus = loadoutBonuses(asLoadout(player.shipCustomizerParts))
+  const fuelFraction = communityBonusRate(player).fuel
+  const launchpadLevel = agencyTier(player, 'launch')
+  return targets.filter(target => {
+    if (!isInnerSystemDestination(target) || target.minerals.length === 0 || target.orbit > range || (work !== 'survey' && target.id === 'venus')) return false
+    const mission = plannerMissionForTarget(player, catalog, target, work)
+    return supportsMissionAtTarget(mission, target)
+      && rockets.some(model => validateBuild({ mission, target, rocket: rocketConfigForModel(model), parts: catalog.parts, loadoutBonus, fuelFraction, launchpadLevel }).ok)
+  }).sort((a, b) => a.orbit - b.orbit || a.name.localeCompare(b.name))
+}
+
+/** Build the work the planner actually selected for destination eligibility. */
+export function plannerMissionForTarget(player: Player, catalog: Catalog, target: Target, work: PlannedWork): Mission {
+  const mineral = work === 'deliver'
+    ? plannerMinerals(player, target, catalog, work)[0] ?? ''
+    : work === 'mine' ? target.minerals[0] ?? '' : ''
+  return missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral, amount: 1, createdAt: 0 }, target, catalog.minerals)
 }
 export function plannerMinerals(player: Player, target: Target | undefined, catalog: Catalog, work: PlannedWork): string[] {
   if (work === 'survey') return []

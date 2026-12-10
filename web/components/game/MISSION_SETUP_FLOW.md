@@ -41,3 +41,23 @@ All setup states use the canonical `/game/missions` URL. The internal `GameState
 - The launch scene uses the same assigned rocket in an independent starfield. Ignition is held until the ascent completes, then the existing flight route begins.
 - Keep mission validation, purchase, transfer, and launch mutations in the existing game loop. Presentation components only show the state and dispatch actions.
 - The retired `launchpad` screen id only exists for legacy links and saves; old state resolves to the mission map.
+
+## Shared operation path
+
+`MissionOperationRoutes` owns the flight and result screens for catalog, client,
+custom-plan, tutorial, shower, and payload missions. Each mission keeps its own
+objective and only uses relevant steps: cargo jobs use delivery/unload, orbital
+payloads use deployment or scan work, flybys use their orbit objective, and
+surface jobs use mining before return/debrief.
+
+The three mining activity views (`MiningTrip`, the local `SolarMiningPreview`,
+and `MiningScreen`) now call one parent completion transition. It records the
+completed work, sends lander-equipped runs through the shared return landing,
+and sends other runs through `onMiningDone`. Their interaction and objectives
+remain scene-specific.
+
+Planner destination checks construct a mission from the selected work before
+testing target support and rocket fit. A delivery is therefore checked as a
+cargo mission, not as the survey-probe payload used for a different plan. Once
+selected, planner deliveries continue through the same launch-review and
+flight routes as other missions.

@@ -4,6 +4,7 @@ import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
 import { plannerTargets, planQuote, missionFromPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, type MissionPlan } from './mission-planner'
+import { missionInstanceDefinition } from '@/components/game/missions/mission-instance'
 import { applyDeliveryArrived, applyDeliveryUnloadComplete } from './systems/DeliverySystem'
 import { applyLandingTouchdown } from './systems/LandingSystem'
 import { applyReturnArrived } from './systems/MiningSystem'
@@ -13,6 +14,23 @@ const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId
 const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 } })
 
 describe('self-planned missions', () => {
+  it('checks reachable destinations against the selected mission work, not a survey-payload surrogate', () => {
+    const heavyCargoCatalog = {
+      ...STATIC_CATALOG,
+      minerals: Object.fromEntries(Object.entries(STATIC_CATALOG.minerals).map(([id, mineral]) => [id, { ...mineral, cargoUnits: 1000 }])),
+    }
+    const p = { ...player(), stash: { iron: 1 } }
+    expect(plannerTargets(p, heavyCargoCatalog, 'deliver')).toEqual([])
+    expect(plannerTargets(p, heavyCargoCatalog, 'survey').length).toBeGreaterThan(0)
+    const delivery = missionFromPlan(plan, target, heavyCargoCatalog.minerals)
+    expect(delivery.payload).toBeUndefined()
+    expect(delivery.requires.cargo_min).toBe(3000)
+    const plannerScreenMission = { ...delivery, payload: { type: 'satellite' as const, name: 'Survey fixture payload', cargoCost: 0, instrumentId: 'survey-probe' as const } }
+    const definition = missionInstanceDefinition(plannerScreenMission, { targetId: target.id, deliveryTargetId: target.id, rocket: DEFAULT_STATE.rocket })
+    expect(definition.frontmatter.review.map(row => row.label)).toEqual(['Operation', 'Route', 'Cargo'])
+    expect(definition.parameters).toMatchObject({ work: 'deliver', requiredCargo: { iron: 3 } })
+  })
+
   it('does not turn a saved mining choice into a quota or rocket requirement', () => {
     const mining = { ...plan, work: 'mine' as const, mineral: 'gold', amount: 999 }
     const mission = missionFromPlan(mining, target, STATIC_CATALOG.minerals)
