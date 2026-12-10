@@ -8,6 +8,8 @@ import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
 import type { useGame } from '@/game-context'
 import { isOwnProgramMission, SELF_DIRECTED_MINING_MISSION_ID } from '@/lib/data'
+import { formatCurrency } from '@/lib/format'
+import { isSandboxEconomicsRoute, SANDBOX_PRICING_PROFILES } from '@/lib/sandboxMissionEconomics'
 import { missionReviewRows } from '@/components/game/missions/mission-instance'
 import styles from './MissionLaunchControl.module.css'
 
@@ -71,6 +73,11 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
   const title = mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.title === 'Self-Directed Mining Run' ? 'Mining trip' : mission.title
   const interior = Object.values(ROCKET_ASSETS).find(asset => asset.exterior === rocketImage)?.blueprint
   const scanTarget = !locationScanned(player, target.id) ? target.id : mission.deliveryTargetId ?? target.id
+  const sandboxEconomics = game.sandboxEconomics
+    && isSandboxEconomicsRoute(game.sandboxEconomics.profileId)
+    && game.sandboxEconomics.contractCredit === mission.payout.francs
+    ? game.sandboxEconomics
+    : null
 
   return (
     <main className={styles.scene} data-testid="mission-launch-control" data-kind={isOwnProgramMission(mission) ? 'agency' : 'client'}>
@@ -89,6 +96,9 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
           <dl>
             {reviewRows.filter(row => row.label.toLowerCase() !== 'destination' && !(row.label.toLowerCase() === 'cargo' && (mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.customPlan?.work === 'mine'))).map((row, index) => <div key={`${row.label}-${index}`}><dt>{row.label.toLowerCase() === 'operation' ? 'Job' : row.label}</dt><dd>{row.value === 'Mine materials' ? 'Mine' : row.value}</dd></div>)}
           </dl>
+          {sandboxEconomics && <p className={styles.hold} data-testid="sandbox-economics-quote">
+            Local sandbox · {SANDBOX_PRICING_PROFILES[sandboxEconomics.profileId].label} · launch charge {formatCurrency(sandboxEconomics.launchCharge)} · full client delivery credit {formatCurrency(sandboxEconomics.contractCredit)}. Charge is deducted when you launch.
+          </p>}
           {interior && <details className={styles.interior}><summary>View inside {rocketName}</summary><img src={interior} alt={`${rocketName} interior cutaway`} /></details>}
           {blockedReason && !launched && <p className={styles.hold} role="status">{blockedReason}</p>}
           <div className={styles.actions}>

@@ -27,7 +27,7 @@ import { supportsSolarField } from '@/lib/takeon/solarField'
 import { withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { chainInstrument, getShowerChain, ORIONIDS_CHAIN } from '@/lib/orionids/chain'
 
-export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, explorationUnlocked: _explorationUnlocked, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, showerRun, homeSettlement, exits = [], scene }: {
+export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, explorationUnlocked: _explorationUnlocked, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, sandboxLaunchCharge, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, showerRun, homeSettlement, exits = [], scene }: {
   mission: Mission
   target: Target
   cargo: Record<string, number>
@@ -41,6 +41,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   shipDestroyed?: boolean
   rocket?: Pick<RocketConfig, 'chassis'>
   rocketSource?: 'company' | 'fabricated'
+  sandboxLaunchCharge?: number
   deliveryTargetName?: string
   originTargetName?: string
   hasEarthStorage?: boolean
@@ -245,6 +246,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
             clientName={client?.name}
             freeHaul={isFreeHaulMission(mission, cargo)}
             rocketPurchaseAlreadyPaid={rocketSource === 'company'}
+            sandboxLaunchCharge={sandboxLaunchCharge}
           />
         ) : isOrbitalInstrumentDeployment ? null : isFreeHaul ? (
           <CargoDestinationPanel
@@ -262,6 +264,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         ) : delivered && !(storyStep && mission.payout.francs === 0) ? (
           <section className={styles.card} data-surface="cream">
             <p className={styles.kicker}>Ledger</p>
+            {sandboxLaunchCharge !== undefined && <p className={styles.note} data-testid="sandbox-launch-charge">Sandbox launch charge already debited: {formatCurrency(sandboxLaunchCharge)}</p>}
             {settled ? <PayRow label="Client credit" value={contractPayout} /> : isTwoLegJob ? (
               <>
                 <PayRow testId="debrief-mining-fee" label={`Mining fee · ${client?.name ?? 'Client'}`} value={miningFee} />
@@ -371,11 +374,12 @@ function CargoDestinationPanel({ cargo, storageUsed, storageCapacity, overflowUn
 }
 
 /** SSL-751: the ledger for a haul split on the Homecoming sheet: client fee and silo, as settled there. */
-function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchaseAlreadyPaid }: {
+function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchaseAlreadyPaid, sandboxLaunchCharge }: {
   settlement: HomeSettlement
   clientName?: string
   freeHaul: boolean
   rocketPurchaseAlreadyPaid: boolean
+  sandboxLaunchCharge?: number
 }) {
   const units = (r: Record<string, number>) => Object.values(r).reduce((sum, n) => sum + Math.max(0, n), 0)
   const leftUnits = units(settlement.left ?? {})
@@ -386,6 +390,7 @@ function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchase
   return (
     <section className={styles.card} data-surface="cream" data-testid="debrief-home-ledger">
       <p className={styles.kicker}>Cargo and earnings</p>
+      {sandboxLaunchCharge !== undefined && <p className={styles.note} data-testid="sandbox-launch-charge">Sandbox launch charge already debited: {formatCurrency(sandboxLaunchCharge)}</p>}
       {!freeHaul && (settlement.payout > 0
         ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${unitLabel(clientUnits)}`} value={settlement.payout} />
         : <p className={styles.note} data-testid="debrief-home-short">Order incomplete. The fee is paid on a full delivery.</p>)}

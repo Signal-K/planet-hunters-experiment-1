@@ -8,6 +8,7 @@ import type { SceneScope } from './scene-scope'
 import type { ClientBuildCompletionEvent, DailyEconomySnapshot } from './systems/DailyEconomySystem'
 import type { FlightPlanProgress } from './systems/FlightPlanSystem'
 import type { FlightPlanEvent, TrainingTryId } from './systems/FlightPlanSystem'
+import type { SandboxMissionEconomicsQuote } from './sandboxMissionEconomics'
 
 /** SSL-751: the Homecoming split, as the debrief ledger reads it. The silo share is already settled. */
 export interface HomeSettlement {
@@ -55,6 +56,8 @@ export interface ActiveMissionRun {
   label: string
   mission?: Mission
   target?: Target
+  /** Receipt for the local-only sandbox mission launch debit. */
+  sandboxEconomicsReceipt?: SandboxMissionEconomicsQuote
 }
 
 export interface MissionRunSnapshot {
@@ -504,6 +507,8 @@ export interface GameState {
   syncLedger?: import('./sync/ledger').SyncLedger | null
   /** Dev-preset-only data switch. Never set by normal gameplay or persistence. */
   visualFixture?: 'tess' | 'asteroid' | 'solar-mining'
+  /** Local sandbox pricing fixture only. Normal game saves never set this. */
+  sandboxEconomics?: SandboxMissionEconomicsQuote
 }
 
 import type React from 'react'

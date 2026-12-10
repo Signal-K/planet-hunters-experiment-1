@@ -508,6 +508,7 @@ export default function MissionOperationRoutes({
           shipDestroyed={!!game.player.shipDestroyed}
           rocket={game.rocket}
           rocketSource={game.player.missionRocketSource}
+          sandboxLaunchCharge={game.player.activeMission?.sandboxEconomicsReceipt?.launchCharge}
           deliveryTargetName={deliveryTargetName}
           storageCapacity={storageCapacity(game.player)}
           storageUsed={storedUnits(game.player.stash)}

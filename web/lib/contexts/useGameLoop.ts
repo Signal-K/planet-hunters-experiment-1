@@ -60,6 +60,7 @@ import { EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { debriefExitScreen, type DebriefExitId } from '@/lib/debrief-exits'
 import { settleShowerRun, showerRunFilled, startShowerRun, withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { requestMissionBoardTab } from '@/lib/mission-board-nav'
+import { isSandboxEconomicsRoute } from '@/lib/sandboxMissionEconomics'
 
 // 42s/orbit-unit — a ~65% cut from the original 2min/unit pace (KES-262):
 // full round trips were running long enough that players felt locked out of
@@ -667,10 +668,16 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       if (earned && earned !== beforeBadge) earnedLaunchBadge = earned.tier
       const ascended = applyLaunchCatch(badged, at)
       ascentFragments = (ascended.orionidsFragments?.caught ?? 0) - (badged.orionidsFragments?.caught ?? 0)
+      const sandboxEconomics = s.sandboxEconomics
+        && isSandboxEconomicsRoute(s.sandboxEconomics.profileId)
+        && s.sandboxEconomics.contractCredit === mission.payout.francs
+        ? s.sandboxEconomics
+        : undefined
       return {
         ...loaded,
         player: {
           ...ascended,
+          francs: Math.max(0, ascended.francs - (sandboxEconomics?.launchCharge ?? 0)),
           padLaunches: (s.player.padLaunches ?? 0) + 1,
           pendingLaunch: remainingStagedRockets.length > 0,
           pendingRocketId: nextStagedRocket?.rocketId,
@@ -687,7 +694,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           missionStartedAt: at,
           missionPhase: 'transit',
           activeMission: mission && target
-            ? { id: mission.id, label: missionTypePrimer(mission).label + ' → ' + target.name, mission, target }
+            ? { id: mission.id, label: missionTypePrimer(mission).label + ' → ' + target.name, mission, target, ...(sandboxEconomics ? { sandboxEconomicsReceipt: sandboxEconomics } : {}) }
             : null,
         },
         screen: 'flight',

@@ -14,6 +14,7 @@ import { MINERAL_META } from '@/lib/data/minerals'
 import { CLIENT_SLOTS } from '@/lib/data/clients'
 import { generateDailyClientPool } from '@/lib/data/daily-client-missions'
 import type { DailyEconomySnapshot } from '@/lib/systems/DailyEconomySystem'
+import { quoteSandboxMissionEconomics, type SandboxPricingProfileId } from '@/lib/sandboxMissionEconomics'
 
 const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1) ?? MISSIONS[0]
 const WORKSHOP_MISSION = { ...(MISSIONS.find(m => m.id === 'lnm_relay_psyche_ceres') ?? FIRST_MISSION), id: 'qa-workshop-relay', title: 'Workshop relay fit check', targetId: 'lutetia', requires: { minerals: { nickel: 2, cobalt: 2 }, cargo_min: 8, drill_tier: 2, max_orbit: 6 } }
@@ -271,6 +272,15 @@ export const LANDNAM_SANDBOX_SCENARIOS = {
     },
     note: 'Local immutable daily-price fixtures; pricing formulas and client contract payouts are unchanged.',
   },
+  economyProfiles: {
+    distanceTiers: [1, 2, 3],
+    complexityTiers: { scan: 1, rover: 2, outpost: 3 },
+    marsScan: { distanceTier: 1, complexityTier: 1 },
+    neptuneScan: { distanceTier: 3, complexityTier: 1, economicsOnly: true },
+    marsOutpost: { distanceTier: 1, complexityTier: 3, economicsOnly: true },
+    playableMission: 'deterministic Moon client cargo contract, distance tier 1 / complexity tier 1',
+    profiles: ['flat-plus-variable', 'proportional'] as const,
+  },
   firstOutpost: { entry: 'sandbox-outpost-preview', targetId: 'moon', support: 'underlying outpost establishment flow not implemented' },
   deliveryNotReady: { entry: 'sandbox-delivery-not-ready', targetId: 'moon', presetOnly: true, deliveryReady: false, support: 'delivery prerequisite gate is not implemented on this branch' },
   deliveryReady: { entry: 'sandbox-delivery-ready', targetId: 'moon', presetOnly: true, deliveryReady: true, settlementTestFixture: true, support: 'descriptor only; no progression settlement state is seeded' },
@@ -361,6 +371,38 @@ function fixture(name: string): Partial<GameState> | null {
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
         lastCargo: null, popup: null,
       }
+
+    case 'sandbox-economy-flat':
+    case 'sandbox-economy-proportional': {
+      const profileId: SandboxPricingProfileId = name === 'sandbox-economy-flat' ? 'flat-plus-variable' : 'proportional'
+      const target = TARGETS.find(item => item.id === 'moon')!
+      const date = '2026-03-04'
+      const referenceMission = generateDailyClientPool(date, 3, CLIENT_SLOTS, MINERAL_META)
+        .find(item => !item.construction && !item.payload
+          && Object.keys(item.requires.minerals).length > 0
+          && item.requires.max_orbit >= target.orbit
+          && Object.keys(item.requires.minerals).every(id => target.minerals.includes(id)))
+      if (!referenceMission) return null
+      const quote = quoteSandboxMissionEconomics(profileId, referenceMission.payout.francs, 1, 1)
+      const mission = {
+        ...referenceMission,
+        id: `dcp-sandbox-economy-${profileId}`,
+        targetId: target.id,
+        payout: { ...referenceMission.payout, francs: quote.contractCredit },
+      }
+      return {
+        ...fixture('sandbox-hub')!,
+        screen: 'missions',
+        missionId: null,
+        targetId: target.id,
+        sandboxEconomics: quote,
+        player: {
+          ...POST_ONBOARDING_PLAYER,
+          stash: { iron: 4, aluminium: 4, nickel: 4, silicon: 4 },
+          dailyClientPool: { date, missions: [mission], acceptedId: null, completedIds: [] },
+        },
+      }
+    }
 
     case 'sandbox-close-scan':
       return {

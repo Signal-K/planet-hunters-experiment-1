@@ -76,6 +76,32 @@ need Takeon's off-Earth renderer are outside this account-free launcher; new
 scene work still requires reviewed wireframes and independently placed
 Takeon game objects before implementation.
 
+### Mission lifecycle pricing experiment
+
+The same local Moon platinum client contract is available with either
+`sandbox-economy-flat` or `sandbox-economy-proportional` in the route's
+`preset` parameter. These exact local fixtures wire the quote into the real
+launch debit and cargo settlement credit; the normal save path does not carry
+the quote or change production pricing. The sandbox still provides the
+disposable ₣5B test purse and uses the ordinary mining, cargo, and settlement
+steps. Run `node web/scripts/landnam-sandbox-economics-report.mjs 25680000`
+to inspect the 3×3 distance/complexity shadow matrix using this fixture's
+₣25.68M reference payout. Neptune scan (tier 3×1) and Mars outpost (tier 1×3)
+are shadow rows, not playable routes.
+
+The flat-plus-variable model charges ₣75,000 + ₣25,000 per tier product and
+credits the reference payout plus ₣250,000 and 4% of reference per tier
+product. The proportional model charges 8% and adds 12% of reference per
+tier product. In the real Moon contract, tier 1×1 therefore quotes ₣100,000
+launch / ₣26,957,200 credit under flat-plus-variable, and ₣2,054,400 launch /
+₣28,761,600 credit under proportional. The formulas make distance 3×complexity
+1 equal to distance 1×complexity 3 in each model. At tier 1×1, proportional
+nets ₣150,000 less after the launch fee; higher tier products increasingly
+favor the proportional model's credit but also make its launch cost grow much
+faster. Rover, outpost construction, and
+settlement/silo delivery remain unsupported by player flows; their manifest
+rows are previews/explicit test states, not progression shortcuts.
+
 ## Local mining sandbox
 
 Install Go 1.25.6+, Node.js 22+ and npm. From this repository root:
