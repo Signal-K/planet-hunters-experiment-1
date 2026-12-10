@@ -3,8 +3,8 @@ import { resolvePreset, DEV_GROUPS } from './devPresets'
 import { presetForMissionRoute, presetForUiRoute } from './devRoutes'
 import { MISSIONS } from './data'
 
-// Every key listed in DEV_GROUPS must resolve to a valid preset
-const ALL_KEYS = DEV_GROUPS.flatMap(g => g.shots.map(s => s.key))
+// Standalone stage scenes do not have a game-state preset.
+const ALL_KEYS = DEV_GROUPS.flatMap(g => g.shots.filter(s => !s.stageOnly).map(s => s.key))
 const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1)!
 const TRANSPORT_MISSION = MISSIONS.find(m => m.id === 'lnm_m3_relay_bennu_vesta')!
 
@@ -22,7 +22,7 @@ describe('DEV_GROUPS', () => {
     expect(labels).not.toContain('Mission 2')
   })
 
-  it('every shot key resolves to a non-null preset', () => {
+  it('every game-state shot resolves to a non-null preset', () => {
     for (const key of ALL_KEYS) {
       expect(resolvePreset(key), `preset "${key}" should resolve`).not.toBeNull()
     }
