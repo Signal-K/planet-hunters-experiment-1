@@ -63,11 +63,11 @@ describe('resolvePreset — Mission 1 arc', () => {
     expect(p.player!.missionsDone).toBe(0)
   })
 
-  it('m1-fab: fab screen, generated mission, eros target, Explorer config', () => {
+  it('m1-fab: fixture target is in the inner system, Explorer config', () => {
     const p = resolvePreset('m1-fab')!
     expect(p.screen).toBe('fab')
     expect(p.missionId).toBe(FIRST_MISSION.id)
-    expect(p.targetId).toBe('eros')
+    expect(p.targetId).toBe('venus')
     expect(p.rocket!.chassis).toBe('hull-mk1')
     expect(p.rocket!.propulsion).toBe('ion-a1')
     expect(p.player!.missionsDone).toBe(0)
