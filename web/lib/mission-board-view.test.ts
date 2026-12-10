@@ -11,6 +11,7 @@ import {
   buildRuntimeCatalog,
 } from '@/lib/runtimeCatalog'
 import { contractWswMark, eventsBoard, missionBoardMapTargets, programChain } from './mission-board-view'
+import { innerSystemDestination } from './solar-system-access'
 
 const NOW = Date.parse('2026-10-12T12:00:00Z')
 
@@ -25,16 +26,22 @@ function player(patch: Partial<Player> = {}): Player {
 }
 
 describe('mission board view', () => {
-  it('keeps the actual current tutorial destination on the map before exploration unlocks', () => {
-    const visible = missionBoardMapTargets(
-      STATIC_CATALOG.targets,
-      false,
-      new Set(['moon']),
-      new Set(['eros']),
-    )
-    expect(visible.map(target => target.id)).toEqual(expect.arrayContaining(['moon', 'eros']))
-    expect(visible.map(target => target.id)).not.toContain('mars')
-    expect(visible.map(target => target.id)).not.toContain('earth-orbit-transit-telescope')
+  it('keeps map destinations inside the inner planets regardless of progression or recommendations', () => {
+    for (const unlocked of [false, true]) {
+      const visible = missionBoardMapTargets(STATIC_CATALOG.targets, unlocked, new Set(), new Set(['eros', 'vesta', 'jupiter', 'saturn']))
+      expect(visible.map(target => target.id)).toEqual(expect.arrayContaining(['mercury', 'venus', 'mars', 'moon']))
+      expect(visible.every(target => target.type === 'planet' && target.orbit <= 4)).toBe(true)
+      expect(visible.map(target => target.id)).not.toContain('eros')
+      expect(visible.map(target => target.id)).not.toContain('jupiter')
+      expect(visible.map(target => target.id)).not.toContain('earth-orbit-transit-telescope')
+    }
+  })
+
+  it('starts with no implicit selection and rejects stale belt and outer selections', () => {
+    expect(innerSystemDestination(undefined, STATIC_CATALOG.targets)).toBeNull()
+    expect(innerSystemDestination('eros', STATIC_CATALOG.targets)).toBeNull()
+    expect(innerSystemDestination('jupiter', STATIC_CATALOG.targets)).toBeNull()
+    expect(innerSystemDestination('mars', STATIC_CATALOG.targets)?.id).toBe('mars')
   })
 
   it('offers flybys while retiring probe surveys and preserving completed progress', () => {

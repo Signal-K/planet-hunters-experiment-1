@@ -29,30 +29,24 @@ describe('self-planned missions', () => {
     expect(loadPlannedCargo(before, mission)).not.toBeNull()
     expect(p.stash.iron).toBe(12)
   })
-  it('prepares only confirmed reachable worlds, grants no viewing reward and prevents a second probe', () => {
+  it('keeps saved out-of-system survey records but rejects planning and deployment there', () => {
     const world = { ...target, id: 'exo-confirmed', type: 'exoplanet' as const, orbit: 1 }
     const unconfirmed = { ...world, id: 'exo-unconfirmed' }
     const far = { ...world, id: 'exo-far', orbit: 100 }
     const community: AgencyCommunity = { projects: {} as AgencyCommunity['projects'], surveys: {}, worlds: { [world.id]: world, [far.id]: far }, siteUnlocks: [] }
     const p = { ...player(), agencyCommunity: community }
     const catalog = { ...STATIC_CATALOG, targets: [...STATIC_CATALOG.targets, unconfirmed] }
-    expect(plannerTargets(p, catalog, 'survey').filter(body => body.type === 'exoplanet')).toEqual([world])
+    expect(plannerTargets(p, catalog, 'survey').filter(body => body.type === 'exoplanet')).toEqual([])
     expect(plannerTargets(p, catalog, 'mine').some(body => body.type === 'exoplanet')).toBe(false)
     const followUp: MissionPlan = { ...plan, targetId: world.id, work: 'survey', mineral: '', amount: 6 }
     const quote = planQuote(followUp, p, catalog)
-    expect(quote.issues).toEqual([])
-    expect(quote.mission?.payload?.instrumentId).toBe('survey-probe')
-    expect(quote.mission?.payout.francs).toBe(0)
-    expect(quote.mission?.programReward?.researchXP).toBe(0)
-    expect(planQuote(followUp, { ...p, agencyUnlocks: [], placed: [] }, catalog).issues).toContain('Build the control station to launch a survey probe.')
-    const deployed = placeProbe(p, world.id, 1000, 6)
-    expect(placeProbe(deployed, world.id, 2000, 6)).toBe(deployed)
-    expect(planQuote(followUp, deployed, catalog).issues).toContain('A probe already orbits this body. Open it at the Data hub.')
+    expect(quote.issues).toContain('Choose a reachable destination for this work.')
+    expect(quote.mission).toBeNull()
     const runtime = buildRuntimeCatalog({ catalog, explorationUnlocked: true, missionsDone: 3, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
     expect(runtime.targets.some(body => body.id === world.id)).toBe(true)
     expect(runtime.missions.find(mission => mission.id === followUp.id)).toBeUndefined()
     const active = buildRuntimeCatalog({ catalog, explorationUnlocked: true, missionsDone: 3, missionId: followUp.id, targetId: world.id, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
-    expect(active.missions.find(mission => mission.id === followUp.id)?.payload?.instrumentId).toBe('survey-probe')
+    expect(active.missions.find(mission => mission.id === followUp.id)).toBeUndefined()
     expect(normalizeAndRepair({ ...DEFAULT_STATE, player: { ...p, missionPlans: { [followUp.id]: followUp } } }).player.missionPlans?.[followUp.id]).toEqual(followUp)
     expect(runtime.missions.some(mission => mission.id === `exo-survey-${world.id}`)).toBe(false)
     expect(p.probes?.[world.id]).toBeUndefined()
@@ -83,7 +77,7 @@ describe('self-planned missions', () => {
     const far = { ...target, id: 'too-far', orbit: 100 }
     const catalog = { ...STATIC_CATALOG, targets: [...STATIC_CATALOG.targets, far] }
     expect(plannerTargets(p, catalog, 'mine').some(target => ['jupiter', 'venus', 'too-far'].includes(target.id))).toBe(false)
-    expect(plannerTargets(p, catalog, 'survey').some(target => target.id === 'jupiter')).toBe(true)
+    expect(plannerTargets(p, catalog, 'survey').some(target => target.id === 'jupiter')).toBe(false)
     const delivery = planQuote(plan, p, catalog)
     expect(delivery.issues).toEqual([])
     expect(delivery.mission?.requires).toMatchObject({ cargo_min: 3, drill_tier: 1, max_orbit: 1 })

@@ -20,22 +20,22 @@ import { chainInstrument, chainRecordings, chainStage, getShowerChain, type TwoS
 import { showerPreset } from '@/lib/data/showers'
 import { agencyTargets } from '@/lib/rockets'
 import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, wswChipsForMission } from '@/lib/wsw'
+import { isInnerSystemDestination } from '@/lib/solar-system-access'
 
 export type ProgramStepState = 'done' | 'current' | 'available' | 'locked'
 export type ProgramStepKind = 'instrument' | 'mining' | 'focus'
 
-/** Before exploration opens, keep the Moon and the actual current tutorial destinations visible. */
+/** The map's navigable world is fixed to inner-system planets at every progression state. */
 export function missionBoardMapTargets(
   targets: readonly Target[],
   explorationUnlocked: boolean,
   reachableIds: ReadonlySet<string>,
   currentMissionTargetIds: ReadonlySet<string>,
 ): Target[] {
-  return targets.filter(target => {
-    if (target.type !== 'planet' && target.type !== 'asteroid') return false
-    if (target.id.startsWith('earth-orbit-')) return false
-    return explorationUnlocked || currentMissionTargetIds.has(target.id) || (target.id === 'moon' && reachableIds.has(target.id))
-  })
+  void explorationUnlocked
+  void reachableIds
+  void currentMissionTargetIds
+  return targets.filter(isInnerSystemDestination)
 }
 
 export interface ProgramStep {

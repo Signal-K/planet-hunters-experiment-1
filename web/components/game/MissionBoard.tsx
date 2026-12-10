@@ -37,6 +37,7 @@ import {
   type SkyBoardCard,
 } from '@/lib/mission-board-view'
 import { clearMissionBoardTab, rememberMissionBoardTab, pendingMissionBoardEvent, pendingMissionBoardMineral, pendingMissionBoardSite, pendingMissionBoardTab, type MissionBoardTab } from '@/lib/mission-board-nav'
+import { innerSystemDestination } from '@/lib/solar-system-access'
 import { contractGroup, type ContractGroup } from '@/lib/contract-groups'
 import { orionidsArchiveUnlocked, orionidsRunAvailable } from '@/lib/orionids/access'
 import ScreenFrame from '@/components/layout/frame/ScreenFrame'
@@ -803,24 +804,15 @@ export default function MissionBoard({
     return ids
   }, [cards, catalog, freeRuns, player, steps])
   const currentMissionTargetIds = useMemo(() => new Set(cards.filter(card => card.unlocked).flatMap(card => card.targetIds)), [cards])
-  const firstMissionTargetId = !player.explorationUnlocked
-    ? cards.find(card => card.unlocked)?.targetIds.find(id => catalog.targets.some(target => target.id === id)) ?? null
-    : null
-  const [view, setView] = useState<MapView>(() => {
-    const siteId = requestedSite?.targetId ?? initialPlan?.targetId ?? firstMissionTargetId
-    const site = siteId ? catalog.targets.find(target => target.id === siteId) : null
-    if (!player.explorationUnlocked) return site?.type === 'asteroid' ? 'belt' : 'inner'
-    return !site ? 'inner' : moonParent(site.id) ? 'moons' : site.type === 'asteroid' ? 'belt' : site.orbit <= 4 ? 'inner' : 'outer'
-  })
+  const [view, setView] = useState<MapView>('inner')
   const [moonParentId, setMoonParentId] = useState<string | null>(() => {
     const siteId = requestedSite?.targetId ?? initialPlan?.targetId
     return siteId ? moonParent(siteId) ?? null : null
   })
   const mineralSources = useMemo(() => sourceMineral
-    ? catalog.targets.filter(t => t.type !== 'exoplanet' && mapReachableIds.has(t.id) && t.minerals.includes(sourceMineral)).sort((a, b) => a.orbit - b.orbit)
+    ? catalog.targets.filter(t => innerSystemDestination(t.id, catalog.targets) && mapReachableIds.has(t.id) && t.minerals.includes(sourceMineral)).sort((a, b) => a.orbit - b.orbit)
     : [], [catalog.targets, mapReachableIds, sourceMineral])
-  const hasMoonExpedition = player.completedMissions?.some(record => record.targetId === 'moon' && record.id !== 'story-planet-scan-satellite-launch') ?? false
-  const [pickedId, setPickedId] = useState<string | null>(() => requestedSite?.targetId ?? initialPlan?.targetId ?? firstMissionTargetId ?? (!hasMoonExpedition ? 'moon' : null) ?? (pendingMissionBoardTab() === 'program' ? 'earth' : null) ?? mineralSources[0]?.id ?? null)
+  const [pickedId, setPickedId] = useState<string | null>(() => innerSystemDestination(requestedSite?.targetId ?? initialPlan?.targetId, catalog.targets)?.id ?? null)
   const [plannerOpen, setPlannerOpen] = useState(false)
   useEffect(() => {
     onSceneChange?.({ view: view === 'outer' ? 'outer' : 'inner', selectedLocationId: pickedId })
@@ -985,10 +977,10 @@ export default function MissionBoard({
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor, '--location-width': locationPanelWidth } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
       <ScreenFrame surface="solar-system-map" scene={{ kind: 'solar-system-map', view: view === 'outer' ? 'outer' : 'inner', selectedLocationId: pickedId }} chrome="floating">
-      <GalaxyMap liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} showOuterSystem={player.explorationUnlocked || mapTargets.some(target => target.orbit > 4)} showAsteroidBelt={player.explorationUnlocked || mapTargets.some(target => target.type === 'asteroid')} balance={player.francs} infrastructureTargets={[...Object.keys(player.probes ?? {}), ...Object.keys(player.remoteStorage ?? {})]} anomalies={player.explorationUnlocked ? liveAnomalies : []} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={view} moonParentId={moonParentId} onOpenMoons={tab === 'free' ? id => { setPickedId(null); setRunId(null); setMoonParentId(id); setView('moons') } : undefined} locationOpen={tab === 'free' && !!locationName} onView={next => { if ((next === 'outer' && !player.explorationUnlocked && !mapTargets.some(target => target.orbit > 4)) || (next === 'belt' && !mapTargets.some(target => target.type === 'asteroid'))) return; setView(next); if (tab === 'free') setPickedId(null) }}
+      <GalaxyMap liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} showOuterSystem={false} showAsteroidBelt={false} balance={player.francs} infrastructureTargets={[...Object.keys(player.probes ?? {}), ...Object.keys(player.remoteStorage ?? {})]} anomalies={player.explorationUnlocked ? liveAnomalies : []} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={view} moonParentId={moonParentId} onOpenMoons={tab === 'free' ? id => { setPickedId(null); setRunId(null); setMoonParentId(id); setView('moons') } : undefined} locationOpen={tab === 'free' && !!locationName} onView={next => { if (next === 'outer' || next === 'belt' || next === 'system') return; setView(next); if (tab === 'free') setPickedId(null) }}
         selectedId={tab === 'free' ? pickedId : null} onPick={id => {
           if (id === 'earth') onClose()
-          else { setPlannerOpen(false); setPickedId(id); setRunId(null) }
+          else { const destination = innerSystemDestination(id, catalog.targets); if (!destination) return; setPlannerOpen(false); setPickedId(destination.id); setRunId(null) }
         }} />
       {tab === 'free' && player.explorationUnlocked && <button type="button" className={styles.eventsCorner} data-testid="mission-board-special-events" onClick={() => chooseTab('events')}>Special events <span aria-hidden="true">{eventCards.length}</span></button>}
       {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Active trips and scans">

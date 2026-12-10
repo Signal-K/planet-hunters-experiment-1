@@ -2,6 +2,7 @@ import { communityWorlds } from '@/lib/agency/community'
 import { recordAgencyLaunch } from '@/lib/agency/fleet'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { loadPlannedCargo } from '@/lib/mission-planner'
+import { innerSystemDestination } from '@/lib/solar-system-access'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { addStamp, isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
@@ -144,7 +145,7 @@ function missionById(s: GameState, catalog: Catalog, id: string | null): Mission
 function pickTargetState(s: GameState, catalog: Catalog, id: string): GameState {
   const mission = missionById(s, catalog, s.missionId)
   const target = catalog.targets.find(t => t.id === id) ?? null
-  if (!mission || !target) return s
+  if (!mission || !target || !innerSystemDestination(id, catalog.targets)) return s
   if (!agencyTargets(mission, catalog, s.player).some(item => item.id === id)) return s
   const next = suggestBuild({ mission, target, missionsDone: s.player.missionsDone, launchpadLevel: agencyTier(s.player, 'launch'), parts: catalog.parts })
   // SSL-450: Change never strands a rocket. A vehicle built for this job's old destination is re-aimed at the new
@@ -381,13 +382,14 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ?? entryMission
         ?? null
       if (!mission) return s
+      if (mission.targetId && !innerSystemDestination(mission.targetId, catalog.targets)) return s
       if (id === 'freeops-self-directed-mining' && destinationId) {
-        const destination = catalog.targets.find(target => target.id === destinationId)
+        const destination = innerSystemDestination(destinationId, catalog.targets)
         if (!destination || !destination.minerals.length) return s
         mission = { ...mission, targetId: destination.id }
       }
       if (id === 'story-planet-scan-satellite-launch' && destinationId) {
-        const destination = catalog.targets.find(target => target.id === destinationId)
+        const destination = innerSystemDestination(destinationId, catalog.targets)
         if (!destination) return s
         mission = { ...mission, targetId: destination.id, title: `Launch scanning satellite to ${destination.name}`, brief: `Deploy the scanning satellite in orbit around ${destination.name}. Complete its orbital scan to chart the location.`, programReward: mission.programReward ? { ...mission.programReward, outcome: `Orbital survey of ${destination.name} complete. The scanning satellite remains in orbit.` } : mission.programReward }
       }
