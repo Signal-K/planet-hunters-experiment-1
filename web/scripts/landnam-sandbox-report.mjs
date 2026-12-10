@@ -9,11 +9,11 @@ if (!Number.isFinite(distanceFactor) || distanceFactor <= 0 || !Number.isFinite(
 }
 
 const rows = [
-  { scenario: 'close scan', target: 'Moon', distanceUnits: 1, complexityUnits: 1, status: 'existing satellite scan flow; check required for chosen fixture' },
-  { scenario: 'rover deployment', target: 'Moon', distanceUnits: 1, complexityUnits: 2, status: 'existing rover mission flow; crafting stays required' },
+  { scenario: 'close scan', target: 'Moon', distanceUnits: 1, complexityUnits: 1, status: 'existing ui-location-scan stage preset; inspect satellite scan panel' },
+  { scenario: 'rover deployment', target: 'Moon', distanceUnits: 1, complexityUnits: 2, status: 'existing rover contract on Mission Board; crafting stays required' },
   { scenario: 'first outpost', target: 'Moon', distanceUnits: 1, complexityUnits: 3, status: 'not end-to-end playable; construction flow absent' },
-  { scenario: 'delivery not ready', target: 'Moon', distanceUnits: 1, complexityUnits: 2, status: 'explicit not-ready test preset only' },
-  { scenario: 'delivery ready', target: 'Moon', distanceUnits: 1, complexityUnits: 2, status: 'seeded settlement is a test fixture only; no progression unlock' },
+  { scenario: 'delivery not ready', target: 'Moon', distanceUnits: 1, complexityUnits: 2, status: 'manifest preset only; delivery prerequisite gate not implemented' },
+  { scenario: 'delivery ready', target: 'Moon', distanceUnits: 1, complexityUnits: 2, status: 'descriptor only; no settlement state seeded and no progression unlock' },
   { scenario: 'Neptune economics', target: 'Neptune', distanceUnits: 30, complexityUnits: 6, status: 'economics-only row; no playable route' },
 ]
 
