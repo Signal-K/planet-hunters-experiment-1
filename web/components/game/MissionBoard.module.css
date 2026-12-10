@@ -1219,12 +1219,23 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .scanStage[data-ready='true'] { color: var(--ln-cyan); }
 .locationScanGate { padding-bottom: 16px; border-bottom: 1px solid var(--ln-text-muted); }
 .locationScanGate button { justify-self: start; margin-top: 8px; }
+.orbitPlacement, .backgroundScanControls { display: grid; gap: 10px; min-width: min(100%, 340px); }
+.orbitPlacement > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.orbitPlacement button { min-height: 48px; padding: 8px 12px; border-radius: 12px; }
+.orbitPlacement button[aria-pressed='true'] { color: var(--dusk-deep); border-color: var(--ln-cyan); background: var(--ln-cyan); }
+.backgroundScanControls { grid-template-columns: minmax(90px, 1fr) auto auto; align-items: center; }
+.backgroundScanControls progress { width: 100%; accent-color: var(--ln-cyan); }
+.backgroundScanControls span { white-space: nowrap; font: 600 13px/1.3 var(--ln-font-body); }
+.backgroundScanControls button { min-height: 42px; padding: 8px 14px; }
 @media (max-width: 650px) {
   .locationScan { padding: 16px; gap: 12px; grid-template-rows: auto minmax(280px, 1fr) auto; }
   .locationScan > header { gap: 12px; }
   .locationScan h1 { font-size: 24px; }
   .locationScan header span, .locationScan header strong { font-size: 14px; }
   .locationScan footer { align-items: stretch; flex-direction: column; }
+  .orbitPlacement > div { grid-template-columns: 1fr; }
+  .backgroundScanControls { grid-template-columns: minmax(80px, 1fr) auto; }
+  .backgroundScanControls button { grid-column: 1 / -1; }
 }
 @media (max-height: 550px) and (min-width: 651px) {
   .locationScan { grid-template-columns: minmax(260px, 1fr) minmax(240px, .7fr); grid-template-rows: auto 1fr; padding: 12px 24px; }

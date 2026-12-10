@@ -21,12 +21,12 @@ describe('self-planned missions', () => {
     expect(mission.requires.drill_tier).toBe(1)
     expect(planQuote(mining, player(), STATIC_CATALOG).issues).toEqual([])
   })
-  it('blocks unscanned mining and deliveries before cargo can be deducted', () => {
+  it('keeps mining and delivery planning available before optional charting', () => {
     const p = { ...player(), chartedBodies: {} }
-    for (const work of ['mine', 'deliver'] as const) expect(planQuote({ ...plan, work }, p, STATIC_CATALOG).issues).toContain('Scan this location from the map first.')
+    for (const work of ['mine', 'deliver'] as const) expect(planQuote({ ...plan, work }, p, STATIC_CATALOG).issues).not.toContain('Scan this location from the map first.')
     const mission = missionFromPlan(plan, target, STATIC_CATALOG.minerals)
     const before = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, player: p }
-    expect(loadPlannedCargo(before, mission)).toBeNull()
+    expect(loadPlannedCargo(before, mission)).not.toBeNull()
     expect(p.stash.iron).toBe(12)
   })
   it('prepares only confirmed reachable worlds, grants no viewing reward and prevents a second probe', () => {

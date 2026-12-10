@@ -36,7 +36,7 @@ import { grantBadgesForActivity, skyEventNow, grantWswBadge, wswMissionTypeFor, 
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
-import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, applyResolveScan, applyCancelScan, missionNeedsScan, locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam } from '@/lib/pb-landnam'
@@ -838,16 +838,17 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     setState(s => applyGainResearchXP(s, amount))
   }, [setState])
 
-  const startSurveyScan = useCallback((targetId: string) => {
-    setState(s => applyStartScan(s, targetId, Date.now()))
-    captureGameEvent('survey_scan_started', { target_id: targetId })
+  const startSurveyScan = useCallback((targetId: string, orbitPlane?: 'polar' | 'equatorial') => {
+    setState(s => applyStartScan(s, targetId, Date.now(), orbitPlane))
+    if (targetId !== 'moon') captureGameEvent('survey_scan_started', { target_id: targetId })
   }, [setState])
 
   const cancelSurveyScan = useCallback(() => {
-    setState(s => ({ ...s, player: { ...s.player, activeScan: null, scanCancelledAt: Date.now() } }))
+    setState(s => applyCancelScan(s, Date.now()))
   }, [setState])
 
   const captureSurveyScan = useCallback((targetId: string) => {
+    if (targetId === 'moon') return
     const at = Date.now()
     const current = stateRef.current
     const captured = applyCaptureScan(current, targetId, at)
@@ -868,13 +869,19 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     const current = stateRef.current
     const scan = current.player.activeScan
     const at = Date.now()
-    if (!scan || applyResolveScan(current, at, catalog.targets) === current) return
-    stampResearch('survey')
+    if (!scan) return
+    if (locationScanned(current.player, scan.targetId)) {
+      setState(s => s.player.activeScan?.targetId === scan.targetId ? { ...s, player: { ...s.player, activeScan: null } } : s)
+      return
+    }
+    if (applyResolveScan(current, at, catalog.targets) === current) return
+    const moonChart = scan.targetId === 'moon'
+    if (!moonChart) stampResearch('survey')
     const target = catalog.targets.find(item => item.id === scan.targetId)
     let marked = false
     setState(s => {
       const resolved = applyResolveScan(s, at, catalog.targets)
-      if (resolved === s || target?.type !== 'planet') return resolved
+      if (resolved === s || target?.type !== 'planet' || moonChart) return resolved
       const found = grantOrionidsPlanetFind(resolved.player, {
         subjectId: target.id,
         targetId: target.id,
@@ -888,9 +895,11 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       }
       return found.player === resolved.player ? resolved : { ...resolved, player: found.player }
     })
-    captureGameEvent('survey_scan_completed', { target_id: scan.targetId })
+    if (!moonChart) captureGameEvent('survey_scan_completed', { target_id: scan.targetId })
     addToast(
-      marked
+      moonChart
+        ? 'Moon chart complete. Lantern Ridge is marked on your map.'
+        : marked
         ? 'Scan complete. Planet charted. Orionids-found voucher owned: it opens a special mission on the Events board.'
         : 'Scan complete. Body charted and research XP awarded.',
       'ok',

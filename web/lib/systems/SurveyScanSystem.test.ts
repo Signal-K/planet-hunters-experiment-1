@@ -1,31 +1,44 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE, normalizeAndRepair, mergeRemoteState } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
-import { applyStartScan, applyCaptureScan, missionNeedsScan, locationScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS } from './SurveyScanSystem'
+import { applyStartScan, applyCancelScan, applyCaptureScan, missionNeedsScan, locationScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS } from './SurveyScanSystem'
 
 const state = (player: object) => ({ player } as unknown as GameState)
 
-it('requires three aligned manual captures; waiting alone never charts a location', () => {
+it('runs a Moon chart asynchronously from a chosen orbit and pays only once', () => {
   const start = 1000
-  let scanning = applyStartScan(state({ explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
+  const scanning = applyStartScan(state({ explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, researchXP: 0 }), 'moon', start, 'equatorial')
   expect(SURVEY_SCAN_DURATION_MS).toBe(16_000)
-  expect(applyResolveScan(scanning, start + 240_000)).toBe(scanning)
-  expect(applyCaptureScan(scanning, 'mars', start + 2000)).toBe(scanning)
-  expect(applyCaptureScan(scanning, 'mercury', start)).toBe(scanning)
-  for (const offset of [2667, 8000, 13333]) {
-    expect(scanSignal(scanning.player, start + offset).ready).toBe(true)
-    scanning = applyCaptureScan(scanning, 'mercury', start + offset)
-  }
-  expect(scanProgress(scanning.player, start)).toBe(1)
+  expect(scanning.player.activeScan?.orbitPlane).toBe('equatorial')
+  expect(applyResolveScan(scanning, start + SURVEY_SCAN_DURATION_MS - 1)).toBe(scanning)
+  expect(scanProgress(scanning.player, start + SURVEY_SCAN_DURATION_MS / 2)).toBe(0.5)
+  expect(applyCaptureScan(scanning, 'moon', start + 2000)).toBe(scanning)
   const done = applyResolveScan(scanning, start + SURVEY_SCAN_DURATION_MS)
   expect(done.player.activeScan).toBeNull()
-  expect(done.player.chartedBodies?.mercury).toBeDefined()
+  expect(done.player.chartedBodies?.moon?.landmarkId).toBe('moon-mare-quietum')
+  const awarded = done.player.researchXP
+  const duplicate = applyResolveScan({ ...done, player: { ...done.player, activeScan: { targetId: 'moon', startedAt: start, readings: 0, orbitPlane: 'equatorial' } } }, start + 20_000)
+  expect(duplicate.player.researchXP).toBe(awarded)
   expect(done.player.chartedBodies?.mars).toBeUndefined()
   expect(applyResolveScan(done, start + 240_000)).toBe(done)
-  expect(applyStartScan(done, 'mercury', start + 240_000)).toBe(done)
+  expect(applyStartScan(done, 'moon', start + 240_000)).toBe(done)
 })
 
-it('gates every mission family on the chosen body for new and established players', () => {
+it('keeps the chosen orbit and timer across reload, and supports abort then retry', () => {
+  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), planetScanSatelliteLaunchedAt: 1 } }
+  const started = applyStartScan(base, 'moon', 1000, 'equatorial')
+  const restored = normalizeAndRepair(JSON.parse(JSON.stringify(started)))
+  expect(restored.player.activeScan?.orbitPlane).toBe('equatorial')
+  expect(applyResolveScan(restored, 1000 + SURVEY_SCAN_DURATION_MS - 1)).toBe(restored)
+  const aborted = applyCancelScan(restored, 4000)
+  expect(aborted.player.activeScan).toBeNull()
+  expect(aborted.player.scanCancelledAt).toBe(4000)
+  const retry = applyStartScan(aborted, 'moon', 5000, 'polar')
+  expect(retry.player.activeScan?.orbitPlane).toBe('polar')
+  expect(retry.player.activeScan?.startedAt).toBe(5000)
+})
+
+it('keeps charting optional for every mission family and established players', () => {
   const player = { explorationUnlocked: true, chartedBodies: {}, probes: {} }
   const missions = [
     {}, { payload: { type: 'rover' as const, name: 'Rover', cargoCost: 0 } },
@@ -34,14 +47,14 @@ it('gates every mission family on the chosen body for new and established player
     { customPlan: { id: 'self-plan-test', targetId: 'mars', work: 'deliver' as const, mineral: 'iron', amount: 1, createdAt: 1 } },
   ]
   for (const mission of missions) {
-    expect(missionNeedsScan(player, mission, 'mars')).toBe(true)
+    expect(missionNeedsScan(player, mission, 'mars')).toBe(false)
     expect(missionNeedsScan({ ...player, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } }, mission, 'mars')).toBe(false)
     expect(missionNeedsScan(player, mission, 'earth')).toBe(false)
     expect(missionNeedsScan(player, mission, 'leonids-shower-field')).toBe(false)
   }
   expect(missionNeedsScan(player, { payload: { type: 'satellite', name: 'Probe', cargoCost: 0, instrumentId: 'survey-probe' } }, 'mars')).toBe(false)
   expect(missionNeedsScan(player, { payload: { type: 'satellite', name: 'Scanning satellite', cargoCost: 0, instrumentId: 'planet-scan-satellite' } }, 'mars')).toBe(false)
-  expect(missionNeedsScan({ ...player, explorationUnlocked: false }, {}, 'mars')).toBe(true)
+  expect(missionNeedsScan({ ...player, explorationUnlocked: false }, {}, 'mars')).toBe(false)
   expect(locationScanned({ probes: { mars: { launchedAt: 1, readings: { '0,0': { readAt: 2 } } } } } as never, 'mars')).toBe(true)
 })
 
@@ -75,7 +88,7 @@ it('preserves captured readings and completed location unlocks across save reloa
   const merged = mergeRemoteState(complete, stale)
   expect(locationScanned(merged.player, 'mars')).toBe(true)
   expect(merged.player.activeScan).toBeNull()
-  expect(missionNeedsScan({ ...base.player, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } }, { deliveryTargetId: 'vesta' }, 'mars')).toBe(true)
+  expect(missionNeedsScan({ ...base.player, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } }, { deliveryTargetId: 'vesta' }, 'mars')).toBe(false)
 })
 
 it('does not revive a cleared expired scan from the cloud, while allowing a later new scan', () => {

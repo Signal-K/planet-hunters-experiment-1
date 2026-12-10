@@ -25,6 +25,7 @@ import { useGameLoop } from '@/lib/contexts/useGameLoop'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
+import { SURVEY_SCAN_DURATION_MS } from '@/lib/systems/SurveyScanSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
 import { addStamp } from '@/lib/research/stamps'
@@ -287,6 +288,16 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [state.player.agencyAccent, state.player.chartedBodies, state.player.locationColourMissions, runtimeCatalog.targets])
 
   const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast })
+  // A Moon chart runs while the player is on another screen. Re-arm from its
+  // persisted start time after reload, and resolve immediately if its return
+  // time passed while the app was closed.
+  useEffect(() => {
+    const scan = state.player.activeScan
+    if (scan?.targetId !== 'moon') return
+    const remaining = Math.max(0, scan.startedAt + SURVEY_SCAN_DURATION_MS - Date.now())
+    const timer = window.setTimeout(() => loop.resolveSurveyScan(), remaining)
+    return () => window.clearTimeout(timer)
+  }, [state.player.activeScan, loop.resolveSurveyScan])
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 

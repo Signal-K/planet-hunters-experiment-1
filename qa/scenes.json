@@ -70,7 +70,7 @@
    "web": "ui-location-scan",
    "tickets": ["SSL-870"],
    "aliasOf": "missions",
-   "objective": "Capture three aligned orbital readings, then choose an unlocked mission at that location."
+   "objective": "Launch a satellite to the Moon, choose a polar or equatorial orbit, start the background scan, leave/reload, then return to see the selected fictional landmark on the map. Aborting allows an immediate retry. All flights remain available without charting. Other locations keep their existing scan flow."
   },
   {
    "id": "mission-board",

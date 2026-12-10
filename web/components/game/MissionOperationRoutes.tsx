@@ -225,15 +225,14 @@ export default function MissionOperationRoutes({
             const hasLander = !!game.player.shipCustomizerParts?.lander
             if (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet') {
               if (game.mission?.payload?.instrumentId === 'planet-scan-satellite' && game.target) {
-                // The payload stays aboard until the destination orbit. The run completes only after its three
-                // orbital readings have charted this body; arrival itself is not a debrief.
+                // Keep the existing satellite mission in its orbit-placement step.
+                // The player chooses the orbital plane and starts a timed background scan from the map.
                 game.setPlayer(player => ({
                   ...player,
                   missionPhase: 'scanning',
                   planetScanSatelliteLaunchedAt: player.planetScanSatelliteLaunchedAt ?? Date.now(),
                 }))
                 game.setLastCargo({})
-                game.startSurveyScan(game.target.id)
                 game.go('missions')
                 return
               }

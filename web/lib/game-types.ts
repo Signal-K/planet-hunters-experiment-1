@@ -434,13 +434,13 @@ export interface Player {
   // owns the economics (what was charged, which beacon staked which claim)
   // and feeds site refinery/factory processing.
   /** SSL-512 survey scan in progress: an owned telescope pointed at a body. */
-  activeScan?: { targetId: string; startedAt: number; readings?: number; lastReadingAt?: number } | null
+  activeScan?: { targetId: string; startedAt: number; readings?: number; lastReadingAt?: number; orbitPlane?: 'polar' | 'equatorial'; landmarkId?: string | null } | null
   /** Stops an expired target scan being restored by an older queued save. */
   scanCancelledAt?: number
   /** A finished scan the player is asked to confirm by hand in an instrument, for bonus research XP and a fragment (SSL-803). */
   scanFollowUp?: { targetId: string; project: 'tess' | 'asteroid' | 'saturn'; at: number } | null
   /** SSL-512 bodies charted by a survey scan, with the research XP each paid. */
-  chartedBodies?: Record<string, { chartedAt: number; researchXpAwarded: number }>
+  chartedBodies?: Record<string, { chartedAt: number; researchXpAwarded: number; landmarkId?: string }>
   clientStructures?: import('@/lib/data').ClientStructureRecord[]
   researchXP?: number
   unlockedBlueprints?: string[]
@@ -584,10 +584,10 @@ export interface GameActions {
   confirmShipCustomizerBuild: (installed: Partial<Record<import('@/lib/data').ShipRoomKind, string>>, prevInstalled: Partial<Record<import('@/lib/data').ShipRoomKind, string>>) => boolean
   gainResearchXP: (amount: number) => void
   /** SSL-512: point an owned telescope at a body. */
-  startSurveyScan: (targetId: string) => void
+  startSurveyScan: (targetId: string, orbitPlane?: 'polar' | 'equatorial') => void
   captureSurveyScan: (targetId: string) => void
   cancelSurveyScan: () => void
-  /** Finish the scan after three manually captured orbital readings. */
+  /** Finish the optional one-pass location chart. */
   resolveSurveyScan: () => void
   claimFriendGift: (giftId: string) => Promise<void>
   /** SSL-794: gives a friend this ore out of the stash (3 common, 1 rare) and stamps research. */

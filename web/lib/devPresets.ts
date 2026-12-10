@@ -159,7 +159,7 @@ export const DEV_GROUPS: DevGroup[] = [
     color: '#9b8cf0',
     shots: [
       { key: 'ui-free-ops-fab', label: 'Exploration launch', hint: 'Exploration with no mission opens the launch route and lands on the Mission Board', stage: 'free-ops' },
-      { key: 'ui-location-scan', label: 'Satellite location scan', hint: 'Three orbital readings unlock the selected location', stage: 'free-ops' },
+      { key: 'ui-location-scan', label: 'Optional Moon satellite scan', hint: 'Choose an orbit, start the background scan, and chart a landmark; the Moon remains flyable', stage: 'free-ops' },
       { key: 'ui-mission-board', label: 'Mission Board', hint: 'Recent OD layout restyle with client cards — Exploration unlocked, tutorial off', stage: 'free-ops' },
       { key: 'ui-target-picker', label: 'Launch Review', hint: 'Launch review (the target picker is folded in) with the Transport mission loaded — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
       { key: 'ship-customizer', label: 'Ship Customiser', hint: 'Unlocked hangar interior view with Explorer room slots — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
