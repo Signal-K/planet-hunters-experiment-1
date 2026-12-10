@@ -798,9 +798,6 @@ export default function MissionBoard({
     const activeTarget = player.activeMission?.target?.id ?? player.activeMission?.mission?.targetId
     if (activeTarget) ids.add(activeTarget)
     for (const run of player.pausedMissionRuns ?? []) ids.add(run.targetId)
-    // The Moon is the opening destination in the exploration path, even
-    // before the player has a completed mission that points there.
-    if (!locationScanned(player, 'moon')) ids.add('moon')
     return ids
   }, [cards, catalog, freeRuns, player, steps])
   const currentMissionTargetIds = useMemo(() => new Set(cards.filter(card => card.unlocked).flatMap(card => card.targetIds)), [cards])
@@ -993,15 +990,6 @@ export default function MissionBoard({
         </div>{locationName && <button type="button" className={styles.clearFilter} aria-label="Back to map" onClick={() => setPickedId(null)}>Back to map</button>}</header>
         {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={() => setSourceMineral(null)}>Show all locations</button></p>}
         {plannerOpen && pickedId ? <MissionPlannerScreen embedded player={player} catalog={catalog} initialPlan={initialPlan} initialTargetId={pickedId} onBack={() => setPlannerOpen(false)} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setScanTarget(id) }} /> : locationName && <div className={styles.locationMissions}>
-          {picked && (locationScanned(player, picked.id) || player.explorationUnlocked || scanInstrumentLaunched(player)) && <section className={styles.locationScanGate} aria-label="Location scan">
-            <h3>{locationScanned(player, picked.id) ? 'Landmark on map' : 'Optional charting'}</h3>
-            <p>{locationScanned(player, picked.id) ? `${chartedLandmarkLabel ?? 'This location'} is marked on your map. Flights remain available.` : scanInstrumentLaunched(player) ? 'Position the satellite in orbit to start an optional background scan. Flights are available now.' : 'Charting is an optional satellite trip. Choose a flight below whenever you are ready.'}</p>
-            {locationScanned(player, picked.id) ? null : scanInstrumentLaunched(player) ? <button type="button" onClick={() => setScanTarget(player.activeScan?.targetId ?? picked.id)}>{player.activeScan ? 'Resume location chart' : 'Chart location'}</button> : tutorialBlocked && player.activeMission ? <>
-              <p>Finish your current flight before starting the survey satellite launch.</p>
-              <button type="button" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
-            </> : <button type="button" data-testid="launch-scanning-satellite" onClick={() => onAccept('story-planet-scan-satellite-launch', picked.id)}>Launch optional satellite</button>}
-          </section>}
-
           {player.explorationUnlocked && picked && <section className={styles.miningTrip} aria-label="Mining trip"><h3>Mining trip</h3><p>Mine what you find and bring it home.</p><button type="button" disabled={tutorialBlocked} onClick={() => onAccept(SELF_DIRECTED_MINING_MISSION_ID, picked.id)}>Launch mining trip</button></section>}
           <section aria-label="Operations" data-testid="location-agency-missions">
             {locationSteps.length === 0 && agencyCards.length === 0 && <p>No missions available here yet.</p>}

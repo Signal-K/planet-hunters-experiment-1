@@ -89,14 +89,13 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   const rocketDisplay = rocketDisplayForConfig(rocket)
 
   const requiredMaterials = mission.construction?.requiredMaterials ?? mission.requires.minerals
-  const delivered = settled
-    ? settled.payout > 0 || isFreeHaulMission(mission, cargo)
-    : Object.entries(requiredMaterials).every(([id, amount]) => (cargo[id] ?? 0) >= amount)
+  const contractComplete = Object.entries(requiredMaterials).every(([id, amount]) => (cargo[id] ?? 0) >= amount)
+  const delivered = settled ? settled.payout > 0 || isFreeHaulMission(mission, cargo) : contractComplete
   const client = mission.client ? clients[mission.client] : undefined
   const isStoryMission = !mission.deliveryTargetId && (mission.tag === 'STORY' || mission.payload?.type === 'satellite')
   const isProgramOperation = isOwnProgramMission(mission)
-  const affinityEarned = delivered && client && !isStoryMission ? Math.max(0, mission.payout.affinity) : 0
-  const contractPayout = delivered ? mission.payout.francs : 0
+  const affinityEarned = (settled ? settled.payout > 0 : delivered) && client && !isStoryMission ? Math.max(0, mission.payout.affinity) : 0
+  const contractPayout = settled ? settled.payout : delivered ? mission.payout.francs : 0
   const rawTotal = contractPayout
   const calibratedTotal = calibrateOnboardingPayout(rawTotal, missionsDone ?? 0)
   const total = settled ? settled.payout : calibratedTotal
@@ -263,7 +262,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         ) : delivered && !(storyStep && mission.payout.francs === 0) ? (
           <section className={styles.card} data-surface="cream">
             <p className={styles.kicker}>Ledger</p>
-            {isTwoLegJob ? (
+            {settled ? <PayRow label="Client credit" value={contractPayout} /> : isTwoLegJob ? (
               <>
                 <PayRow testId="debrief-mining-fee" label={`Mining fee · ${client?.name ?? 'Client'}`} value={miningFee} />
                 <PayRow testId="debrief-transport-fee" label="Transport fee · relay" value={transportFee} />
@@ -404,9 +403,13 @@ function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchase
         </div>
       )}
       <div className={styles.netLine}>
-        <span className={styles.netLabel}>Contract credit on continue</span>
+        <span className={styles.netLabel}>Client credit on continue</span>
         <AnimatedFrancs value={settlement.payout} />
       </div>
+      {(settlement.marketPayout ?? 0) > 0 && <div className={styles.netLine} data-testid="debrief-home-total-credit">
+        <span className={styles.netLabel}>Total shipment credit</span>
+        <AnimatedFrancs value={settlement.payout + (settlement.marketPayout ?? 0)} />
+      </div>}
       {rocketPurchaseAlreadyPaid && <p className={styles.note}>Rocket purchase was charged before launch; it is already reflected in your balance.</p>}
     </section>
   )
