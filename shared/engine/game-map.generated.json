@@ -27,7 +27,7 @@
     "mechanics": 19,
     "sharedLayoutObjects": 4,
     "hostLayoutObjects": 146,
-    "webGameComponents": 92,
+    "webGameComponents": 93,
     "nativeAppComponents": 58
   },
   "scenes": {
@@ -2440,6 +2440,7 @@
       "web/components/game/GameScreenRouter.tsx",
       "web/components/game/LandnamSyncStatus.tsx",
       "web/components/game/LaunchSequenceCanvas.tsx",
+      "web/components/game/LightcurvePlot.tsx",
       "web/components/game/MissionBoard.tsx",
       "web/components/game/MissionOperationRoutes.tsx",
       "web/components/game/MissionSetupRoutes.tsx",

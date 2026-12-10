@@ -1,10 +1,8 @@
+import type { LightcurvePoint } from '@/components/game/LightcurvePlot'
 import { TESS_SETTLED_LABELS, recordHasOpenConsensus } from '../citizen-science/open-anomaly'
 import { mineralsForArchetype, type TargetArchetype } from './target-archetypes'
 
 export type TessVerdict = 'planet' | 'not_planet' | 'unsure'
-
-/** Persisted TESS curve samples remain part of old mission and classification records. */
-export interface LightcurvePoint { x: number; y: number }
 
 export interface TessCandidate {
   id: string
