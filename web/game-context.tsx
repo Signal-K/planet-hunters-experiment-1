@@ -34,7 +34,7 @@ import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { GAME_STATE_STORAGE_KEY, gameStateStorageKey } from '@/lib/game-state-storage'
 import { canonicalGamePath, entryScreenForPath, isMissionSetupInternalScreen } from '@/lib/game-route'
 import { pushScreenPath, screenForPath } from '@/lib/offline/offlineNav'
-import { isDevLauncherEnabled } from '@/lib/devAccess'
+import { isDevLauncherEnabled, isLocalStagingPlaytestRoute } from '@/lib/devAccess'
 import { PROBE_FIXTURE_KEY, mergeProbeObservations } from '@/lib/probes/field-probe'
 import { captureOrionidsQueryFlag } from '@/lib/data/sky-events'
 import { lockBaseWorldPreview, sanitizeEarthBiome } from '@/lib/scene/base-world'
@@ -47,6 +47,9 @@ const STORAGE_KEY = GAME_STATE_STORAGE_KEY
 // Explicit local-only save slot for reloading the Moon scan stage fixture.
 // This is reachable only from the dev stage route with ?localSave=1.
 const STAGE_SCAN_LOCAL_SAVE_KEY = 'landnam-stage-ui-location-scan-local-v1'
+// Public staging playtests never touch account or backend state. They persist
+// only into this separate browser-local slot so a reviewer can leave and resume.
+const STAGING_PLAYTEST_SAVE_KEY = 'landnam-staging-playtest-local-v1'
 // ── Context ────────────────────────────────────────────────────────────────────
 
 const GameContext = createContext<(GameState & GameActions) | null>(null)
@@ -71,7 +74,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   const isPreview = useRef(
     typeof window !== 'undefined'
       && isDevLauncherEnabled()
-      && (new URLSearchParams(window.location.search).has('preview')
+      && (isLocalStagingPlaytestRoute()
+        || new URLSearchParams(window.location.search).has('preview')
         || new URLSearchParams(window.location.search).has('preset')
         || window.location.pathname.endsWith('/game/ship-customizer')),
   )
@@ -97,6 +101,18 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     // production host. Keep the check here as well as in the route pages:
     // ordinary game routes can also receive ?preset= or ?preview= directly.
     const devPreview = isDevLauncherEnabled()
+    const localPlaytest = devPreview && isLocalStagingPlaytestRoute()
+    if (localPlaytest) {
+      try {
+        const raw = localStorage.getItem(STAGING_PLAYTEST_SAVE_KEY)
+        const saved = raw ? normalizeAndRepair(JSON.parse(raw)) : null
+        setState(saved?.player ? saved : normalizeAndRepair({ ...DEFAULT_STATE, screen: 'hub' }))
+      } catch {
+        setState(normalizeAndRepair({ ...DEFAULT_STATE, screen: 'hub' }))
+      }
+      setHydrated(true)
+      return
+    }
     const previewScreen = devPreview ? params.get('preview') : null
     const routePreset = devPreview && window.location.pathname.endsWith('/game/ship-customizer') ? 'ship-customizer' : null
     const presetName = devPreview ? routePreset ?? params.get('preset') : null
@@ -272,6 +288,10 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     if (hydrated && isPreview.current && stageScanLocalSaveKey.current) {
       try { localStorage.setItem(stageScanLocalSaveKey.current, JSON.stringify(state)) } catch { /* unavailable isolated stage storage */ }
     }
+    if (hydrated && isLocalStagingPlaytestRoute()) {
+      try { localStorage.setItem(STAGING_PLAYTEST_SAVE_KEY, JSON.stringify({ ...state, updatedAt: Date.now() })) } catch { /* unavailable isolated staging storage */ }
+      return
+    }
     if (!hydrated || isPreview.current) return
     if (skipNextLocalPersist.current) {
       skipNextLocalPersist.current = false
@@ -304,7 +324,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [setState])
   const { catalog } = useCatalogSync(state, setState, hydrated, isPreview.current, ui.addToast)
   useDailyEconomySync(setState, hydrated, isPreview.current)
-  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.explorationUnlocked, state.player.missionsDone, state.player.clientMissions)
+  useDailyClientPoolSync(setState, hydrated, isPreview.current && !isLocalStagingPlaytestRoute(), !!state.player.explorationUnlocked, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
     document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')

@@ -1,5 +1,5 @@
 import type { Catalog } from '@/lib/catalog'
-import type { Mission } from '@/lib/data/types'
+import type { Mission, Target } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
 import {
   RESOURCE_FOCUS_MISSION_ID,
@@ -23,6 +23,20 @@ import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, ws
 
 export type ProgramStepState = 'done' | 'current' | 'available' | 'locked'
 export type ProgramStepKind = 'instrument' | 'mining' | 'focus'
+
+/** Before exploration opens, keep the Moon and the actual current tutorial destinations visible. */
+export function missionBoardMapTargets(
+  targets: readonly Target[],
+  explorationUnlocked: boolean,
+  reachableIds: ReadonlySet<string>,
+  currentMissionTargetIds: ReadonlySet<string>,
+): Target[] {
+  return targets.filter(target => {
+    if (target.type !== 'planet' && target.type !== 'asteroid') return false
+    if (target.id.startsWith('earth-orbit-')) return false
+    return explorationUnlocked || currentMissionTargetIds.has(target.id) || (target.id === 'moon' && reachableIds.has(target.id))
+  })
+}
 
 export interface ProgramStep {
   id: string

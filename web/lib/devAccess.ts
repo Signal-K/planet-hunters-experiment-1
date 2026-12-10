@@ -14,6 +14,13 @@ export function isIsolatedFixtureRoute(): boolean {
   return /^\/game\/stage(?:\/|$)/.test(window.location.pathname)
 }
 
+/** True only for the unseeded, browser-local playthrough on the protected stage route. */
+export function isLocalStagingPlaytestRoute(): boolean {
+  if (typeof window === 'undefined' || !isDevLauncherEnabled()) return false
+  if (window.location.pathname !== '/game/stage') return false
+  return new URLSearchParams(window.location.search).get('playtest') === '1'
+}
+
 /** Staging and preview deployments must not send production analytics. */
 export function isStagingDeployment(): boolean {
   const deployEnv = process.env.NEXT_PUBLIC_LANDNAM_ENV ?? process.env.NEXT_PUBLIC_DEPLOY_ENV

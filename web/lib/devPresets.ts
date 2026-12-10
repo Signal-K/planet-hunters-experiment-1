@@ -254,7 +254,7 @@ export const DEV_GROUPS: DevGroup[] = [
 ]
 
 /** Campaign-free starting points for the Scene Studio's sandbox: the `sandbox-*` cases of `fixture()` below. */
-export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit'] as const
+export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-transit-base'] as const
 
 /**
  * A stage fixture by name. `sandbox:<fixture>[:<setup>]` is the same fixture with its campaign context removed and a

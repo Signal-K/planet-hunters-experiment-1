@@ -91,6 +91,16 @@ describe('self-planned missions', () => {
     expect(planQuote({ ...plan, amount: 13 }, p, catalog).issues).toContain('Earth stash has 12; delivery needs 13.')
     expect(planQuote({ ...plan, work: 'survey', amount: 25 }, p, catalog).issues).toContain('Choose 1–24 sectors.')
   })
+  it('allows the reported Moon delivery setup from a 20-piece Nickel stash', () => {
+    const p = { ...player(), stash: { nickel: 20 } }
+    const moonDelivery: MissionPlan = { ...plan, id: 'self-plan-moon-delivery', targetId: 'moon', mineral: 'nickel', amount: 3 }
+    const quote = planQuote(moonDelivery, p, STATIC_CATALOG)
+    expect(quote.issues).toEqual([])
+    expect(quote.mission?.requires.cargo_min).toBe(3)
+    const loaded = loadPlannedCargo({ ...structuredClone(DEFAULT_STATE), screen: 'fab', player: p }, quote.mission!)
+    expect(loaded?.player.stash?.nickel).toBe(17)
+    expect(loaded?.player.headingToDelivery).toBe(true)
+  })
   it('restores a saved plan and generates the same normal-launch mission after a stale merge', () => {
     const state = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId: plan.id, targetId: plan.targetId, player: { ...player(), missionPlans: { [plan.id]: plan } } }
     const restored = normalizeAndRepair(JSON.parse(JSON.stringify(state)))

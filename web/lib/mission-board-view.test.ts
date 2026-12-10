@@ -10,7 +10,7 @@ import {
   SATURN_IMAGER_MISSION_ID,
   buildRuntimeCatalog,
 } from '@/lib/runtimeCatalog'
-import { contractWswMark, eventsBoard, programChain } from './mission-board-view'
+import { contractWswMark, eventsBoard, missionBoardMapTargets, programChain } from './mission-board-view'
 
 const NOW = Date.parse('2026-10-12T12:00:00Z')
 
@@ -25,6 +25,18 @@ function player(patch: Partial<Player> = {}): Player {
 }
 
 describe('mission board view', () => {
+  it('keeps the actual current tutorial destination on the map before exploration unlocks', () => {
+    const visible = missionBoardMapTargets(
+      STATIC_CATALOG.targets,
+      false,
+      new Set(['moon']),
+      new Set(['eros']),
+    )
+    expect(visible.map(target => target.id)).toEqual(expect.arrayContaining(['moon', 'eros']))
+    expect(visible.map(target => target.id)).not.toContain('mars')
+    expect(visible.map(target => target.id)).not.toContain('earth-orbit-transit-telescope')
+  })
+
   it('offers flybys while retiring probe surveys and preserving completed progress', () => {
     const current = player({ completedMissions: [{ id: 'flyby-mars' }] as Player['completedMissions'] })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current })

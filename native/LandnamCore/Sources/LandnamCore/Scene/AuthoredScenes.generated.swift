@@ -1593,7 +1593,7 @@ enum AuthoredSceneDeclarations {
             "mission-planning",
             "instruments"
           ],
-          "note": "Satellite prerequisite: Takeon-generated world with orbital satellite, scanning beam and three manually captured signal sectors. Saved captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. One action and short readout, responsive scrollable portrait and landscape."
+          "note": "Optional exploration: show the fixed scanning-satellite payload and let the player choose a compatible rocket through mission setup, then fly to the Moon. At orbit, one alignment control moves the satellite into a marked coverage lane; one Deploy starts the timed background scan. Completion marks the covered fictional landmark on the map and awards existing chart XP once. The scan persists across reloads; abort clears it so the player can retry. A flyby and other eligible missions remain available before charting. Saved chart history remains valid. No real science submission or paid skip."
         }
       ]
     },

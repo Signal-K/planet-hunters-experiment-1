@@ -514,7 +514,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
   const rechargeAction = !isSelfDirected && needsRecharge && !orderFilled
 
   return (
-    <div className="game-screen mining-screen theme-blueprint" data-training-active={trainingMiningTry ? 'true' : 'false'} data-palette={palette.id} data-scroll={pinScroll ? String(scrollScreens) : undefined} style={{ background: palette.skyCss }}>
+    <div className={`game-screen mining-screen theme-blueprint ${controlStyles.moduleScope}`} data-training-active={trainingMiningTry ? 'true' : 'false'} data-palette={palette.id} data-scroll={pinScroll ? String(scrollScreens) : undefined} style={{ background: palette.skyCss }}>
       {help.layer}
 
       {devBars && (

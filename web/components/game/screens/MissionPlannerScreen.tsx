@@ -43,6 +43,8 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
   const intelligence = target ? miningIntelligence(player, target, id => catalog.minerals[id]?.rarity) : null
   const quote = planQuote(draft, player, catalog)
   const saved = Object.values(player.missionPlans ?? {}).filter(plan => plan.work === 'deliver').sort((a, b) => b.createdAt - a.createdAt)
+  const planSaved = !!savedId && !!player.missionPlans?.[savedId]
+  const canSavePlan = quote.issues.length === 0
   const cache = deliveryCache(player, draft.targetId)
   const change = (patch: Partial<MissionPlan>) => {
     const next = { ...draft, ...patch }
@@ -87,10 +89,11 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
           <p data-testid="planner-return">{draft.work === 'mine' ? `Mine what you find and bring it home to your silo.` : draft.work === 'survey' ? 'This survey is no longer available.' : `${draft.amount} ${catalog.minerals[draft.mineral]?.name ?? 'ore'} moves from Earth to your forward cache at ${target?.name}. No franc payout. Cache now: ${Object.entries(cache).map(([id, n]) => `${n} ${catalog.minerals[id]?.name ?? id}`).join(', ') || 'empty'}.`}</p>
         </details>}
         {quote.issues.some(issue => issue.startsWith('Scan this location')) && onScan && <button type="button" onClick={() => onScan(draft.targetId)}>Scan location →</button>}
-      {quote.issues.length > 0 && <ul className={styles.issues} role="status">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+        {quote.issues.length > 0 && <ul className={styles.issues} role="status">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
+        {!planSaved && canSavePlan && <p role="status" data-testid="planner-review-reason">Save this plan to continue to rocket and launch checks.</p>}
         {player.activeMission && <p role="status">Your current flight stays active while you plan. Reviewing this saved plan parks that flight so you can resume it later.</p>}
-        <footer className={styles.actions}><button data-testid="planner-save" disabled={!!quote.issues.length} onClick={save}>Save plan</button><button className={styles.primary} data-testid="planner-review" disabled={!savedId || !player.missionPlans?.[savedId] || !!quote.issues.length} onClick={() => savedId && onReview(savedId)}>Review & launch →</button></footer>
-        {savedId && <p role="status">Plan saved. Review opens the usual rocket and launch checks.</p>}
+        <footer className={styles.actions}><button className={!planSaved && canSavePlan ? styles.primary : undefined} data-testid="planner-save" disabled={!canSavePlan} onClick={save}>{planSaved ? 'Save changes' : 'Save plan →'}</button><button className={planSaved ? styles.primary : undefined} data-testid="planner-review" disabled={!planSaved || !canSavePlan} onClick={() => savedId && onReview(savedId)}>Review & launch →</button></footer>
+        {planSaved && <p role="status">Plan saved. Review opens the usual rocket and launch checks.</p>}
       </section>
     </main>
   </div>

@@ -34,6 +34,7 @@ interface StageMode {
   /** The Orionids event is a thing a scene can show on request; otherwise it only appears in its real window. */
   shower: boolean
   hud: boolean
+  playtest: boolean
 }
 
 // Minimal shell: same wrapper classes as the live game so CSS matches, but none
@@ -49,7 +50,7 @@ function Stage() {
     const shower = params.get('shower') === '1'
     const w = window as unknown as { __LANDNAM_DEV_NOW?: number; __LANDNAM_FORCE_ORIONIDS?: boolean; __LANDNAM_STAGE_FEED?: boolean }
     // The stage has no sign-in, so the instrument feeds answer from fixed records (lib/stage-feed.ts). ?feed=off shows the empty feed.
-    w.__LANDNAM_STAGE_FEED = params.get('feed') !== 'off'
+    w.__LANDNAM_STAGE_FEED = params.get('playtest') !== '1' && params.get('feed') !== 'off'
     if (sandbox) {
       w.__LANDNAM_DEV_NOW = SANDBOX_NOW
       // Every screen's first-visit help sheet (ln-help-seen:<topic>) counts as seen. Nothing is written, so it never reaches the real game.
@@ -63,7 +64,7 @@ function Stage() {
       w.__LANDNAM_DEV_NOW = Date.parse(preset === 'ui-map-live-event' ? '2026-11-17T12:00:00Z' : '2026-12-01T12:00:00Z')
     }
     if (sandbox && shower) w.__LANDNAM_FORCE_ORIONIDS = true
-    setMode({ sandbox, shower, hud: params.get('hud') === '1' })
+    setMode({ sandbox, shower, hud: params.get('hud') === '1', playtest: params.get('playtest') === '1' })
   }, [])
 
   useEffect(() => {
@@ -157,6 +158,10 @@ function Stage() {
 
   return (
     <main className="game-stage" aria-label="Landnam stage" data-stage-ready={game.hydrated && mode ? 'true' : 'false'} data-stage-screen={game.screen} data-stage-sandbox={mode?.sandbox ? 'true' : 'false'}>
+      {mode?.playtest && <div style={{ position: 'fixed', zIndex: 1000, top: 'max(8px, env(safe-area-inset-top))', left: 'max(8px, env(safe-area-inset-left))', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px', borderRadius: 999, color: '#e8f4fa', background: 'rgba(10, 27, 43, .88)', border: '1px solid rgba(205, 230, 241, .35)', font: '600 14px/1 system-ui, sans-serif' }}>
+        <span>STAGING · local save</span>
+        <button type="button" aria-label="Reset local staging playthrough" title="Reset local staging playthrough" onClick={() => { localStorage.removeItem('landnam-staging-playtest-local-v1'); window.location.assign('/game/stage?playtest=1') }} style={{ width: 44, height: 44, borderRadius: 999, border: '1px solid rgba(205, 230, 241, .45)', background: 'transparent', color: 'inherit', fontSize: 18, cursor: 'pointer' }}>↺</button>
+      </div>}
       {mode?.sandbox && !mode.hud && <style>{SANDBOX_CSS}</style>}
       {!immersive && (
         <div className="game-stage-backdrop" aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden' }}>

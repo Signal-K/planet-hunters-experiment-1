@@ -8,6 +8,7 @@ import { holdHasRoom } from '@/lib/orionids/night-catches'
 import MiningCanvas from './MiningCanvas'
 import { MiningDPad, MiningFireButton } from './MiningControls'
 import styles from './MiningTrip.module.css'
+import controlStyles from './MiningControls.module.css'
 
 /** An open-ended mining trip: collect the local deposits until the hold or laser runs out. */
 export default function MiningTrip({ target, minerals, rocketImageSrc, capacity, laserTier, initialCargo, initialCharges, onPersist, onBack, onComplete }: {
@@ -77,7 +78,7 @@ export default function MiningTrip({ target, minerals, rocketImageSrc, capacity,
     cargoRef.current = next; setCargo(next)
   }
   const returnHome = () => { if (!ended.current) { ended.current = true; callbacks.current.onComplete(cargoRef.current) } }
-  return <div className={`game-screen mining-screen theme-blueprint ${styles.screen}`} data-testid="mining-trip">
+  return <div className={`game-screen mining-screen theme-blueprint ${styles.screen} ${controlStyles.moduleScope}`} data-testid="mining-trip">
     <div className="mining-stage"><div className="mining-viewport">
       <MiningCanvas palette={paletteForTarget(target)} landscapeKey={target.id} rocketImageSrc={rocketImageSrc} minerals={target.minerals} mineralMeta={minerals} laserTier={laserTier} onCollect={collect} onReady={() => setStatus('ready')} onFailure={() => setStatus('failed')} fireRef={fireRef} onFireRequest={fire} scrollRef={scrollRef} steerRef={steerRef} altitudeRef={altitudeRef} chargingRef={chargingRef} onBump={() => setCharges(value => Math.max(0, value - 1))} />
       <MiningDPad disabled={status !== 'ready'} onAltitude={dir => altitudeRef.current?.(dir)} onSpeed={dir => steerRef.current?.(dir)} />

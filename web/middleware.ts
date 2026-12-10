@@ -15,10 +15,9 @@ export function middleware(request: NextRequest) {
   const deployEnv = process.env.NEXT_PUBLIC_LANDNAM_ENV ?? process.env.NEXT_PUBLIC_DEPLOY_ENV
   const stagingFixtureHost = deployEnv === 'staged' || deployEnv === 'staging' || deployEnv === 'preview'
 
-  // The staging Worker is a public, account-free fixture host. Keep its page
-  // surface on the local scene gallery and make every API unreachable there;
-  // app routes, signup, analytics submissions and shared-backend writes belong
-  // to the production host only.
+  // The staging Worker is a public, account-free playtest host. Keep every API
+  // unreachable there; the playtest uses a browser-local save and all shared
+  // backend writes belong to the production host only.
   if (stagingFixtureHost) {
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'API routes are unavailable on the fixture host.' }, { status: 404 })
@@ -27,7 +26,7 @@ export function middleware(request: NextRequest) {
       const fixtureUrl = request.nextUrl.clone()
       fixtureUrl.pathname = '/game/stage'
       fixtureUrl.search = ''
-      fixtureUrl.searchParams.set('preset', 'cp-mid')
+      fixtureUrl.searchParams.set('playtest', '1')
       return NextResponse.redirect(fixtureUrl)
     }
   }
