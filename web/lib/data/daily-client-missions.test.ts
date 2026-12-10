@@ -4,6 +4,10 @@ import { PARTS } from './parts'
 import { TARGETS, feasibleTargetsFor } from './targets'
 import { applyConstructionCompletion } from '../systems/ConstructionSystem'
 import { MINERAL_META } from './minerals'
+import { STATIC_CATALOG } from '@/lib/catalog'
+import { DEFAULT_STATE } from '@/lib/game-state'
+import { agencyTargets } from '@/lib/rockets'
+import { isInnerSystemDestination } from '@/lib/solar-system-access'
 import {
   affinityBonusSlots,
   BASE_DAILY_SLOTS_PER_CLIENT,
@@ -34,7 +38,7 @@ describe('generateDailyClientPool', () => {
     const missions = generateDailyClientPool('2026-07-11', 20, CLIENT_SLOTS, MINERAL_META, {})
     const eligible = CLIENT_SLOTS.filter(c => c.unlockTier <= 4)
     for (const client of eligible) {
-      const offers = missions.filter(m => m.client === client.id && !m.construction)
+      const offers = missions.filter(m => m.client === client.id && !m.construction && m.payload?.type !== 'rover')
       expect(offers.length).toBe(BASE_DAILY_SLOTS_PER_CLIENT)
     }
   })
@@ -44,8 +48,30 @@ describe('generateDailyClientPool', () => {
     const missions = generateDailyClientPool('2026-07-11', 20, CLIENT_SLOTS, MINERAL_META, {
       [client.id]: 10,
     })
-    const offers = missions.filter(m => m.client === client.id && !m.construction)
+    const offers = missions.filter(m => m.client === client.id && !m.construction && m.payload?.type !== 'rover')
     expect(offers.length).toBe(BASE_DAILY_SLOTS_PER_CLIENT + 2)
+  })
+
+  it('offers one real rover-payload client contract after the existing Lander unlock threshold', () => {
+    const before = generateDailyClientPool('2026-07-11', 1, CLIENT_SLOTS, MINERAL_META, {})
+    const after = generateDailyClientPool('2026-07-11', 2, CLIENT_SLOTS, MINERAL_META, {})
+    expect(before.some(mission => mission.payload?.type === 'rover')).toBe(false)
+    const roverJobs = after.filter(mission => mission.payload?.type === 'rover')
+    expect(roverJobs).toHaveLength(1)
+    expect(roverJobs[0]).toMatchObject({
+      tag: 'ROVER',
+      payload: { type: 'rover', cargoCost: 0 },
+      requires: { cargo_min: expect.any(Number), max_orbit: 5 },
+    })
+    expect(roverJobs[0].requires.cargo_min).toBeGreaterThan(0)
+    expect(Object.keys(roverJobs[0].requires.minerals)).toEqual(['aluminium'])
+    expect(roverJobs[0].brief).toContain('Lander-equipped rocket')
+    expect(roverJobs[0].brief).toContain('inner-system surface')
+    const reachable = agencyTargets(roverJobs[0], STATIC_CATALOG, {
+      ...DEFAULT_STATE.player, missionsDone: 2, explorationUnlocked: true,
+    })
+    expect(reachable.length).toBeGreaterThan(0)
+    expect(reachable.every(isInnerSystemDestination)).toBe(true)
   })
 
   it('unlocks tier-5 clients once missionsDone reaches the tier-5 threshold', () => {

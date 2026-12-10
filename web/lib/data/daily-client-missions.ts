@@ -1,7 +1,7 @@
 // Daily client mission pool — deterministic per calendar day, resets at midnight.
 
 import type { ClientSlot, MineralMeta, Mission } from './types'
-import { DEFAULT_MISSION_TEMPLATES, SELF_DIRECTED_MISSION_SEQUENCE, requiredDrillTier, deliveryEligibleMineralKeys } from './mission-generator'
+import { DEFAULT_MISSION_TEMPLATES, SELF_DIRECTED_MISSION_SEQUENCE, requiredDrillTier, deliveryEligibleMineralKeys, generateSelfDirectedMissionsFromRules } from './mission-generator'
 import { CLIENT_AFFINITY_MISSION_THRESHOLD } from './clients'
 import { normalizeMissionPayout } from './payouts'
 import { CARGO_BONUS_RATE } from './economy'
@@ -131,6 +131,34 @@ export function generateDailyClientPool(
           francs: normalizeMissionPayout(francs, SELF_DIRECTED_MISSION_SEQUENCE),
           affinity: Math.max(5, Math.round(8 + amount / 2)),
         },
+      })
+    }
+  }
+
+  // Reuse the authored rover-landing template once a player has opened
+  // Exploration. It was previously generated only as a static
+  // `self-directed-*` row, which the live daily board intentionally hides.
+  // Keep one deterministic client offer per day and let the normal target
+  // picker constrain it to the accessible inner system.
+  if (missionsDone >= 2) {
+    const roverClients = eligible.filter(client => client.uiRole === 'starter')
+    if (roverClients.length > 0) {
+      const client = roverClients[djb2(`${date}:rover-landing-client`) % roverClients.length]
+      const template = DEFAULT_MISSION_TEMPLATES.find(template => template.id === 'self-directed-rover-landing')
+      const innerPlanetMinerals = new Set(targets
+        .filter(target => target.type === 'planet' && target.orbit <= 4)
+        .flatMap(target => target.minerals))
+      const reachableMineralKeys = template?.mineralKeys.filter(mineral => innerPlanetMinerals.has(mineral)) ?? []
+      const rover = template && reachableMineralKeys.length > 0
+        ? generateSelfDirectedMissionsFromRules({
+          clients: [client], minerals,
+          templates: [{ ...template, mineralKeys: reachableMineralKeys }],
+        }).find(mission => mission.payload?.type === 'rover')
+        : undefined
+      if (rover) missions.push({
+        ...rover,
+        id: `dcp-${date}-${client.id}-rover-landing`,
+        brief: `${client.name} needs a rover delivered to an inner-system surface, plus ${Object.values(rover.requires.minerals).reduce((sum, amount) => sum + amount, 0)} units of contract cargo. Use a Lander-equipped rocket, collect the cargo, and return to Earth.`,
       })
     }
   }

@@ -161,7 +161,11 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
   const flyingDisplay = rocketDisplayForConfig(flyingRocket)
   const check = validateBuild({ mission: game.mission, target, rocket: flyingRocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(game.player.shipCustomizerParts)), fuelFraction: communityBonusRate(game.player).fuel, launchpadLevel: agencyTier(game.player, 'launch') })
   const padWorn = padNeedsService(game.player)
-  const customHold = missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
+  const customHold = missionNeedsScan(game.player, game.mission, target.id)
+    ? 'Scan this location from the map first.'
+    : game.mission.payload?.type === 'rover' && !game.player.shipCustomizerParts?.lander
+      ? 'Install the Lander module before launching this rover mission.'
+      : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
   const launchReady = check.ok && !padWorn && !customHold
   const vehicleName = selectedVehicle ? ROCKET_MODELS.find(model => model.id === selectedVehicle.rocketId)?.name : null
   const hold = check.holds?.[0]

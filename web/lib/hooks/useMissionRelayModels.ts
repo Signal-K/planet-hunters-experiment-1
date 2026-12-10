@@ -31,6 +31,32 @@ export interface UseMissionRelayModelsArgs {
   sceneScope?: SceneScope
 }
 
+export function mergeExplorationClientOffers(poolMissions: MissionRelayCardModel['mission'][], catalogMissions: MissionRelayCardModel['mission'][]): MissionRelayCardModel['mission'][] {
+  const candidates = [...poolMissions, ...catalogMissions.filter(m =>
+    !(m.client && m.id.startsWith('self-directed-'))
+    // The daily pool replaced these fixed opening requests. Keep other
+    // authored/static jobs, but don't resurrect the old starter cards on top
+    // of today's client offers after Exploration unlocks.
+    && !/^generated-s1-(?:starter-bulk|volatile-bulk)-/.test(m.id),
+  )]
+
+  // Legacy saves can hold both the pool copy and an otherwise identical
+  // static row under different IDs. Only collapse exact job matches.
+  const seenContracts = new Set<string>()
+  return candidates.filter(mission => {
+    const contractKey = JSON.stringify([
+      mission.client ?? '', mission.tag, mission.targetId ?? '', mission.deliveryTargetId ?? '',
+      mission.payload?.type ?? '', mission.payload?.name ?? '', mission.title, mission.brief,
+      Object.entries(mission.requires.minerals).sort(([a], [b]) => a.localeCompare(b)),
+      mission.construction?.structureKind ?? '',
+      mission.payout.francs, mission.payout.affinity,
+    ])
+    if (seenContracts.has(contractKey)) return false
+    seenContracts.add(contractKey)
+    return true
+  })
+}
+
 /** Shared business logic behind the client-relay contract picker — the pure
  * data half of what used to live only in MissionBoardScreen.tsx. Reused by
  * the standalone Mission Dispatch route and by Launchpad's embedded contract
@@ -57,9 +83,7 @@ export function useMissionRelayModels({
   // Contracts finished today leave the board until tomorrow.
   const pool = explorationUnlocked ? player?.dailyClientPool : undefined
   const poolMissions = pool ? pool.missions.filter(m => !pool.completedIds.includes(m.id)) : []
-  const boardMissions = pool
-    ? [...poolMissions, ...MISSIONS.filter(m => !(m.client && m.id.startsWith('self-directed-')))]
-    : MISSIONS
+  const boardMissions = pool ? mergeExplorationClientOffers(poolMissions, MISSIONS) : MISSIONS
   const rawAvailable = boardMissions.filter(m => {
     if (!isMissionBoardMission(m, explorationUnlocked)) return false
     if (m.client && !CLIENTS[m.client]) return false
@@ -93,12 +117,15 @@ export function useMissionRelayModels({
       const isStoryMission = m.tag === 'STORY' && !m.deliveryTargetId
       const clientReady = explorationUnlocked || m.sequence === sequence
       const jointFundingReady = !m.jointProject || (francs ?? 0) >= m.jointProject.playerCost
-      const unlocked = clientReady && jointFundingReady && (explorationUnlocked || available.some(item => item.id === m.id))
+      const landerReady = m.payload?.type !== 'rover' || !!player?.shipCustomizerParts?.lander
+      const unlocked = clientReady && jointFundingReady && landerReady && (explorationUnlocked || available.some(item => item.id === m.id))
       const mTargets = targetsFor(m)
       const displayPayout = m.payout.francs
       const cardState = !unlocked ? 'locked' as const : 'available' as const
       const lockedDetail = !jointFundingReady
         ? `Needs ${formatCurrency(m.jointProject!.playerCost)} co-funding`
+        : !landerReady
+          ? 'Install the Lander module to launch this rover mission'
         : !clientReady
           ? (client ? `L${client.unlockTier}` : 'Locked')
           : m.sequence <= missionsDone

@@ -158,11 +158,11 @@ export function missionTypePrimer(mission: Mission): MissionTypePrimer {
 
   if (mission.payload?.type === 'rover') {
     return {
-      label: 'Rover drop',
+      label: 'Rover landing',
       summary: owner === 'self'
-        ? 'Carry your rover out and deploy it on the surface. It stays there working after the ship comes home.'
-        : 'Carry the client\'s rover out and deploy it on the surface. No drilling on this run.',
-      steps: ['Launch', 'Deploy', 'Return'],
+        ? 'Carry your rover to an inner-system surface with a Lander-equipped rocket, collect the listed cargo, then return. The rover deployment is recorded at the destination.'
+        : 'Carry the client\'s rover to an inner-system surface with a Lander-equipped rocket, collect the listed cargo, then return. The rover deployment is recorded at the destination.',
+      steps: ['Launch', 'Land', 'Collect cargo', 'Return'],
       owner,
     }
   }

@@ -7,7 +7,7 @@ import type { Mission, Target, MineralMeta, Client, RocketConfig } from '@/lib/d
 import { ORIONIDS_NIGHT_RUN_ID } from '@/lib/data/missions'
 import { showerForRunMission } from '@/lib/data/showers'
 import { PROBE_SECTOR_HOURS } from '@/lib/probes/survey-probe'
-import { calibrateOnboardingPayout, isOwnProgramMission, isFreeHaulMission, rocketDisplayForConfig, rocketModelForConfig } from '@/lib/data'
+import { calibrateOnboardingPayout, isOwnProgramMission, isFreeHaulMission, rocketDisplayForConfig } from '@/lib/data'
 import { GhostBtn, PrimaryBtn } from '@/components/ui/Button'
 import { HubClockWidget } from '@/components/game/hub/HubClockWidget'
 import { openSettings } from '@/lib/mining/openChrome'
@@ -87,8 +87,6 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   const hasSurfaceTerrain = supportsSolarField(target.id)
   const isPlanetScanMission = mission.id === 'story-planet-scan-satellite-launch'
   const rocketDisplay = rocketDisplayForConfig(rocket)
-  const starterRocket = rocketModelForConfig(rocket)
-  const vehicleCost = rocketSource === 'fabricated' ? 0 : starterRocket.costFrancs
 
   const requiredMaterials = mission.construction?.requiredMaterials ?? mission.requires.minerals
   const delivered = settled
@@ -105,7 +103,6 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   const isTwoLegJob = !!mission.deliveryTargetId
   const miningFee = isTwoLegJob ? Math.round(mission.payout.francs * 0.5) : 0
   const transportFee = isTwoLegJob ? mission.payout.francs - miningFee : 0
-  const netTotal = total - vehicleCost
   const cargoEntries = Object.entries(cargo).filter(([, units]) => units > 0)
   const clientOwedUnits = !isFreeHaul && !isTwoLegJob && delivered
     ? Object.values(requiredMaterials).reduce((sum, n) => sum + Math.max(0, n), 0)
@@ -247,9 +244,8 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           <HomeSettlementLedger
             settlement={settled}
             clientName={client?.name}
-            vehicleCost={vehicleCost}
-            vehicleName={starterRocket.name}
             freeHaul={isFreeHaulMission(mission, cargo)}
+            rocketPurchaseAlreadyPaid={rocketSource === 'company'}
           />
         ) : isOrbitalInstrumentDeployment ? null : isFreeHaul ? (
           <CargoDestinationPanel
@@ -279,17 +275,11 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
               <PayRow label={isStoryMission ? 'Mission funding' : 'Contract value'} value={mission.payout.francs} />
             )}
             {calibratedTotal > rawTotal && <PayRow label="Onboarding bonus" value={calibratedTotal - rawTotal} />}
-            {vehicleCost !== 0 && (
-              <PayRow
-                label={`Vehicle · ${starterRocket.name}`}
-                value={-vehicleCost}
-                signed
-              />
-            )}
             <div className={styles.netLine}>
-              <span className={styles.netLabel}>Net</span>
-              <AnimatedFrancs value={netTotal} />
+              <span className={styles.netLabel}>Contract credit on continue</span>
+              <AnimatedFrancs value={total} />
             </div>
+            {rocketSource === 'company' && <p className={styles.note}>Rocket purchase was charged before launch; it is already reflected in your balance.</p>}
           </section>
         ) : null}
 
@@ -382,12 +372,11 @@ function CargoDestinationPanel({ cargo, storageUsed, storageCapacity, overflowUn
 }
 
 /** SSL-751: the ledger for a haul split on the Homecoming sheet: client fee and silo, as settled there. */
-function HomeSettlementLedger({ settlement, clientName, vehicleCost, vehicleName, freeHaul }: {
+function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchaseAlreadyPaid }: {
   settlement: HomeSettlement
   clientName?: string
-  vehicleCost: number
-  vehicleName: string
   freeHaul: boolean
+  rocketPurchaseAlreadyPaid: boolean
 }) {
   const units = (r: Record<string, number>) => Object.values(r).reduce((sum, n) => sum + Math.max(0, n), 0)
   const leftUnits = units(settlement.left ?? {})
@@ -395,14 +384,13 @@ function HomeSettlementLedger({ settlement, clientName, vehicleCost, vehicleName
   const clientUnits = units(settlement.consumed)
   const soldUnits = units(settlement.sold ?? {})
   const unitLabel = (n: number) => `${n} ${n === 1 ? 'unit' : 'units'}`
-  const net = settlement.payout + (settlement.marketPayout ?? 0) - vehicleCost
   return (
     <section className={styles.card} data-surface="cream" data-testid="debrief-home-ledger">
       <p className={styles.kicker}>Cargo and earnings</p>
       {!freeHaul && (settlement.payout > 0
         ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${unitLabel(clientUnits)}`} value={settlement.payout} />
         : <p className={styles.note} data-testid="debrief-home-short">Order incomplete. The fee is paid on a full delivery.</p>)}
-      {(settlement.marketPayout ?? 0) > 0 && <PayRow label={`Sold · ${unitLabel(soldUnits)}`} value={settlement.marketPayout ?? 0} />}
+      {(settlement.marketPayout ?? 0) > 0 && <PayRow label={`Cargo sale · credited at Base · ${unitLabel(soldUnits)}`} value={settlement.marketPayout ?? 0} />}
       {leftUnits > 0 && (
         <div className={styles.row} data-testid="debrief-home-left">
           <span>Left behind</span>
@@ -415,11 +403,11 @@ function HomeSettlementLedger({ settlement, clientName, vehicleCost, vehicleName
           <span>{unitLabel(siloUnits)}</span>
         </div>
       )}
-      {vehicleCost !== 0 && <PayRow label={`Vehicle · ${vehicleName}`} value={-vehicleCost} signed />}
       <div className={styles.netLine}>
-        <span className={styles.netLabel}>Net</span>
-        <AnimatedFrancs value={net} />
+        <span className={styles.netLabel}>Contract credit on continue</span>
+        <AnimatedFrancs value={settlement.payout} />
       </div>
+      {rocketPurchaseAlreadyPaid && <p className={styles.note}>Rocket purchase was charged before launch; it is already reflected in your balance.</p>}
     </section>
   )
 }

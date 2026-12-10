@@ -608,6 +608,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       ?? current.player.dailyClientPool?.missions.find(m => m.id === current.missionId)
       ?? null
     if (!currentMission) return
+    if (currentMission.payload?.type === 'rover' && !current.player.shipCustomizerParts?.lander) {
+      addToast('Install the Lander module before launching this rover mission.', 'warn')
+      return
+    }
     if (!loadPlannedCargo(current, currentMission)) { addToast('This plan no longer has its cargo or survey equipment available. Return to the planner.', 'warn'); return }
     // SSL-750: never fly a vehicle that cannot do this job (one left on the pad from another contract, say).
     const currentTarget = catalog.targets.find(t => t.id === current.targetId)
@@ -640,6 +644,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ? { ...missionBase, targetId: target.id, title: `Launch scanning satellite to ${target.name}`, brief: `Deploy the scanning satellite in orbit around ${target.name}. Complete its orbital scan to chart the location.`, programReward: missionBase.programReward ? { ...missionBase.programReward, outcome: `Orbital survey of ${target.name} complete. The scanning satellite remains in orbit.` } : missionBase.programReward }
         : missionBase
       if (!mission || !target) return s
+      if (mission.payload?.type === 'rover' && !s.player.shipCustomizerParts?.lander) return s
       if (!supportsMissionAtTarget(mission, target) || missionNeedsScan(s.player, mission, target.id)) return s
       if (!stagedRocketSupportsMission(vehicle, s, mission, target, catalog)) return s
       if (padNeedsService(s.player)) return s

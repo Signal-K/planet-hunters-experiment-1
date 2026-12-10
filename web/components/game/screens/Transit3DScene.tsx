@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Target } from '@/lib/data'
 import type { RocketLivery } from '@/lib/flight/looks'
 import type { FlightState } from '@takeon/flight-engine'
@@ -86,12 +86,18 @@ function styleFor(target:Target){if(target.id==='earth')return 2;if(['jupiter','
 /** Full 3D transit landscape: lit body, orbit and ship are geometry, not sprites composited over a plane. */
 export default function Transit3DScene({target,progress,livery,boosting=false,flightState}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean;flightState:()=>FlightState|null}) {
   const canvasRef=useRef<HTMLCanvasElement>(null)
+  const [rendererError,setRendererError]=useState('')
   const latest=useRef({target,progress,livery,boosting,flightState}); latest.current={target,progress,livery,boosting,flightState}
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas)return
-    const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl){canvas.dataset.failed='true';return}
+    const fail=(reason:string)=>{canvas.dataset.failed='true';canvas.dataset.failureReason=reason;setRendererError(reason)}
+    let gl:WebGL2RenderingContext|null
+    try{gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'})}catch(error){fail(error instanceof Error?`WebGL 2 context error: ${error.message}`:'WebGL 2 context error');return}
+    if(!gl){fail('WebGL 2 is unavailable in this browser or device');return}
     let p:WebGLProgram, vao:WebGLVertexArrayObject|null=null, raf=0,disposed=false,rotation=0
-    try{p=program(gl)}catch{canvas.dataset.failed='true';return}
+    try{p=program(gl)}catch(error){fail(error instanceof Error?`Travel scene shader failed: ${error.message}`:'Travel scene shader failed');return}
+    const onContextLost=(event:Event)=>{event.preventDefault();fail('WebGL 2 context was lost during flight')}
+    canvas.addEventListener('webglcontextlost',onContextLost)
     const meshes={sphere:sphere(),cylinder:cylinder(),engine:cylinder(24,.26,.36),cone:cone(),ring:torus()}
     const buffers=new Map<Mesh,WebGLBuffer>()
     for(const mesh of Object.values(meshes)){const buffer=gl.createBuffer();if(!buffer)continue;gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,mesh.vertices,gl.STATIC_DRAW);buffers.set(mesh,buffer)}
@@ -124,12 +130,35 @@ export default function Transit3DScene({target,progress,livery,boosting=false,fl
       const plumeScale=latest.current.boosting?1.45:1;drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,-1.22,0),scale(.2,.8*plumeScale,.2))),vp,latest.current.boosting?[.12,.75,1]:[1,.42,.08],0,rotation)
       raf=requestAnimationFrame(draw)
     }
-    canvas.dataset.ready='true';raf=requestAnimationFrame(draw)
-    return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();gl.deleteProgram(p);for(const buffer of buffers.values())gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao)}
+    canvas.dataset.failed='false';canvas.dataset.failureReason='';canvas.dataset.ready='true';raf=requestAnimationFrame(draw)
+    return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();canvas.removeEventListener('webglcontextlost',onContextLost);gl.deleteProgram(p);for(const buffer of buffers.values())gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao)}
   },[])
-  return <>
-    <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" aria-label={`${target.name} and the rocket in flight`} />
-  </>
+  const flight=flightState()
+  if(rendererError){
+    const p=Math.max(0,Math.min(1,progress)), shipX=470+(flight?.x??0)*150, shipY=525-(flight?.y??0)*110
+    const bodyX=720-p*170, bodyR=125+p*38, color=planetCss(target.id)
+    const hazards=(flight?.objects??[]).filter(object=>!object.done&&object.z>=0&&object.z<=80)
+    return <div className="transit-renderer-fallback" data-renderer-failure={rendererError} data-testid="transit-renderer-fallback">
+      <svg className="transit-fallback-art" viewBox="0 0 1000 800" preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${target.name}, rocket, and flight obstacles`}>
+        <defs><radialGradient id="fallback-space"><stop stopColor="#152846"/><stop offset="1" stopColor="#030711"/></radialGradient><radialGradient id="fallback-world"><stop stopColor={color}/><stop offset=".72" stopColor={color}/><stop offset="1" stopColor="#101526"/></radialGradient><filter id="fallback-glow"><feGaussianBlur stdDeviation="7" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        <rect width="1000" height="800" fill="url(#fallback-space)"/>
+        {Array.from({length:90},(_,i)=><circle key={`star-${i}`} cx={(i*137+31)%1000} cy={(i*251+17)%800} r={i%11===0?2:1} fill="#b9d4f8" opacity={.25+(i%5)*.12}/>) }
+        <ellipse cx={bodyX} cy="405" rx={bodyR*1.48} ry={bodyR*.34} fill="none" stroke="#2bc9e2" strokeWidth="3" opacity=".7" transform={`rotate(-17 ${bodyX} 405)`}/>
+        <circle cx={bodyX} cy="405" r={bodyR} fill="url(#fallback-world)" stroke="#b8ccdc" strokeOpacity=".55" strokeWidth="3"/>
+        {hazards.map((object,index)=>{const x=500+object.x*205, y=390-object.y*145, r=Math.max(9,object.r*17);return object.kind==='debris'
+          ? <g key={`${object.kind}-${index}`}><circle cx={x} cy={y} r={r} fill="#9da8b5" stroke="#e8edf3" strokeWidth="2"/><path d={`M${x-r*.6} ${y-r*.15}l${r*.8} ${-r*.5}m${-r*.1} ${r*.9}l${r*.7} ${r*.25}`} stroke="#526074" strokeWidth="3"/></g>
+          : <ellipse key={`${object.kind}-${index}`} cx={x} cy={y} rx={r*1.7} ry={r*.6} fill="none" stroke="#36d8ec" strokeWidth="5" filter="url(#fallback-glow)"/>})}
+        <g transform={`translate(${shipX} ${shipY}) rotate(90)`} filter="url(#fallback-glow)">
+          <path d="M0 -55 C18 -34 17 15 13 35 L0 28 -13 35 C-17 15 -18 -34 0 -55Z" fill={livery.hull} stroke={livery.trim} strokeWidth="5"/>
+          <path d="M-12 12 -35 34 -14 31 M12 12 35 34 14 31" fill={livery.trim} stroke="#d8e6f0" strokeWidth="3"/>
+          <path d="M-7 34 0 60 7 34Z" fill={boosting?'#52e6ff':'#ff9b55'}/><circle cy="-8" r="7" fill="#b8efff"/>
+        </g>
+      </svg>
+      <span className="transit-fallback-error" role="status">3D renderer unavailable: {rendererError}</span>
+    </div>
+  }
+  return <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" aria-label={`${target.name} and the rocket in flight`} />
 }
 
 function hexColor(value:string):[number,number,number]{const clean=value.replace('#','');return[0,2,4].map(start=>parseInt(clean.slice(start,start+2),16)/255) as [number,number,number]}
+function planetCss(id:string):string{return ({earth:'#397bba',moon:'#8b9098',mars:'#d56542',venus:'#c69a5c',mercury:'#7b736d',jupiter:'#bc9468',saturn:'#c5b181',europa:'#b5d0e0',enceladus:'#d5e6f1'} as Record<string,string>)[id]??'#908b88'}

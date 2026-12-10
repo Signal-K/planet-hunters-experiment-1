@@ -299,10 +299,13 @@ export function generateSelfDirectedMissionsFromRules(input: MissionGeneratorInp
       const amount = template.cargoRange[0] + clientIndex + templateIndex
       const mineralName = input.minerals[mineral]?.name ?? mineral
       const francs = (input.minerals[mineral]?.price ?? 0) * amount * CARGO_BONUS_RATE * template.payoutMultiplier * payoutMultiplier(client)
+      const isRoverLanding = template.id === 'self-directed-rover-landing'
       return {
         id: `self-directed-${client.id}-${template.id}-${templateIndex + 1}`,
-        title: `${mineralName} ${template.tag.toLowerCase()} contract`,
-        brief: `${client.name} needs ${amount} units of ${mineralName.toLowerCase()} delivered from a reachable asteroid. ${client.projectType}.`,
+        title: isRoverLanding ? `Rover delivery · ${mineralName}` : `${mineralName} ${template.tag.toLowerCase()} contract`,
+        brief: isRoverLanding
+          ? `${client.name} needs a rover delivered to an inner-system surface, plus ${amount} units of ${mineralName.toLowerCase()}. Use a Lander-equipped rocket, collect the cargo, and return to Earth. ${client.projectType}.`
+          : `${client.name} needs ${amount} units of ${mineralName.toLowerCase()} delivered from a reachable inner-system destination. ${client.projectType}.`,
         client: client.id,
         tag: template.tag,
         difficulty: template.difficulty,
@@ -319,6 +322,7 @@ export function generateSelfDirectedMissionsFromRules(input: MissionGeneratorInp
           francs: normalizeMissionPayout(francs, SELF_DIRECTED_MISSION_SEQUENCE),
           affinity: Math.max(5, Math.round(8 + amount / 2)),
         },
+        ...(isRoverLanding ? { payload: { type: 'rover' as const, name: `${client.name} surface rover`, cargoCost: 0 } } : {}),
         survey: template.survey,
       } satisfies Mission
     })
