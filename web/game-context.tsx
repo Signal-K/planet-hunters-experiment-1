@@ -162,10 +162,12 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
         ? stageSandboxSaveKey(presetName)
         : null
       stageScanLocalSaveKey.current = localStageSave ?? sandboxSave
+      const resetStageSave = params.get('reset') === '1'
       if (localStageSave) {
         try {
+          if (resetStageSave) localStorage.removeItem(localStageSave)
           const raw = localStorage.getItem(localStageSave)
-          const saved = raw ? normalizeAndRepair(JSON.parse(raw)) : null
+          const saved = !resetStageSave && raw ? normalizeAndRepair(JSON.parse(raw)) : null
           if (saved?.player) {
             setState(saved)
             setHydrated(true)
@@ -175,8 +177,9 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       }
       if (sandboxSave) {
         try {
+          if (resetStageSave) localStorage.removeItem(sandboxSave)
           const raw = localStorage.getItem(sandboxSave)
-          const saved = raw ? normalizeAndRepair(JSON.parse(raw)) : null
+          const saved = !resetStageSave && raw ? normalizeAndRepair(JSON.parse(raw)) : null
           if (saved?.player) { setState(saved); setHydrated(true); return }
         } catch { /* corrupt isolated sandbox save starts from its fixture */ }
       }

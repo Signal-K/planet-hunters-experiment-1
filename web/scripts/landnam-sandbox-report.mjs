@@ -17,4 +17,12 @@ const rows = [
   { scenario: 'Neptune economics', target: 'Neptune', distanceUnits: 30, complexityUnits: 6, status: 'economics-only row; no playable route' },
 ]
 
-console.log(JSON.stringify({ generatedAt: new Date().toISOString(), source: 'static sandbox fixture assumptions', factors: { distanceFactor, complexityFactor }, rows: rows.map(row => ({ ...row, adjustedDistance: row.distanceUnits * distanceFactor, adjustedComplexity: row.complexityUnits * complexityFactor, shadowLedgerUnits: row.distanceUnits * distanceFactor * row.complexityUnits * complexityFactor })) }, null, 2))
+let remainingShadowUnits = 1000
+const reportRows = rows.map(row => {
+  const adjustedDistance = row.distanceUnits * distanceFactor
+  const adjustedComplexity = row.complexityUnits * complexityFactor
+  const progressionCost = adjustedDistance * adjustedComplexity
+  remainingShadowUnits -= progressionCost
+  return { ...row, adjustedDistance, adjustedComplexity, progressionCost, shadowProgressionBalance: remainingShadowUnits }
+})
+console.log(JSON.stringify({ generatedAt: new Date().toISOString(), source: 'static assumptions only; normalized pacing units, not game francs or production data', factors: { distanceFactor, complexityFactor }, startingShadowProgressionBalance: 1000, rows: reportRows }, null, 2))
