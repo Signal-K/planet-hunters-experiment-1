@@ -1,7 +1,9 @@
 # Landnam's Takeon engine package
 
-`takeon-engine-0.2.7.tgz` is the vendored upstream package with local
-presentation changes: `CAMERA_ELEVATION_DEG` in `dist/render/sprites.js` and
+The historical `takeon-engine-0.2.7.tgz` is archived at
+`../../../docs/archive/takeon-vendor/takeon-engine-0.2.7.tgz`. It was the
+vendored upstream package with local presentation changes:
+`CAMERA_ELEVATION_DEG` in `dist/render/sprites.js` and
 `sprites.d.ts` is 52 instead of 60. The engine derives its tile projection,
 terrain sprites and pointer picking from that constant. Landnam's rover
 painter uses the resulting rounded tile dimensions (32 × 25, height 10).
