@@ -14,8 +14,9 @@ export function useCatalogSync(
   const [catalog, setCatalog] = useState<Catalog>(STATIC_CATALOG)
 
   useEffect(() => {
+    if (isPreview) return
     fetchCatalog().then(setCatalog).catch(() => {})
-  }, [])
+  }, [isPreview])
 
   return { catalog }
 }

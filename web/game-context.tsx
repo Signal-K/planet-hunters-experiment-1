@@ -47,6 +47,12 @@ const STORAGE_KEY = GAME_STATE_STORAGE_KEY
 // Explicit local-only save slot for reloading the Moon scan stage fixture.
 // This is reachable only from the dev stage route with ?localSave=1.
 const STAGE_SCAN_LOCAL_SAVE_KEY = 'landnam-stage-ui-location-scan-local-v1'
+const STAGE_SANDBOX_LOCAL_SAVE_PREFIX = 'landnam-stage-sandbox-local-v1:'
+function stageSandboxSaveKey(presetName: string): string {
+  let hash = 2166136261
+  for (let i = 0; i < presetName.length; i++) hash = Math.imul(hash ^ presetName.charCodeAt(i), 16777619)
+  return `${STAGE_SANDBOX_LOCAL_SAVE_PREFIX}${(hash >>> 0).toString(36)}`
+}
 // Public staging playtests never touch account or backend state. They persist
 // only into this separate browser-local slot so a reviewer can leave and resume.
 const STAGING_PLAYTEST_SAVE_KEY = 'landnam-staging-playtest-local-v1'
@@ -144,13 +150,18 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       return
     }
     if (presetName) {
+      const parsedSandbox = presetName.startsWith('sandbox:') ? presetName.slice('sandbox:'.length).split(':', 1)[0] : null
       const localStageSave = devPreview
         && window.location.pathname.endsWith('/game/stage')
-        && presetName.replace(/^sandbox:/, '') === 'ui-location-scan'
+        && parsedSandbox === 'ui-location-scan'
         && params.get('localSave') === '1'
         ? STAGE_SCAN_LOCAL_SAVE_KEY
         : null
-      stageScanLocalSaveKey.current = localStageSave
+      const sandboxSave = devPreview && window.location.pathname.endsWith('/game/stage')
+        && presetName.startsWith('sandbox:') && params.get('localSave') === '1'
+        ? stageSandboxSaveKey(presetName)
+        : null
+      stageScanLocalSaveKey.current = localStageSave ?? sandboxSave
       if (localStageSave) {
         try {
           const raw = localStorage.getItem(localStageSave)
@@ -161,6 +172,13 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
             return
           }
         } catch { /* corrupt isolated stage state starts from its fixture */ }
+      }
+      if (sandboxSave) {
+        try {
+          const raw = localStorage.getItem(sandboxSave)
+          const saved = raw ? normalizeAndRepair(JSON.parse(raw)) : null
+          if (saved?.player) { setState(saved); setHydrated(true); return }
+        } catch { /* corrupt isolated sandbox save starts from its fixture */ }
       }
       const preset = resolvePreset(presetName)
       if (preset) {

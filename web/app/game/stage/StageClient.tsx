@@ -21,13 +21,6 @@ import { HUB_PROMPT_TRANSIT_TELESCOPE } from '@/lib/hub-prompts'
 import SolarVisualFixture from './solar-visual/SolarVisualFixture'
 import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
 
-// In the sandbox the base shows the scene, not the player's situation: no clock, no balance, no cargo count.
-// `?hud=1` brings them back for a look at how the chrome sits over the scene.
-const SANDBOX_CSS = `
-[data-stage-sandbox="true"] [data-testid="hub-clock-widget"],
-[data-stage-sandbox="true"] [data-testid="hub-francs-chip"],
-`
-
 interface StageMode {
   /** The scene stands on its own: no campaign, no real date, no follow-ups (lib/sandbox.ts). */
   sandbox: boolean
@@ -162,7 +155,6 @@ function Stage() {
         <span>STAGING · local save</span>
         <button type="button" aria-label="Reset local staging playthrough" title="Reset local staging playthrough" onClick={() => { localStorage.removeItem('landnam-staging-playtest-local-v1'); window.location.assign('/game/stage?playtest=1') }} style={{ width: 44, height: 44, borderRadius: 999, border: '1px solid rgba(205, 230, 241, .45)', background: 'transparent', color: 'inherit', fontSize: 18, cursor: 'pointer' }}>↺</button>
       </div>}
-      {mode?.sandbox && !mode.hud && <style>{SANDBOX_CSS}</style>}
       {!immersive && (
         <div className="game-stage-backdrop" aria-hidden="true" style={{ position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden' }}>
           <HubWorldBackground phase="day" />

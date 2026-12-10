@@ -256,6 +256,16 @@ export const DEV_GROUPS: DevGroup[] = [
 /** Campaign-free starting points for the Scene Studio's sandbox: the `sandbox-*` cases of `fixture()` below. */
 export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-transit-base'] as const
 
+/** Repeatable mission comparisons for the isolated stage. These are fixtures, not campaign progress. */
+export const LANDNAM_SANDBOX_SCENARIOS = {
+  closeScan: { entry: 'sandbox-hub', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1 } },
+  roverDeployment: { entry: 'solar-playtest', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1.25 } },
+  firstOutpost: { entry: 'ui-agency-gradient', targetId: 'moon', support: 'underlying outpost establishment flow not implemented' },
+  deliveryNotReady: { entry: 'sandbox-hub', targetId: 'moon', presetOnly: true, deliveryReady: false },
+  deliveryReady: { entry: 'sandbox-hub', targetId: 'moon', presetOnly: true, deliveryReady: true, settlementTestFixture: true },
+  neptuneEconomics: { targetId: 'neptune', economicsOnly: true, playable: false },
+} as const
+
 /**
  * A stage fixture by name. `sandbox:<fixture>[:<setup>]` is the same fixture with its campaign context removed and a
  * scene script's setup layered on (lib/sandbox.ts). The `sandbox-*` fixtures below are the campaign-free starting
@@ -340,6 +350,26 @@ function fixture(name: string): Partial<GameState> | null {
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
         lastCargo: null, popup: null,
       }
+
+    case 'sandbox-close-scan':
+      return {
+        ...fixture('sandbox-hub')!, screen: 'missions',
+        player: { ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true, stash: { iron: 4, nickel: 4, silicon: 2 } },
+        targetId: 'moon',
+      }
+    case 'sandbox-rover':
+      return fixture('solar-playtest')
+    case 'sandbox-delivery-not-ready':
+    case 'sandbox-delivery-ready': {
+      const ready = name === 'sandbox-delivery-ready'
+      return {
+        ...fixture('sandbox-hub')!, screen: 'missions', targetId: 'moon',
+        player: {
+          ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true, stash: { platinum: 8, iron: 4 },
+          ...(ready ? { devTestSettlementPreset: { moon: { hasBase: true, hasSilo: true, presetOnly: true } } } : {}),
+        },
+      }
+    }
 
     case 'sandbox-transit': {
       // A current early-game flight, long enough to inspect and steer.
