@@ -6,6 +6,12 @@ on:
   push:
     branches: [main, "cycle/**"]
   workflow_dispatch:
+    inputs:
+      deploy_target:
+        description: Deploy the selected review ref to staging only
+        type: choice
+        options: [staging]
+        required: true
 
 permissions:
   contents: read
@@ -17,8 +23,8 @@ concurrency:
 jobs:
   deploy:
     name: Deploy
-    # Only from main: this publishes the production Worker served at playlandnam.space.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    # Production is push-only on main. Manual dispatch is staging-only.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -91,8 +97,9 @@ jobs:
   deploy-staging:
     name: Deploy staging
     # Publishes the one staging worker.
-    # Only cycle/* pushes publish the one staging worker. main uses Deploy.
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/cycle/')
+    # Cycle pushes publish staging as usual. A manual dispatch can publish a
+    # selected non-main review ref to staging without merging it into a cycle.
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/cycle/')) || (github.event_name == 'workflow_dispatch' && inputs.deploy_target == 'staging' && github.ref != 'refs/heads/main')
     runs-on: ubuntu-latest
     defaults:
       run:
