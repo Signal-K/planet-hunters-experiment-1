@@ -50,7 +50,7 @@ import { serviceCraft } from '@/lib/agency/condition'
 import { applyLaunchCatch, combineFragments, redeemFragments, FRAGMENT_REDEEM_BATCH, FRAGMENTS_PER_FIREBALL } from '@/lib/orionids/fragments'
 import { explorationUnlockedByProgression } from '@/lib/systems/AgencyOnboardingSystem'
 import { clearActiveRunPlayer, isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
-import { applyHomeSplit, clientDemand, clientPayout, type HomeSplit } from '@/lib/systems/HomeDeliverySystem'
+import { debriefContinueCredit, resolveHomeDeliveryMission, settleClientCargoAtHome, type HomeSplit } from '@/lib/systems/HomeDeliverySystem'
 import { completeFlightPlanEvent, earnsTrainingReplayReward, TRAINING_REPLAY_REWARD } from '@/lib/systems/FlightPlanSystem'
 import { SELF_DIRECTED_MISSION_SEQUENCE } from '@/lib/data/mission-generator'
 import { ORIONIDS_NIGHT_RUN_ID, showerRunMission } from '@/lib/data/missions'
@@ -983,7 +983,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     // here too so no code path can double-count the haul.
     const completedIsFreeHaul = !!completedMission && !current.player.cargoSettledOffworld && isFreeHaulMission(completedMission, current.lastCargo)
     const completedIsOrionidsEvent = !!completedMission && isOrionidsEventMission(completedMission)
-    const total = completedIsFreeHaul ? 0 : rawTotal
+    const total = debriefContinueCredit(rawTotal, current.player.homeSettlement, completedIsFreeHaul)
     const effectiveConsumed = completedIsFreeHaul || completedIsOrionidsEvent ? {} : consumed
     setState(s => {
       if (s.screen !== 'debrief' || !s.missionId || !s.targetId || !s.lastCargo) return s
@@ -1291,17 +1291,11 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
   const onHomeDelivery = useCallback((split: HomeSplit) => {
     const current = stateRef.current
     if (current.screen !== 'debrief' || !current.player.homeDeliveryPending || !current.lastCargo) return
-    const mission = current.missionId
-      ? catalog.missions.find(m => m.id === current.missionId) ?? current.player.dailyClientPool?.missions.find(m => m.id === current.missionId)
-      : undefined
-    const demand = clientDemand(mission, current.lastCargo)
-    const payout = clientPayout(mission, split, demand, current.player.missionsDone)
-    const affinity = payout > 0 && mission?.client ? Math.max(0, mission.payout.affinity) : 0
     // SSL-751: settle the silo share, then show the debrief. Closing the run here sent the
     // contract to the log without its debrief; the debrief's Complete button now closes it.
     setState(s => (s.screen !== 'debrief' || !s.player.homeDeliveryPending || !s.lastCargo)
       ? s
-      : applyHomeSplit(s, split, s.lastCargo, { payout, affinity }).state)
+      : settleClientCargoAtHome(s, split, s.lastCargo, resolveHomeDeliveryMission(s, catalog.missions)))
   }, [catalog.missions, setState, stateRef])
 
   return {

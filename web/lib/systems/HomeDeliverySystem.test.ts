@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import { applyReturnArrived } from './MiningSystem'
-import { applyHomeSplit, contractFulfilled, defaultHomeSplit, homeMineralPrice, leftBehind, releaseUnit, shiftUnit, splitTotals } from './HomeDeliverySystem'
-import { MINERAL_META, isArtifactMineralId } from '@/lib/data'
+import { applyHomeSplit, clientDemand, contractFulfilled, defaultHomeSplit, debriefContinueCredit, homeMineralPrice, homeSettlementContinueCredit, leftBehind, releaseUnit, resolveHomeDeliveryMission, settleClientCargoAtHome, shiftUnit, siloRoomFor, splitTotals } from './HomeDeliverySystem'
+import { MINERAL_META, isArtifactMineralId, MISSIONS, TARGETS } from '@/lib/data'
 import { sellUnitPrice } from './EconomySystem'
 
 describe('HomeDeliverySystem (SSL-553)', () => {
@@ -65,6 +65,55 @@ describe('HomeDeliverySystem (SSL-553)', () => {
     expect(result.player.francs).toBe(100 + result.player.homeSettlement!.marketPayout!)
     expect(result.player.marketSupply?.iron).toBe(2)
     expect(result.player.homeDeliveryPending).toBe(false)
+  })
+
+  it('uses the accepted clean-save Helios Baseline payout for settlement, display, and Continue credit', () => {
+    const mission = MISSIONS.find(item => item.title === 'Baseline Extraction')!
+    const target = TARGETS.find(item => item.id === 'moon')!
+    expect(mission.client).toBe('helios-propulsion-depot')
+    expect(mission.requires.minerals).toEqual({ platinum: 5 })
+    expect(mission.payout.francs).toBe(16_680_000)
+
+    const cargo = { platinum: 10 }
+    const home = {
+      ...DEFAULT_STATE,
+      screen: 'debrief' as const,
+      missionId: mission.id,
+      targetId: target.id,
+      lastCargo: cargo,
+      player: {
+        ...DEFAULT_STATE.player,
+        francs: 9_000_000,
+        missionsDone: 0,
+        activeMission: { id: mission.id, label: mission.title, mission, target },
+        homeDeliveryPending: true,
+        stash: cargo,
+      },
+    }
+    const silo = siloRoomFor(home.player, cargo)
+    const split = defaultHomeSplit(cargo, clientDemand(mission, cargo), silo.free)
+    expect(split.platinum).toEqual({ client: 5, silo: 5 })
+
+    // A refreshed catalog row must not replace the immutable mission accepted for this run.
+    const refreshedCatalogMission = { ...mission, payout: { ...mission.payout, francs: 5_904_870 } }
+    const acceptedMission = resolveHomeDeliveryMission(home, [refreshedCatalogMission])
+    expect(acceptedMission?.payout.francs).toBe(16_680_000)
+
+    const settled = settleClientCargoAtHome(home, split, cargo, acceptedMission)
+    const durableCredit = homeSettlementContinueCredit(settled.player.homeSettlement)
+    expect(settled.player.homeSettlement).toMatchObject({
+      payout: 16_680_000,
+      consumed: { platinum: 5 },
+      siloed: { platinum: 5 },
+    })
+    expect(settled.player.homeSettlement?.marketPayout).toBeUndefined()
+    expect(settled.player.francs).toBe(9_000_000)
+    expect(durableCredit).toBe(16_680_000)
+
+    // Continue deliberately receives a stale display argument here; the persisted settlement is authoritative.
+    const continueCredit = debriefContinueCredit(5_904_870, settled.player.homeSettlement)
+    expect(continueCredit).toBe(durableCredit)
+    expect(settled.player.francs + continueCredit).toBe(25_680_000)
   })
 
 })

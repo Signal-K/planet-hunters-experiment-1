@@ -93,6 +93,35 @@ export function clientPayout(mission: Mission | null | undefined, split: HomeSpl
   return calibrateOnboardingPayout(mission.payout.francs, missionsDone)
 }
 
+/** The active run's copied mission is authoritative; catalog rows may have refreshed since acceptance. */
+export function resolveHomeDeliveryMission(state: GameState, catalogMissions: readonly Mission[]): Mission | null {
+  const missionId = state.missionId
+  if (!missionId) return null
+  const active = state.player.activeMission
+  if (active?.id === missionId && active.mission) return active.mission
+  return catalogMissions.find(mission => mission.id === missionId)
+    ?? state.player.dailyClientPool?.missions.find(mission => mission.id === missionId)
+    ?? null
+}
+
+/** Settle the Homecoming split using the accepted mission and persist that payout for the debrief. */
+export function settleClientCargoAtHome(state: GameState, split: HomeSplit, cargo: Record<string, number>, mission: Mission | null): GameState {
+  const demand = clientDemand(mission, cargo)
+  const payout = clientPayout(mission, split, demand, state.player.missionsDone)
+  const affinity = payout > 0 && mission?.client ? Math.max(0, mission.payout.affinity) : 0
+  return applyHomeSplit(state, split, cargo, { payout, affinity }).state
+}
+
+/** Client payout persisted at Homecoming is the single source for both display and Continue credit. */
+export function homeSettlementContinueCredit(settlement: HomeSettlement | null | undefined): number | null {
+  return settlement && Number.isFinite(settlement.payout) ? settlement.payout : null
+}
+
+export function debriefContinueCredit(rawDisplayAmount: number, settlement: HomeSettlement | null | undefined, freeHaul = false): number {
+  if (freeHaul) return 0
+  return homeSettlementContinueCredit(settlement) ?? rawDisplayAmount
+}
+
 /**
  * Settle the split. Silo units stay in the stash; units that fit neither the
  * contract nor the silo are taken out of it. The client portion is returned for

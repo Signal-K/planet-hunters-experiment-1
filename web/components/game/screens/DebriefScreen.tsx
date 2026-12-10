@@ -7,7 +7,7 @@ import type { Mission, Target, MineralMeta, Client, RocketConfig } from '@/lib/d
 import { ORIONIDS_NIGHT_RUN_ID } from '@/lib/data/missions'
 import { showerForRunMission } from '@/lib/data/showers'
 import { PROBE_SECTOR_HOURS } from '@/lib/probes/survey-probe'
-import { calibrateOnboardingPayout, isOwnProgramMission, isFreeHaulMission, rocketDisplayForConfig } from '@/lib/data'
+import { calibrateOnboardingPayout, isOwnProgramMission, isFreeHaulMission, rocketDisplayForConfig, rocketModelForConfig } from '@/lib/data'
 import { GhostBtn, PrimaryBtn } from '@/components/ui/Button'
 import { HubClockWidget } from '@/components/game/hub/HubClockWidget'
 import { openSettings } from '@/lib/mining/openChrome'
@@ -18,6 +18,7 @@ import { UI_ZONES } from '@/lib/ui-zones'
 import { ScrapSequenceCanvas } from '@/components/game/ScrapSequenceCanvas'
 import { formatCurrency } from '@/lib/format'
 import type { HomeSettlement } from '@/lib/game-types'
+import { debriefContinueCredit, homeSettlementContinueCredit } from '@/lib/systems/HomeDeliverySystem'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import type { DebriefExit, DebriefExitId } from '@/lib/debrief-exits'
 import { debriefStatus } from '@/lib/debrief-status'
@@ -95,10 +96,12 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
   const isStoryMission = !mission.deliveryTargetId && (mission.tag === 'STORY' || mission.payload?.type === 'satellite')
   const isProgramOperation = isOwnProgramMission(mission)
   const affinityEarned = (settled ? settled.payout > 0 : delivered) && client && !isStoryMission ? Math.max(0, mission.payout.affinity) : 0
-  const contractPayout = settled ? settled.payout : delivered ? mission.payout.francs : 0
+  const settledClientCredit = homeSettlementContinueCredit(settled)
+  const contractPayout = settledClientCredit ?? (delivered ? mission.payout.francs : 0)
   const rawTotal = contractPayout
   const calibratedTotal = calibrateOnboardingPayout(rawTotal, missionsDone ?? 0)
-  const total = settled ? settled.payout : calibratedTotal
+  const total = debriefContinueCredit(calibratedTotal, settled, isFreeHaul)
+  const rocketPurchaseAlreadyPaid = rocketSource === 'company' && rocketModelForConfig(rocket).costFrancs > 0
   const isTwoLegJob = !!mission.deliveryTargetId
   const miningFee = isTwoLegJob ? Math.round(mission.payout.francs * 0.5) : 0
   const transportFee = isTwoLegJob ? mission.payout.francs - miningFee : 0
@@ -113,7 +116,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
     collectingRef.current = true
     setCollecting(true)
     if (settled) {
-      onDone(settled.payout, settled.affinity, settled.consumed, next)
+      onDone(debriefContinueCredit(total, settled), settled.affinity, settled.consumed, next)
     } else if (isFreeHaul) {
       onDone(0, 0, {}, next)
     } else {
@@ -242,9 +245,10 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         {settled ? (
           <HomeSettlementLedger
             settlement={settled}
+            clientCredit={settledClientCredit ?? 0}
             clientName={client?.name}
             freeHaul={isFreeHaulMission(mission, cargo)}
-            rocketPurchaseAlreadyPaid={rocketSource === 'company'}
+            rocketPurchaseAlreadyPaid={rocketPurchaseAlreadyPaid}
           />
         ) : isOrbitalInstrumentDeployment ? null : isFreeHaul ? (
           <CargoDestinationPanel
@@ -278,7 +282,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
               <span className={styles.netLabel}>Contract credit on continue</span>
               <AnimatedFrancs value={total} />
             </div>
-            {rocketSource === 'company' && <p className={styles.note}>Rocket purchase was charged before launch; it is already reflected in your balance.</p>}
+            {rocketPurchaseAlreadyPaid && <p className={styles.note}>Rocket purchase was charged before launch; it is already reflected in your balance.</p>}
           </section>
         ) : null}
 
@@ -371,8 +375,9 @@ function CargoDestinationPanel({ cargo, storageUsed, storageCapacity, overflowUn
 }
 
 /** SSL-751: the ledger for a haul split on the Homecoming sheet: client fee and silo, as settled there. */
-function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchaseAlreadyPaid }: {
+function HomeSettlementLedger({ settlement, clientCredit, clientName, freeHaul, rocketPurchaseAlreadyPaid }: {
   settlement: HomeSettlement
+  clientCredit: number
   clientName?: string
   freeHaul: boolean
   rocketPurchaseAlreadyPaid: boolean
@@ -386,8 +391,8 @@ function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchase
   return (
     <section className={styles.card} data-surface="cream" data-testid="debrief-home-ledger">
       <p className={styles.kicker}>Cargo and earnings</p>
-      {!freeHaul && (settlement.payout > 0
-        ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${unitLabel(clientUnits)}`} value={settlement.payout} />
+      {!freeHaul && (clientCredit > 0
+        ? <PayRow testId="debrief-home-client" label={`Contract · ${clientName ?? 'Client'} · ${unitLabel(clientUnits)}`} value={clientCredit} />
         : <p className={styles.note} data-testid="debrief-home-short">Order incomplete. The fee is paid on a full delivery.</p>)}
       {(settlement.marketPayout ?? 0) > 0 && <PayRow label={`Cargo sale · credited at Base · ${unitLabel(soldUnits)}`} value={settlement.marketPayout ?? 0} />}
       {leftUnits > 0 && (
@@ -404,11 +409,11 @@ function HomeSettlementLedger({ settlement, clientName, freeHaul, rocketPurchase
       )}
       <div className={styles.netLine}>
         <span className={styles.netLabel}>Client credit on continue</span>
-        <AnimatedFrancs value={settlement.payout} />
+        <AnimatedFrancs value={clientCredit} />
       </div>
       {(settlement.marketPayout ?? 0) > 0 && <div className={styles.netLine} data-testid="debrief-home-total-credit">
         <span className={styles.netLabel}>Total shipment credit</span>
-        <AnimatedFrancs value={settlement.payout + (settlement.marketPayout ?? 0)} />
+        <AnimatedFrancs value={clientCredit + (settlement.marketPayout ?? 0)} />
       </div>}
       {rocketPurchaseAlreadyPaid && <p className={styles.note}>Rocket purchase was charged before launch; it is already reflected in your balance.</p>}
     </section>
