@@ -16,6 +16,8 @@ it('runs a Moon chart asynchronously from a chosen orbit and pays only once', ()
   const done = applyResolveScan(scanning, start + SURVEY_SCAN_DURATION_MS)
   expect(done.player.activeScan).toBeNull()
   expect(done.player.chartedBodies?.moon?.landmarkId).toBe('moon-mare-quietum')
+  const polar = applyResolveScan(applyStartScan(state({ explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1 }), 'moon', start, 'polar'), start + SURVEY_SCAN_DURATION_MS)
+  expect(polar.player.chartedBodies?.moon?.landmarkId).toBe('moon-lantern-ridge')
   const awarded = done.player.researchXP
   const duplicate = applyResolveScan({ ...done, player: { ...done.player, activeScan: { targetId: 'moon', startedAt: start, readings: 0, orbitPlane: 'equatorial' } } }, start + 20_000)
   expect(duplicate.player.researchXP).toBe(awarded)

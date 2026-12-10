@@ -44,6 +44,9 @@ export type { Screen, Player, GameState } from '@/lib/game-types'
 // ── State shape helpers ────────────────────────────────────────────────────────
 
 const STORAGE_KEY = GAME_STATE_STORAGE_KEY
+// Explicit local-only save slot for reloading the Moon scan stage fixture.
+// This is reachable only from the dev stage route with ?localSave=1.
+const STAGE_SCAN_LOCAL_SAVE_KEY = 'landnam-stage-ui-location-scan-local-v1'
 // ── Context ────────────────────────────────────────────────────────────────────
 
 const GameContext = createContext<(GameState & GameActions) | null>(null)
@@ -76,6 +79,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   // in localStorage so the dev shower still turns on after that.
   if (typeof window !== 'undefined') captureOrionidsQueryFlag()
   const skipNextLocalPersist = useRef(false)
+  const stageScanLocalSaveKey = useRef<string | null>(null)
   // React StrictMode double-invokes effects in dev. This effect strips the
   // `?preset=`/`?preview=` query via history.replaceState as one of its own
   // side effects, so a second invocation reads an already-stripped URL and
@@ -124,6 +128,24 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       return
     }
     if (presetName) {
+      const localStageSave = devPreview
+        && window.location.pathname.endsWith('/game/stage')
+        && presetName.replace(/^sandbox:/, '') === 'ui-location-scan'
+        && params.get('localSave') === '1'
+        ? STAGE_SCAN_LOCAL_SAVE_KEY
+        : null
+      stageScanLocalSaveKey.current = localStageSave
+      if (localStageSave) {
+        try {
+          const raw = localStorage.getItem(localStageSave)
+          const saved = raw ? normalizeAndRepair(JSON.parse(raw)) : null
+          if (saved?.player) {
+            setState(saved)
+            setHydrated(true)
+            return
+          }
+        } catch { /* corrupt isolated stage state starts from its fixture */ }
+      }
       const preset = resolvePreset(presetName)
       if (preset) {
         isPreview.current = true
@@ -246,6 +268,9 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   useEffect(() => {
     if (hydrated && isPreview.current && state.screen === 'probe-watch') {
       try { localStorage.setItem(PROBE_FIXTURE_KEY, JSON.stringify(state.player.probeObservations ?? {})) } catch { /* unavailable fixture storage */ }
+    }
+    if (hydrated && isPreview.current && stageScanLocalSaveKey.current) {
+      try { localStorage.setItem(stageScanLocalSaveKey.current, JSON.stringify(state)) } catch { /* unavailable isolated stage storage */ }
     }
     if (!hydrated || isPreview.current) return
     if (skipNextLocalPersist.current) {

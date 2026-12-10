@@ -432,6 +432,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         const next = suggestBuild({ mission, target, deliveryTarget, missionsDone: prepared.player.missionsDone, launchpadLevel: agencyTier(prepared.player, 'launch'), parts: catalog.parts })
         if (mission.payload?.type === 'rover') next.drill = 'cargo-module-t1'
         const stagedVehicle = stagedRocketForMission(prepared, mission.id, mission.targetId)
+        const satelliteMissionNeedsVehicleChoice = mission.payload?.instrumentId === 'planet-scan-satellite' && !stagedVehicle
         const setup = {
           ...base,
           missionId: id,
@@ -442,7 +443,12 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           doneSteps: { ...prepared.doneSteps, 2: true, 3: true },
           destinationChosen: true,
         }
-        return stagedVehicle ? selectStagedRocket(setup, stagedVehicle) : finishQuickSetup(setup, catalog)
+        if (stagedVehicle) return selectStagedRocket(setup, stagedVehicle)
+        // Optional satellite charting deliberately enters the existing vehicle
+        // choice step. Its mission payload is fixed, but the rocket should not
+        // be silently assigned by finishQuickSetup before the player sees it.
+        if (satelliteMissionNeedsVehicleChoice) return setup
+        return finishQuickSetup(setup, catalog)
       }
       return finishQuickSetup({
         ...base,

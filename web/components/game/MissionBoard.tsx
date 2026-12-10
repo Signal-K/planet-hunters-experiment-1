@@ -571,7 +571,9 @@ function LocationScan({ target, player, onStart, onCapture, onCancel, onResolve,
   const [ready, setReady] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [renderError, setRenderError] = useState('')
-  const [orbitPlane, setOrbitPlane] = useState<'polar' | 'equatorial'>('polar')
+  // Start between the two useful coverage bands so deployment always follows
+  // one deliberate placement adjustment rather than a menu confirmation.
+  const [orbitAngle, setOrbitAngle] = useState(44)
   const resolvedRef = useRef(false)
   const moon = target.id === 'moon'
   const active = player.activeScan?.targetId === target.id
@@ -583,7 +585,7 @@ function LocationScan({ target, player, onStart, onCapture, onCancel, onResolve,
   const done = locationScanned(player, target.id)
   const other = player.activeScan && !active
   const onTerrainError = useCallback(() => {
-    setRenderError('Terrain preview unavailable. The orbital scan controls are still available.')
+    setRenderError('Terrain view unavailable')
     setReady(true)
   }, [])
   useEffect(() => {
@@ -614,8 +616,17 @@ function LocationScan({ target, player, onStart, onCapture, onCancel, onResolve,
   const zone = point(signal.target)
   const arcStart = point(signal.target - 55), arcEnd = point(signal.target + 55)
   const colours = terrainLookForTarget(target).ground
-  const selectedOrbit = active ? player.activeScan?.orbitPlane ?? 'polar' : done && chartedLandmark === 'moon-mare-quietum' ? 'equatorial' : orbitPlane
-  const lunarMarker = selectedOrbit === 'polar' ? { x: 50, y: 14 } : { x: 82, y: 50 }
+  const selectedOrbit = active ? player.activeScan?.orbitPlane ?? 'polar' : done && chartedLandmark === 'moon-mare-quietum' ? 'equatorial' : done && chartedLandmark === 'moon-lantern-ridge' ? 'polar' : orbitAngle >= 45 ? 'polar' : 'equatorial'
+  const placementAngle = active ? (selectedOrbit === 'polar' ? 90 : 0) : orbitAngle
+  const orbitRx = 42 - placementAngle * .3
+  const orbitRy = 15 + placementAngle * .3
+  const satellitePhase = -Math.PI / 2 + placementAngle / 90 * Math.PI
+  const satellitePosition = { x: 50 + orbitRx * Math.cos(satellitePhase), y: 50 + orbitRy * Math.sin(satellitePhase) }
+  const lunarMarker = selectedOrbit === 'polar' ? { x: 50, y: 86 } : { x: 50, y: 35 }
+  const alignedOrbit = Math.min(orbitAngle, 90 - orbitAngle) <= 6
+  const laneAligned = active || done || alignedOrbit
+  const alignmentLabel = !alignedOrbit ? 'between coverage lanes' : selectedOrbit === 'polar' ? 'Lantern Ridge coverage' : 'Mare Quietum coverage'
+  const alignmentValueText = alignedOrbit ? `${selectedOrbit} coverage, aligned` : 'between marked lanes'
   const resultLabel = landmarkName ? `${landmarkName} charted` : 'Location charted'
   return <section className={styles.locationScan} data-screen="location-scan" data-testid="location-scan">
     <header><button type="button" onClick={onClose}>← Map</button><div><span>{moon ? 'Satellite in orbit' : 'Location scan'}</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : moon ? active ? 'Scanning' : 'Optional' : `${signal.readings} / ${SCAN_READINGS} readings`}</strong></header>
@@ -627,8 +638,13 @@ function LocationScan({ target, player, onStart, onCapture, onCancel, onResolve,
       <svg className={styles.scanOrbit} viewBox="0 0 100 100" aria-hidden="true">
         <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth=".2" strokeDasharray="1 2" />
         {moon ? <>
-          <ellipse cx="50" cy="50" rx={selectedOrbit === 'polar' ? 15 : 42} ry={selectedOrbit === 'polar' ? 42 : 15} fill="none" stroke="var(--ln-cyan)" strokeWidth=".7" strokeDasharray={active ? 'none' : '2 2'} opacity=".9" />
-          {(!done || !!landmarkName) && <g transform={`translate(${lunarMarker.x} ${lunarMarker.y})`}><circle r="3" fill="none" stroke="var(--ln-cyan)" strokeWidth=".7"/><path d="M-2 0H2M0-2V2" stroke="var(--ln-cyan)" strokeWidth=".5"/><text x="4" y="-3" fill="white" fontSize="3">{landmarkName ?? (selectedOrbit === 'polar' ? 'Lantern Ridge' : 'Mare Quietum')}</text></g>}
+          <ellipse cx="50" cy="50" rx={orbitRx} ry={orbitRy} fill="none" stroke="var(--ln-cyan)" strokeWidth=".8" strokeDasharray={active ? 'none' : '2 2'} opacity=".9" />
+          {!done && <>
+            <g transform="translate(50 35)" opacity={laneAligned && selectedOrbit === 'equatorial' ? 1 : .58}><circle r="3" fill="none" stroke={laneAligned && selectedOrbit === 'equatorial' ? 'var(--ln-cyan)' : 'var(--ln-text-muted)'} strokeWidth=".7"/><path d="M-2 0H2M0-2V2" stroke={laneAligned && selectedOrbit === 'equatorial' ? 'var(--ln-cyan)' : 'var(--ln-text-muted)'} strokeWidth=".5"/><text x="5" y="-2" fill="white" fontSize="3">Mare Quietum · 0°</text></g>
+            <g transform="translate(50 86)" opacity={laneAligned && selectedOrbit === 'polar' ? 1 : .58}><circle r="3" fill="none" stroke={laneAligned && selectedOrbit === 'polar' ? 'var(--ln-cyan)' : 'var(--ln-text-muted)'} strokeWidth=".7"/><path d="M-2 0H2M0-2V2" stroke={laneAligned && selectedOrbit === 'polar' ? 'var(--ln-cyan)' : 'var(--ln-text-muted)'} strokeWidth=".5"/><text x="5" y="-2" fill="white" fontSize="3">Lantern Ridge · 90°</text></g>
+            <g transform={`translate(${satellitePosition.x} ${satellitePosition.y}) rotate(${placementAngle})`} aria-hidden="true"><rect x="-2.4" y="-1.7" width="4.8" height="3.4" rx=".5" fill="var(--ln-cyan)" stroke="var(--dusk-deep)" strokeWidth=".4"/><path d="M-5-1.5H-2.5V1.5H-5ZM2.5-1.5H5V1.5H2.5Z" fill="var(--ln-cyan)" stroke="var(--dusk-deep)" strokeWidth=".3"/></g>
+          </>}
+          {done && !!landmarkName && <g transform={`translate(${lunarMarker.x} ${lunarMarker.y})`}><circle r="3" fill="none" stroke="var(--ln-cyan)" strokeWidth=".7"/><path d="M-2 0H2M0-2V2" stroke="var(--ln-cyan)" strokeWidth=".5"/><text x="4" y="-3" fill="white" fontSize="3">{landmarkName}</text></g>}
         </> : <>
           {!done && <path d={`M ${arcStart.x} ${arcStart.y} A 38 38 0 0 1 ${arcEnd.x} ${arcEnd.y}`} fill="none" stroke="var(--ln-cyan)" strokeWidth="1.4" />}
           {active && <path d={`M ${craft.x} ${craft.y} L 50 50 L ${zone.x} ${zone.y}`} fill="var(--ln-cyan)" opacity={signal.ready ? '.2' : '.04'} />}
@@ -636,13 +652,18 @@ function LocationScan({ target, player, onStart, onCapture, onCancel, onResolve,
           <g transform={`translate(${craft.x} ${craft.y}) rotate(${signal.bearing + 90})`}><path d="M-5-1.5H-1V1.5H-5ZM1-1.5H5V1.5H1Z" fill="var(--ln-cyan)" stroke="var(--ln-text-muted)" strokeWidth=".2"/><path d="M-1-2H1V2H-1Z" fill="var(--dusk-ink)"/><path d="M-1 2Q0 4 1 2M0 3V5" fill="none" stroke="var(--dusk-ink)" strokeWidth=".4"/></g>
         </>}
       </svg>
-      {renderError && <p className={styles.scanLoading} role="status">{renderError}</p>}
+      {renderError && <p className={styles.scanError} role="status">Terrain view unavailable</p>}
       {!ready && !renderError && <p className={styles.scanLoading} role="status">Preparing surface…</p>}
     </div>
     <footer>
       <div aria-live="polite"><h2>{done ? moon ? resultLabel : 'Location charted' : other ? 'Another scan is active' : moon ? active ? 'Background scan in progress' : 'Position satellite in orbit' : !active ? scanInstrumentLaunched(player) ? 'Satellite in orbit · start scan' : 'Map before you fly' : signal.ready ? 'Signal aligned · capture now' : 'Follow the next lit arc'}</h2>
-        <p>{done ? moon ? `${landmarkName ?? 'The selected landmark'} is marked on your map. Flights remain available.` : 'Choose a mission at this location.' : other ? 'Finish your current location scan first.' : moon && active ? `The ${selectedOrbit} sweep is mapping the Moon. ${Math.ceil(remainingMs / 1000)}s remaining; you can leave and return.` : moon ? !scanInstrumentLaunched(player) ? `Build and fly a scanning satellite to ${target.name}. This trip is optional.` : 'Choose an orbital plane; it determines which fictional landmark appears on your map. The scan runs in the background.' : !active ? !scanInstrumentLaunched(player) ? `Build and fly a scanning satellite to ${target.name}. This trip is optional.` : 'Capture three orbital readings to chart this location.' : signal.ready ? 'Capture now to record the next sector.' : feedback || 'Capture when the satellite reaches the cyan arc.'}</p></div>
-      {done ? <button type="button" onClick={onClose}>View map →</button> : moon && active ? <div className={styles.backgroundScanControls}><progress aria-label="Moon scan progress" max="1" value={moonProgress} /><span>{Math.floor(moonProgress * 100)}% · {Math.ceil(remainingMs / 1000)}s</span>{onCancel && <button type="button" onClick={onCancel}>Abort scan</button>}</div> : active ? <button type="button" data-testid="scan-capture" data-aligned={signal.ready} disabled={!ready || signal.readings >= SCAN_READINGS} onClick={capture}>Capture reading · {Math.min(SCAN_READINGS, signal.readings + 1)}/{SCAN_READINGS}</button> : !scanInstrumentLaunched(player) ? <button type="button" onClick={() => onLaunchSatellite?.(target.id)}>Launch optional satellite</button> : moon ? <div className={styles.orbitPlacement} aria-label="Choose satellite orbit"><div role="group" aria-label="Orbital plane"><button type="button" data-orbit="polar" aria-pressed={orbitPlane === 'polar'} onClick={() => setOrbitPlane('polar')}>Polar · Lantern Ridge</button><button type="button" data-orbit="equatorial" aria-pressed={orbitPlane === 'equatorial'} onClick={() => setOrbitPlane('equatorial')}>Equatorial · Mare Quietum</button></div><button type="button" data-testid="start-moon-background-scan" onClick={() => onStart?.(target.id, orbitPlane)}>Place satellite · start scan</button></div> : <button type="button" disabled={!ready || !!other} onClick={() => onStart?.(target.id)}>Begin scan</button>}
+        <p>{done ? moon ? `${landmarkName ?? 'The selected landmark'} is marked on your map. Flights remain available.` : 'Choose a mission at this location.' : other ? 'Finish your current location scan first.' : moon && active ? `The ${selectedOrbit} sweep is mapping the Moon. ${Math.ceil(remainingMs / 1000)}s remaining; you can leave and return.` : moon ? !scanInstrumentLaunched(player) ? `Build and fly a scanning satellite to ${target.name}. This trip is optional.` : 'Move the satellite into one of the marked coverage lanes. The selected lane determines the landmark added to your map.' : !active ? !scanInstrumentLaunched(player) ? `Build and fly a scanning satellite to ${target.name}. This trip is optional.` : 'Capture three orbital readings to chart this location.' : signal.ready ? 'Capture now to record the next sector.' : feedback || 'Capture when the satellite reaches the cyan arc.'}</p></div>
+      {done ? <button type="button" onClick={onClose}>View map →</button> : moon && active ? <div className={styles.backgroundScanControls}><progress aria-label="Moon scan progress" max="1" value={moonProgress} /><span>{Math.floor(moonProgress * 100)}% · {Math.ceil(remainingMs / 1000)}s</span>{onCancel && <button type="button" onClick={onCancel}>Abort scan</button>}</div> : active ? <button type="button" data-testid="scan-capture" data-aligned={signal.ready} disabled={!ready || signal.readings >= SCAN_READINGS} onClick={capture}>Capture reading · {Math.min(SCAN_READINGS, signal.readings + 1)}/{SCAN_READINGS}</button> : !scanInstrumentLaunched(player) ? <button type="button" onClick={() => onLaunchSatellite?.(target.id)}>Launch optional satellite</button> : moon ? <div className={styles.orbitAlignment}>
+        <label htmlFor="moon-orbit-alignment"><strong>Orbit alignment</strong><output htmlFor="moon-orbit-alignment">{orbitAngle}° · {alignmentLabel}</output></label>
+        <input id="moon-orbit-alignment" data-testid="moon-orbit-alignment" type="range" min="0" max="90" step="1" value={orbitAngle} aria-valuetext={`${orbitAngle} degrees; ${alignmentValueText}`} onChange={event => setOrbitAngle(Number(event.target.value))} />
+        <div className={styles.orbitAlignmentEnds} aria-hidden="true"><span>0° · Mare Quietum</span><span>90° · Lantern Ridge</span></div>
+        <button type="button" data-testid="start-moon-background-scan" disabled={!alignedOrbit || !!other} onClick={() => onStart?.(target.id, selectedOrbit)}>{other ? 'Finish the active scan first' : alignedOrbit ? 'Deploy satellite · start scan' : 'Align with a marked lane to deploy'}</button>
+      </div> : <button type="button" disabled={!ready || !!other} onClick={() => onStart?.(target.id)}>Begin scan</button>}
     </footer>
   </section>
 }
