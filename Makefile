@@ -1,4 +1,4 @@
-.PHONY: help dev shared-dev up ensure check scene follow opener warm-studio up-ecosystem pb-up pb-stop down build web-deps logs web-dev pb-dev web-build web-check pb-reset reset-dev-data test-reset-dev-data docker-disk docker-prune migrate seed
+.PHONY: help dev sandbox-local shared-dev up ensure check scene follow opener warm-studio up-ecosystem pb-up pb-stop down build web-deps logs web-dev pb-dev web-build web-check pb-reset reset-dev-data test-reset-dev-data docker-disk docker-prune migrate seed
 
 FRONTEND_COMPOSE := docker compose -f docker-compose.frontend.yml
 export LANDNAM_HOST_ROOT := $(CURDIR)
@@ -13,6 +13,7 @@ help:
 	@echo "  Dev"
 	@echo "    dev            Run everything locally with no Docker: shared PB stand-in :8090,"
 	@echo "                   Landnam PB :$(LANDNAM_PB_DEV_PORT), web :$(LANDNAM_WEB_PORT) (scripts/dev-local.sh)"
+	@echo "    sandbox-local  Run account-free mission fixtures on loopback only (no Go/PocketBase)"
 	@echo "    shared-dev     Run only the shared PB stand-in (pocketbase/cmd/shared-dev) on :8090"
 	@echo "    up             Start frontend + parent-owned PocketBase (:$(LANDNAM_WEB_PORT) / shared :8090 / landnam :$(LANDNAM_PB_PORT))"
 	@echo "                   Also starts the Cursor helper (lets the Studio open scripts in Cursor). The web"
@@ -74,6 +75,9 @@ dev-mining:
 
 dev:
 	./scripts/dev-local.sh
+
+sandbox-local:
+	./scripts/dev-landnam-sandbox.sh
 
 shared-dev:
 	cd pocketbase && go run ./cmd/shared-dev serve --http=127.0.0.1:8090 --dir=pb_data_shared

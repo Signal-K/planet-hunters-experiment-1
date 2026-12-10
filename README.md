@@ -30,6 +30,52 @@ Run a focused colocated test only when it covers changed logic. See
 [shared/authoring/README.md](shared/authoring/README.md) for the scene/mission
 source model.
 
+## Local mission sandbox
+
+This is the account-free, disposable local tool for trying the existing
+mission screens. From the repository root, start it with one command:
+
+```sh
+make sandbox-local
+```
+
+Open the printed loopback address. No PocketBase, login, remote catalog,
+production save, analytics, or staging service is used. The launcher binds to
+`127.0.0.1` and clears auth and analytics keys. If a real Go compiler is on
+`PATH`, it prepares the repository-pinned Takeon terrain runtime first; if not,
+it still starts the existing mission screens and reports that terrain assets
+were not rebuilt. (This avoids mistaking desktop applications named `go` for
+the compiler.) If web dependencies are absent, it runs `npm ci` against
+`web/package-lock.json`.
+
+Useful existing fixtures (add `&localSave=1` to keep a disposable browser-local
+save; append `&reset=1` once to restart that fixture):
+
+| Fixture | Local route | Current support |
+| --- | --- | --- |
+| Close scan | `/game/stage?preset=sandbox%3Aui-location-scan` | Existing scan scene; satellite preparation remains available. |
+| Rover delivery | `/game/stage?preset=sandbox%3Asandbox-rover-deployment` | Mission board fixture with raw stock. The current rover contract is disabled; no end-to-end rover deployment is playable here. Recipes are not marked complete or bypassed. |
+| Moon mining, low-market prices | `/game/stage?preset=sandbox%3Asandbox-mining-price-low` | Same self-directed Moon mining start and raw stock as the high-market profile; local 0.85× price snapshot. |
+| Moon mining, high-market prices | `/game/stage?preset=sandbox%3Asandbox-mining-price-high` | Same mission, raw stock, and starting state; local 1.18× price snapshot. This changes only the test fixture's published quotes, not pricing formulas or client payouts. |
+| First outpost | `/game/stage?preset=sandbox%3Asandbox-outpost-preview` | Mission-board preview only; establishment flow is not implemented. |
+| Delivery not ready | `/game/stage?preset=sandbox%3Asandbox-delivery-not-ready` | Explicit test fixture only; it does not implement progression gates. |
+| Delivery ready | `/game/stage?preset=sandbox%3Asandbox-delivery-ready` | Explicit test fixture only; it does not establish a player settlement or unlock deliveries. |
+
+Run the static shadow-pacing report with custom distance and complexity
+factors (these are shadow units, separate from the sandbox's ₣5B test purse):
+
+```sh
+node web/scripts/landnam-sandbox-report.mjs 1 1
+node web/scripts/landnam-sandbox-report.mjs 1.5 1.25
+```
+
+The manifest in `web/lib/devPresets.ts` keeps the scan, rover, outpost, and
+ready/not-ready delivery scenarios repeatable. Neptune is an economics-only
+row. The report does not alter in-game mission prices. Terrain scenes that
+need Takeon's off-Earth renderer are outside this account-free launcher; new
+scene work still requires reviewed wireframes and independently placed
+Takeon game objects before implementation.
+
 ## Local mining sandbox
 
 Install Go 1.25.6+, Node.js 22+ and npm. From this repository root:

@@ -15,6 +15,7 @@
 
 # next.js
 /.next/
+/.next-landnam-sandbox/
 /out/
 
 # production

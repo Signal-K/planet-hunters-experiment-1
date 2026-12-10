@@ -13,6 +13,7 @@ import { missionFromPlan, type MissionPlan } from '@/lib/mission-planner'
 import { MINERAL_META } from '@/lib/data/minerals'
 import { CLIENT_SLOTS } from '@/lib/data/clients'
 import { generateDailyClientPool } from '@/lib/data/daily-client-missions'
+import type { DailyEconomySnapshot } from '@/lib/systems/DailyEconomySystem'
 
 const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1) ?? MISSIONS[0]
 const WORKSHOP_MISSION = { ...(MISSIONS.find(m => m.id === 'lnm_relay_psyche_ceres') ?? FIRST_MISSION), id: 'qa-workshop-relay', title: 'Workshop relay fit check', targetId: 'lutetia', requires: { minerals: { nickel: 2, cobalt: 2 }, cargo_min: 8, drill_tier: 2, max_orbit: 6 } }
@@ -262,6 +263,14 @@ export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-tran
 export const LANDNAM_SANDBOX_SCENARIOS = {
   closeScan: { entry: 'ui-location-scan', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1 } },
   roverDeployment: { entry: 'sandbox-rover-deployment', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1.25 } },
+  moonMiningPricing: {
+    mission: 'self-directed-mining', targetId: 'moon', startingRawStock: { iron: 4, nickel: 4, silicon: 2 },
+    profiles: {
+      lowMarket: { entry: 'sandbox-mining-price-low', priceFactor: 0.85 },
+      highMarket: { entry: 'sandbox-mining-price-high', priceFactor: 1.18 },
+    },
+    note: 'Local immutable daily-price fixtures; pricing formulas and client contract payouts are unchanged.',
+  },
   firstOutpost: { entry: 'sandbox-outpost-preview', targetId: 'moon', support: 'underlying outpost establishment flow not implemented' },
   deliveryNotReady: { entry: 'sandbox-delivery-not-ready', targetId: 'moon', presetOnly: true, deliveryReady: false, support: 'delivery prerequisite gate is not implemented on this branch' },
   deliveryReady: { entry: 'sandbox-delivery-ready', targetId: 'moon', presetOnly: true, deliveryReady: true, settlementTestFixture: true, support: 'descriptor only; no progression settlement state is seeded' },
@@ -382,6 +391,41 @@ function fixture(name: string): Partial<GameState> | null {
       return {
         ...fixture('sandbox-hub')!, screen: 'missions', targetId: 'moon',
         player: { ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true, stash: { platinum: 8, iron: 4 } },
+      }
+    }
+
+    case 'sandbox-mining-price-low':
+    case 'sandbox-mining-price-high': {
+      const profile = name === 'sandbox-mining-price-high' ? 'high-market' : 'low-market'
+      const factor = name === 'sandbox-mining-price-high' ? 1.18 : 0.85
+      const snapshot: DailyEconomySnapshot = {
+        schemaVersion: 1,
+        snapshotDate: '2026-03-04',
+        idempotencyKey: `landnam-sandbox-${profile}`,
+        processedWorkAfterDate: null,
+        processedWorkThroughDate: '2026-03-03',
+        completedBuildEventIds: [],
+        clients: [],
+        prices: Object.fromEntries(Object.entries(MINERAL_META)
+          .filter(([id]) => !/(?:debris|fragment|artifact)/i.test(id))
+          .map(([id, mineral]) => [id, {
+            materialId: id,
+            materialName: mineral.name,
+            kind: 'raw' as const,
+            referencePrice: mineral.price,
+            price: Math.max(1, Math.round(mineral.price * factor)),
+            multiplier: factor,
+            demandUnits: 0,
+            demandClientIds: [],
+            explanation: `Local sandbox ${profile} price profile.`,
+          }])),
+      }
+      const hub = fixture('sandbox-hub')!
+      return {
+        ...hub,
+        screen: 'missions',
+        targetId: 'moon',
+        player: { ...hub.player!, stash: { iron: 4, nickel: 4, silicon: 2 }, dailyEconomySnapshot: snapshot },
       }
     }
 

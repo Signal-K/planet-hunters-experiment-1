@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // A dedicated dev output avoids reusing `.next` artifacts from another
+  // branch/target when the account-free local sandbox is launched.
+  distDir: process.env.LANDNAM_SANDBOX_DIST_DIR ?? ".next",
   // The editor Simple Browser and local Docker preview use these hosts.
   allowedDevOrigins: [
     "web",

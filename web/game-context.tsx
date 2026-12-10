@@ -163,6 +163,14 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
         : null
       stageScanLocalSaveKey.current = localStageSave ?? sandboxSave
       const resetStageSave = params.get('reset') === '1'
+      // Reset is an action, not a persistent mode. Leaving it in the URL
+      // makes every subsequent reload discard the save again, which breaks
+      // the disposable per-preset playthrough.
+      if (resetStageSave && (localStageSave || sandboxSave)) {
+        params.delete('reset')
+        const query = params.toString()
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`)
+      }
       if (localStageSave) {
         try {
           if (resetStageSave) localStorage.removeItem(localStageSave)

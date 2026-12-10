@@ -29,7 +29,9 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "**/*.mts"
+    "**/*.mts",
+    ".next-landnam-sandbox/types/**/*.ts",
+    ".next-landnam-sandbox/dev/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }
