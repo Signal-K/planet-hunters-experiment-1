@@ -14,7 +14,7 @@ import { pbShared } from '@/lib/pb'
 import { getOutbox } from '@/lib/offline/pbOutbox'
 import { newRecordId } from '@/lib/offline/outbox'
 import { putCaptureBlob } from './blobStore'
-import type { LightcurvePoint } from '@/components/game/LightcurvePlot'
+import type { LightcurvePoint } from '@/lib/data/tess-candidates'
 import type { TransitRange } from '@/lib/data'
 
 export type CaptureKind = 'tess' | 'neocp' | 'saturn' | 'radio-meteor'

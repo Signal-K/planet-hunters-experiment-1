@@ -8,9 +8,9 @@
     "compiledScenes": "shared/engine/authored-scenes.json"
   },
   "counts": {
-    "webRoutes": 23,
+    "webRoutes": 13,
     "nativeScreenCases": 25,
-    "qaScenes": 113,
+    "qaScenes": 111,
     "authoredSceneFiles": 6,
     "authoredSceneScripts": 25,
     "authoringSources": 65,
@@ -27,19 +27,11 @@
     "mechanics": 19,
     "sharedLayoutObjects": 4,
     "hostLayoutObjects": 146,
-    "webGameComponents": 93,
+    "webGameComponents": 92,
     "nativeAppComponents": 58
   },
   "scenes": {
     "routed": [
-      {
-        "route": "asteroid-discovery",
-        "type": "exchange-lab"
-      },
-      {
-        "route": "community-research",
-        "type": "menu"
-      },
       {
         "route": "debrief",
         "type": "travel"
@@ -65,16 +57,8 @@
         "type": "base"
       },
       {
-        "route": "instrument-hub",
-        "type": "exchange-lab"
-      },
-      {
         "route": "landing",
         "type": "travel"
-      },
-      {
-        "route": "launchpad",
-        "type": "base"
       },
       {
         "route": "mining",
@@ -89,28 +73,8 @@
         "type": "menu"
       },
       {
-        "route": "probe-scan",
-        "type": "exchange-lab"
-      },
-      {
-        "route": "probe-watch",
-        "type": "field"
-      },
-      {
-        "route": "radio-meteors",
-        "type": "exchange-lab"
-      },
-      {
         "route": "rocket-buy",
         "type": "build"
-      },
-      {
-        "route": "saturn-storm-search",
-        "type": "exchange-lab"
-      },
-      {
-        "route": "sky-pointing",
-        "type": "menu"
       },
       {
         "route": "surface-silo",
@@ -119,10 +83,6 @@
       {
         "route": "targets",
         "type": "menu"
-      },
-      {
-        "route": "tess-discovery",
-        "type": "exchange-lab"
       }
     ],
     "nativeCases": [
@@ -288,15 +248,14 @@
         "objective": "Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."
       },
       {
-        "id": "intro",
-        "name": "Intro",
-        "flow": "onboarding",
-        "web": "m1-intro",
-        "native": "intro-phone",
+        "id": "flight-base",
+        "name": "Base with active flight",
+        "flow": "core-loop",
+        "web": "sandbox-transit-base",
         "tickets": [
-          "SSL-451",
-          "SSL-895"
-        ]
+          "SSL-942"
+        ],
+        "objective": "Review live orbital progress from Base and use Jump in to return to manual flight control."
       },
       {
         "id": "ground-telescope-upgrades",
@@ -587,14 +546,6 @@
         "aliasOf": "mission-history"
       },
       {
-        "id": "narrative-ledger",
-        "name": "Ledger",
-        "flow": "records",
-        "web": "ui-ledger",
-        "native": "ledger-phone",
-        "tickets": []
-      },
-      {
         "id": "research-passport",
         "name": "Research: This week tab",
         "flow": "progression",
@@ -770,16 +721,6 @@
         "web": "transport-mining",
         "native": "transport-mining-live",
         "tickets": []
-      },
-      {
-        "id": "solar-visual",
-        "name": "Solar body and surface coverage",
-        "flow": "field",
-        "web": "solar-visual",
-        "tickets": [
-          "SSL-898"
-        ],
-        "objective": "Review the supported bodies through shared Takeon orbit and surface samples; compare observed imagery only where available."
       },
       {
         "id": "solar-site-mining",
@@ -1006,16 +947,6 @@
         "web": "sandbox-transit",
         "native": "transit-live",
         "tickets": []
-      },
-      {
-        "id": "community-research-site",
-        "name": "Community research: Community Site",
-        "flow": "events",
-        "web": "ui-community-research-site",
-        "tickets": [
-          "SSL-758"
-        ],
-        "native": "community-research-phone"
       },
       {
         "id": "community-research-event-before",
@@ -1372,6 +1303,16 @@
           "SSL-880"
         ],
         "objective": "Select the verified world again; open its existing probe readings without granting another reward."
+      },
+      {
+        "id": "rocket-pad",
+        "name": "Rocket pad structure",
+        "flow": "core-loop",
+        "web": "hub-first-run",
+        "tickets": [
+          "SSL-942"
+        ],
+        "objective": "Inspect the pad structure as part of the Base scene."
       }
     ],
     "authored": [
@@ -2499,7 +2440,6 @@
       "web/components/game/GameScreenRouter.tsx",
       "web/components/game/LandnamSyncStatus.tsx",
       "web/components/game/LaunchSequenceCanvas.tsx",
-      "web/components/game/LightcurvePlot.tsx",
       "web/components/game/MissionBoard.tsx",
       "web/components/game/MissionOperationRoutes.tsx",
       "web/components/game/MissionSetupRoutes.tsx",
@@ -2554,12 +2494,12 @@
       "web/components/game/scenes/SolarSystemMapScene.tsx",
       "web/components/game/scenes/scene-types.ts",
       "web/components/game/screens/AgencyColourPicker.tsx",
+      "web/components/game/screens/AgencyWorkshopScreen.tsx",
       "web/components/game/screens/AnomalyFlight.tsx",
       "web/components/game/screens/CommunityBallots.tsx",
       "web/components/game/screens/DebriefScreen.tsx",
       "web/components/game/screens/DeliveryScreen.tsx",
       "web/components/game/screens/DestinationLandscape.tsx",
-      "web/components/game/screens/DownlinkControlDesk.tsx",
       "web/components/game/screens/HomecomingScreen.tsx",
       "web/components/game/screens/HubScreen.tsx",
       "web/components/game/screens/LandingScene.tsx",
@@ -2568,10 +2508,10 @@
       "web/components/game/screens/MiningCanvas.tsx",
       "web/components/game/screens/MiningControls.tsx",
       "web/components/game/screens/MiningScreen.tsx",
+      "web/components/game/screens/MiningTrip.tsx",
       "web/components/game/screens/MissionHistoryScreen.tsx",
       "web/components/game/screens/MissionLaunchControl.tsx",
       "web/components/game/screens/MissionPlannerScreen.tsx",
-      "web/components/game/screens/ResearchReadout.tsx",
       "web/components/game/screens/SkyBadgeRow.tsx",
       "web/components/game/screens/SkyPixels.tsx",
       "web/components/game/screens/SolarMiningPreview.tsx",
@@ -2733,8 +2673,8 @@
       "agency-gradient",
       "timed-asteroid",
       "timed-comet",
+      "flight-base",
       "location-scan",
-      "solar-visual",
       "solar-site-mining",
       "solar-field-mining",
       "solar-playtest",
@@ -2742,15 +2682,11 @@
       "map-live-event",
       "map-event-expired",
       "discovery-follow-up",
-      "discovery-follow-up-readings"
+      "discovery-follow-up-readings",
+      "rocket-pad"
     ],
     "scenesWithoutObjects": [],
-    "routesWithoutNativeCase": [
-      "probe-scan",
-      "probe-watch",
-      "radio-meteors",
-      "sky-pointing"
-    ],
+    "routesWithoutNativeCase": [],
     "scenesWithoutMechanics": [],
     "mechanicsWithoutNativeSources": [],
     "unownedDomainFiles": [],
