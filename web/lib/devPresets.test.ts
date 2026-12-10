@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolvePreset, DEV_GROUPS } from './devPresets'
+import { resolvePreset, DEV_GROUPS, LANDNAM_SANDBOX_SCENARIOS } from './devPresets'
 import { presetForMissionRoute, presetForUiRoute } from './devRoutes'
 import { MISSIONS } from './data'
 
@@ -39,6 +39,21 @@ describe('resolvePreset — unknown name', () => {
   it('returns null for unknown preset names', () => {
     expect(resolvePreset('does-not-exist')).toBeNull()
     expect(resolvePreset('')).toBeNull()
+  })
+})
+
+describe('isolated Landnám sandbox scenarios', () => {
+  it('keeps the rover scenario on the existing Mission Board with raw stock and a real rover contract', () => {
+    const rover = resolvePreset('sandbox:sandbox-rover-deployment')!
+    expect(rover.screen).toBe('missions')
+    expect(rover.player?.dailyClientPool?.missions.some(mission => mission.payload?.type === 'rover')).toBe(true)
+    expect(rover.player?.stash?.aluminium).toBeGreaterThan(0)
+  })
+
+  it('marks settlement-ready delivery seeds as test-only data, not progression state', () => {
+    const ready = resolvePreset('sandbox:sandbox-delivery-ready')!
+    expect(LANDNAM_SANDBOX_SCENARIOS.deliveryReady).toMatchObject({ presetOnly: true, settlementTestFixture: true })
+    expect(ready.player?.explorationUnlocked).toBe(true)
   })
 })
 

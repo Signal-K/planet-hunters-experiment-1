@@ -11,6 +11,8 @@ import { ORIONIDS_NIGHT_RUN_ID, RESOURCE_FOCUS_MISSION_ID, SELF_DIRECTED_MINING_
 import { isSandboxName, resolveSandbox } from '@/lib/sandbox'
 import { missionFromPlan, type MissionPlan } from '@/lib/mission-planner'
 import { MINERAL_META } from '@/lib/data/minerals'
+import { CLIENT_SLOTS } from '@/lib/data/clients'
+import { generateDailyClientPool } from '@/lib/data/daily-client-missions'
 
 const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1) ?? MISSIONS[0]
 const WORKSHOP_MISSION = { ...(MISSIONS.find(m => m.id === 'lnm_relay_psyche_ceres') ?? FIRST_MISSION), id: 'qa-workshop-relay', title: 'Workshop relay fit check', targetId: 'lutetia', requires: { minerals: { nickel: 2, cobalt: 2 }, cargo_min: 8, drill_tier: 2, max_orbit: 6 } }
@@ -254,15 +256,15 @@ export const DEV_GROUPS: DevGroup[] = [
 ]
 
 /** Campaign-free starting points for the Scene Studio's sandbox: the `sandbox-*` cases of `fixture()` below. */
-export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-transit-base'] as const
+export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-transit-base', 'sandbox-close-scan', 'sandbox-rover-deployment', 'sandbox-outpost-preview', 'sandbox-delivery-not-ready', 'sandbox-delivery-ready'] as const
 
 /** Repeatable mission comparisons for the isolated stage. These are fixtures, not campaign progress. */
 export const LANDNAM_SANDBOX_SCENARIOS = {
-  closeScan: { entry: 'sandbox-hub', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1 } },
-  roverDeployment: { entry: 'solar-playtest', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1.25 } },
-  firstOutpost: { entry: 'ui-agency-gradient', targetId: 'moon', support: 'underlying outpost establishment flow not implemented' },
-  deliveryNotReady: { entry: 'sandbox-hub', targetId: 'moon', presetOnly: true, deliveryReady: false },
-  deliveryReady: { entry: 'sandbox-hub', targetId: 'moon', presetOnly: true, deliveryReady: true, settlementTestFixture: true },
+  closeScan: { entry: 'ui-location-scan', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1 } },
+  roverDeployment: { entry: 'sandbox-rover-deployment', targetId: 'moon', comparison: { distanceFactor: 1, complexityFactor: 1.25 } },
+  firstOutpost: { entry: 'sandbox-outpost-preview', targetId: 'moon', support: 'underlying outpost establishment flow not implemented' },
+  deliveryNotReady: { entry: 'sandbox-delivery-not-ready', targetId: 'moon', presetOnly: true, deliveryReady: false, support: 'delivery prerequisite gate is not implemented on this branch' },
+  deliveryReady: { entry: 'sandbox-delivery-ready', targetId: 'moon', presetOnly: true, deliveryReady: true, settlementTestFixture: true, support: 'descriptor only; no progression settlement state is seeded' },
   neptuneEconomics: { targetId: 'neptune', economicsOnly: true, playable: false },
 } as const
 
@@ -357,17 +359,29 @@ function fixture(name: string): Partial<GameState> | null {
         player: { ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true, stash: { iron: 4, nickel: 4, silicon: 2 } },
         targetId: 'moon',
       }
-    case 'sandbox-rover':
-      return fixture('solar-playtest')
+    case 'sandbox-rover-deployment': {
+      const mission = generateDailyClientPool('2026-03-04', 3, CLIENT_SLOTS, MINERAL_META).find(item => item.payload?.type === 'rover')
+      if (!mission) return null
+      const mineral = Object.keys(mission.requires.minerals)[0]
+      return {
+        screen: 'missions', tutorial: false, doneSteps: TRAINING_DONE, missionId: null, targetId: 'moon', popup: null,
+        player: {
+          ...POST_ONBOARDING_PLAYER,
+          stash: { iron: 40, aluminium: 40, cobalt: 40, copper: 40, nickel: 40, silicon: 40, hydrogen: 40, [mineral]: 40 },
+          dailyClientPool: { date: '2026-03-04', missions: [mission], acceptedId: null, completedIds: [] },
+        },
+      }
+    }
+    case 'sandbox-outpost-preview':
+      return {
+        screen: 'missions', tutorial: false, doneSteps: TRAINING_DONE, missionId: null, targetId: 'moon', popup: null,
+        player: { ...POST_ONBOARDING_PLAYER, stash: { iron: 40, aluminium: 40, cobalt: 40, copper: 40, nickel: 40, silicon: 40, hydrogen: 40 } },
+      }
     case 'sandbox-delivery-not-ready':
     case 'sandbox-delivery-ready': {
-      const ready = name === 'sandbox-delivery-ready'
       return {
         ...fixture('sandbox-hub')!, screen: 'missions', targetId: 'moon',
-        player: {
-          ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true, stash: { platinum: 8, iron: 4 },
-          ...(ready ? { devTestSettlementPreset: { moon: { hasBase: true, hasSilo: true, presetOnly: true } } } : {}),
-        },
+        player: { ...BASE_PLAYER, missionsDone: 3, explorationUnlocked: true, stash: { platinum: 8, iron: 4 } },
       }
     }
 
