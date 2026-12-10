@@ -2,6 +2,7 @@ import { communityWorlds } from '@/lib/agency/community'
 import { recordAgencyLaunch } from '@/lib/agency/fleet'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { loadPlannedCargo } from '@/lib/mission-planner'
+import { innerSystemDestination } from '@/lib/solar-system-access'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { addStamp, isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
@@ -36,7 +37,7 @@ import { grantBadgesForActivity, skyEventNow, grantWswBadge, wswMissionTypeFor, 
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
-import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, applyResolveScan, applyCancelScan, missionNeedsScan, locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam } from '@/lib/pb-landnam'
@@ -144,7 +145,7 @@ function missionById(s: GameState, catalog: Catalog, id: string | null): Mission
 function pickTargetState(s: GameState, catalog: Catalog, id: string): GameState {
   const mission = missionById(s, catalog, s.missionId)
   const target = catalog.targets.find(t => t.id === id) ?? null
-  if (!mission || !target) return s
+  if (!mission || !target || !innerSystemDestination(id, catalog.targets)) return s
   if (!agencyTargets(mission, catalog, s.player).some(item => item.id === id)) return s
   const next = suggestBuild({ mission, target, missionsDone: s.player.missionsDone, launchpadLevel: agencyTier(s.player, 'launch'), parts: catalog.parts })
   // SSL-450: Change never strands a rocket. A vehicle built for this job's old destination is re-aimed at the new
@@ -381,13 +382,14 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ?? entryMission
         ?? null
       if (!mission) return s
+      if (mission.targetId && !innerSystemDestination(mission.targetId, catalog.targets)) return s
       if (id === 'freeops-self-directed-mining' && destinationId) {
-        const destination = catalog.targets.find(target => target.id === destinationId)
+        const destination = innerSystemDestination(destinationId, catalog.targets)
         if (!destination || !destination.minerals.length) return s
         mission = { ...mission, targetId: destination.id }
       }
       if (id === 'story-planet-scan-satellite-launch' && destinationId) {
-        const destination = catalog.targets.find(target => target.id === destinationId)
+        const destination = innerSystemDestination(destinationId, catalog.targets)
         if (!destination) return s
         mission = { ...mission, targetId: destination.id, title: `Launch scanning satellite to ${destination.name}`, brief: `Deploy the scanning satellite in orbit around ${destination.name}. Complete its orbital scan to chart the location.`, programReward: mission.programReward ? { ...mission.programReward, outcome: `Orbital survey of ${destination.name} complete. The scanning satellite remains in orbit.` } : mission.programReward }
       }
@@ -432,6 +434,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         const next = suggestBuild({ mission, target, deliveryTarget, missionsDone: prepared.player.missionsDone, launchpadLevel: agencyTier(prepared.player, 'launch'), parts: catalog.parts })
         if (mission.payload?.type === 'rover') next.drill = 'cargo-module-t1'
         const stagedVehicle = stagedRocketForMission(prepared, mission.id, mission.targetId)
+        const satelliteMissionNeedsVehicleChoice = mission.payload?.instrumentId === 'planet-scan-satellite' && !stagedVehicle
         const setup = {
           ...base,
           missionId: id,
@@ -442,7 +445,12 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           doneSteps: { ...prepared.doneSteps, 2: true, 3: true },
           destinationChosen: true,
         }
-        return stagedVehicle ? selectStagedRocket(setup, stagedVehicle) : finishQuickSetup(setup, catalog)
+        if (stagedVehicle) return selectStagedRocket(setup, stagedVehicle)
+        // Optional satellite charting deliberately enters the existing vehicle
+        // choice step. Its mission payload is fixed, but the rocket should not
+        // be silently assigned by finishQuickSetup before the player sees it.
+        if (satelliteMissionNeedsVehicleChoice) return setup
+        return finishQuickSetup(setup, catalog)
       }
       return finishQuickSetup({
         ...base,
@@ -838,16 +846,17 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     setState(s => applyGainResearchXP(s, amount))
   }, [setState])
 
-  const startSurveyScan = useCallback((targetId: string) => {
-    setState(s => applyStartScan(s, targetId, Date.now()))
-    captureGameEvent('survey_scan_started', { target_id: targetId })
+  const startSurveyScan = useCallback((targetId: string, orbitPlane?: 'polar' | 'equatorial') => {
+    setState(s => applyStartScan(s, targetId, Date.now(), orbitPlane))
+    if (targetId !== 'moon') captureGameEvent('survey_scan_started', { target_id: targetId })
   }, [setState])
 
   const cancelSurveyScan = useCallback(() => {
-    setState(s => ({ ...s, player: { ...s.player, activeScan: null, scanCancelledAt: Date.now() } }))
+    setState(s => applyCancelScan(s, Date.now()))
   }, [setState])
 
   const captureSurveyScan = useCallback((targetId: string) => {
+    if (targetId === 'moon') return
     const at = Date.now()
     const current = stateRef.current
     const captured = applyCaptureScan(current, targetId, at)
@@ -868,13 +877,19 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     const current = stateRef.current
     const scan = current.player.activeScan
     const at = Date.now()
-    if (!scan || applyResolveScan(current, at, catalog.targets) === current) return
-    stampResearch('survey')
+    if (!scan) return
+    if (locationScanned(current.player, scan.targetId)) {
+      setState(s => s.player.activeScan?.targetId === scan.targetId ? { ...s, player: { ...s.player, activeScan: null } } : s)
+      return
+    }
+    if (applyResolveScan(current, at, catalog.targets) === current) return
+    const moonChart = scan.targetId === 'moon'
+    if (!moonChart) stampResearch('survey')
     const target = catalog.targets.find(item => item.id === scan.targetId)
     let marked = false
     setState(s => {
       const resolved = applyResolveScan(s, at, catalog.targets)
-      if (resolved === s || target?.type !== 'planet') return resolved
+      if (resolved === s || target?.type !== 'planet' || moonChart) return resolved
       const found = grantOrionidsPlanetFind(resolved.player, {
         subjectId: target.id,
         targetId: target.id,
@@ -888,9 +903,11 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       }
       return found.player === resolved.player ? resolved : { ...resolved, player: found.player }
     })
-    captureGameEvent('survey_scan_completed', { target_id: scan.targetId })
+    if (!moonChart) captureGameEvent('survey_scan_completed', { target_id: scan.targetId })
     addToast(
-      marked
+      moonChart
+        ? 'Moon chart complete. Lantern Ridge is marked on your map.'
+        : marked
         ? 'Scan complete. Planet charted. Orionids-found voucher owned: it opens a special mission on the Events board.'
         : 'Scan complete. Body charted and research XP awarded.',
       'ok',

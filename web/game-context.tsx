@@ -25,6 +25,7 @@ import { useGameLoop } from '@/lib/contexts/useGameLoop'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
+import { SURVEY_SCAN_DURATION_MS } from '@/lib/systems/SurveyScanSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
 import { addStamp } from '@/lib/research/stamps'
@@ -33,7 +34,7 @@ import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { GAME_STATE_STORAGE_KEY, gameStateStorageKey } from '@/lib/game-state-storage'
 import { canonicalGamePath, entryScreenForPath, isMissionSetupInternalScreen } from '@/lib/game-route'
 import { pushScreenPath, screenForPath } from '@/lib/offline/offlineNav'
-import { isDevLauncherEnabled } from '@/lib/devAccess'
+import { isDevLauncherEnabled, isLocalStagingPlaytestRoute } from '@/lib/devAccess'
 import { PROBE_FIXTURE_KEY, mergeProbeObservations } from '@/lib/probes/field-probe'
 import { captureOrionidsQueryFlag } from '@/lib/data/sky-events'
 import { lockBaseWorldPreview, sanitizeEarthBiome } from '@/lib/scene/base-world'
@@ -43,6 +44,12 @@ export type { Screen, Player, GameState } from '@/lib/game-types'
 // ── State shape helpers ────────────────────────────────────────────────────────
 
 const STORAGE_KEY = GAME_STATE_STORAGE_KEY
+// Explicit local-only save slot for reloading the Moon scan stage fixture.
+// This is reachable only from the dev stage route with ?localSave=1.
+const STAGE_SCAN_LOCAL_SAVE_KEY = 'landnam-stage-ui-location-scan-local-v1'
+// Public staging playtests never touch account or backend state. They persist
+// only into this separate browser-local slot so a reviewer can leave and resume.
+const STAGING_PLAYTEST_SAVE_KEY = 'landnam-staging-playtest-local-v1'
 // ── Context ────────────────────────────────────────────────────────────────────
 
 const GameContext = createContext<(GameState & GameActions) | null>(null)
@@ -67,7 +74,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   const isPreview = useRef(
     typeof window !== 'undefined'
       && isDevLauncherEnabled()
-      && (new URLSearchParams(window.location.search).has('preview')
+      && (isLocalStagingPlaytestRoute()
+        || new URLSearchParams(window.location.search).has('preview')
         || new URLSearchParams(window.location.search).has('preset')
         || window.location.pathname.endsWith('/game/ship-customizer')),
   )
@@ -75,6 +83,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   // in localStorage so the dev shower still turns on after that.
   if (typeof window !== 'undefined') captureOrionidsQueryFlag()
   const skipNextLocalPersist = useRef(false)
+  const stageScanLocalSaveKey = useRef<string | null>(null)
   // React StrictMode double-invokes effects in dev. This effect strips the
   // `?preset=`/`?preview=` query via history.replaceState as one of its own
   // side effects, so a second invocation reads an already-stripped URL and
@@ -92,6 +101,18 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     // production host. Keep the check here as well as in the route pages:
     // ordinary game routes can also receive ?preset= or ?preview= directly.
     const devPreview = isDevLauncherEnabled()
+    const localPlaytest = devPreview && isLocalStagingPlaytestRoute()
+    if (localPlaytest) {
+      try {
+        const raw = localStorage.getItem(STAGING_PLAYTEST_SAVE_KEY)
+        const saved = raw ? normalizeAndRepair(JSON.parse(raw)) : null
+        setState(saved?.player ? saved : normalizeAndRepair({ ...DEFAULT_STATE, screen: 'hub' }))
+      } catch {
+        setState(normalizeAndRepair({ ...DEFAULT_STATE, screen: 'hub' }))
+      }
+      setHydrated(true)
+      return
+    }
     const previewScreen = devPreview ? params.get('preview') : null
     const routePreset = devPreview && window.location.pathname.endsWith('/game/ship-customizer') ? 'ship-customizer' : null
     const presetName = devPreview ? routePreset ?? params.get('preset') : null
@@ -123,6 +144,24 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       return
     }
     if (presetName) {
+      const localStageSave = devPreview
+        && window.location.pathname.endsWith('/game/stage')
+        && presetName.replace(/^sandbox:/, '') === 'ui-location-scan'
+        && params.get('localSave') === '1'
+        ? STAGE_SCAN_LOCAL_SAVE_KEY
+        : null
+      stageScanLocalSaveKey.current = localStageSave
+      if (localStageSave) {
+        try {
+          const raw = localStorage.getItem(localStageSave)
+          const saved = raw ? normalizeAndRepair(JSON.parse(raw)) : null
+          if (saved?.player) {
+            setState(saved)
+            setHydrated(true)
+            return
+          }
+        } catch { /* corrupt isolated stage state starts from its fixture */ }
+      }
       const preset = resolvePreset(presetName)
       if (preset) {
         isPreview.current = true
@@ -246,6 +285,13 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     if (hydrated && isPreview.current && state.screen === 'probe-watch') {
       try { localStorage.setItem(PROBE_FIXTURE_KEY, JSON.stringify(state.player.probeObservations ?? {})) } catch { /* unavailable fixture storage */ }
     }
+    if (hydrated && isPreview.current && stageScanLocalSaveKey.current) {
+      try { localStorage.setItem(stageScanLocalSaveKey.current, JSON.stringify(state)) } catch { /* unavailable isolated stage storage */ }
+    }
+    if (hydrated && isLocalStagingPlaytestRoute()) {
+      try { localStorage.setItem(STAGING_PLAYTEST_SAVE_KEY, JSON.stringify({ ...state, updatedAt: Date.now() })) } catch { /* unavailable isolated staging storage */ }
+      return
+    }
     if (!hydrated || isPreview.current) return
     if (skipNextLocalPersist.current) {
       skipNextLocalPersist.current = false
@@ -278,7 +324,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [setState])
   const { catalog } = useCatalogSync(state, setState, hydrated, isPreview.current, ui.addToast)
   useDailyEconomySync(setState, hydrated, isPreview.current)
-  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.explorationUnlocked, state.player.missionsDone, state.player.clientMissions)
+  useDailyClientPoolSync(setState, hydrated, isPreview.current && !isLocalStagingPlaytestRoute(), !!state.player.explorationUnlocked, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
     document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
@@ -287,6 +333,16 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [state.player.agencyAccent, state.player.chartedBodies, state.player.locationColourMissions, runtimeCatalog.targets])
 
   const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast })
+  // A Moon chart runs while the player is on another screen. Re-arm from its
+  // persisted start time after reload, and resolve immediately if its return
+  // time passed while the app was closed.
+  useEffect(() => {
+    const scan = state.player.activeScan
+    if (scan?.targetId !== 'moon') return
+    const remaining = Math.max(0, scan.startedAt + SURVEY_SCAN_DURATION_MS - Date.now())
+    const timer = window.setTimeout(() => loop.resolveSurveyScan(), remaining)
+    return () => window.clearTimeout(timer)
+  }, [state.player.activeScan, loop.resolveSurveyScan])
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 

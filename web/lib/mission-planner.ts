@@ -1,9 +1,8 @@
-import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { communityWorlds } from '@/lib/agency/community'
 import type { GameState, Player } from '@/lib/game-types'
 import { agencyTier, hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import type { Mission, MineralMeta, RocketModel, Target } from '@/lib/data/types'
-import type { Catalog } from '@/lib/catalog'
+import { STATIC_CATALOG, type Catalog } from '@/lib/catalog'
 import { rocketConfigForModel } from '@/lib/data/rockets'
 import { validateBuild } from '@/lib/data/parts'
 import { isArtifactMineralId } from '@/lib/data/minerals'
@@ -15,6 +14,7 @@ import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ZONES, type MissionZone } from '@/lib/data/mission-zone'
 import { supportsSolarField } from '@/lib/takeon/solarField'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
+import { isInnerSystemDestination } from '@/lib/solar-system-access'
 
 export type PlannedWork = 'mine' | 'survey' | 'deliver'
 export interface MissionPlan { id: string; targetId: string; work: PlannedWork; mineral: string; amount: number; createdAt: number; zone?: MissionZone }
@@ -58,7 +58,7 @@ export function plannerTargets(player: Player, catalog: Catalog, work: PlannedWo
   const range = Math.max(0, ...plannerRockets(player).map(model => rocketBuilderStats(rocketConfigForModel(model), asLoadout(player.shipCustomizerParts), catalog.parts, communityBonusRate(player).fuel).range))
   const confirmed = work === 'survey' ? communityWorlds(player.agencyCommunity) : []
   const targets = [...catalog.targets.filter(target => target.type !== 'exoplanet'), ...confirmed]
-  return targets.filter(target => target.minerals.length > 0 && ['asteroid', 'planet', 'exoplanet'].includes(target.type) && target.orbit <= range
+  return targets.filter(target => isInnerSystemDestination(target) && target.minerals.length > 0 && target.orbit <= range
     && supportsMissionAtTarget(missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target)
     && (work === 'survey' || target.id !== 'venus')
     && plannerRockets(player).some(model => validateBuild({ mission: missionFromPlan({ id: 'self-plan-range', targetId: target.id, work: 'survey', mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target, rocket: rocketConfigForModel(model), parts: catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(player.shipCustomizerParts)), fuelFraction: communityBonusRate(player).fuel, launchpadLevel: agencyTier(player, 'launch') }).ok)).sort((a, b) => a.orbit - b.orbit || a.name.localeCompare(b.name))
@@ -72,7 +72,6 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   const issues: string[] = []
   if (!player.explorationUnlocked) issues.push('Finish training to plan your own mission.')
   if (!target) issues.push('Choose a reachable destination for this work.')
-  if (target && plan.work !== 'survey' && !locationScanned(player, target.id)) issues.push('Scan this location from the map first.')
   if (plan.zone !== undefined && (plan.work === 'survey' || !supportsSolarField(plan.targetId))) issues.push('This landing site is only available for supported surface destinations.')
   if (plan.zone !== undefined && plan.work === 'deliver' && !LANDNAM_TO_TAKEON_MINERAL[plan.mineral]) issues.push('Choose cargo supported by the surface rover.')
   if (plan.work !== 'mine' && (!Number.isInteger(plan.amount) || plan.amount < 1 || plan.amount > (plan.work === 'survey' ? 24 : 999))) issues.push(plan.work === 'survey' ? 'Choose 1–24 sectors.' : 'Choose a whole amount from 1 to 999.')
@@ -90,8 +89,8 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
 export function loadPlannedCargo(state: GameState, mission: Mission): GameState | null {
   const plan = mission.customPlan
   if (!plan) return state
+  if (!plannerTargets(state.player, STATIC_CATALOG, plan.work).some(target => target.id === plan.targetId)) return null
   if (!state.player.explorationUnlocked || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
-  if (plan.work !== 'survey' && !locationScanned(state.player, plan.targetId)) return null
   if (plan.work === 'survey' && !hasAgencyUnlock(state.player, 'data-hub')) return null
   if (plan.work === 'survey' && state.player.probes?.[plan.targetId]) return null
   const stash = { ...(state.player.stash ?? {}) }

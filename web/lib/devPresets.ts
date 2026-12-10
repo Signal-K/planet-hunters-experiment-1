@@ -161,7 +161,7 @@ export const DEV_GROUPS: DevGroup[] = [
     color: '#9b8cf0',
     shots: [
       { key: 'ui-free-ops-fab', label: 'Exploration launch', hint: 'Exploration with no mission opens the launch route and lands on the Mission Board', stage: 'free-ops' },
-      { key: 'ui-location-scan', label: 'Satellite location scan', hint: 'Three orbital readings unlock the selected location', stage: 'free-ops' },
+      { key: 'ui-location-scan', label: 'Optional Moon satellite scan', hint: 'Align the orbit, deploy once, and chart a landmark; the Moon remains flyable', stage: 'free-ops' },
       { key: 'ui-mission-board', label: 'Mission Board', hint: 'Recent OD layout restyle with client cards — Exploration unlocked, tutorial off', stage: 'free-ops' },
       { key: 'ui-target-picker', label: 'Launch Review', hint: 'Launch review (the target picker is folded in) with the Transport mission loaded — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
       { key: 'ship-customizer', label: 'Ship Customiser', hint: 'Unlocked hangar interior view with Explorer room slots — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
@@ -256,7 +256,7 @@ export const DEV_GROUPS: DevGroup[] = [
 ]
 
 /** Campaign-free starting points for the Scene Studio's sandbox: the `sandbox-*` cases of `fixture()` below. */
-export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit'] as const
+export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-transit-base'] as const
 
 /**
  * A stage fixture by name. `sandbox:<fixture>[:<setup>]` is the same fixture with its campaign context removed and a
@@ -518,7 +518,7 @@ function fixture(name: string): Partial<GameState> | null {
         screen: 'fab',
         player: { ...BASE_PLAYER, missionsDone: 0 },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true },
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
       }
@@ -539,7 +539,7 @@ function fixture(name: string): Partial<GameState> | null {
     }
     case 'ui-mining-survey': {
       const base = resolvePresetState('m1-mining')!
-      const plan = { id: 'self-plan-probe-field', targetId: 'eros', work: 'mine' as const, mineral: 'aluminium', amount: 1, createdAt: Date.now() }
+      const plan = { id: 'self-plan-probe-field', targetId: 'venus', work: 'mine' as const, mineral: 'aluminium', amount: 1, createdAt: Date.now() }
       const body = TARGETS.find(target => target.id === 'eros')!
       const readings = Object.fromEntries(['0_0', '1_0'].map(id => [id, { at: Date.now(), deposits: sectorDeposits(body, id), marked: [] }]))
       return { ...base, tutorial: false, doneSteps: TRAINING_DONE, missionId: plan.id,
@@ -549,9 +549,9 @@ function fixture(name: string): Partial<GameState> | null {
     case 'm1-mining':
       return {
         screen: 'mining',
-        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` } },
+        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Venus` } },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true },
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
       }
@@ -565,9 +565,9 @@ function fixture(name: string): Partial<GameState> | null {
     case 'm1-return':
       return {
         screen: 'flight',
-        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, returningToEarth: true, debriefPending: true, missionPhase: 'transit', transitStartedAt: Date.now(), arrivalAt: null },
+        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Venus` }, returningToEarth: true, debriefPending: true, missionPhase: 'transit', transitStartedAt: Date.now(), arrivalAt: null },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true },
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: { ...FIRST_MISSION.requires.minerals, [FIRST_MINERAL]: (FIRST_MISSION.requires.minerals[FIRST_MINERAL] ?? 1) + 3, nickel: 2 }, popup: null,
       }
@@ -579,10 +579,10 @@ function fixture(name: string): Partial<GameState> | null {
         player: {
           ...BASE_PLAYER, missionsDone: 0, stash: { ...haul, cobalt: 3 },
           placed: [...(BASE_PLAYER.placed ?? []), 'surface-silo'],
-          activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'debrief', homeDeliveryPending: true,
+          activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Venus` }, missionPhase: 'debrief', homeDeliveryPending: true,
         },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true },
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: haul, popup: null,
       }
@@ -593,7 +593,7 @@ function fixture(name: string): Partial<GameState> | null {
         screen: 'debrief',
         player: { ...BASE_PLAYER, missionsDone: 0, stash: { [FIRST_MINERAL]: FIRST_MISSION.requires.minerals[FIRST_MINERAL] ?? 1 } },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true },
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: FIRST_MISSION.requires.minerals, popup: null,
       }
@@ -1467,9 +1467,9 @@ function fixture(name: string): Partial<GameState> | null {
     case 'ui-landing-ascend':
       return {
         screen: 'landing',
-        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'landing', landingStartedAt: Date.now() - 60_000, landingReturnStartedAt: Date.now() },
+        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Venus` }, missionPhase: 'landing', landingStartedAt: Date.now() - 60_000, landingReturnStartedAt: Date.now() },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true },
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
       }
@@ -1477,9 +1477,9 @@ function fixture(name: string): Partial<GameState> | null {
     case 'ui-landing':
       return {
         screen: 'landing',
-        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'landing', landingStartedAt: Date.now() },
+        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Venus` }, missionPhase: 'landing', landingStartedAt: Date.now() },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true },
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
       }
@@ -1489,7 +1489,7 @@ function fixture(name: string): Partial<GameState> | null {
         screen: 'hangar',
         player: { ...POST_ONBOARDING_PLAYER, missionsDone: 6, francs: 1_000_000_000 },
         tutorial: false, doneSteps: TRAINING_DONE,
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
         lastCargo: null, popup: null,
       }
@@ -1499,7 +1499,7 @@ function fixture(name: string): Partial<GameState> | null {
         screen: 'rocket-buy',
         player: { ...POST_ONBOARDING_PLAYER, francs: 1_000_000_000 },
         tutorial: false, doneSteps: TRAINING_DONE,
-        missionId: FIRST_MISSION.id, targetId: 'eros',
+        missionId: FIRST_MISSION.id, targetId: 'venus',
         rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
         lastCargo: null, popup: null,
       }

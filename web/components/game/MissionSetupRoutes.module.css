@@ -1,5 +1,32 @@
 .launchHost { position: absolute; inset: 0; }
 
+.vehicleChoice { position: absolute; inset: 0; box-sizing: border-box; overflow: auto; padding: 20px clamp(16px, 5vw, 72px); color: #173a49; background: radial-gradient(ellipse at 50% 15%, #f7f7eb, #c5d2cf); }
+.vehicleChoice > header { display: flex; align-items: center; gap: 16px; max-width: 900px; margin: 0 auto 24px; color: #42606a; font: 600 13px/1.3 var(--ln-font-body); }
+.vehicleChoice > header button { min-width: 48px; min-height: 48px; padding: 8px 14px; border: 1px solid #607c83; border-radius: 999px; color: #173a49; background: transparent; font: 700 13px var(--ln-font-body); cursor: pointer; }
+.vehicleChoice > section { max-width: 900px; margin: 0 auto; padding: clamp(18px, 4vw, 32px); border: 1px solid rgba(24,58,73,.24); border-radius: 18px; background: rgba(250,250,241,.92); box-shadow: 0 20px 60px rgba(22,55,71,.16); }
+.vehicleChoice h1 { margin: 0 0 8px; font: 700 clamp(24px, 4vw, 34px)/1.15 var(--ln-font-display); }
+.choiceHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 28px 0 10px; }
+.vehicleChoice h2 { margin: 0; font: 700 18px/1.2 var(--ln-font-display); }
+.choiceHeading span { color: #536870; font: 600 12px/1.3 var(--ln-font-body); }
+.vehicleChoice p { max-width: 680px; line-height: 1.5; }
+.vehicleChoice .choiceKicker { margin: 0 0 8px; color: #286e7d; font: 800 11px/1.3 var(--ln-font-body); letter-spacing: .12em; }
+.rocketChoices { display: grid; gap: 10px; }
+.rocketChoices article { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px; border: 1px solid rgba(24,58,73,.18); border-radius: 12px; background: white; }
+.rocketChoices article > div { display: grid; gap: 4px; }
+.rocketChoices article span { color: #536870; font: 500 13px/1.3 var(--ln-font-body); }
+.rocketChoices button, .preparedVehicles button { min-height: 46px; padding: 8px 16px; border: 1px solid #087387; border-radius: 999px; color: white; background: #087387; font: 700 13px/1.2 var(--ln-font-body); cursor: pointer; }
+.rocketChoices button:disabled { border-color: #9ba8a6; color: #536870; background: #d5dedd; cursor: not-allowed; }
+.preparedVehicles { display: grid; gap: 8px; margin: 14px 0; }
+.preparedVehicles h3 { margin: 0; font: 700 14px/1.3 var(--ln-font-display); }
+.preparedVehicles button { justify-self: start; color: #143946; background: transparent; }
+@media (max-width: 540px) {
+  .vehicleChoice { padding: 12px; }
+  .vehicleChoice > header { margin-bottom: 12px; }
+  .vehicleChoice > section { padding: 16px; }
+  .rocketChoices article { align-items: stretch; flex-direction: column; }
+  .rocketChoices button { width: 100%; }
+}
+
 /* Short landscape: reserve the plan's real height instead of guessing an 80px inset.
    Warnings can wrap or appear dynamically; they must never cover Build / Launch. */
 @media (orientation: landscape) and (max-height: 520px) {

@@ -1,5 +1,5 @@
 import type { Catalog } from '@/lib/catalog'
-import type { Mission } from '@/lib/data/types'
+import type { Mission, Target } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
 import {
   RESOURCE_FOCUS_MISSION_ID,
@@ -20,9 +20,23 @@ import { chainInstrument, chainRecordings, chainStage, getShowerChain, type TwoS
 import { showerPreset } from '@/lib/data/showers'
 import { agencyTargets } from '@/lib/rockets'
 import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, wswChipsForMission } from '@/lib/wsw'
+import { isInnerSystemDestination } from '@/lib/solar-system-access'
 
 export type ProgramStepState = 'done' | 'current' | 'available' | 'locked'
 export type ProgramStepKind = 'instrument' | 'mining' | 'focus'
+
+/** The map's navigable world is fixed to inner-system planets at every progression state. */
+export function missionBoardMapTargets(
+  targets: readonly Target[],
+  explorationUnlocked: boolean,
+  reachableIds: ReadonlySet<string>,
+  currentMissionTargetIds: ReadonlySet<string>,
+): Target[] {
+  void explorationUnlocked
+  void reachableIds
+  void currentMissionTargetIds
+  return targets.filter(isInnerSystemDestination)
+}
 
 export interface ProgramStep {
   id: string

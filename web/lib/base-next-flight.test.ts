@@ -32,18 +32,18 @@ describe('Base next flight', () => {
     expect(arrived.prepare).toBeUndefined()
   })
 
-  it('starts with a scanning instrument and then the location scan before preparing a mining job', () => {
-    expect(baseNextFlight({ ...player, explorationUnlocked: true, transitSatelliteLaunchedAt: null, probes: {} }, null, null, next).cta).toBe('Launch satellite')
-    expect(baseNextFlight({ ...player, explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, chartedBodies: {}, probes: {} }, null, null, next).cta).toBe('Open map')
+  it('keeps optional charting from blocking flights', () => {
+    expect(baseNextFlight({ ...player, explorationUnlocked: true, transitSatelliteLaunchedAt: null, probes: {} }, null, null, next).cta).toBe('Prepare flight')
+    expect(baseNextFlight({ ...player, explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, chartedBodies: {}, probes: {} }, null, null, next).prepare).toEqual({ missionId: mission.id, targetId: target.id })
   })
 
-  it('guides a new player to the Moon before showing other missions', () => {
+  it('guides a new player straight to a Moon flyby without charting first', () => {
     const onboardingPlayer = { ...player, explorationUnlocked: false, transitSatelliteLaunchedAt: null, probes: {} }
     const activity = baseNextFlight(onboardingPlayer, null, null, next)
-    expect(activity.title).toBe('Your first destination: the Moon')
-    expect(activity.cta).toBe('Open Moon map')
+    expect(activity.title).toBe('First flight: Moon flyby')
+    expect(activity.cta).toBe('Prepare flyby')
     expect(activity.screen).toBe('missions')
-    expect(activity.prepare).toBeUndefined()
+    expect(activity.prepare).toEqual({ missionId: 'flyby-moon', targetId: 'moon' })
   })
 
   it('preserves unfinished setup and sends prepared rockets to the map', () => {

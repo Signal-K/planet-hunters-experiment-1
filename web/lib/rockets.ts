@@ -2,6 +2,7 @@ import { agencyLevel } from '@/lib/agency/construction-translation'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import type { Catalog } from '@/lib/catalog'
 import { compatibleTargetsFor } from '@/lib/data/targets'
+import { isInnerSystemDestination } from '@/lib/solar-system-access'
 import { rocketConfigForModel } from '@/lib/data/rockets'
 import { validateBuild } from '@/lib/data/parts'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
@@ -37,7 +38,7 @@ export function agencyTargets(mission: Mission, catalog: Pick<Catalog, 'parts' |
   const assigned = rocketConfigForModel(agencyRocket(player))
   if (mission.payload?.type === 'rover') assigned.drill = 'cargo-module-t1'
   return compatibleTargetsFor(mission, catalog.targets).filter(target => {
-    if (target.type === 'exoplanet') return false
+    if (!isInnerSystemDestination(target)) return false
     const staged = player.stagedRockets?.find(vehicle => vehicle.missionId === mission.id && vehicle.targetId === target.id)
     return validateBuild({
       mission, target, rocket: staged?.rocket ?? assigned, parts: catalog.parts,

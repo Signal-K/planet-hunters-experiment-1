@@ -8,11 +8,13 @@ import StageGallery from './StageGallery'
 // so a scene/mechanic can be checked on its own without playing the loop.
 //   preset=sandbox:<entry>[:<base64url setup>] strips campaign context and layers a setup over a fixture.
 //   &hud=1 and &shower=1 opt back into sandbox-hidden chrome or the Orionids event.
+//   &localSave=1 enables a dedicated localStorage slot only for ui-location-scan reload checks.
+//   &playtest=1 starts from an untouched local profile and saves only in this browser.
 //   &time, &season, &sky, &menu, &building, &launchscene and &click are scene switches used by Things.
-// With no preset it lists every fixture.
-export default async function StagePage({ searchParams }: { searchParams: Promise<{ preset?: string }> }) {
+// With neither preset nor playtest it lists every fixture.
+export default async function StagePage({ searchParams }: { searchParams: Promise<{ preset?: string; playtest?: string }> }) {
   if (!isDevLauncherEnabled()) redirect('/game')
-  const { preset } = await searchParams
-  if (preset) return <StageClient />
+  const { preset, playtest } = await searchParams
+  if (preset || playtest === '1') return <StageClient />
   return <StageGallery />
 }

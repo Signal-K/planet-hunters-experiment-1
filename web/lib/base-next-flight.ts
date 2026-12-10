@@ -1,7 +1,7 @@
 import type { Mission, Target } from './data'
 import type { Player, Screen } from './game-types'
 import { padNeedsService } from './data/building-levels'
-import { scanInstrumentLaunched, missionNeedsScan, locationScanned } from './systems/SurveyScanSystem'
+import { missionNeedsScan } from './systems/SurveyScanSystem'
 import { missionResumeScreen } from './mission-resume'
 
 interface ContractOption {
@@ -56,14 +56,9 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
   if (padNeedsService(player)) return {
     title: 'Get the pad ready', detail: 'Service the launchpad before your next flight.', cta: 'Service pad', screen: 'hub',
   }
-  if (!player.explorationUnlocked && !scanInstrumentLaunched(player)) return {
-    title: 'Your first destination: the Moon',
-    detail: 'Launch a scanning satellite to chart the Moon and unlock its missions.',
-    cta: 'Open Moon map', screen: 'missions',
-  }
-  if (!player.explorationUnlocked && scanInstrumentLaunched(player) && !locationScanned(player, 'moon')) return {
-    title: 'Scan the Moon', detail: 'Your satellite is ready in orbit. Capture three readings to chart the Moon and unlock its missions.',
-    cta: 'Open Moon map', screen: 'missions',
+  if (!player.explorationUnlocked && !player.activeMission) return {
+    title: 'First flight: Moon flyby', detail: 'Make a close pass by the Moon. Charting is optional and can be done later.',
+    cta: 'Prepare flyby', screen: 'missions', prepare: { missionId: 'flyby-moon', targetId: 'moon' },
   }
   if (setup && target) return {
     title: setup.title, detail: objective(setup, target), cta: 'Continue setup', screen: 'fab',
@@ -71,15 +66,8 @@ export function baseNextFlight(player: Player, setup: Mission | null, target: Ta
   if (player.pendingLaunch || player.stagedRockets?.some(r => r.id === player.selectedStagedRocketId)) return {
     title: 'Your prepared rocket', detail: 'Choose a destination and review its flight plan.', cta: 'Open mission map', screen: 'missions',
   }
-  // The satellite launch only exists after Free Operations unlocks. Sending
-  // an onboarding player to the Program tab here created a dead end: that
-  // tab could not offer the satellite yet, while the location panel sent
-  // them straight back to this same Hub CTA. Let the opening flight stay next.
-  if (player.explorationUnlocked && !scanInstrumentLaunched(player)) return {
-    title: 'Launch your scanning satellite', detail: 'Build and launch a planetary survey satellite, then scan a destination to unlock its missions.', cta: 'Launch satellite', screen: 'missions',
-  }
   if (next && missionNeedsScan(player, next.mission, next.target.id)) return {
-    title: 'Scan your next destination', detail: 'Choose a location on the map and capture three orbital readings before planning its missions.', cta: 'Open map', screen: 'missions',
+    title: 'Choose a flight', detail: 'Charting is optional; choose any available mission on the map.', cta: 'Open map', screen: 'missions',
   }
   if (next) return {
     title: next.mission.title, detail: objective(next.mission, next.target),

@@ -14,6 +14,7 @@ import { ORIONIDS_NIGHT_RUN_ID, orionidsNightRun, showerRunMission } from './dat
 import { SHOWERS, ORIONIDS_SHOWER_ID, showerForRunMission } from './data/showers'
 import { DEBRIS_PRESETS, isDebrisEventActive } from './data/sky-events'
 import { fleetCondition, SERVICED_CRAFT, type ServicedCraftId } from './agency/condition'
+import { isInnerSystemDestination } from './solar-system-access'
 
 export const TRANSIT_TELESCOPE_TARGET_ID = 'earth-orbit-transit-telescope'
 export const TRANSIT_TELESCOPE_MISSION_ID = 'story-transit-telescope-launch'
@@ -338,7 +339,7 @@ export function buildRuntimeCatalog({
   const plannedMissions = Object.values(sanitizeMissionPlans(player?.missionPlans)).flatMap(plan => {
     if (plan.work === 'survey' && plan.id !== missionId) return []
     const target = mergedTargets.find(target => target.id === plan.targetId)
-    return target ? [missionFromPlan(plan, target, catalog.minerals)] : []
+    return target && isInnerSystemDestination(target) ? [missionFromPlan(plan, target, catalog.minerals)] : []
   })
   return {
     ...catalog,

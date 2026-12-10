@@ -180,16 +180,13 @@ export function compatibleTargetsFor(mission: Mission, targets: Target[] = TARGE
 
   // A construction mission's minerals are materials carried from the stash, not ore the target must hold.
   const required = mission.construction ? [] : Object.keys(mission.requires.minerals)
-  // Onboarding (M1/M2) stays scoped to asteroids — planets unlock as
-  // targets from M3 onward. Unlike the old isOnboarding bypass this never
-  // skips the mineral check; it only narrows which *type* of body onboarding
-  // is allowed to offer, honestly, alongside the same requirement everyone
-  // else has to satisfy.
+  // The first client jobs now use the same inner-system planets the map
+  // exposes. Keep their mineral/range checks intact; sequence numbers never
+  // grant an asteroid or outer-system exception.
   const isOnboarding = mission.sequence <= ONBOARDING_SEQUENCE_COUNT
-
   return targets.filter(t => {
     const inRange = t.orbit <= mission.requires.max_orbit
-    const typeOk = !isOnboarding || t.type === 'asteroid'
+    const typeOk = !isOnboarding || (t.type === 'planet' && t.orbit <= 4)
     const mineralsAvailable = mission.id === RESOURCE_FOCUS_MISSION_ID
       ? required.some(mineral => t.minerals.includes(mineral))
       : required.every(mineral => t.minerals.includes(mineral))

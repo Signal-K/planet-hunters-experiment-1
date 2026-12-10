@@ -59,7 +59,7 @@ describe('solar system navigation', () => {
 })
 
 describe('location mission list', () => {
-  it('opens a new agency at the Moon and offers the scanning satellite before other work', () => {
+  it('opens a new agency at the Moon with optional charting and its flyby available', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 0 }
@@ -68,8 +68,8 @@ describe('location mission list', () => {
       act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
       act(() => (element.querySelector('[data-testid="map-node-moon"]') as HTMLButtonElement).click())
       expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Moon')
-      expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Launch a scanning satellite')
-      expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Launch scanning satellite')).toBe(true)
+      expect(element.querySelector('[aria-label="Location scan"]')).toBeNull()
+      expect(element.querySelector('[data-testid="location-step-flyby-moon"]')).not.toBeNull()
     } finally { act(() => root.unmount()) }
   })
 
@@ -89,7 +89,7 @@ describe('location mission list', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('keeps retired flyby cards off an uncharted location', () => {
+  it('keeps available flyby cards visible before charting', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 0 } } }
@@ -99,13 +99,12 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
     expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
-    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Launch a scanning satellite')
-    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).toBeNull()
-    expect(accept).not.toHaveBeenCalled()
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('optional satellite trip')
+    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).not.toBeNull()
     act(() => root.unmount())
   })
 
-  it('launches the scanning satellite directly from a location before Free Operations', () => {
+  it('keeps the optional chart out of a cold location until exploration opens', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 0 }
@@ -115,11 +114,9 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     try {
       click('moon')
-      const launch = Array.from(element.querySelectorAll('button')).find(button => button.textContent?.trim() === 'Launch scanning satellite') as HTMLButtonElement
-      expect(launch).not.toBeNull()
-      expect(launch.dataset.testid).toBe('launch-scanning-satellite')
-      act(() => launch.click())
-      expect(accept).toHaveBeenCalledWith('story-planet-scan-satellite-launch', 'moon')
+      expect(element.querySelector('[aria-label="Location scan"]')).toBeNull()
+      expect(element.querySelector('[data-testid="location-step-flyby-moon"]')).not.toBeNull()
+      expect(accept).not.toHaveBeenCalled()
     } finally { act(() => root.unmount()) }
   })
 })

@@ -1,4 +1,5 @@
 /* Mining d-pad (two-tone tiles) and laser gauge. Blue/teal for normal, brick red for low. No orange. */
+.moduleScope {}
 .dpad {
   position: absolute;
   left: max(16px, env(safe-area-inset-left));
@@ -219,7 +220,7 @@
 /* Portrait cockpit: a solid bottom panel holds the d-pad (left), the order readout
    (above Fire) and Fire (right), so nothing floats over the ground and every control is in thumb reach. */
 @media (max-width: 600px) and (orientation: portrait) {
-  :global(.mining-viewport)::after {
+  .moduleScope :global(.mining-viewport)::after {
     content: '';
     position: absolute;
     left: 0; right: 0; bottom: 0;
@@ -251,7 +252,7 @@
 }
 
 /* SSL-708: run-start objective card (centre of the scene, fades after 4 s) and the mission menu header. */
-:global(.mining-start-brief) {
+.moduleScope :global(.mining-start-brief) {
   position: absolute;
   left: 50%; top: 38%;
   transform: translate(-50%, -50%);
@@ -267,20 +268,20 @@
   cursor: pointer;
   animation: briefIn 260ms ease-out both;
 }
-:global(.mining-start-brief) strong { font: 800 20px/1.15 var(--ln-font-display, system-ui); letter-spacing: 0.06em; text-transform: uppercase; }
-:global(.mining-start-brief__eyebrow), :global(.mining-menu-eyebrow) { font: 800 14px/1 var(--ln-font-display, system-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dusk-info); }
+.moduleScope :global(.mining-start-brief) strong { font: 800 20px/1.15 var(--ln-font-display, system-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.moduleScope :global(.mining-start-brief__eyebrow), .moduleScope :global(.mining-menu-eyebrow) { font: 800 14px/1 var(--ln-font-display, system-ui); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dusk-info); }
 /* The menu is two-tone (cream on translucent purple and teal): cyan eyebrow, warm dim line. */
-:global(.mining-guide-dock) :global(.mining-menu-eyebrow) { color: #9de7ef; }
-:global(.mining-guide-dock) :global(.mining-menu-head) span:last-child { color: #d9d4c8; font-weight: 600; }
-:global(.mining-menu-head) { display: grid; gap: 4px; min-width: 0; flex: 1 1 auto; }
-:global(.mining-menu-head) strong { font: 800 20px/1.15 var(--ln-font-display, system-ui); letter-spacing: 0.06em; text-transform: uppercase; }
-:global(.mining-menu-head) span:last-child { font: 400 14px/1.4 var(--ln-font-body, system-ui); color: var(--ln-bp-ink-dim); }
-:global(.mining-menu-row) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.moduleScope :global(.mining-guide-dock) :global(.mining-menu-eyebrow) { color: #9de7ef; }
+.moduleScope :global(.mining-guide-dock) :global(.mining-menu-head) span:last-child { color: #d9d4c8; font-weight: 600; }
+.moduleScope :global(.mining-menu-head) { display: grid; gap: 4px; min-width: 0; flex: 1 1 auto; }
+.moduleScope :global(.mining-menu-head) strong { font: 800 20px/1.15 var(--ln-font-display, system-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.moduleScope :global(.mining-menu-head) span:last-child { font: 400 14px/1.4 var(--ln-font-body, system-ui); color: var(--ln-bp-ink-dim); }
+.moduleScope :global(.mining-menu-row) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @keyframes briefIn { from { opacity: 0; transform: translate(-50%, -44%); } to { opacity: 1; transform: translate(-50%, -50%); } }
-@media (prefers-reduced-motion: reduce) { :global(.mining-start-brief) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .moduleScope :global(.mining-start-brief) { animation: none; } }
 /* The menu covers the scene completely, sky effects included. */
-:global(.mining-guide-dock) { z-index: 80; }
+.moduleScope :global(.mining-guide-dock) { z-index: 80; }
 
 @media (max-width: 600px) and (orientation: portrait) {
-  :global(.mining-start-brief) { top: 24%; }
+  .moduleScope :global(.mining-start-brief) { top: 24%; }
 }

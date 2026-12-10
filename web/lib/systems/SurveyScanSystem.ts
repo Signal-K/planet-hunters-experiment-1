@@ -22,18 +22,18 @@ export function locationScanned(player: Pick<Player, 'chartedBodies' | 'probes'>
 
 /** Deployment is the prerequisite itself; training and the Earth programme bootstrap the fleet. */
 export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'chartedBodies' | 'probes'>, mission: Pick<Mission, 'payload' | 'customPlan' | 'deliveryTargetId'>, targetId: string): boolean {
-  if (mission.customPlan?.work === 'survey' || mission.payload?.instrumentId === 'survey-probe') return false
-  // This mission is the way an uncharted body gets its first scan. Requiring
-  // chart data here creates a circular prerequisite that blocks the launch.
-  if (mission.payload?.instrumentId === 'planet-scan-satellite') return false
-  return [targetId, mission.deliveryTargetId].some(id => !!id && !locationScanned(player, id))
+  // Body charting is optional exploration; it never blocks a flight or plan.
+  void player; void mission; void targetId
+  return false
 }
 
-export function scanProgress(player: Pick<Player, 'activeScan'>, _now: number): number {
-  return Math.min(1, (player.activeScan?.readings ?? 0) / SCAN_READINGS)
+export function scanProgress(player: Pick<Player, 'activeScan'>, now: number): number {
+  const scan = player.activeScan
+  if (scan?.targetId === 'moon') return Math.min(1, Math.max(0, now - scan.startedAt) / SURVEY_SCAN_DURATION_MS)
+  return Math.min(1, (scan?.readings ?? 0) / SCAN_READINGS)
 }
 
-/** The same orbital phase drives the scene and the capture check. No click-count shortcut. */
+/** Three-reading alignment remains in place for non-Moon survey instruments. */
 export function scanSignal(player: Pick<Player, 'activeScan'>, now: number) {
   const scan = player.activeScan
   const readings = Math.min(SCAN_READINGS, Math.max(0, scan?.readings ?? 0))
@@ -45,14 +45,20 @@ export function scanSignal(player: Pick<Player, 'activeScan'>, now: number) {
 
 export function applyCaptureScan(state: GameState, targetId: string, now: number): GameState {
   const scan = state.player.activeScan
-  if (!scan || scan.targetId !== targetId || !scanSignal(state.player, now).ready) return state
+  if (targetId === 'moon' || !scan || scan.targetId !== targetId || !scanSignal(state.player, now).ready) return state
   return { ...state, player: { ...state.player, activeScan: { ...scan, readings: (scan.readings ?? 0) + 1, lastReadingAt: now } } }
 }
 
-export function applyStartScan(state: GameState, targetId: string, now: number = Date.now()): GameState {
+export function applyStartScan(state: GameState, targetId: string, now: number = Date.now(), orbitPlane?: 'polar' | 'equatorial'): GameState {
   const player = state.player
-  if (!scanInstrumentLaunched(player) || player.activeScan || locationScanned(player, targetId)) return state
-  return { ...state, player: { ...player, activeScan: { targetId, startedAt: now, readings: 0 } } }
+  if (!scanInstrumentLaunched(player) || locationScanned(player, targetId)) return state
+  if (player.activeScan) return state
+  return { ...state, player: { ...player, activeScan: { targetId, startedAt: now, readings: 0, ...(targetId === 'moon' && orbitPlane ? { orbitPlane } : {}) } } }
+}
+
+export function applyCancelScan(state: GameState, now: number = Date.now()): GameState {
+  if (!state.player.activeScan) return state
+  return { ...state, player: { ...state.player, activeScan: null, scanCancelledAt: now } }
 }
 
 /** Which instrument analyses a scanned body: asteroids go to the deep-space scope, Saturn's moons to the imager, worlds to the transit scope. */
@@ -80,13 +86,18 @@ export function applyScanFollowUpBonus(state: GameState, project: FollowUpProjec
   return applyGainResearchXP(withFragments, FOLLOW_UP_BONUS_XP)
 }
 
-/** Finish after three manually captured readings: chart the body, award research XP, and sometimes ask for a manual confirmation. */
+/** Moon charts finish on their persisted timer; other scans keep the three manual alignments. */
 export function applyResolveScan(state: GameState, now: number = Date.now(), targets?: readonly Target[]): GameState {
   const scan = state.player.activeScan
-  if (!scan || (scan.readings ?? 0) < SCAN_READINGS) return state
+  if (!scan) return state
+  if (scan.targetId === 'moon') {
+    if ((scan.readings ?? 0) < SCAN_READINGS && now - scan.startedAt < SURVEY_SCAN_DURATION_MS) return state
+  } else if ((scan.readings ?? 0) < SCAN_READINGS) return state
+  // Existing chart records from older saves are authoritative; never pay twice.
+  if (locationScanned(state.player, scan.targetId)) return { ...state, player: { ...state.player, activeScan: null } }
   const charted = {
     ...state.player.chartedBodies,
-    [scan.targetId]: { chartedAt: now, researchXpAwarded: SURVEY_SCAN_RESEARCH_XP },
+    [scan.targetId]: { chartedAt: now, researchXpAwarded: SURVEY_SCAN_RESEARCH_XP, ...(scan.targetId === 'moon' ? { landmarkId: scan.orbitPlane === 'equatorial' ? 'moon-mare-quietum' : 'moon-lantern-ridge' } : {}) },
   }
   return applyGainResearchXP({ ...state, player: { ...state.player, activeScan: null, chartedBodies: charted } }, SURVEY_SCAN_RESEARCH_XP)
 }
