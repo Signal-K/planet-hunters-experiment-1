@@ -1493,7 +1493,8 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   border-radius: 28px 10px 28px 10px;
   clip-path: none;
   border: 1px solid rgba(113, 215, 237, .43);
-  background: linear-gradient(145deg, rgba(7, 23, 39, .96), rgba(9, 32, 49, .92));
+  background: linear-gradient(145deg, rgba(7, 23, 39, .62), rgba(9, 32, 49, .52));
+  backdrop-filter: blur(10px) saturate(1.2);
   box-shadow: -18px 0 48px rgba(0, 10, 25, .34), inset 0 1px rgba(201, 246, 255, .08);
 }
 .locationPanel::before { border-radius: inherit; clip-path: none; opacity: .22; }
