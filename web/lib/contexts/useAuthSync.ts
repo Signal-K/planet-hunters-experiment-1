@@ -22,6 +22,7 @@ import {
   type GameStateLoadDecision,
 } from '@/lib/game-state-sync'
 import { accountGameStateStorageKey, gameStateStorageKey } from '@/lib/game-state-storage'
+import { stagingSaveWritesBlocked } from '@/lib/staging-account'
 import { screenForPath } from '@/lib/offline/offlineNav'
 import type { GameState } from '@/lib/game-types'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
@@ -181,6 +182,11 @@ export function useAuthSync({
   // Set once a non-empty server record is adopted. While it is set, a sign-in
   // placeholder must not be written back over that record (web or native).
   const remoteSaveProtected = useRef(false)
+  // Staging shares the production PocketBase. Tell the player once per session
+  // that a play there does not reach their account.
+  const stagingBlockedNotice = useRef(false)
+  const addToastRef = useRef(addToast)
+  addToastRef.current = addToast
   // The object adopted from the server. Persisting that same object would
   // replace a native save with the web-normalized copy.
   const adoptedSnapshot = useRef<GameState | null>(null)
@@ -293,6 +299,16 @@ export function useAuthSync({
   }, [authUserId, isPreview])
 
   const saveRemoteState = useCallback(async (userId: string, nextState: GameState): Promise<{ wrote: boolean, existing?: PartialSave }> => {
+    // Staging has no database of its own: never write the production save from
+    // there unless this is a throwaway @landnam.test account. The device copy
+    // still saves.
+    if (stagingSaveWritesBlocked(pbShared.authStore.record?.email)) {
+      if (!stagingBlockedNotice.current) {
+        stagingBlockedNotice.current = true
+        addToastRef.current('Staging does not save to your account. Progress stays on this device.', 'warn')
+      }
+      return { wrote: false }
+    }
     // A known non-empty record (native or web) is never replaced by the
     // sign-in placeholder. Later real progress still writes.
     if (remoteSaveProtected.current && isSignInPlaceholder(nextState)) {
@@ -1092,6 +1108,14 @@ export function useAuthSync({
 
     // A queued save replaying after the delete would resurrect the old game.
     await getOutbox().discard(op => isQueuedUpsert(op, 'game_states', gameStateFilter(authUserId)))
+
+    if (stagingSaveWritesBlocked(pbShared.authStore.record?.email)) {
+      // Deleting here would erase the real account's save from the shared
+      // production record. The device is already clear.
+      addToast('Staging cleared this device, but your real save was not touched', 'warn')
+      setResetting(false)
+      return
+    }
 
     try {
       // The load can still be in flight when the player confirms reset. Find

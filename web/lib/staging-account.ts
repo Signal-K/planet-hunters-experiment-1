@@ -18,6 +18,27 @@ export function isStagingDeploy(): boolean {
   return process.env.NODE_ENV !== 'production'
 }
 
+/** The one hosted site whose build is a staging build. */
+const STAGING_HOST = 'staging.playlandnam.space'
+
+function isStagingBuild(): boolean {
+  const deployEnv = process.env.NEXT_PUBLIC_LANDNAM_ENV ?? process.env.NEXT_PUBLIC_DEPLOY_ENV
+  if (deployEnv === 'staged' || deployEnv === 'staging' || deployEnv === 'preview') return true
+  return typeof window !== 'undefined' && window.location.hostname === STAGING_HOST
+}
+
+/**
+ * Staging has its own Worker but not its own database: it shares the
+ * production PocketBase (see STS-627). A signed-in play there would write the
+ * real account's save, so every server write is off unless the account is a
+ * throwaway `@landnam.test` playtest identity. The device copy still saves, so
+ * the game stays playable.
+ */
+export function stagingSaveWritesBlocked(email: string | null | undefined): boolean {
+  if (!isStagingBuild()) return false
+  return !isStagingPlaytestAccount(email)
+}
+
 export function isStagingPlaytestAccount(email: string | null | undefined): boolean {
   if (!email) return false
   return email.toLowerCase().endsWith(STAGING_PLAYTEST_EMAIL_SUFFIX)
