@@ -1008,7 +1008,7 @@ export default function MissionBoard({
               <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{Object.entries(item.mission.requires.minerals).length > 0 && <p>Requires: {Object.entries(item.mission.requires.minerals).map(([id, amount]) => `${amount} ${catalog.minerals[id]?.name ?? id}`).join(', ')}</p>}</details>
             </article>)}
           </section>
-          {player.explorationUnlocked && <section aria-label="Custom mission planning"><h3>Delivery</h3><button type="button" onClick={() => setPlannerOpen(true)}>Plan delivery</button></section>}
+          {player.explorationUnlocked && <section aria-label="Custom mission planning"><h3>Your program</h3><button type="button" onClick={() => setPlannerOpen(true)}>Plan a mission</button></section>}
           </>}
         </div>}
       </article> : null) : <div className={`${styles.sheet} ${tab === 'events' ? styles.eventSheet : ''}`}>
