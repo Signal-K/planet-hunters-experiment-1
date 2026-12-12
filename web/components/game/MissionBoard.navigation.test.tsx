@@ -89,7 +89,7 @@ describe('location mission list', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('keeps retired flyby cards off an uncharted location', () => {
+  it('offers the flyby on an uncharted location so its close pass charts the body', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 0 } } }
@@ -99,9 +99,22 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
     expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
-    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Launch a scanning satellite')
-    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).toBeNull()
-    expect(accept).not.toHaveBeenCalled()
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Scan to unlock missions')
+    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).not.toBeNull()
+    act(() => root.unmount())
+  })
+
+  it('marks a flyby chart as charted but keeps the survey scan open', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], planetScanSatelliteLaunchedAt: 1, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 0 } } }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
+    click('mars'); click('mars')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Charted by flyby')
+    expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Run survey scan')).toBe(true)
+    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Fly by Mars first')
     act(() => root.unmount())
   })
 

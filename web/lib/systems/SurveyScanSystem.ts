@@ -14,14 +14,31 @@ export type FollowUpProject = 'tess' | 'asteroid' | 'saturn'
 
 export type ScanPlayer = Pick<Player, 'explorationUnlocked' | 'planetScanSatelliteLaunchedAt' | 'activeScan' | 'chartedBodies' | 'probes'>
 
-/** Existing personal probe downloads are already satellite scan evidence. */
+/**
+ * A body is charted when any completed visit mapped it: a survey scan, a flyby,
+ * or existing personal probe downloads. A chart unlocks surface work.
+ */
 export function locationScanned(player: Pick<Player, 'chartedBodies' | 'probes'>, targetId: string): boolean {
   return targetId === 'earth' || (targetId.startsWith('earth-orbit-') || targetId.endsWith('-shower-field')) || !!player.chartedBodies?.[targetId]
     || Object.keys(player.probes?.[targetId]?.readings ?? {}).length > 0
 }
 
+/**
+ * Only a real survey scan pays the scan rewards (research XP and the manual
+ * follow-up). A flyby charts the body but its chart pays 0 XP, so it never
+ * counts as scanned here.
+ */
+export function surveyScanned(player: Pick<Player, 'chartedBodies' | 'probes'>, targetId: string): boolean {
+  if ((player.chartedBodies?.[targetId]?.researchXpAwarded ?? 0) > 0) return true
+  if (Object.keys(player.probes?.[targetId]?.readings ?? {}).length > 0) return true
+  return targetId === 'earth' || targetId.startsWith('earth-orbit-') || targetId.endsWith('-shower-field')
+}
+
 /** Deployment is the prerequisite itself; training and the Earth programme bootstrap the fleet. */
-export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'chartedBodies' | 'probes'>, mission: Pick<Mission, 'payload' | 'customPlan' | 'deliveryTargetId'>, targetId: string): boolean {
+export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'chartedBodies' | 'probes'>, mission: Pick<Mission, 'payload' | 'customPlan' | 'deliveryTargetId'> & { id?: string }, targetId: string): boolean {
+  // A flyby is the first visit: its close pass charts the body, so an uncharted
+  // destination must not block it.
+  if (mission.id?.startsWith('flyby-')) return false
   if (mission.customPlan?.work === 'survey' || mission.payload?.instrumentId === 'survey-probe') return false
   // This mission is the way an uncharted body gets its first scan. Requiring
   // chart data here creates a circular prerequisite that blocks the launch.
@@ -30,9 +47,9 @@ export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'c
 }
 
 /**
- * A body is opened for surface work in this order: chart it, fly by it, then
- * land. The flyby is a real visit with the survey instruments running, so it
- * comes before any lander or rover is sent down (Liam, 12 Dec 2026).
+ * A body is opened for surface work in this order: fly by it, then land. The
+ * close pass is the first visit and charts the ground, so it comes before any
+ * lander or rover is sent down (Liam, 12 Dec 2026).
  */
 export function flybyComplete(player: Pick<Player, 'completedMissions'>, targetId: string | undefined): boolean {
   if (!targetId) return false
@@ -74,7 +91,7 @@ export function applyCaptureScan(state: GameState, targetId: string, now: number
 
 export function applyStartScan(state: GameState, targetId: string, now: number = Date.now()): GameState {
   const player = state.player
-  if (!scanInstrumentLaunched(player) || player.activeScan || locationScanned(player, targetId)) return state
+  if (!scanInstrumentLaunched(player) || player.activeScan || surveyScanned(player, targetId)) return state
   return { ...state, player: { ...player, activeScan: { targetId, startedAt: now, readings: 0 } } }
 }
 
