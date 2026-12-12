@@ -43,7 +43,7 @@ const authoredSceneScripts = compiledSceneGraph.scenes.map(scene => {
 const qa = json('qa/scenes.json')
 const sceneTypes = json('shared/engine/scene-types.json')
 const screenSource = read('web/lib/game-screens.ts')
-const screenBlock = screenSource.match(/const SCREEN_LIST = \{([\s\S]*?)\n\}/)?.[1] ?? ''
+const screenBlock = screenSource.match(/const SCREEN_LIST(?:\s*:\s*[^=]+)?\s*=\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
 const webRoutes = [...screenBlock.matchAll(/^\s*(?:'([^']+)'|([a-z][\w-]*)):\s*true,/gm)]
   .map(match => match[1] ?? match[2]).sort()
 const nativeScreenSource = read('native/LandnamCore/Sources/LandnamCore/Model/Screen.swift')
