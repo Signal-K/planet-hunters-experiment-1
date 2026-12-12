@@ -99,7 +99,10 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
     expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
-    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Scan to unlock missions')
+    // The flyby charts the body too, so the gate must not ask only for a satellite.
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Uncharted')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Fly by Mars to chart it and unlock its missions')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).not.toContain('Scan to unlock missions')
     expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).not.toBeNull()
     act(() => root.unmount())
   })
