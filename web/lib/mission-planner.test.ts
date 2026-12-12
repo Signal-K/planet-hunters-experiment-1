@@ -10,7 +10,7 @@ import { applyReturnArrived } from './systems/MiningSystem'
 import { placeProbe, startProbeScan, sectorsMapped, nextSector, probeSectorGoal } from './probes/survey-probe'
 const plan: MissionPlan = { id: 'self-plan-test', targetId: 'mercury', work: 'deliver', mineral: 'iron', amount: 3, createdAt: 100 }
 const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId)!
-const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 } })
+const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 }, completedMissions: [{ id: 'flyby-mercury', title: 'Mercury flyby', targetId: 'mercury', completedAt: 1, runId: 'flyby-mercury:1' }] })
 
 describe('self-planned missions', () => {
   it('does not turn a saved mining choice into a quota or rocket requirement', () => {
@@ -21,6 +21,17 @@ describe('self-planned missions', () => {
     expect(mission.requires.drill_tier).toBe(1)
     expect(planQuote(mining, player(), STATIC_CATALOG).issues).toEqual([])
   })
+  it('requires a close flyby before a lander or rover goes down', () => {
+    const id = 'Mercury'
+    const noFlyby = { ...player(), completedMissions: [] }
+    for (const work of ['mine', 'deliver'] as const) {
+      expect(planQuote({ ...plan, work }, noFlyby, STATIC_CATALOG).issues).toContain(`Fly by ${id} first.`)
+    }
+    expect(planQuote({ ...plan, work: 'survey' }, noFlyby, STATIC_CATALOG).issues).not.toContain(`Fly by ${id} first.`)
+    const mission = missionFromPlan(plan, target, STATIC_CATALOG.minerals)
+    expect(loadPlannedCargo({ ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, player: noFlyby }, mission)).toBeNull()
+  })
+
   it('blocks unscanned mining and deliveries before cargo can be deducted', () => {
     const p = { ...player(), chartedBodies: {} }
     for (const work of ['mine', 'deliver'] as const) expect(planQuote({ ...plan, work }, p, STATIC_CATALOG).issues).toContain('Scan this location from the map first.')

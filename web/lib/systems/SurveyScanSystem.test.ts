@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE, normalizeAndRepair, mergeRemoteState } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
-import { applyStartScan, applyCaptureScan, missionNeedsScan, locationScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS } from './SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, missionNeedsScan, locationScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS, flybyComplete, chartBodyFromFlyby } from './SurveyScanSystem'
 
 const state = (player: object) => ({ player } as unknown as GameState)
 
@@ -85,4 +85,19 @@ it('does not revive a cleared expired scan from the cloud, while allowing a late
   expect(mergeRemoteState(cleared, old).player.activeScan).toBeNull()
   const later = { ...old, player: { ...old.player, activeScan: { targetId: 'mars', startedAt: 3000, readings: 1 } } }
   expect(mergeRemoteState(cleared, later).player.activeScan?.targetId).toBe('mars')
+})
+
+it('charts the body a flyby visited, without paying scan XP', () => {
+  expect(chartBodyFromFlyby(undefined, 'mars', 500)).toEqual({ mars: { chartedAt: 500, researchXpAwarded: 0 } })
+  const charted = { mars: { chartedAt: 1, researchXpAwarded: 12 } }
+  expect(chartBodyFromFlyby(charted, 'mars', 500)).toBe(charted)
+  expect(chartBodyFromFlyby(charted, undefined, 500)).toBe(charted)
+})
+
+it('counts only a completed flyby at that same body', () => {
+  const record = (id: string, targetId: string) => ({ id, title: id, targetId, completedAt: 1, runId: `${id}:1` })
+  const player = { completedMissions: [record('flyby-mars', 'mars'), record('self-directed-bulk-run', 'mars')] }
+  expect(flybyComplete(player, 'mars')).toBe(true)
+  expect(flybyComplete(player, 'moon')).toBe(false)
+  expect(flybyComplete(player, undefined)).toBe(false)
 })

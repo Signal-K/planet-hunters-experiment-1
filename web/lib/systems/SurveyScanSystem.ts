@@ -29,6 +29,29 @@ export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'c
   return [targetId, mission.deliveryTargetId].some(id => !!id && !locationScanned(player, id))
 }
 
+/**
+ * A body is opened for surface work in this order: chart it, fly by it, then
+ * land. The flyby is a real visit with the survey instruments running, so it
+ * comes before any lander or rover is sent down (Liam, 12 Dec 2026).
+ */
+export function flybyComplete(player: Pick<Player, 'completedMissions'>, targetId: string | undefined): boolean {
+  if (!targetId) return false
+  return (player.completedMissions ?? []).some(record => record.targetId === targetId && record.id.startsWith('flyby-'))
+}
+
+/**
+ * A close pass maps the ground: a completed flyby charts the body it visited.
+ * The scan still pays the research XP, so the flyby itself awards none.
+ */
+export function chartBodyFromFlyby(
+  chartedBodies: Player['chartedBodies'],
+  targetId: string | undefined,
+  chartedAt: number,
+): Player['chartedBodies'] {
+  if (!targetId || chartedBodies?.[targetId]) return chartedBodies
+  return { ...chartedBodies, [targetId]: { chartedAt, researchXpAwarded: 0 } }
+}
+
 export function scanProgress(player: Pick<Player, 'activeScan'>, _now: number): number {
   return Math.min(1, (player.activeScan?.readings ?? 0) / SCAN_READINGS)
 }

@@ -49,7 +49,7 @@ import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
 import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
-import { locationScanned, missionNeedsScan, scanSignal, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
+import { locationScanned, missionNeedsScan, scanSignal, scanInstrumentLaunched, flybyComplete } from '@/lib/systems/SurveyScanSystem'
 import { moonParent } from '@/lib/solar-moons'
 
 const MissionPlannerScreen = dynamic(() => import('@/components/game/screens/MissionPlannerScreen'))
@@ -977,7 +977,13 @@ export default function MissionBoard({
           </section>}
 
           {selectedLocationScanned && <>
-          {player.explorationUnlocked && picked && <section className={styles.miningTrip} aria-label="Mining trip"><h3>Mining trip</h3><p>Mine what you find and bring it home.</p><button type="button" disabled={tutorialBlocked} onClick={() => onAccept(SELF_DIRECTED_MINING_MISSION_ID, picked.id)}>Launch mining trip</button></section>}
+          {player.explorationUnlocked && picked && <section className={styles.miningTrip} aria-label="Surface work" data-testid="location-surface-work">
+            <h3>Surface</h3>
+            {/* Chart it, fly by it, then land (Liam, 12 Dec 2026). */}
+            {flybyComplete(player, picked.id)
+              ? <><p>Land at {locationName} and send your rover to collect ore, then bring the haul home.</p><button type="button" disabled={tutorialBlocked} onClick={() => onAccept(SELF_DIRECTED_MINING_MISSION_ID, picked.id)}>Land and send rover</button></>
+              : <p>Fly by {locationName} first. Pick the flyby above: a close pass maps the ground for your lander and rover.</p>}
+          </section>}
           <section aria-label="Operations" data-testid="location-agency-missions">
             {locationSteps.length === 0 && agencyCards.length === 0 && <p>No missions available here yet.</p>}
             {locationSteps.map(step => { const mission = catalog.missions.find(item => item.id === step.id); return <article className={styles.locationMission} key={step.id} data-testid={`location-step-${step.id}`}>

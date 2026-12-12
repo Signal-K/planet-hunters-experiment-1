@@ -36,7 +36,7 @@ import { grantBadgesForActivity, skyEventNow, grantWswBadge, wswMissionTypeFor, 
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
-import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan, chartBodyFromFlyby } from '@/lib/systems/SurveyScanSystem'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam } from '@/lib/pb-landnam'
@@ -1106,6 +1106,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           explorationUnlocked: nextSelfDirected,
           clientMissions,
           completedMissions,
+          // A close pass maps the ground: the flyby charts the body it visited.
+          chartedBodies: (mission?.id ?? s.missionId ?? '').startsWith('flyby-')
+            ? chartBodyFromFlyby(orionidsBadged.chartedBodies, completedTarget?.id, Date.now())
+            : orionidsBadged.chartedBodies,
           locationColourMissions: completedTarget ? { ...s.player.locationColourMissions, [completedTarget.id]: Math.max(s.player.locationColourMissions?.[completedTarget.id] ?? 0, (s.player.completedMissions ?? []).filter(r => r.targetId === completedTarget.id).length) + 1 } : s.player.locationColourMissions,
           stash: recovered.player.stash,
           missionRocketSource: undefined,

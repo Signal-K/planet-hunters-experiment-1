@@ -21,13 +21,14 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
 }) {
   const [mapOpen, setMapOpen] = useState(false)
   useEffect(() => { setMapOpen(window.matchMedia('(min-width: 651px)').matches) }, [])
-  const first = plannerTargets(player, catalog, 'deliver')
+  const first = plannerTargets(player, catalog, 'mine')
+  const firstOre = first[0] ? plannerMinerals(player, first[0], catalog, 'mine')[0] : undefined
   const [selection] = useState(pendingMiningPlan)
   useEffect(() => { clearMiningPlan() }, [])
   const [draft, setDraft] = useState<MissionPlan>(() => {
     const plan: MissionPlan = selection
-      ? { id: 'self-plan-draft', ...selection, work: 'deliver', amount: selection.work === 'survey' ? 6 : 3, createdAt: Date.now() }
-      : (initialPlan?.work === 'deliver' ? initialPlan : undefined) ?? { id: 'self-plan-draft', targetId: first[0]?.id ?? '', work: 'deliver' as const, mineral: 'nickel', amount: 3, createdAt: Date.now() }
+      ? { id: 'self-plan-draft', ...selection, work: selection.work === 'survey' ? 'mine' : selection.work ?? 'mine', amount: selection.work === 'survey' ? 6 : 3, createdAt: Date.now() }
+      : (initialPlan && initialPlan.work !== 'survey' ? initialPlan : undefined) ?? { id: 'self-plan-draft', targetId: first[0]?.id ?? '', work: 'mine' as const, mineral: firstOre ?? 'nickel', amount: 3, createdAt: Date.now() }
     return initialTargetId && first.some(target => target.id === initialTargetId) ? { ...plan, targetId: initialTargetId } : plan
   })
   const [savedId, setSavedId] = useState<string | null>(selection ? null : initialPlan?.id ?? null)
@@ -42,7 +43,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
   const minerals = plannerMinerals(player, target, catalog, draft.work)
   const intelligence = target ? miningIntelligence(player, target, id => catalog.minerals[id]?.rarity) : null
   const quote = planQuote(draft, player, catalog)
-  const saved = Object.values(player.missionPlans ?? {}).filter(plan => plan.work === 'deliver').sort((a, b) => b.createdAt - a.createdAt)
+  const saved = Object.values(player.missionPlans ?? {}).filter(plan => plan.work === 'mine' || plan.work === 'deliver').sort((a, b) => b.createdAt - a.createdAt)
   const cache = deliveryCache(player, draft.targetId)
   const change = (patch: Partial<MissionPlan>) => {
     const next = { ...draft, ...patch }
@@ -68,7 +69,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
       <section className={styles.console} aria-label="Mission plan controls">
         <details><summary>Saved plans</summary><label>Saved plans<select aria-label="Saved plans" value={savedId && player.missionPlans?.[savedId] ? savedId : ''} onChange={event => { const plan = player.missionPlans?.[event.target.value]; if (plan) { setDraft(plan); setSavedId(plan.id); setMoonParentId(moonParent(plan.targetId) ?? null); setView(mapView(plan.targetId)) } else setSavedId(null) }}><option value="">New plan</option>{saved.map(plan => <option key={plan.id} value={plan.id}>{plan.work} · {catalog.targets.find(target => target.id === plan.targetId)?.name ?? plan.targetId} · {plan.amount}</option>)}</select></label></details>
 
-        <fieldset><legend>Work</legend><div className={styles.work}>{(['deliver'] as PlannedWork[]).map(work => <button key={work} data-testid={`planner-work-${work}`} aria-pressed={draft.work === work} onClick={() => change({ work, amount: work === 'survey' ? 6 : 3 })}>{work}</button>)}</div></fieldset>
+        <fieldset><legend>Work</legend><div className={styles.work}>{(['mine', 'deliver'] as PlannedWork[]).map(work => <button key={work} data-testid={`planner-work-${work}`} aria-pressed={draft.work === work} onClick={() => change({ work, amount: work === 'survey' ? 6 : 3 })}>{work}</button>)}</div></fieldset>
         <label>Destination<select aria-label="Destination" data-testid="planner-destination" value={draft.targetId} onChange={event => change({ targetId: event.target.value })}>{sourceWorld && !targets.some(target => target.id === sourceWorld.id) && <option value={sourceWorld.id} disabled>{sourceWorld.name} · requirements not met</option>}{targets.map(target => <option key={target.id} value={target.id}>{target.name} · orbit {target.orbit}</option>)}</select></label>
         {process.env.NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW === '1' && draft.work !== 'survey' && supportsSolarField(draft.targetId) && <label>Landing site<select aria-label="Landing site" data-testid="planner-zone" value={draft.zone ?? ''} onChange={event => change({ zone: event.target.value ? event.target.value as MissionZone : undefined })}><option value="">Standard site</option>{MISSION_ZONES.map(site => <option key={site} value={site}>{({ prime: 'Prime meridian · 0°', east: 'East · 90°', opposite: 'Far side · 180°', west: 'West · 90°' })[site]}</option>)}</select></label>}
         {draft.work === 'mine' && intelligence && <details className={styles.intelligence} data-testid="planner-probe-findings"><summary>Probe findings</summary>
@@ -80,7 +81,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
             <p>Survey estimates describe deposits, not the pieces your rocket can carry. Use these findings to decide where to mine.</p>
           </> : <p>No probe readings on file for {target?.name}. The body's known composition guides the deposits; you can still plan a flight. Scan the location to chart it.</p>}
         </details>}
-        {draft.work === 'deliver' && <label>{draft.work === 'deliver' ? 'Ore from Earth stash' : 'Ore to mine'}<select aria-label="Mineral" value={draft.mineral} onChange={event => change({ mineral: event.target.value })}>{minerals.length ? minerals.map(id => <option key={id} value={id}>{catalog.minerals[id].name}{draft.work === 'deliver' ? ` · ${player.stash?.[id] ?? 0} in stash` : ''}</option>) : <option value="">No ore available</option>}</select></label>}
+        {draft.work !== 'survey' && <label>{draft.work === 'deliver' ? 'Ore from Earth stash' : 'Ore to mine'}<select aria-label="Mineral" value={draft.mineral} onChange={event => change({ mineral: event.target.value })}>{minerals.length ? minerals.map(id => <option key={id} value={id}>{catalog.minerals[id].name}{draft.work === 'deliver' ? ` · ${player.stash?.[id] ?? 0} in stash` : ''}</option>) : <option value="">No ore available</option>}</select></label>}
         {draft.work !== 'mine' && <label>{draft.work === 'survey' ? 'Sectors to map' : 'Pieces'}<div className={styles.amount}><button aria-label="Decrease amount" onClick={() => change({ amount: Math.max(1, draft.amount - 1) })}>−</button><input aria-label="Amount" type="number" min="1" max={draft.work === 'survey' ? 24 : 999} step="1" value={draft.amount} onChange={event => change({ amount: Number(event.target.value) })} /><button aria-label="Increase amount" onClick={() => change({ amount: draft.amount + 1 })}>+</button></div></label>}
         {quote.mission && <details className={styles.readout} data-testid="planner-estimate"><summary>Flight requirements and expected return</summary>
           <h2>Flight brief</h2><dl><div><dt>Cargo required</dt><dd>{quote.mission.requires.cargo_min} U</dd></div><div><dt>Range required</dt><dd>Orbit {target?.orbit}</dd></div><div><dt>Laser required</dt><dd>{draft.work === 'mine' ? `T${quote.mission.requires.drill_tier}` : 'None'}</dd></div><div><dt>Outbound flight</dt><dd>{duration(quote.outboundMs)} · boost can shorten it</dd></div><div><dt>Agency rocket</dt><dd>{quote.rocket?.name ?? 'No available rocket fits'}</dd></div></dl>
