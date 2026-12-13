@@ -49,7 +49,7 @@ import { isAgencyLaunch } from '@/lib/agency/programme'
 import { serviceCraft } from '@/lib/agency/condition'
 import { applyLaunchCatch, combineFragments, redeemFragments, FRAGMENT_REDEEM_BATCH, FRAGMENTS_PER_FIREBALL } from '@/lib/orionids/fragments'
 import { explorationUnlockedByProgression } from '@/lib/systems/AgencyOnboardingSystem'
-import { clearActiveRunPlayer, isSettledMissionRun } from '@/lib/systems/MissionRunLifecycle'
+import { clearActiveRunPlayer, isSettledMissionRun, missionRunIdForCompletion } from '@/lib/systems/MissionRunLifecycle'
 import { applyHomeSplit, clientDemand, clientPayout, type HomeSplit } from '@/lib/systems/HomeDeliverySystem'
 import { completeFlightPlanEvent, earnsTrainingReplayReward, TRAINING_REPLAY_REWARD } from '@/lib/systems/FlightPlanSystem'
 import { SELF_DIRECTED_MISSION_SEQUENCE } from '@/lib/data/mission-generator'
@@ -916,7 +916,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
   const onDebriefDone = useCallback((rawTotal: number, affinity = 0, consumed: Record<string, number> = {}, exitId?: DebriefExitId) => {
     const current = stateRef.current
     if (current.screen !== 'debrief' || !current.missionId || !current.targetId || !current.lastCargo) return
-    const currentRunId = current.player.missionRunId ?? `${current.missionId}:${current.player.missionsDone}`
+    const currentRunId = missionRunIdForCompletion(current.player, current.missionId)
     if (isSettledMissionRun(current.player, {
       runId: currentRunId,
       missionId: current.missionId,
@@ -942,7 +942,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     }
     setState(s => {
       if (s.screen !== 'debrief' || !s.missionId || !s.lastCargo) return s
-      const runId = s.player.missionRunId ?? `${s.missionId}:${s.player.missionsDone}`
+      const runId = missionRunIdForCompletion(s.player, s.missionId)
       if (isSettledMissionRun(s.player, {
         runId,
         missionId: s.missionId,
@@ -1028,7 +1028,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           completedIds: [...s.player.dailyClientPool.completedIds, s.missionId],
         }
         : s.player.dailyClientPool
-      const historyRunId = runId
+      // Reuse the same stable fallback used for the settled-run guard above.
+      // The persisted PocketBase run ID can be null on offline/local missions.
+      const historyRunId = currentRunId
       const completedTarget = mission?.targetId
         ? catalog.targets.find(target => target.id === mission.targetId)
         : catalog.targets.find(target => target.id === s.targetId)
