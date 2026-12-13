@@ -116,6 +116,10 @@ page text: Launchpad Agency hub Menu ₣150.0M 14:43 1 ? Launch
 The FAIL is the intended proof: the router drew the Base under the preset's name
 and never set the attribute. The rows that did this are now gone.
 
+A full sweep of all 78 registered rows (73 scenes, 5 missions) printed
+`DONE pass=78 fail=0`. The setup needed to repeat it is in
+`docs/agents/testing.md`, section "Run the scene check in a cloud session".
+
 ---
 
 ## 3. Finding 1 — verification drifted off the game

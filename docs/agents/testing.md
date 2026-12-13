@@ -19,6 +19,91 @@ sessions" in AGENTS.md). There is no e2e suite or separate test stack.
 4. Inspect the real scene for readable text, usable controls, clipping, and
    whether the gameplay object is the thing being acted on.
 
+## Run the scene check in a cloud session
+
+`node scripts/scene.mjs <id> --check` needs two things: the dev server on
+`http://localhost:4320`, and one browser page that runs the app and holds
+`/game/stage?follow=1`. That page sends the follower heartbeat. Without it the
+check prints `No live editor preview is registered`.
+
+A bare cloud VM has no fonts. Chromium then stops on the first text layout with
+`FATAL:third_party/skia/src/ports/SkFontMgr_FontConfigInterface.cpp: Not
+implemented`, and the page closes. Install one font and a fontconfig file first:
+
+```sh
+mkdir -p ~/.local/share/fonts ~/.config/fontconfig ~/.cache/fontconfig
+curl -fsSL -o ~/.local/share/fonts/DejaVuSans.ttf \
+  https://cdn.jsdelivr.net/npm/dejavu-fonts-ttf@2.37.3/ttf/DejaVuSans.ttf
+cat > ~/.config/fontconfig/fonts.conf <<'EOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+<fontconfig>
+  <dir>~/.local/share/fonts</dir>
+  <cachedir>~/.cache/fontconfig</cachedir>
+</fontconfig>
+EOF
+export FONTCONFIG_FILE="$HOME/.config/fontconfig/fonts.conf"
+```
+
+Install the browser once per machine:
+
+```sh
+npm i -g playwright && npx playwright install chromium
+```
+
+If Chromium stops with `error while loading shared libraries`, download the
+packages it names and add the unpacked libraries:
+
+```sh
+cd /tmp && apt-get download libglib2.0-0t64 libnss3 libnspr4 libasound2t64 \
+  libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libgbm1 libgtk-3-0t64 \
+  libpango-1.0-0 libx11-6 libxcomposite1 libxdamage1 libxext6 libxfixes3 \
+  libxkbcommon0 libxrandr2 libxshmfence1
+for f in *.deb; do dpkg -x "$f" "$HOME/chromelibs"; done
+export LD_LIBRARY_PATH="$HOME/chromelibs/usr/lib/x86_64-linux-gnu:$HOME/chromelibs/lib/x86_64-linux-gnu"
+```
+
+Keep one follower page open. This script runs in the background and prints
+`ALIVE` every 5 s:
+
+```js
+// /tmp/follow.cjs
+const { chromium } = require('playwright')
+;(async () => {
+  const ctx = await chromium.launchPersistentContext('/tmp/pw-follow', {
+    headless: true, viewport: { width: 1440, height: 900 },
+  })
+  const page = ctx.pages()[0] || await ctx.newPage()
+  await page.goto('http://localhost:4320/game/stage?preset=m1-hub&follow=1',
+    { waitUntil: 'load', timeout: 60000 })
+  console.log('FOLLOWER UP')
+  setInterval(async () => {
+    const state = await page.evaluate(() => ({
+      href: location.href,
+      rendered: document.querySelector('[data-scene-rendered]')?.getAttribute('data-scene-rendered') ?? null,
+    })).catch(error => ({ error: error.message }))
+    console.log('ALIVE', JSON.stringify(state))
+  }, 5000)
+})().catch(error => { console.log('FAIL', error.message); process.exit(1) })
+```
+
+```sh
+NODE_PATH=$(npm root -g) nohup node /tmp/follow.cjs > /tmp/follow.log 2>&1 &
+sleep 15 && tail -3 /tmp/follow.log
+```
+
+Run one scene, then every registered row:
+
+```sh
+node scripts/scene.mjs mission-log --check
+node -e "const j=require('./qa/scenes.json');for(const s of [...j.scenes,...j.missions])console.log(s.id)" \
+  | while read -r id; do node scripts/scene.mjs "$id" --check; done
+```
+
+The full sweep takes about 2 minutes for 78 rows. On 13 Dec 2026 all 78 passed.
+A `FAIL` line also prints the page text, so the report shows what the screen
+drew instead.
+
 `make test` runs the authoring check, the colocated Vitest suite and shared Go
 core tests. Its output filters preserve failure exit codes. Run it before a
 commit; for one file use
