@@ -5,7 +5,7 @@ import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { agencyRocket } from '@/lib/rockets'
 import { formatCurrency } from '@/lib/format'
-import { BUILDER_SLOTS, asLoadout, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
+import { BUILDER_SLOTS, asLoadout, installSlot, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { weekKey } from '@/lib/research/paths'
@@ -23,19 +23,21 @@ const STATION_ART: Record<string, string> = {
   'cargo-hold': `${ASSET}launchpad-icon-cargo-hold.png`,
   'mining-laser': `${ASSET}launchpad-icon-mining-laser.png`,
   booster: `${ASSET}launchpad-icon-booster.png`,
+  lander: '/game/assets/rockets/parts/lander-module-t1_icon.png',
 }
 const HULL_ART: Record<string, string> = {
   explorer: ROCKET_ASSETS.explorer.blueprint,
   prospector: ROCKET_ASSETS.prospector.blueprint,
   surveyor: ROCKET_ASSETS.surveyor.blueprint,
 }
-const SHORT_STATION_NAME: Record<string, string> = { engine: 'Engine', 'fuel-tank': 'Fuel', 'cargo-hold': 'Cargo', 'mining-laser': 'Laser', booster: 'Booster' }
+const SHORT_STATION_NAME: Record<string, string> = { engine: 'Engine', 'fuel-tank': 'Fuel', 'cargo-hold': 'Cargo', 'mining-laser': 'Laser', booster: 'Booster', lander: 'Lander' }
 const STATIONS: Array<{ slot: BuilderSlot; x: number; y: number }> = [
   { slot: BUILDER_SLOTS[0], x: 86, y: 83 },
   { slot: BUILDER_SLOTS[1], x: 65, y: 84 },
   { slot: BUILDER_SLOTS[2], x: 49, y: 53 },
   { slot: BUILDER_SLOTS[3], x: 17, y: 29 },
   { slot: BUILDER_SLOTS[4], x: 83, y: 19 },
+  { slot: BUILDER_SLOTS[5], x: 52, y: 89 },
 ]
 
 function unlockedRocket(model: RocketModel, missionsDone: number, blueprints: string[] | undefined) {
@@ -48,6 +50,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const [selectedRocketId, setSelectedRocketId] = useState(() => agencyRocket(player).id)
   const [selectedSlotId, setSelectedSlotId] = useState('cargo-hold')
   const [partIndex, setPartIndex] = useState(0)
+  const [fitMessage, setFitMessage] = useState('')
   useEffect(() => setNow(Date.now()), [])
 
   const padLevel = agencyTier(player, 'launch')
@@ -72,6 +75,12 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const cyclePart = (direction: number) => {
     const count = selectedStation.parts.length
     if (count > 1) setPartIndex(index => (index + direction + count) % count)
+  }
+  const fitSelectedLander = () => {
+    if (selectedStation.slot.id !== 'lander' || !selectedPart) return
+    const next = installSlot(installed, selectedStation.slot, selectedPart.id)
+    const ok = game.confirmShipCustomizerBuild(next, installed)
+    setFitMessage(ok ? `${selectedPart.name} fitted to your rocket.` : 'Not enough funds or this lander is locked.')
   }
 
   return <main className={styles.screen} data-screen="hangar" aria-label="Agency workshop">
@@ -150,7 +159,9 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
           <button type="button" onClick={() => cyclePart(-1)} disabled={selectedStation.parts.length < 2} aria-label="Previous unlocked part">‹</button>
           <span>{selectedStation.parts.length ? `${activePartIndex + 1} / ${selectedStation.parts.length}` : '—'}</span>
           <button type="button" onClick={() => cyclePart(1)} disabled={selectedStation.parts.length < 2} aria-label="Next unlocked part">›</button>
+          {selectedStation.slot.id === 'lander' && selectedPart && <button type="button" className={styles.fitButton} disabled={selectedPart.id === installed.lander} onClick={fitSelectedLander}>{selectedPart.id === installed.lander ? 'Fitted' : `Fit · ${formatCurrency(workshopPartPrice(selectedPart.id, player), { compact: true })}`}</button>}
         </div>
+        {fitMessage && selectedStation.slot.id === 'lander' && <p role="status" className={styles.fitMessage}>{fitMessage}</p>}
         <div className={styles.researchStrip}>
           <img src={weeklyPart?.img ?? STATION_ART.engine} alt="" />
           <div><span>COMMUNITY PART</span><strong>{weeklyPart?.name.split(' · ')[0] ?? 'Weekly research part'}</strong></div>

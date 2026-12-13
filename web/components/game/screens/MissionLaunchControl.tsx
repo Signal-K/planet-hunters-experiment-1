@@ -7,7 +7,14 @@ import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
 import type { useGame } from '@/game-context'
-import { isOwnProgramMission, SELF_DIRECTED_MINING_MISSION_ID } from '@/lib/data'
+import { isOwnProgramMission, SELF_DIRECTED_MINING_MISSION_ID, ROCKET_MODELS } from '@/lib/data'
+import { validateBuild } from '@/lib/data/parts'
+import { agencyTier } from '@/lib/agency/construction-translation'
+import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
+import { communityBonusRate } from '@/lib/research/marketplace'
+import { rocketConfigForModel, rocketPadLevel } from '@/lib/data/rockets'
+import { rocketPrice } from '@/lib/rockets'
+import { formatCurrency } from '@/lib/format'
 import { missionReviewRows } from '@/components/game/missions/mission-instance'
 import styles from './MissionLaunchControl.module.css'
 
@@ -26,6 +33,15 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
 }) {
   const { mission, target, player } = game
   const staged = player.stagedRockets?.some(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false
+  const rocketChoices = ROCKET_MODELS.filter(model => !model.locked && model.missionsRequired <= player.missionsDone && rocketPadLevel(model) <= agencyTier(player, 'launch')).map(model => {
+    const alreadyBuilt = player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.rocketId === model.id)
+    const availableVehicle = player.stagedRockets?.find(vehicle => vehicle.rocketId === model.id && vehicle.missionId === mission?.id && vehicle.targetId === target?.id)
+    let rocket = alreadyBuilt?.rocket ?? availableVehicle?.rocket ?? rocketConfigForModel(model)
+    if (mission?.payload?.type === 'rover') rocket = { ...rocket, drill: 'cargo-module-t1' }
+    const compatible = !!mission && !!target && validateBuild({ mission, target, rocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(player.shipCustomizerParts)), fuelFraction: communityBonusRate(player).fuel, launchpadLevel: agencyTier(player, 'launch') }).ok
+    const price = rocketPrice(model, player, { payloadType: mission?.payload?.type })
+    return { model, availableVehicle, compatible, price, selected: model.id === (player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId)?.rocketId) }
+  })
   const canvasRef = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const canvas = canvasRef.current
@@ -89,6 +105,12 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
           <dl>
             {reviewRows.filter(row => row.label.toLowerCase() !== 'destination' && !(row.label.toLowerCase() === 'cargo' && (mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.customPlan?.work === 'mine'))).map((row, index) => <div key={`${row.label}-${index}`}><dt>{row.label.toLowerCase() === 'operation' ? 'Job' : row.label}</dt><dd>{row.value === 'Mine materials' ? 'Mine' : row.value}</dd></div>)}
           </dl>
+          {rocketChoices.length > 0 && <section className={styles.rocketChoices} aria-label="Choose launch rocket">
+            <strong>Choose your rocket</strong>
+            {rocketChoices.map(({ model, availableVehicle, compatible, price, selected }) => <button key={model.id} type="button" disabled={!compatible || selected} aria-pressed={selected} onClick={() => availableVehicle ? game.onMoveStagedRocket(availableVehicle.id) : game.onPurchaseRocket(model.id)}>
+              {model.name} · {selected ? 'Selected' : !compatible ? 'Does not fit' : availableVehicle ? 'Choose stored rocket' : `Build · ${formatCurrency(price, { compact: true })}`}
+            </button>)}
+          </section>}
           {interior && <details className={styles.interior}><summary>View inside {rocketName}</summary><img src={interior} alt={`${rocketName} interior cutaway`} /></details>}
           {blockedReason && !launched && <p className={styles.hold} role="status">{blockedReason}</p>}
           <div className={styles.actions}>

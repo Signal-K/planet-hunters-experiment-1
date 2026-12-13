@@ -24,7 +24,7 @@ import {
   skyEventNow,
   isOrionidsWindow,
 } from '@/lib/data/sky-events'
-import { ORIONIDS_NIGHT_RUN_ID, SELF_DIRECTED_MINING_MISSION_ID } from '@/lib/data/missions'
+import { ORIONIDS_NIGHT_RUN_ID } from '@/lib/data/missions'
 import { getShower, } from '@/lib/data/showers'
 import { masteryBonus, showerSpecials, type SpecialView } from '@/lib/orionids/special-missions'
 import { chainNextScreen, getShowerChain } from '@/lib/orionids/chain'
@@ -72,6 +72,7 @@ interface MissionBoardProps {
   onSurveyMissionComplete?: () => void
   onResumeCurrentMission?: () => void
   onClose: () => void
+  onOpenWorkshop?: () => void
   onSavePlan?: (plan: MissionPlan) => void
   onOpenEvent: (eventId: string) => void
   onPickTarget?: (id: string) => void
@@ -640,7 +641,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onSurveyM
 
 export default function MissionBoard({
   catalog, player, initialPlan, cards, onAccept, onClose, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
-  onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
+  onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, onOpenWorkshop, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
   const [scanTarget, setScanTarget] = useState<string | null>(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('scan') === '1' || new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') ? 'mars' : player.activeMission?.id === 'story-planet-scan-satellite-launch' ? player.activeMission.target?.id ?? player.activeScan?.targetId ?? null : null)
   const [anomalies,setAnomalies] = useState<Anomaly[]>([])
@@ -972,7 +973,7 @@ export default function MissionBoard({
           <span className={styles.explorationLabel}>EXPLORATION · {explorationStatus}</span><h2>{locationName ?? 'Choose a location'}</h2>
         </div>{locationName && <button type="button" className={styles.clearFilter} aria-label="Back to map" onClick={() => setPickedId(null)}>Back to map</button>}</header>
         {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={() => setSourceMineral(null)}>Show all locations</button></p>}
-        {plannerOpen && pickedId ? <MissionPlannerScreen embedded player={player} catalog={catalog} initialPlan={initialPlan} initialTargetId={pickedId} onBack={() => setPlannerOpen(false)} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setScanTarget(id) }} /> : locationName && <div className={styles.locationMissions}>
+        {plannerOpen && pickedId ? <MissionPlannerScreen embedded player={player} catalog={catalog} initialPlan={initialPlan} initialTargetId={pickedId} initialZone="prime" onBack={() => setPlannerOpen(false)} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setScanTarget(id) }} /> : locationName && <div className={styles.locationMissions}>
           {picked && <section className={styles.locationScanGate} aria-label="Location scan">
             <h3>{selectedLocationSurveyed ? 'Location scan complete' : selectedLocationScanned ? 'Charted by flyby' : player.explorationUnlocked ? 'Uncharted' : 'Scan to unlock missions'}</h3>
             <p>{selectedLocationSurveyed ? 'This location is charted.' : selectedLocationScanned ? 'The close pass mapped this location. Run the survey scan to earn its research XP.' : scanInstrumentLaunched(player) ? 'Capture three orbital readings to chart this location.' : player.explorationUnlocked ? `Fly by ${locationName} to chart it and unlock its missions. A survey scan still earns the research XP.` : 'Launch a scanning satellite to chart this location and unlock its missions.'}</p>
@@ -986,7 +987,9 @@ export default function MissionBoard({
             <h3>Surface</h3>
             {/* Fly by it, then land (Liam, 12 Dec 2026). */}
             {flybyComplete(player, picked.id)
-              ? <><p>Land at {locationName} and send your rover to collect ore, then bring the haul home.</p><button type="button" disabled={tutorialBlocked} onClick={() => onAccept(SELF_DIRECTED_MINING_MISSION_ID, picked.id)}>Land and send rover</button></>
+              ? player.shipCustomizerParts?.lander
+                ? <><p>Choose a landing site, prepare a rover, then return with the ore.</p><button type="button" disabled={tutorialBlocked} onClick={() => setPlannerOpen(true)}>Plan rover landing</button></>
+                : <><p>Fit a lander in the Workshop before planning a rover landing here.</p><button type="button" disabled={tutorialBlocked} onClick={() => onOpenWorkshop?.()}>Fit a lander</button></>
               : <p>Fly by {locationName} first. Pick the flyby above: a close pass maps the ground for your lander and rover.</p>}
           </section>}
           {(selectedLocationScanned || player.explorationUnlocked) && programSteps.length > 0 && <section aria-label="Operations" data-testid="location-agency-missions">

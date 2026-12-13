@@ -316,14 +316,16 @@ export default function MissionOperationRoutes({
           onBack={(cargo, charges) => { game.setPlayer(player => ({ ...player, missionPhase: 'mining', miningCargoInProgress: Object.keys(cargo).length ? cargo : undefined, miningLaserCharges: charges })); game.go('hub') }}
           onComplete={cargo => { game.completeStep(6); if (game.player.shipCustomizerParts?.lander) { game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo })); game.go('landing') } else game.onMiningDone(cargo) }} />
       }
-      if (game.visualFixture === 'solar-mining' && game.mission.customPlan?.zone) {
-        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} onComplete={typeof window !== 'undefined' && window.location.pathname === '/game/stage' ? cargo => {
-          game.completeStep(6)
-          if (game.player.shipCustomizerParts?.lander) {
-            game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo }))
-            game.go('landing')
-          } else game.onMiningDone(cargo)
-        } : undefined} />
+      if (game.mission.customPlan?.work === 'mine' && game.mission.customPlan.zone) {
+        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent={game.visualFixture !== 'solar-mining'} runId={game.visualFixture === 'solar-mining' ? undefined : game.player.missionRunId}
+          onPause={() => { game.setPlayer(player => ({ ...player, missionPhase: 'mining' })); game.go('hub') }}
+          onComplete={cargo => {
+            game.completeStep(6)
+            if (game.player.shipCustomizerParts?.lander) {
+              game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo }))
+              game.go('landing')
+            } else game.onMiningDone(cargo)
+          }} />
       }
       const miningTargetId = game.target.id
       const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)

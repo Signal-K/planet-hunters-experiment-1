@@ -54,6 +54,8 @@
 .partControls { display:flex; align-items:center; justify-content:center; gap:3px; color:#d6e7e8; font:700 14px var(--ln-font-display); }
 .partControls button { width:38px; height:42px; padding:0; border:1px solid #79b7c6; border-radius:4px; color:#f4f0df; background:#1d4d6a; font:900 24px/1 var(--ln-font-display); cursor:pointer; }
 .partControls button:disabled { opacity:.35; cursor:default; }
+.partControls .fitButton { width:auto; min-width:88px; height:44px; padding:0 10px; color:#17324e; background:#9de7ef; border-color:#c8f5f4; font:800 14px var(--ln-font-display); }
+.fitMessage { grid-column:1/-1; margin:0; color:#8df0bd; font-size:14px; }
 .researchStrip { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; column-gap:10px; row-gap:4px; padding:5px 0 5px 12px; border-left:1px solid #547a90; }
 .researchStrip > img { grid-row:span 2; width:40px; height:40px; object-fit:contain; image-rendering:pixelated; }
 .researchStrip div { display:flex; flex-direction:column; gap:2px; }

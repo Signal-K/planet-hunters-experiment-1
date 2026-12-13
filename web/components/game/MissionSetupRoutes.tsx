@@ -79,6 +79,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       onSurveyMissionComplete={() => game.go('debrief')}
       onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
+      onOpenWorkshop={() => game.go('hangar')}
       onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
       onOpenEvent={eventId => { requestMissionBoardEvent(eventId); game.goToMissions() }}
       onPickTarget={game.onPickTarget}

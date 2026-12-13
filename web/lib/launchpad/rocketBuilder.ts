@@ -14,7 +14,7 @@ import { layoutForPalette, type PlacedPiece } from '@/lib/mining/landscape'
 /** Loadout saved on `player.shipCustomizerParts`. The mining laser uses its own key because the catalog stores lasers on the booster kind. */
 export type BuilderLoadout = InstalledCustomizerPartsByKind & { 'mining-laser'?: string }
 
-export type BuilderSlotId = 'engine' | 'fuel-tank' | 'cargo-hold' | 'mining-laser' | 'booster'
+export type BuilderSlotId = 'engine' | 'fuel-tank' | 'cargo-hold' | 'mining-laser' | 'booster' | 'lander'
 
 export interface BuilderSlot {
   id: BuilderSlotId
@@ -22,7 +22,7 @@ export interface BuilderSlot {
   kind: ShipRoomKind
   /** When a kind holds two tray slots, keep parts whose id contains this. */
   match: string
-  module: 'engines' | 'fuel-tank' | 'cargo-hold' | 'mining-laser' | 'booster'
+  module: 'engines' | 'fuel-tank' | 'cargo-hold' | 'mining-laser' | 'booster' | 'lander'
   card: string
 }
 
@@ -32,6 +32,7 @@ export const BUILDER_SLOTS: readonly BuilderSlot[] = [
   { id: 'cargo-hold', label: 'CARGO HOLD', kind: 'payload', match: '', module: 'cargo-hold', card: '/art/scenes/launchpad/launchpad-card-cargo-hold.png' },
   { id: 'mining-laser', label: 'MINING LASER', kind: 'booster', match: 'laser', module: 'mining-laser', card: '/art/scenes/launchpad/launchpad-card-mining-laser.png' },
   { id: 'booster', label: 'BOOSTER', kind: 'booster', match: 'booster', module: 'booster', card: '/art/scenes/launchpad/launchpad-card-booster.png' },
+  { id: 'lander', label: 'LANDER', kind: 'lander', match: '', module: 'lander', card: '/game/assets/rockets/parts/lander-module-t1_icon.png' },
 ]
 
 export interface RocketBuilderStats {
@@ -72,6 +73,7 @@ export function partEffectLabel(slot: BuilderSlot, part: CustomizerPart): string
     case 'cargo-hold': return `+${Math.floor(part.successBonus / 10)} capacity`
     case 'mining-laser': return `Laser ${part.power}`
     case 'booster': return `+${Math.floor(part.power / 4)} range`
+    case 'lander': return 'Surface vehicle'
   }
 }
 
@@ -171,6 +173,7 @@ export function fittedModules(installed: BuilderLoadout): Record<string, boolean
     'cargo-hold': !!partIdForSlot(installed, BUILDER_SLOTS[2]),
     'mining-laser': !!partIdForSlot(installed, BUILDER_SLOTS[3]),
     booster: !!partIdForSlot(installed, BUILDER_SLOTS[4]),
+    lander: !!partIdForSlot(installed, BUILDER_SLOTS[5]),
   }
 }
 

@@ -125,6 +125,7 @@ describe('self-planned missions', () => {
     expect(planQuote({ ...site, work: 'mine' }, player(), STATIC_CATALOG).issues).toEqual([])
     expect(planQuote({ ...site, work: 'survey' }, player(), STATIC_CATALOG).issues).toContain('This landing site is only available for supported surface destinations.')
     expect(missionFromPlan({ ...site, work: 'mine' }, target, STATIC_CATALOG.minerals).customPlan?.zone).toBe('east')
+    expect(missionFromPlan({ ...site, work: 'mine' }, target, STATIC_CATALOG.minerals).payload).toEqual({ type: 'rover', name: 'TakeOn surface rover', cargoCost: 0 })
   })
   it('retains a legacy gas-giant surface plan while flagging it for replanning', () => {
     const legacy = { ...plan, targetId: 'jupiter', work: 'mine' as const }

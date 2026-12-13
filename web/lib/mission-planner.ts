@@ -49,6 +49,7 @@ export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Rec
     locked: false, sequence: 99, targetId: target.id,
     ...(plan.work === 'deliver' ? { deliveryTargetId: target.id } : {}),
     ...(plan.work === 'survey' ? { payload: { type: 'satellite' as const, name: `Survey probe · ${plan.amount} sectors`, cargoCost: 0, instrumentId: 'survey-probe' as const } } : {}),
+    ...(plan.work === 'mine' && plan.zone ? { payload: { type: 'rover' as const, name: 'TakeOn surface rover', cargoCost: 0 } } : {}),
     ...(plan.work !== 'mine' ? { programReward: { researchXP: 0, outcome: plan.work === 'survey' ? `Probe in orbit at ${target.name} · mapping ${plan.amount} sectors for the Data hub` : `${plan.amount} ${meta?.name ?? plan.mineral} delivered to your forward cache at ${target.name}` } } : {}),
     requires: { minerals: cargo, cargo_min: plan.work === 'deliver' ? units : 1, drill_tier: 1, max_orbit: target.orbit },
     payout: { francs: 0, affinity: 0 },

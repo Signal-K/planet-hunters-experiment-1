@@ -9,6 +9,17 @@ import { BUILDER_SLOTS, installSlot, rocketBuilderStats } from './rocketBuilder'
 import { STARTER_ACCENTS, accentGradient, locationPalette, locationColourCount, accentColour, earnedRocketParts, sanitizeLivery, workshopParts } from './workshop'
 
 describe('rocket workshop', () => {
+  it('unlocks the lander at the post-flyby milestone and fits it through the workshop purchase path', () => {
+    const state = structuredClone(DEFAULT_STATE)
+    state.player.missionsDone = 2
+    state.player.francs = 10_000_000
+    const slot = BUILDER_SLOTS.find(candidate => candidate.id === 'lander')!
+    expect(workshopParts(slot, state.player).map(part => part.id)).toContain('lander-module-t1')
+    const result = applyConfirmShipCustomizerBuild(state, installSlot({}, slot, 'lander-module-t1'), {})
+    expect(result.ok).toBe(true)
+    expect(result.state.player.shipCustomizerParts?.lander).toBe('lander-module-t1')
+    expect(result.state.player.francs).toBe(4_500_000)
+  })
   it('clears the fixture mission limits with the earned parts and opens without a selected mission', () => {
     const fixture = resolvePreset('ui-rocket-workshop')!
     const mission = fixture.player!.dailyClientPool!.missions[0]
