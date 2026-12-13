@@ -93,9 +93,28 @@ rows that reach one through a shared preset. Counted from the code:
 - Radio meteors: `radio-meteors`, `radio-meteors-leo1`, `radio-receipt`,
   `radio-receipt-pending`.
 
-About 25 preset cases set a retired screen; the rest reuse one of those presets.
+37 preset cases set a retired screen; the rest reuse one of those presets.
 
-This is a code-path finding, not an observed one. See section 9.
+**Resolved, 13 Dec:** the 38 rows are deleted, not parked. So are the 37 preset
+cases, 9 authored scenes and 9 fixtures (`asteroid-discovery`, `community-research`,
+`galaxy`, `instrument-hub`, `probe-scan`, `probe-watch`, `radio-meteors`,
+`saturn-storm-search`, `sky-pointing`), and the `galaxy` step of the
+`launch-telescope` flow. The registry is 73 rows, and `scene-registry-parity` now
+fails when a row's preset sets a screen outside `GAME_SCREENS`.
+
+The check was observed on a real Chromium 160 with the local stack:
+
+```
+$ node scripts/scene.mjs mission-log --check
+PASS adhoc (0.1s, 1440x900)
+
+$ node scripts/scene.mjs control-station --check   # row before it was deleted
+FAIL adhoc (4.0s, 1440x900) step 0: never saw "[data-scene-rendered]"
+page text: Launchpad Agency hub Menu ₣150.0M 14:43 1 ? Launch
+```
+
+The FAIL is the intended proof: the router drew the Base under the preset's name
+and never set the attribute. The rows that did this are now gone.
 
 ---
 
@@ -358,9 +377,9 @@ Ordered by risk removed per hour. Stages 0 and 1 touch no player-visible code.
 Items 1-5 are done (13 Dec, in this audit's Stage 0). Item 1 now sets
 `data-scene-rendered` in `ScreenContent` and `scene.mjs --check` waits for it. Item 2
 fixed the preset list and the stale route-gap assertion. Item 3 scoped `npm run lint`
-to web. Item 4 corrected the Cypress sentence in `AGENTS.md`. Items 5 and 6 remain;
-until 5 is done, `node scripts/scene.mjs <id> --check` now fails for the 13
-retired-screen rows, which is the intended result.
+to web. Item 4 corrected the Cypress sentence in `AGENTS.md`. Item 5 deleted the 38
+retired rows with their 37 presets and 9 authored scenes; the check now passes for
+every row and was seen to PASS and FAIL on Chromium (section 2). Item 6 remains.
 
 ### Stage 1 — delete dead weight (one day, no player risk)
 

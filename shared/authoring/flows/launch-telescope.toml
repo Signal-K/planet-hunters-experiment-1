@@ -42,12 +42,6 @@ title = "Confirm orbit"
 instructions = "Confirm the telescope reaches orbit and the mission settles cleanly with no first-visit sheet."
 
 [[steps]]
-scene = "galaxy"
-preset = "first-light-curve"
-title = "First light"
-instructions = "Open the instrument console and read the first-light curve. The sandbox suppresses the OPS BRIEFING help sheet."
-
-[[steps]]
 scene = "hub"
 preset = "telescope-night"
 title = "Night network"

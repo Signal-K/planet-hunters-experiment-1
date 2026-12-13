@@ -23,12 +23,6 @@ describe('dev preset coverage', () => {
     }
   })
 
-  it('uses the selected body for each regional probe fixture', () => {
-    for (const id of ['mars', 'europa']) {
-      expect(Object.keys(resolvePreset('ui-probe-' + id)?.player?.probes ?? {})).toEqual([id])
-    }
-  })
-
   it('lands every gameplay screen in at least one preset', () => {
     const landed = new Set(keys.map(k => resolvePreset(k)?.screen))
     const missing = GAME_SCREENS.filter(s => !landed.has(s))

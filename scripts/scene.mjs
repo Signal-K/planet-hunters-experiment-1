@@ -26,27 +26,15 @@ const entries = [
   ...(registry.scenes ?? []).map(entry => ({ ...entry, kind: 'scene' })),
   ...(registry.missions ?? []).map(entry => ({ ...entry, kind: 'mission' })),
 ]
-const retired = registry.retired ?? []
-
 if (!name || name === 'list') {
   for (const entry of entries) {
     console.log(`${entry.kind.padEnd(7)} ${entry.id.padEnd(24)} ${entry.web ?? '-'}`)
-  }
-  if (retired.length) {
-    console.log(`\nRetired (not launchable; their screen is not in GAME_SCREENS):`)
-    for (const entry of retired) console.log(`retired ${entry.id.padEnd(24)} ${entry.web ?? '-'}`)
   }
   process.exit(0)
 }
 
 const entry = entries.find(candidate => candidate.id === name)
 if (!entry) {
-  const gone = retired.find(candidate => candidate.id === name)
-  if (gone) {
-    console.error(`Scene "${name}" is retired: ${gone.retired ?? 'its screen is not in GAME_SCREENS'}.`)
-    console.error('It is kept in qa/scenes.json under "retired" for history. Pick a live scene: node scripts/scene.mjs list')
-    process.exit(2)
-  }
   console.error(`Unknown scene "${name}". Run: node scripts/scene.mjs list`)
   process.exit(2)
 }

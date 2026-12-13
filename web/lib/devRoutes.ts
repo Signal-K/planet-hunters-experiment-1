@@ -60,10 +60,6 @@ const MISSION_ROUTE_SHOTS: Record<string, Record<string, string>> = {
 const UI_ROUTE_PRESETS: Record<string, string> = {
   'mission-board': 'ui-mission-board',
   'target-picker': 'ui-target-picker',
-  'tess-discovery': 'ui-tess-discovery',
-  'instrument-hub': 'ui-instrument-hub',
-  'saturn-storm-search': 'ui-saturn-storm-search',
-  galaxy: 'ui-tess-discovery',
   'ship-customizer': 'ship-customizer',
   hangar: 'ui-hangar-assembly',
   'hangar-assembly': 'ui-hangar-assembly',

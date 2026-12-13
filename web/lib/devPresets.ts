@@ -103,8 +103,6 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-timed-comet', label: 'Timed comet', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-map-live-event', label: 'Live map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-map-event-expired', label: 'Expired map event', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
-      { key: 'ui-discovery-follow-up', label: 'Discovery follow-up', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
-      { key: 'ui-discovery-follow-up-readings', label: 'Discovery readings', hint: 'Cycle 12 isolated scene', stage: 'free-ops' },
       { key: 'ui-agency-gradient', label: 'Agency gradient', hint: 'Earned Mars finish and base choices', stage: 'free-ops' },
       { key: 'solar-system-onboarding', label: 'Solar system start', hint: 'Fresh agency, Moon selected, scanning satellite is the first objective', stage: 'tutorial' },
       { key: 'solar-system-moon-charted', label: 'Moon expedition start', hint: 'Satellite online, Moon charted, plan a lunar expedition', stage: 'free-ops' },
@@ -151,9 +149,6 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-flight-return', label: '3D return flight', hint: 'SSL-847: timed cruise home, painted blue from the workshop, long enough to inspect every viewport and offline rendering', stage: 'free-ops' },
       { key: 'telescope-transit',  label: 'Transit',  hint: 'Rocket physically en route to Earth orbit to deploy the telescope — dev "Skip ▸" button fast-forwards this. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'telescope-debrief',  label: 'Debrief',  hint: 'Telescope deployed, satellite launched — post-onboarding, Exploration unlocked', stage: 'free-ops' },
-      { key: 'ui-tess-training', label: 'Telescope training', hint: 'Training try 2 of 3: mark the dip in the training light curve and Submit · Transit to see the result card', stage: 'free-ops' },
-      { key: 'ui-tess-receipt', label: 'TESS contribution receipt', hint: 'Confirmed research and existing fragments after classification', stage: 'free-ops' },
-      { key: 'ui-tess-discovery',  label: 'Console',  hint: 'Satellite already in orbit — point it (star map) and review the daily transit-photometry candidate. Stationary, no travel. Use the on-screen dev "+1 DAY" control to preview future days without waiting. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
     ],
   },
   {
@@ -166,17 +161,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-target-picker', label: 'Launch Review', hint: 'Launch review (the target picker is folded in) with the Transport mission loaded — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
       { key: 'ship-customizer', label: 'Ship Customiser', hint: 'Unlocked hangar interior view with Explorer room slots — missionsDone: 1, Exploration NOT unlocked', stage: 'tutorial' },
       { key: 'ui-hangar-assembly', label: 'Hangar Assembly', hint: 'Prospector shipment fitting in the hangar before launchpad transfer — missionsDone: 1', stage: 'tutorial' },
-      { key: 'ui-research-calendar-empty', label: 'Research calendar, empty', hint: 'Control Station with no stamps yet', stage: 'free-ops' },
-      { key: 'ui-research-calendar-month-half', label: 'Research calendar, half month', hint: 'Control Station with stamps on most days so far this month', stage: 'free-ops' },
-      { key: 'ui-agency-programme', label: 'Agency programme', hint: 'SSL-852: two orbital instruments, shared findings and serviceable craft', stage: 'free-ops' },
-      { key: 'ui-agency-research', label: 'Agency research', hint: 'SSL-852: Agency path and shared frontier, behind the weekly passport', stage: 'free-ops' },
-      { key: 'ui-craft-service', label: 'Data hub, worn craft', hint: 'SSL-852: the space telescope is worn by use and a solar storm, the Saturn satellite has failed; both offer servicing', stage: 'free-ops' },
-      { key: 'ui-instrument-hub', label: 'Control Station', hint: 'One hub for telescopes and satellites. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
-      { key: 'ui-radio-meteors', label: 'Meteor radio', hint: 'Real BRAMS radio spectrograms from Radio Meteor Zoo (live Panoptes queue): box the meteor echoes. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
-      { key: 'ui-saturn-storm-search', label: 'Saturn Storm Search', hint: 'Saturn satellite launched — Cassini frame classify screen. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
-      { key: 'ui-asteroid-discovery', label: 'Asteroid Discovery', hint: 'Space Telescope built (STS-622) — live NEOCP candidate review, requires seeded asteroid_candidates on the shared backend. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'ui-orionids-events-stage2', label: 'Orionids: radio step', hint: 'Mission board at event stage 2: the Orionids card opens mission 2 on ORI-1', stage: 'free-ops' },
-      { key: 'ui-radio-meteors-last', label: 'Meteor radio: last check', hint: 'Orionids mission 2 with 2 of 3 recordings checked: the next send completes the chain and grades the badge', stage: 'free-ops' },
       { key: 'ui-orionids-ready', label: 'Orionids: ready', hint: 'Field guide complete, Orionids event focused, ready to choose the shower mission', stage: 'free-ops' },
       { key: 'ui-free-mining-silo-full', label: 'Free mining run, silo full', hint: 'Free run with the 40-unit Surface Silo already full (iron, cobalt, nickel). Free mining only stores, so what does not fit is left behind. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'loop-base', label: 'Core loop start', hint: 'Starter Base (launchpad, hangar, control station, Surface Silo) with Exploration unlocked: the start of the map → launch → mine → debrief loop', stage: 'free-ops' },
@@ -188,40 +173,18 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: 'ui-orionids-shower-debrief', label: 'Shower run: debrief', hint: 'Filled shower run back home: run payout card, fragments kept, haul to sell. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'ui-launch-review', label: 'Launch review (single rocket)', hint: 'Single-rocket launch review reached from the solar map: place, work, cargo, rocket, Launch. Starter Base, Exploration', stage: 'free-ops' },
       { key: 'ui-mission-log', label: 'Mission Log', hint: 'Mission Log tray over Base. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
-      { key: 'ui-community-research-leonids', label: 'Community research: Leonids', hint: 'Explorer path in the Leonids week, pinned to 16 Nov 09:00 UTC (override with &at=). The event panel counts down to the peak and the event step leads the path', stage: 'free-ops' },
       { key: 'ui-clients-surplus', label: 'Clients: sell surplus', hint: 'SSL-734: Helios at affinity level 3 with platinum in the silo: its card sells surplus straight to Helios, 10% over the Exchange, up to 10 units today. Lumen (level 1) says what unlocks it. Open the Clients tab', stage: 'free-ops' },
       { key: 'ui-events-specials-gold', label: 'Events: special missions, gold', hint: 'SSL-657: Orionids and Leonids done in the window (gold), a gold Orionids find voucher and Meteorite Mastery 1. Every special is open, with Mastery +10%', stage: 'free-ops' },
       { key: 'ui-events-specials-silver', label: 'Events: special missions, silver', hint: 'SSL-657: Orionids done after the window (silver), no voucher, no Mastery. Only the impact survey is open; the rest show what they need', stage: 'free-ops' },
       { key: 'ui-leonids-events', label: 'Leonids: events board', hint: 'SSL-831: Leonids live (open with &at=2026-11-17T12:00:00Z for the peak). The Leonids card names mission 1, the shower run, and starts it', stage: 'free-ops' },
       { key: 'ui-leonids-shower-debrief', label: 'Leonids run: debrief', hint: 'SSL-831: filled Leonids run back home: the Leonid fragment sample and LEO-1 is up', stage: 'free-ops' },
       { key: 'ui-leonids-events-leo1', label: 'Leonids: LEO-1 step', hint: 'SSL-831: Leonids run done, 1 of 3 LEO-1 recordings checked. The card opens LEO-1', stage: 'free-ops' },
-      { key: 'ui-radio-receipt-pending', label: 'Event pending receipt', hint: 'Locally saved event work awaiting research confirmation', stage: 'free-ops' },
-      { key: 'ui-radio-receipt', label: 'Event contribution receipt', hint: 'Saved LEO-1 result, confirmed research and preserved fragment ledger', stage: 'free-ops' },
-      { key: 'ui-radio-meteors-leo1', label: 'Meteor radio: LEO-1 last check', hint: 'SSL-831: Leonids mission 2 on LEO-1 with 2 of 3 recordings checked since the run (and older ORI-1 checks that do not count). The next send grades the badge', stage: 'free-ops' },
-      { key: 'ui-community-research-leonids-leo1', label: 'Community research: Leonids LEO-1', hint: 'SSL-831: Explorer path in the Leonids week, run done, 1 of 3 LEO-1 recordings: the event step names LEO-1 and the history shows the fragment sample', stage: 'free-ops' },
       { key: 'ui-probe-launch', label: 'Survey probe: launch', hint: 'SSL-773: control station built, Exploration. The Program tab offers survey probes to the two nearest bodies without one', stage: 'free-ops' },
       { key: 'ui-probe-debrief', label: 'Survey probe: debrief', hint: 'SSL-773: probe released into orbit at Eros; it waits for SCAN at the Data hub', stage: 'free-ops' },
-      { key: 'ui-probe-watch', label: 'Field probe: watch the shower', hint: 'SSL-772: stationary lunar camera at the Leonids peak; confirm impacts. Observations survive reload in an isolated fixture save.', stage: 'free-ops' },
       { key: 'ui-probe-mars', label: 'Mars probe readings', hint: 'Survey deposits on Mars', stage: 'free-ops' },
       { key: 'ui-probe-europa', label: 'Europa probe readings', hint: 'Survey deposits on Europa', stage: 'free-ops' },
-      { key: 'ui-probe-receipt', label: 'Probe confirmed receipt', hint: 'Server-confirmed research after a probe download', stage: 'free-ops' },
-      { key: 'ui-probe-scan', label: 'Survey probe: readings', hint: 'SSL-832: SCAN starts timed mapping. Eros has 13 of 24 sectors mapped (4 new since the last visit); Vesta has just arrived', stage: 'free-ops' },
-      { key: 'ui-probe-subsurface', label: 'Survey probe: subsurface', hint: 'Shallow and deep timed passes open in order after download', stage: 'free-ops' },
-      { key: 'ui-probe-science', label: 'Survey probe: citizen science', hint: 'Level 4 spectrum marking and logged readings', stage: 'free-ops' },
-      { key: 'ui-second-ground-telescope', label: 'Control Station: second ground telescope', hint: 'SSL-802: one ground telescope standing on the West annex and ₣6M in hand: Add a telescope buys the second one (₣2M) into the Unplaced tray', stage: 'free-ops' },
-      { key: 'ui-probe-hub', label: 'Survey probe: data hub', hint: 'SSL-773: the data hub with the space telescope, the Saturn satellite and a survey probe at Eros with new sectors mapped', stage: 'free-ops' },
-      { key: 'ui-community-research-event-before', label: 'Community research: before a shower', hint: 'SSL-775: pinned to 20 Sep. The event panel previews the Orionids: when they start, what to do, the badge tiers', stage: 'free-ops' },
-      { key: 'ui-community-research-event-after', label: 'Community research: after a shower', hint: 'SSL-775: pinned to 3 Dec. The Leonids ended on 30 Nov; the panel keeps the finished record and names the Geminids next', stage: 'free-ops' },
-      { key: 'ui-community-research-geminids', label: 'Community research: Geminids', hint: 'Explorer path in the Geminids week. Open the stage with &at=2026-12-14T00:00:00Z so the shower is live', stage: 'free-ops' },
-      { key: 'ui-community-research-orionids', label: 'Community research: Orionids 2 of 2', hint: 'Explorer path this week, on Orionids mission 2 with two ORI-1 recordings checked: the event step points at ORI-1 and the history shows the story items', stage: 'free-ops' },
-      { key: 'ui-sky-pointing', label: 'Sky pointing', hint: 'Space telescope and Saturn orbiter online: steer the sight anywhere on the sky with the stick and lock on', stage: 'free-ops' },
       { key: 'ui-signal-dialogue', label: 'Signals ready dismissal', hint: 'SSL-868: pointed space telescope with its live daily feed; dismiss the signal popup and leave and revisit the Base', stage: 'free-ops' },
       { key: 'ui-sky-dialogue', label: 'Sky dialogue', hint: 'Base with the control station and a launched space telescope that has no target this week: the sky asks you to point it', stage: 'free-ops' },
-      { key: 'ui-research-passport', label: 'Research: This week tab', hint: 'SSL-849/SSL-886: Community research opens on the This week tab: seven stamp places, earned current part and past weeks', stage: 'free-ops' },
-      { key: 'ui-research-passport-unconfirmed', label: 'This week: waiting to sync', hint: 'Local stamp fills the bar but does not grant an unconfirmed part', stage: 'free-ops' },
-      { key: 'ui-research-passport-missed', label: 'This week: no contribution', hint: 'Shared goal reached; player must contribute before earning the weekly part', stage: 'free-ops' },
-      { key: 'ui-research-passport-empty', label: 'This week: open page', hint: 'No stamps yet; shared weekly progress below the goal', stage: 'free-ops' },
-      { key: 'ui-community-research', label: 'Community research', hint: 'Community research: the Week, Step, Rewards and Votes tabs, the live event and the weekly path. Post-onboarding, Exploration unlocked', stage: 'free-ops' },
       { key: 'constellation-hub', label: 'Constellation Base', hint: 'Base after a completed mission, with the authored sky constellations visible', stage: 'free-ops' },
       { key: 'hub-pad-l2', label: 'Base: launchpad level 2', hint: 'Launchpad upgraded once: taller tower, five arms, flame trench (SSL-693)', stage: 'free-ops' },
       { key: 'hub-telescope-upgrades', label: 'Ground telescope upgrades', hint: 'SSL-855: owned unplaced telescope, 3 U iron for levels 2 and 3; open Build in Menu', stage: 'free-ops' },
@@ -822,150 +785,8 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
 
-    case 'ui-tess-training':
-      return {
-        screen: 'tess-discovery',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          flightPlan: { completed: { mining: true }, hidden: false },
-        },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
-    case 'ui-tess-receipt': {
-      const base = fixture('ui-tess-discovery')!
-      const at = Date.now(), day = new Date(at).toISOString().slice(0, 10)
-      return { ...base, player: { ...base.player!, researchFragments: 17, tessClassifications: { [VISUAL_TESS_CANDIDATE.id]: { subjectId: VISUAL_TESS_CANDIDATE.id, verdict: 'not_planet', ranges: [], submittedAt: at } }, researchStamps: { [day]: ['classification'] } } }
-    }
-
-    case 'ui-tess-discovery':
-      return {
-        screen: 'tess-discovery',
-        visualFixture: 'tess',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          transitSatelliteLaunchedAt: Date.now() - 86_400_000,
-          // Level 3 so the fixture shows three unlocked console finishes (Indigo, Ember, Aurora).
-          transitSatelliteLevel: 3,
-          researchAnnotations: 3,
-          researchXP: 180,
-        },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
-    case 'ui-research-calendar-empty':
-      return instrumentHubFixture({})
-
-    case 'ui-research-calendar-month-half': {
-      // Most days of this UTC month up to today, with a second kind on some, so streak, gaps and the dot all show.
-      const today = new Date()
-      const stamps: NonNullable<Player['researchStamps']> = {}
-      for (let day = 1; day <= today.getUTCDate(); day += 1) {
-        if (day % 3 === 0) continue
-        const key = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), day)).toISOString().slice(0, 10)
-        stamps[key] = day % 4 === 0 ? ['classification', 'event'] : ['survey']
-      }
-      return instrumentHubFixture(stamps)
-    }
-
-    case 'ui-instrument-hub':
-      return instrumentHubFixture()
-
-    // SSL-773: survey probes. Two sectors of Eros were read yesterday; Vesta's probe has just arrived.
-    // SSL-802: the first ground telescope stands on the West annex; the second slot is free.
-    case 'ui-second-ground-telescope': {
-      const hub = instrumentHubFixture()
-      const p = hub.player!
-      return { ...hub, player: { ...p, francs: 6_000_000, placed: [...p.placed, 'ground-telescope'], placementPlots: { ...p.placementPlots, 'ground-telescope': 10 }, groundTelescopeGrandfathered: false, scanFollowUp: null } }
-    }
-
-    // SSL-852: craft wear. Serviced 25 and 55 days ago, with a Kp 6.67 storm three days ago: the space telescope is
-    // worn (half data) and the Saturn satellite has failed. Both offer a servicing mission.
-    case 'ui-discovery-follow-up':
-    case 'ui-discovery-follow-up-readings':
-    case 'ui-agency-programme':
-    case 'ui-agency-research': {
-      const hub = instrumentHubFixture()
-      const now = Date.now()
-      const world = { id: 'exo-shared-852', name: 'Community transit candidate', type: 'exoplanet' as const, orbit: 5, difficulty: 'L2' as const, minerals: ['iron', 'silicon'], brief: 'Stage fixture for a community-verified transit world.' }
-      return { ...hub, screen: name === 'ui-agency-research' ? 'community-research' : 'instrument-hub', player: {
-        ...hub.player!,
-        ...(name.startsWith('ui-discovery-follow-up') ? { francs: 150_000_000, agencyUnlocks: [...new Set([...(hub.player!.agencyUnlocks ?? []), 'data-hub' as const])] } : {}),
-        ...(name === 'ui-discovery-follow-up-readings' ? { probes: { [world.id]: { launchedAt: now - 86400000, goalSectors: 6, readings: Object.fromEntries(['0_0', '1_0'].map(id => [id, { at: now, marked: [], deposits: sectorDeposits(world, id) }])) } } } : {}),
-        placed: ['launchpad', 'control-station', 'surface-silo', 'ground-telescope'], placementPlots: { launchpad: 0, 'control-station': 1, 'surface-silo': 6, 'ground-telescope': 10 }, groundTelescopeLevels: { 'ground-telescope': 2 },
-        transitSatelliteLaunchedAt: now - 86400000, saturnImagerLaunchedAt: now - 86400000,
-        telescopeAim: { transit: { week: weekKey(now) }, 'deep-space': { week: weekKey(now) }, saturn: { week: weekKey(now) } },
-        agencyLaunches: { 'fixture-1': { craft: 'space-telescope', at: now - 86400000 }, 'fixture-2': { craft: 'space-telescope', at: now - 3600000 } }, agencyDonations: { 'space-telescope': true },
-        agencyCommunity: { projects: { 'exoplanet-hunters': { contributions: 42, donatedPerDay: 1 }, 'asteroid-discovery': { contributions: 18, donatedPerDay: 1 }, 'saturn-storms': { contributions: 7, donatedPerDay: 0 }, 'deposit-survey': { contributions: 6, donatedPerDay: 0 }, 'meteor-echoes': { contributions: 9, donatedPerDay: 0 } }, surveys: { eros: ['0_0', '1_0'], [world.id]: ['0_0', '1_0', '2_0', '3_0'] }, worlds: { [world.id]: world } },
-        stagedRockets: [{ id: 'qa-agency-vehicle', rocketId: 'explorer', location: 'launchpad', source: 'fabricated', rocket: rocketConfigForModel({ id: ROCKET_IDS.explorer }), missionId: '', targetId: '' }], selectedStagedRocketId: 'qa-agency-vehicle',
-      } }
-    }
-
-    case 'ui-craft-service': {
-      const hub = instrumentHubFixture()
-      const day = 86_400_000
-      const now = Date.now()
-      const stormDay = new Date(now - 3 * day).toISOString().slice(0, 10)
-      return {
-        ...hub,
-        player: {
-          ...hub.player!,
-          stagedRockets: [{ id: 'qa-service-vehicle', rocketId: 'explorer', location: 'launchpad', source: 'fabricated', rocket: rocketConfigForModel({ id: ROCKET_IDS.explorer }), missionId: '', targetId: '' }], selectedStagedRocketId: 'qa-service-vehicle',
-          transitSatelliteLaunchedAt: now - 90 * day,
-          saturnImagerLaunchedAt: now - 90 * day,
-          craftServicedAt: { 'space-telescope': now - 25 * day, 'saturn-satellite': now - 55 * day },
-          spaceStorms: { [stormDay]: 6.67 },
-        },
-      }
-    }
-
-    case 'ui-probe-hub': {
-      const hub = instrumentHubFixture()
-      return { ...hub, player: { ...hub.player!, probes: probeFixture() } }
-    }
-
-    case 'ui-probe-watch':
-      return { screen: 'probe-watch', player: { ...POST_ONBOARDING_PLAYER }, tutorial: false, targetId: null, missionId: null, popup: null }
-
-    case 'ui-probe-subsurface':
-    case 'ui-probe-science': {
-      const base = fixture('ui-probe-scan')!
-      const at = Date.now() - 48 * 3_600_000
-      const target = TARGETS.find(t => t.id === 'eros')!
-      const readings = Object.fromEntries(sectorIds().slice(0, 2).map(id => [id, { at, marked: [], deposits: sectorDeposits(target, id) }]))
-      return { ...base, player: { ...base.player!, probes: { eros: { launchedAt: at, goalSectors: 2, readings, ...(name === 'ui-probe-science' ? { subsurface: { 2: { startedAt: at, readings }, 3: { startedAt: at, readings } } } : {}) } } } }
-    }
-
-    case 'ui-probe-receipt':
-      return fixture('ui-probe-scan')
-
     case 'ui-probe-mars':
     case 'ui-probe-europa':
-    case 'ui-probe-scan':
-      return {
-        screen: 'probe-scan',
-        player: { ...POST_ONBOARDING_PLAYER, placed: ['launchpad', 'control-station'], placementPlots: { launchpad: 0, 'control-station': 1 }, probes: probeFixture(name === 'ui-probe-scan' ? 'eros' : name.slice(9)) },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
     case 'ui-probe-launch':
       return {
         screen: 'missions',
@@ -999,63 +820,6 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
 
-    case 'ui-saturn-storm-search':
-      return {
-        screen: 'saturn-storm-search',
-        player: {
-          ...ASTEROID_DISCOVERY_PLAYER,
-          transitSatelliteLaunchedAt: Date.now() - 86_400_000,
-          transitSatelliteLevel: 1,
-          deepSpaceTelescopeBuilt: true,
-          saturnImagerLaunchedAt: Date.now() - 86_400_000,
-          telescopeAim: { saturn: { week: weekKey(Date.now()), sector: 'band' } },
-        },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
-    case 'ui-radio-meteors':
-    case 'ui-radio-meteors-last':
-      // SSL-714: Orionids mission 2 on ORI-1. The "last" fixture has two recordings already checked.
-      return {
-        screen: 'radio-meteors',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          orionidsEventStage: 2,
-          orionidsFragments: { caught: 25, redeemed: 0 },
-          radioMeteorClassifications: name === 'ui-radio-meteors-last' ? Object.fromEntries(['fixture-a', 'fixture-b'].map(id => [id, {
-            subjectId: id, workflowId: '33017', imageUrl: '', filename: '', imageWidth: 949, imageHeight: 543, boxes: [], submittedAt: Date.UTC(2026, 9, 29),
-          }])) : undefined,
-        },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
-        lastCargo: null,
-        popup: null,
-      }
-
-    case 'ui-asteroid-discovery':
-      return {
-        screen: 'asteroid-discovery',
-        visualFixture: 'asteroid',
-        player: ASTEROID_DISCOVERY_PLAYER,
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
-    // SSL-651: the Orionids shower run with its order filled. 25 caught in all, 5 before this run was accepted.
     case 'ui-orionids-shower-mining':
     case 'ui-orionids-shower-mining-fresh':
     case 'ui-orionids-shower-debrief': {
@@ -1193,39 +957,6 @@ function fixture(name: string): Partial<GameState> | null {
       }
     }
 
-    case 'ui-radio-receipt-pending':
-      return fixture('ui-radio-receipt')
-
-    case 'ui-radio-receipt': {
-      const base = fixture('ui-radio-meteors-leo1')!
-      const at = Date.now(), day = new Date(at).toISOString().slice(0, 10)
-      const result = { subjectId: 'receipt-radio-883', eventId: 'leonids-2026', workflowId: '33017', imageUrl: '', filename: 'Saved LEO-1 recording', imageWidth: 949, imageHeight: 543, boxes: [], submittedAt: at }
-      const p: Player = { ...base.player!, radioMeteorClassifications: { ...base.player!.radioMeteorClassifications, [result.subjectId]: result }, researchStamps: { [day]: ['classification', 'event'] } }
-      return { ...base, player: completeChainRadio(p, getShowerChain('leonids-2026')!, at).player }
-    }
-
-    case 'ui-radio-meteors-leo1': {
-      const runAt = Date.now() - 3_600_000
-      return {
-        screen: 'radio-meteors',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          orionidsEventStage: 3,
-          showerChains: { 'leonids-2026': { stage: 1, at: runAt } },
-          showerFragments: { 'leonids-2026': { caught: 20, redeemed: 0 } },
-          // Two ORI-1 checks from October do not count toward LEO-1; two since the Leonids run do.
-          radioMeteorClassifications: { ...leonidRecordings(['ori-a', 'ori-b'], Date.UTC(2026, 9, 29)), ...leonidRecordings(['leo-a', 'leo-b'], runAt + 60_000) },
-        },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
-        lastCargo: null,
-        popup: null,
-      }
-    }
-
     case 'loop-base':
       return {
         screen: 'hub',
@@ -1301,55 +1032,6 @@ function fixture(name: string): Partial<GameState> | null {
         popup: null,
       }
 
-    case 'ui-research-passport':
-    case 'ui-research-passport-unconfirmed':
-    case 'ui-research-passport-missed':
-    case 'ui-research-passport-empty': {
-      const now = Date.now()
-      const week = weekKey(now)
-      const start = Date.parse(`${week}T00:00:00Z`)
-      const today = new Date(now).toISOString().slice(0, 10)
-      const day = (offset: number) => new Date(start + offset * 86_400_000).toISOString().slice(0, 10)
-      const stamps = name === 'ui-research-passport' ? { [week]: ['survey', 'classification'], ...(day(1) <= today ? { [day(1)]: ['gift'] } : {}), [today]: ['review'], [day(-4)]: ['event'] } : name === 'ui-research-passport-unconfirmed' ? { [today]: ['classification'] } : {}
-      return {
-        ...fixture('ui-community-research')!,
-        player: { ...POST_ONBOARDING_PLAYER, researchStamps: stamps as Player['researchStamps'],
-          researchFirstStamps: name === 'ui-research-passport' ? { [week]: { kind: 'survey', at: start + 3_600_000 } } : {} },
-      }
-    }
-    case 'ui-community-research':
-      return {
-        screen: 'community-research',
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          // Existing-save acceptance fixture: the Orionids run has already
-          // stamped today's event contribution for the community history view.
-          researchStamps: { [new Date().toISOString().slice(0, 10)]: ['event'] },
-          // Two telescopes online, so choosing the week's path asks where to point them.
-          transitSatelliteLaunchedAt: Date.now() - 86_400_000,
-          transitSatelliteLevel: 1,
-          saturnImagerLaunchedAt: Date.now() - 86_400_000,
-        },
-        tutorial: false,
-        doneSteps: TRAINING_DONE,
-        missionId: null,
-        targetId: null,
-        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        lastCargo: null,
-        popup: null,
-      }
-
-    case 'ui-sky-pointing':
-      return {
-        screen: 'sky-pointing',
-        popup: null,
-        player: {
-          ...POST_ONBOARDING_PLAYER, transitSatelliteLaunchedAt: Date.now() - 86_400_000, transitSatelliteLevel: 1, saturnImagerLaunchedAt: Date.now() - 86_400_000,
-          // SSL-830: a few weeks of mapping, so the chart and the whole-sky overview show progress.
-          skyMap: Object.fromEntries(['18_8', '20_8', '19_7', '17_9', '5_6', '6_6', '12_3', '0_10'].map((id, i) => [id, { week: `2026-W${40 + i}`, instrument: i % 3 === 2 ? 'deep-space' as const : 'transit' as const }])),
-        },
-      }
-
     case 'ui-signal-dialogue': {
       const base = fixture('ui-sky-dialogue')!
       return { ...base, player: { ...base.player!, telescopeAim: { transit: { week: weekKey(Date.now()), sector: 'band' }, 'deep-space': { week: weekKey(Date.now()), sector: 'band' }, saturn: { week: weekKey(Date.now()), sector: 'band' } } } }
@@ -1368,71 +1050,6 @@ function fixture(name: string): Partial<GameState> | null {
           transitSatelliteLaunchedAt: Date.now() - 86_400_000,
           transitSatelliteLevel: 1,
           telescopeAim: undefined,
-        },
-      }
-    }
-
-    case 'ui-community-research-event-after': {
-      const checkedAt = Date.now()
-      const runAt = checkedAt - 5 * 86_400_000
-      return {
-        ...fixture('ui-community-research')!,
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          researchPath: { week: weekKey(checkedAt), path: 'explorer', pointing: 'transit' },
-          researchStamps: {},
-          showerChains: { 'leonids-2026': { stage: 2, at: runAt } },
-          showerFragments: { 'leonids-2026': { caught: 20, redeemed: 0 } },
-          badges: { 'leonids-2026': { eventId: 'leonids-2026', tier: 'gold', earnedAt: runAt } },
-        },
-      }
-    }
-    case 'ui-community-research-event-before':
-    case 'ui-community-research-leonids':
-    case 'ui-community-research-geminids': {
-      // SSL-774: a declared shower with no saved stage yet. Same screen, its own event step.
-      const checkedAt = Date.now()
-      return {
-        ...fixture('ui-community-research')!,
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          researchPath: { week: weekKey(checkedAt), path: 'explorer', pointing: 'transit' },
-          researchStamps: {},
-        },
-      }
-    }
-
-    case 'ui-community-research-leonids-leo1': {
-      const checkedAt = Date.now()
-      const runAt = checkedAt - 3_600_000
-      return {
-        ...fixture('ui-community-research')!,
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          researchPath: { week: weekKey(checkedAt), path: 'explorer', pointing: 'transit' },
-          researchStamps: { [new Date(checkedAt).toISOString().slice(0, 10)]: ['classification', 'event'] },
-          showerChains: { 'leonids-2026': { stage: 1, at: runAt } },
-          showerFragments: { 'leonids-2026': { caught: 20, redeemed: 0 } },
-          radioMeteorClassifications: leonidRecordings(['leo-a'], runAt + 60_000),
-        },
-      }
-    }
-
-    case 'ui-community-research-orionids': {
-      // SSL-714: the Orionids chain inside Community research.
-      const today = new Date().toISOString().slice(0, 10)
-      const checkedAt = Date.now()
-      return {
-        ...fixture('ui-community-research')!,
-        player: {
-          ...POST_ONBOARDING_PLAYER,
-          researchPath: { week: weekKey(checkedAt), path: 'explorer', pointing: 'transit' },
-          researchStamps: { [today]: ['classification', 'event'] },
-          orionidsEventStage: 2,
-          orionidsFragments: { caught: 25, redeemed: 0 },
-          radioMeteorClassifications: Object.fromEntries(['fixture-a', 'fixture-b'].map(id => [id, {
-            subjectId: id, workflowId: '33017', imageUrl: '', filename: '', imageWidth: 949, imageHeight: 543, boxes: [], submittedAt: checkedAt,
-          }])),
         },
       }
     }

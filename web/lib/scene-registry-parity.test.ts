@@ -4,16 +4,14 @@ import { join } from 'node:path'
 import { DEV_GROUPS, SANDBOX_FIXTURES, resolvePreset } from './devPresets'
 import { GAME_SCREENS } from './game-screens'
 
-// qa/scenes.json is the launch registry. `scenes` are scenes a person can open
-// and that `scene.mjs --check` must prove; `retired` keeps the rows whose screen
-// the router no longer draws, so the history and ticket ids stay findable.
-// Native fixtures must resolve unless a row explicitly defers them.
+// qa/scenes.json is the launch registry: every row must open a screen the
+// router draws, under a name a person can find. Native fixtures must resolve
+// unless a row explicitly defers them.
 type Row = { id: string; web?: string; native?: string; nativeDeferred?: string }
 const root = join(process.cwd(), '..')
 const raw = JSON.parse(readFileSync(join(root, 'qa/scenes.json'), 'utf8'))
 const registry = raw.scenes as Row[]
-const retired = (raw.retired ?? []) as Row[]
-const all = [...registry, ...retired]
+const all = registry
 const swift = ['SceneCatalog.swift', 'SceneCatalog+BaseWorld.swift']
   .map(f => readFileSync(join(root, 'native/App', f), 'utf8')).join('\n')
 const nativeIds = new Set([...swift.matchAll(/scene\("([^"\\]+)"/g)].map(m => m[1]))
@@ -31,10 +29,10 @@ describe('scene registry parity', () => {
     expect(all.filter(s => !s.web || !webKeys.has(s.web)).map(s => `${s.id} -> ${s.web}`)).toEqual([])
   })
   it('every live scene opens a screen the router draws', () => {
-    // A preset that sets a retired screen renders the Base instead. The scene
-    // check cannot prove the named scene, so such a row belongs in `retired`.
+    // A preset that sets a retired screen renders the Base instead, so the
+    // scene check cannot prove the named scene. Never register such a row.
     const anchored = new Set<string>(GAME_SCREENS as readonly string[])
-    expect(registry
+    expect([...registry, ...((raw.missions ?? []) as Row[])]
       .filter(s => s.web)
       .map(s => ({ id: s.id, screen: (resolvePreset(s.web!) as { screen?: string } | null)?.screen }))
       .filter(({ screen }) => !screen || !anchored.has(screen))

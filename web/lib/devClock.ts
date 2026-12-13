@@ -1,10 +1,6 @@
 
 
-const PRESET_CLOCK: Record<string, string> = {
-  'ui-community-research-event-before': '2026-09-20T12:00:00Z',
-  'ui-community-research-leonids': '2026-11-16T09:00:00Z',
-  'ui-community-research-event-after': '2026-12-03T12:00:00Z',
-}
+const PRESET_CLOCK: Record<string, string> = {}
 
 if (typeof window !== 'undefined') {
   const query = new URLSearchParams(window.location.search)

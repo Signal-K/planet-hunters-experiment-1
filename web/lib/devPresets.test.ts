@@ -170,11 +170,6 @@ describe('resolvePreset — recent UI surfaces', () => {
     expect(p.targetId).not.toBeNull()
   })
 
-  it('opens the TESS discovery console with the satellite built and launched', () => {
-    const p = resolvePreset('ui-tess-discovery')!
-    expect(p.screen).toBe('tess-discovery')
-    expect(p.player!.transitSatelliteLaunchedAt).not.toBeNull()
-  })
 })
 
 describe('dev shortcut routes', () => {
