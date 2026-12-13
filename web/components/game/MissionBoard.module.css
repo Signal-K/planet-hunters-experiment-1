@@ -1433,14 +1433,23 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   .locationPanel .dockWho > h2 { font-size: 21px; }
   .locationScanGate { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 10px; }
   .locationScanGate h3 { margin: 0; font-size: 13px; }
-  .locationScanGate p { grid-column: 1; margin: 2px 0 0; font-size: 11px; line-height: 1.25; }
-  .locationScanGate button { grid-column: 2; grid-row: 1 / span 2; min-width: 168px; min-height: 40px; max-width: none; margin: 0; padding: 0 10px; font-size: 10px; white-space: nowrap; }
+  .locationScanGate p { grid-column: 1; min-width: 0; margin: 2px 0 0; font-size: 16px; line-height: 1.35; }
+  .locationScanGate button { grid-column: 2; grid-row: 1 / span 2; min-width: 44px; min-height: 44px; max-width: none; margin: 0; padding: 0 10px; font-size: 14px; white-space: normal; }
   .locationMission { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 9px; }
   .locationIcon { width: 36px; height: 36px; }
   .locationMission button { min-height: 40px; padding: 0 10px; }
   .locationMissions { gap: 8px; }
   .locationMissions section { gap: 6px; }
   .locationMission details { display: none; }
+}
+@media (orientation: portrait) and (max-width: 380px) {
+  .locationPanel { padding-left: 12px; padding-right: 12px; }
+  .locationScanGate { grid-template-columns: minmax(0, 1fr); }
+  .locationScanGate p,
+  .locationScanGate button { grid-column: 1; grid-row: auto; }
+  .locationScanGate button { width: 100%; }
+  .locationMission { grid-template-columns: 36px minmax(0, 1fr); }
+  .locationMission button { grid-column: 2; justify-self: start; min-height: 44px; }
 }
 .scene .sheet.eventSheet { top: 66px; bottom: 0; height: auto; }
 @media (orientation: landscape) and (max-height: 520px) {

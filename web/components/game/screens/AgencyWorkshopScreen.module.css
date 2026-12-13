@@ -85,7 +85,7 @@
   .stationButton { flex:1 0 66px; min-width:66px; min-height:67px; padding:1px 3px; font-size:14px; }
   .stationButton img { width:35px; height:34px; }
   .stationButton small { font-size:14px; white-space:nowrap; }
-  .partReadout { grid-template-columns:minmax(0,1fr) 40px; gap:5px; min-height:83px; padding-top:5px; }
+  .partReadout { grid-template-columns:minmax(0,1fr) 92px; gap:5px; min-height:83px; padding-top:5px; }
   .partFocus { gap:7px; }
   .partGlyph { flex-basis:48px; width:48px; height:48px; }
   .partEyebrow { font-size:14px; }
@@ -93,7 +93,7 @@
   .partCopy p { display:-webkit-box; overflow:hidden; font-size:14px; line-height:1.28; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
   .partState { padding:4px 5px; font-size:14px; }
   .partControls { flex-direction:column; gap:1px; }
-  .partControls button { width:38px; height:30px; }
+  .partControls button { box-sizing:border-box; width:44px; min-width:44px; height:44px; min-height:44px; }
   .researchStrip { display:grid; grid-template-columns:30px minmax(0,1fr); column-gap:7px; row-gap:3px; margin-top:3px; padding:4px 0 0; border-left:0; border-top:1px solid #547a90; }
   .researchStrip { grid-column:1/-1; }
   .researchStrip > img { width:27px; height:30px; }
