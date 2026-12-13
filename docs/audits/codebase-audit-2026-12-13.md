@@ -440,6 +440,13 @@ final sweep has no image 404s. 105 PNGs (1.7 MB) stay deleted. Ten sprites that 
 manifest test names and 36 that the base-world TOML names are kept. The earlier 189
 count was stale; the manifest now holds 95 entries.
 
+Follow-up check (13 Dec): the only loader of `/game/assets/manifest.json` is
+`GameCanvas`, and no file renders `<GameCanvas>`; `MiningCanvas` takes other names
+from the same barrel. A five-screen play with a built Base (hub `cp-mid`, map,
+launch review, mining, debrief) logged zero manifest requests, zero image 404s and
+no broken images. The Base drew its launchpad, Surface storage and Agency hub. The
+deletions stand; nothing needed a restore.
+
 Still open: the retired `Screen` ids.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
