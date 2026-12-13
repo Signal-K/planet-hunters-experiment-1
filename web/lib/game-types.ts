@@ -159,6 +159,8 @@ export interface PlayerLocation {
 }
 
 export interface Player {
+  /** Set only after the TakeOn habitat is confirmed in the authenticated voxel field. */
+  firstOutpostPlacedAt?: number
   /** Launch of the dedicated planetary survey satellite, independent of science telescopes. */
   planetScanSatelliteLaunchedAt?: number | null
   skyEventLocation?: PlayerLocation | null
@@ -520,6 +522,7 @@ export interface GameActions {
   landnamSynced: boolean
   authGateOpen: boolean
   authGateError: string | null
+  markFirstOutpostPlaced: () => Promise<boolean>
   signInFromGate: (email: string, password: string) => Promise<void>
   /** Resolves 'code' when the reset continues with an emailed code (Clerk). */
   requestPasswordResetFromGate: (email: string) => Promise<'code' | void>

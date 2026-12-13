@@ -279,6 +279,19 @@ export class LandnamSync implements SyncAdapter {
     return save
   }
 
+  /** True only after a completed habitat is present in this user's saved field. */
+  async hasPersistedHabitat(missionId: string): Promise<boolean> {
+    await this.saveTail
+    const userId = this.userId
+    if (!userId) return false
+    const worldFilter = this.worldFilter(userId, missionId)
+    await getOutbox().flush()
+    if (await getOutbox().has(op => isPendingField(op, worldFilter))) return false
+    const filter = `${worldFilter} && blueprint_slug = "habitat"`
+    const structures = await this.client.collection('structures').getFullList({ filter })
+    return structures.some(structure => textField(structure, 'blueprint_slug') === 'habitat')
+  }
+
   private async persistMission(state: MissionState, roverName: string): Promise<void> {
     const userId = this.userId
     if (!userId) {

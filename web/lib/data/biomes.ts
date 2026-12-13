@@ -38,6 +38,7 @@ export type BiomeId =
   | 'cloud-platform'
   // Landnam sterile skins
   | 'salt-flats'
+  | 'silica-regolith'
   | 'obsidian-shelf'
   | 'lava-fields'
   | 'ash-plains'
@@ -100,6 +101,7 @@ export const BIOME_META: Record<BiomeId, BiomeMeta> = {
 
   // ── sterile skins ──
   'salt-flats': { id: 'salt-flats', label: 'Salt flats', color: '#f1e4e8', shade: '#c9a9b6', help: 'Blinding pink-white evaporite crust where an ocean used to be.', lifeCapacity: 0 },
+  'silica-regolith': { id: 'silica-regolith', label: 'Silica-rich regolith', color: '#b8b6a7', shade: '#77776f', help: 'Silicate-rich impact dust that can be fused into construction glass.', lifeCapacity: 0 },
   'obsidian-shelf': { id: 'obsidian-shelf', label: 'Obsidian shelf', color: '#2b2438', shade: '#151021', help: 'Glassy black volcanic plate, shot through with violet fractures.', lifeCapacity: 0 },
   'lava-fields': { id: 'lava-fields', label: 'Lava fields', color: '#45e4cc', shade: '#14896c', help: 'Fresh basalt flows with glowing channels still open.', lifeCapacity: 0 },
   'ash-plains': { id: 'ash-plains', label: 'Ash plains', color: '#6f6b70', shade: '#454247', help: 'Metres of fine grey ashfall, soft underfoot.', lifeCapacity: 0 },
@@ -289,7 +291,7 @@ const ROCKY_MOON: BiomeProfile = {
   id: 'rocky-moon', label: 'Rocky moon', kind: 'rocky-moon',
   temperature: -50, tempVariance: 0.7, ridge: 0.55, roughness: 0.55,
   bands: [
-    { maxTemp: 0.3, low: 'dust-basin', high: 'crater-highlands' },
+    { maxTemp: 0.3, low: 'silica-regolith', high: 'crater-highlands' },
     { maxTemp: 1, low: 'crater-highlands', high: 'metallic-regolith' },
   ],
 }

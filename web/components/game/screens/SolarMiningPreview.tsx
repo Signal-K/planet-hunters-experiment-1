@@ -9,6 +9,7 @@ import { takeonBodyForTarget } from '@/lib/takeon/bodies'
 import { mineralFromSolarResource } from '@/lib/takeon/solarMining'
 import { SolarFieldSync, solarFieldId } from '@/lib/takeon/SolarFieldSync'
 import SolarFieldConflictRecovery from '@/components/game/SolarFieldConflictRecovery'
+import PlayerOutpostField from './PlayerOutpostField'
 import styles from './SolarMiningPreview.module.css'
 
 /** Isolated fixture storage; never reads or writes the player's local Takeon saves. */
@@ -33,11 +34,12 @@ export default function SolarMiningPreview({ target, zone, persistent = false, r
   const ref = useRef<TakeOnMountHandle>(null)
   const [state, setState] = useState<MissionState | null>(null)
   const [mounted, setMounted] = useState(true)
+  const [outpostOpen, setOutpostOpen] = useState(false)
   const [error, setError] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [drillStatus, setDrillStatus] = useState('')
   const [saving, setSaving] = useState(false)
-  const [checkingReceipt, setCheckingReceipt] = useState(persistent)
+  const [checkingReceipt, setCheckingReceipt] = useState(false)
   const completeRef = useRef(onComplete)
   completeRef.current = onComplete
   const [mountKey, setMountKey] = useState(0)
@@ -112,6 +114,27 @@ export default function SolarMiningPreview({ target, zone, persistent = false, r
     }
     finally { setSaving(false) }
   }
+  const openOutpost = async () => {
+    if (!persistent || busy || (!state && !error)) return
+    setSaving(true)
+    try {
+      if (state) {
+        if (!await ref.current?.saveNow()) throw new Error('Field not ready')
+        await ref.current?.stopSaving()
+      }
+      setMounted(false)
+      setOutpostOpen(true)
+    } catch {
+      setError('Could not save the landing site before opening outpost construction.')
+    } finally { setSaving(false) }
+  }
+  const closeOutpost = async () => {
+    setOutpostOpen(false)
+    setState(null)
+    setMountKey(key => key + 1)
+    setMounted(true)
+  }
+  if (outpostOpen) return <PlayerOutpostField target={target} onBack={() => void closeOutpost()} />
   return <div className={styles.screen} data-testid="solar-mining-preview">
     {mounted && <div className={styles.field} inert={busy}><TakeOnMount key={mountKey} ref={ref} adapter={adapter} missionId={solarFieldId(target.id, zone)} bodyId={takeonBodyForTarget(target)}
       target={target} zone={zone} rover={rover} startView="iso" requireSolarTerrain allowSolarFieldCreation solarMining
@@ -151,6 +174,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, r
         <button type="button" disabled={busy || !state} onClick={() => {
           if (!ref.current?.mine()) setDrillStatus('Cannot drill here. Move the rover and try another spot.')
         }}>DRILL</button>
+        {persistent && <button type="button" disabled={busy || (!state && !error)} onClick={() => void openOutpost()}>ESTABLISH OUTPOST</button>}
 
       </> : <button type="button" onClick={() => { setState(null); setMounted(true) }}>RETURN TO FIELD</button>}
     </div>}

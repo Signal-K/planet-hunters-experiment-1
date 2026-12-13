@@ -386,6 +386,30 @@ export function useAuthSync({
     return { wrote: true }
   }, [saveRemoteState])
 
+  const markFirstOutpostPlaced = useCallback(async (): Promise<boolean> => {
+    const userId = authUserId
+    if (!userId || !backendReady || isPreview || pbLandnam.authStore.record?.id !== userId) return false
+    const filter = gameStateFilter(userId)
+    const outbox = getOutbox()
+    await outbox.flush()
+    if (await outbox.has(op => isQueuedUpsert(op, 'game_states', filter))) return false
+    const current = stateRef.current
+    const placedAt = current.player.firstOutpostPlacedAt ?? Date.now()
+    const nextState = { ...current, player: { ...current.player, firstOutpostPlacedAt: placedAt } }
+    try {
+      const result = await saveRemoteState(userId, nextState)
+      if (!result.wrote || pbLandnam.authStore.record?.id !== userId) return false
+      const record = await pbLandnam.collection('game_states').getFirstListItem(filter)
+      const savedState = record.state as PartialSave | null
+      const savedPlayer = savedState?.player as { firstOutpostPlacedAt?: number } | undefined
+      if (savedPlayer?.firstOutpostPlacedAt !== placedAt) return false
+      setState(previous => ({ ...previous, player: { ...previous.player, firstOutpostPlacedAt: placedAt } }))
+      return true
+    } catch {
+      return false
+    }
+  }, [authUserId, backendReady, isPreview, saveRemoteState, setState, stateRef])
+
   // Track auth identity changes. authRefresh() (called by the session-keepalive
   // effect above) also routes through authStore.save() and therefore fires
   // this same onChange on every renewal — for the same record id, that's not
@@ -1169,7 +1193,7 @@ export function useAuthSync({
   }, [addToast, authUserId, backendReady, isPreview, persistRemoteState, setState, stateRef, storageKey])
 
   return {
-    authUserId, backendReady,
+    authUserId, backendReady, markFirstOutpostPlaced,
     landnamSynced,
     // Signed in but the account's save is not loaded (or confirmed missing)
     // yet. The effect-driven flag alone is set one render after hydration and

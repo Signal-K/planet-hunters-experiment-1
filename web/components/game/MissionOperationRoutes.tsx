@@ -20,6 +20,7 @@ import DebriefScreen from '@/components/game/screens/DebriefScreen'
 import { storageCapacity, storedUnits } from '@/lib/systems/EconomySystem'
 import { TRANSPORT_LESSON_MISSIONS_DONE } from '@/lib/systems/AgencyOnboardingSystem'
 import { isFreeHaulEligibleMission } from '@/lib/data'
+import { usesTakeOnSurface } from '@/lib/mission-surface'
 import { DEBRIS_PRESETS, applyDebrisMined, getSkyEvent } from '@/lib/data/sky-events'
 import { debrisNow } from '@/lib/hooks/useDebrisEvent'
 import { FIREBALL_2026_BADGE, FIREBALL_SUBJECT_ID, grantFireballCatch } from '@/lib/orionids/fireball'
@@ -308,7 +309,8 @@ export default function MissionOperationRoutes({
 
     case 'mining': {
       if (!game.mission || !game.target) return <MissionRunUnavailable game={game} />
-      if ((game.mission.id === 'freeops-self-directed-mining' || game.mission.customPlan?.work === 'mine' || game.mission.category === 'free-mining' || game.mission.id.startsWith('self-directed-')) && !showerForRunMission(game.mission.id)) {
+      const usesTakeOnField = usesTakeOnSurface(game.mission)
+      if ((game.mission.id === 'freeops-self-directed-mining' || game.mission.customPlan?.work === 'mine' || game.mission.category === 'free-mining' || game.mission.id.startsWith('self-directed-')) && !showerForRunMission(game.mission.id) && !usesTakeOnField) {
         const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)
         const capacity = (chassis?.cargo ?? 1) + loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).capacity
         return <MiningTrip target={game.target} minerals={game.catalog.minerals} rocketImageSrc={rocketDisplay.img} capacity={capacity} laserTier={Math.max(game.catalog.parts.drill.find(part => part.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).laserTier ?? 0)} initialCargo={game.player.miningCargoInProgress} initialCharges={game.player.miningLaserCharges}

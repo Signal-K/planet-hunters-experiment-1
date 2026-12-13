@@ -67,6 +67,8 @@ export interface TakeOnMountHandle {
   deposit: () => number
   /** Place a structure on the tile the rover faces. False when the engine refuses (a `buildFailed` event follows). */
   build: (type: StructureType) => boolean
+  /** Craft a TakeOn recipe from real rover cargo (e.g. plates and glass for an outpost). */
+  craft: (recipeId: string) => boolean
   demolish: (structureId: string) => boolean
   rotateStructure: (structureId: string) => boolean
   /** The structure on the tile the rover currently faces, if any. */
@@ -324,6 +326,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     currentState: () => snapshotRef.current?.() ?? null,
     deposit: () => gameRef.current?.deposit() ?? 0,
     build: type => gameRef.current?.build(type) ?? false,
+    craft: recipeId => gameRef.current?.craft(recipeId) ?? false,
     demolish: id => gameRef.current?.demolish(id) ?? false,
     rotateStructure: id => gameRef.current?.rotateStructure(id) ?? false,
     facedStructure: () => {
@@ -437,6 +440,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         const PIXI = await import('pixi.js')
         const { mountRoverGame } = await import('@takeon/pixi')
         const engine = await import('@takeon/engine')
+        await engine.preloadCore({ wasmUrl: new URL('/takeon-engine/takeon-0.3.0.wasm', window.location.origin) })
         // Landnam's structures (roads, factories, silos…) and its biome
         // palette must exist before a saved mission referencing them resumes.
         registerLandnamSandbox(engine)

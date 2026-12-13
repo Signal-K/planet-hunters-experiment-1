@@ -40,6 +40,7 @@ import { contractGroup, type ContractGroup } from '@/lib/contract-groups'
 import { orionidsArchiveUnlocked, orionidsRunAvailable } from '@/lib/orionids/access'
 import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 import styles from './MissionBoard.module.css'
+import { clientContractsUnlocked } from '@/lib/progression/playerOutpost'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
 import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
@@ -800,6 +801,7 @@ export default function MissionBoard({
   const locationCards = pickedId ? cards.filter(item => item.targetIds.includes(pickedId)) : []
   const agencyCards = locationCards.filter(item => !item.client && item.mission.category !== 'free-mining' && !item.mission.id.startsWith('self-directed-') && !locationSteps.some(step => step.id === item.mission.id))
   const clientCards = locationCards.filter(item => item.client)
+  const clientsUnlocked = clientContractsUnlocked(player)
   // A run tied to one body (a probe's targeted run) is offered only there.
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
   const visibleTargets = sourceMineral
@@ -1008,7 +1010,7 @@ export default function MissionBoard({
             </article>)}
           </section>}
           {selectedLocationScanned && <>
-          <section aria-label="Client missions" data-testid="location-client-missions">
+          {clientsUnlocked ? <section aria-label="Client missions" data-testid="location-client-missions">
             <h3>Client missions</h3>
             {clientCards.length === 0 && <p>No client missions available here right now.</p>}
             {clientCards.map(item => <article className={styles.locationMission} key={item.mission.id}>
@@ -1017,7 +1019,7 @@ export default function MissionBoard({
               {item.mission.deliveryTargetId && !locationScanned(player, item.mission.deliveryTargetId) && <button type="button" onClick={() => setScanTarget(item.mission.deliveryTargetId!)}>Scan delivery location →</button>}
               <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{Object.entries(item.mission.requires.minerals).length > 0 && <p>Requires: {Object.entries(item.mission.requires.minerals).map(([id, amount]) => `${amount} ${catalog.minerals[id]?.name ?? id}`).join(', ')}</p>}</details>
             </article>)}
-          </section>
+          </section> : <section aria-label="Client contracts locked" data-testid="client-contracts-locked"><h3>First contact</h3><p>Place and save a completed habitat outpost on a surface to receive your first client request.</p></section>}
           {player.explorationUnlocked && <section aria-label="Custom mission planning"><h3>Your program</h3><button type="button" onClick={() => setPlannerOpen(true)}>Plan a mission</button></section>}
           </>}
         </div>}

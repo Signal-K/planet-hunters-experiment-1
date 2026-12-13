@@ -5,6 +5,23 @@ import type { MissionState, SyncAdapter } from '@takeon/engine'
 import { writeSolarFieldIdentity } from './solarFieldIdentity'
 
 describe('field sync', () => {
+  it('unlocks an outpost only from a saved habitat record owned by the authenticated user', async () => {
+    const getFullList = vi.fn().mockResolvedValue([{ structure_id: 'habitat-1', blueprint_slug: 'habitat' }])
+    const client = { authStore: { record: { id: 'outpost-user' } }, collection: () => ({ getFullList }) } as unknown as LandnamPersistenceClient
+    const sync = new LandnamSync({ client })
+    await expect(sync.hasPersistedHabitat('player-outpost-moon')).resolves.toBe(true)
+    expect(getFullList).toHaveBeenCalledWith({ filter: 'user = "outpost-user" && target_id = "player-outpost-moon" && blueprint_slug = "habitat"' })
+  })
+
+  it('does not unlock for an unfinished habitat frame or when signed out', async () => {
+    const getFullList = vi.fn().mockResolvedValue([])
+    const client = { authStore: { record: { id: 'outpost-user' } }, collection: () => ({ getFullList }) } as unknown as LandnamPersistenceClient
+    await expect(new LandnamSync({ client }).hasPersistedHabitat('player-outpost-moon')).resolves.toBe(false)
+    const signedOut = { authStore: { record: null }, collection: vi.fn() } as unknown as LandnamPersistenceClient
+    await expect(new LandnamSync({ client: signedOut }).hasPersistedHabitat('player-outpost-moon')).resolves.toBe(false)
+    expect(signedOut.collection).not.toHaveBeenCalled()
+  })
+
   it('does not load a stale server field while that field has an offline edit queued', async () => {
     const collection = vi.fn()
     const client = { authStore: { record: { id: 'site-user' } }, collection } as unknown as LandnamPersistenceClient

@@ -36,9 +36,11 @@ vendored tarballs. The Go WebAssembly core and TypeScript renderer were built
 from that same commit; no local renderer fallback is used.
 
 The engine's isometric perspective now spans orbit, atmosphere and live surface
-in one continuous zoom. It also includes the new rover/lander rig drawing,
-world-frame and surface-projection modules. `TakeOnMount` continues to mount
-the engine's isometric view; the live Landnam use today is the read-only terrain
-layer in `LandingScene` (the normal laser-mining scene is intentionally a
-separate renderer). The new zoomable bands and lander rig are not yet directly
-interactive through the read-only landing scene.
+in one continuous zoom. It also includes the rover/lander rig drawing,
+world-frame and surface-projection modules. Landnam mounts the engine in
+`LandingScene` as a read-only isometric terrain layer during descent, and in
+`PlayerOutpostField` as an interactive persistent surface field with an
+isometric start and user view toggle. The new renderer modules are consumed by
+the 0.3.0 engine bundle; the player surface field currently places habitat
+foundations and solar arrays, so it does not yet render a player lander object.
+The legacy laser-mining flight remains its existing separate scene.

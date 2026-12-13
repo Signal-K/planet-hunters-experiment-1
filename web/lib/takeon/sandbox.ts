@@ -40,6 +40,9 @@ const TAKEON_MATERIAL = { regolith: 1, rock: 2, basalt: 3, ice: 4 } as const
 
 /** Which takeon cargo resource a Landnam biome's surface voxel yields when drilled. */
 const BIOME_YIELD: Partial<Record<BiomeId, { resource: string; amount: number }>> = {
+  'crater-highlands': { resource: 'iron', amount: 1 },
+  'metallic-regolith': { resource: 'titanium', amount: 1 },
+  'silica-regolith': { resource: 'silica', amount: 2 },
   'salt-flats': { resource: 'silica', amount: 1 },
   'obsidian-shelf': { resource: 'stone', amount: 1 },
   'lava-fields': { resource: 'sulfur', amount: 1 },
@@ -58,6 +61,10 @@ const BIOME_YIELD: Partial<Record<BiomeId, { resource: string; amount: number }>
   'thermal-springs': { resource: 'copper', amount: 1 },
   'glow-caverns': { resource: 'crystal', amount: 1 },
   'coral-shallows': { resource: 'silica', amount: 1 },
+}
+
+export function takeonYieldForBiome(biome: BiomeId): { resource: string; amount: number } | null {
+  return BIOME_YIELD[biome] ?? null
 }
 
 /** Gameplay-scaled °C windows so a biome only rolls where it makes sense. */
@@ -143,7 +150,7 @@ export function buildLandnamBody(
 
 function materialDefForBiome(biome: BiomeId, base: number): MaterialDef {
   const meta = BIOME_META[biome]
-  const yields = BIOME_YIELD[biome]
+  const yields = takeonYieldForBiome(biome)
   return {
     id: materialIdForBiome(biome, base),
     name: meta.label,
