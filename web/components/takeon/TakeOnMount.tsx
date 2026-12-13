@@ -1,6 +1,5 @@
 'use client'
 
-import { installHighObliqueRover } from '@/lib/takeon/highObliqueRover'
 
 import {
   forwardRef,
@@ -441,7 +440,6 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         // Landnam's structures (roads, factories, silos…) and its biome
         // palette must exist before a saved mission referencing them resumes.
         registerLandnamSandbox(engine)
-        installHighObliqueRover(engine)
         installLandnamStructureGlyphs(engine)
         if (rover?.id === 'field-probe') installFieldProbeGlyph(engine)
         const currentTarget = targetRef.current

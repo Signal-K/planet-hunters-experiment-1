@@ -110,10 +110,7 @@ export function RoadRover({ road, durationMs = 18000 }: { road?: SceneRoadPath; 
       ctx.save()
       ctx.translate(canvas.width / 2, 120)
       ctx.scale(4, 4)
-      const paint = engine.roverPaintContext(rover, 1, facing, 0)
-      // The shared part undoes drawRover's mirror before projecting its heading.
-      ctx.scale(paint.flip, 1)
-      engine.explorationRoverPart({ bodyColors: () => document.documentElement.dataset.agencyGradient?.split(',').filter(Boolean) ?? [] }).draw(ctx, paint)
+      engine.drawRover(ctx, 0, 0, 4, rover, 1, facing, 0)
       ctx.restore()
     })
     return () => { disposed = true }

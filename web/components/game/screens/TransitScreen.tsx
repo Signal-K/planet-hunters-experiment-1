@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FlightEvent, FlightSnapshot } from '@takeon/engine'
+import type { FlightEvent, FlightSnapshot } from '@takeon/flight-engine'
 import type { Target } from '@/lib/data'
 import type { InstalledCustomizerPartsByKind } from '@/lib/data'
 import TakeOnFlight, { type TakeOnFlightHandle } from '@/components/takeon/TakeOnFlight'

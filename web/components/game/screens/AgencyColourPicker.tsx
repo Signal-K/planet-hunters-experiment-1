@@ -21,9 +21,8 @@ export function AgencyColourPicker({ value, onChange, player, targets = [] }: { 
       const spec = { ...engine.defaultSpec(), color: colour }
       const stats = engine.computeStats(spec)
       const rover = { spec, stats, pos: {x:0,y:0}, renderPos: {x:0,y:0}, facing: 0, battery: stats.batteryCapacity, fuel:0, durability:stats.durabilityMax, cargo:{}, cargoUsed:0, moveT:0, moveFrom:null, mining:null } satisfies import('@takeon/engine').RoverState
-      const paint = engine.roverPaintContext(rover, 1, 0, 0)
-      ctx.clearRect(0,0,520,260); ctx.save(); ctx.translate(260,190); ctx.scale(6 * paint.flip,6)
-      engine.explorationRoverPart({ bodyColors: () => accentGradient({ ...player, agencyAccent: { id: value, updatedAt: 0 } }, targets) }).draw(ctx,paint); ctx.restore()
+      ctx.clearRect(0,0,520,260)
+      engine.drawRover(ctx, 260, 190, 6, rover, 1, 0, 0)
     })
     return () => { cancelled = true }
   }, [colour, value, player, targets])

@@ -1,4 +1,4 @@
-import type { FlightBodyLook, FlightCraftLook } from '@takeon/engine'
+import type { FlightBodyLook, FlightCraftLook } from '@takeon/flight-engine'
 import { flightBodySpec, type FlightBodyInput } from '@/lib/flight-body'
 import { customizerPartById, type InstalledCustomizerPartsByKind } from '@/lib/data/shipCustomizer'
 
