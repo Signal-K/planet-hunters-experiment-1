@@ -447,6 +447,16 @@ launch review, mining, debrief) logged zero manifest requests, zero image 404s a
 no broken images. The Base drew its launchpad, Surface storage and Agency hub. The
 deletions stand; nothing needed a restore.
 
+Real-loop play (13 Dec, `localhost`; `127.0.0.1` served blank pages): built Base
+`cp-mid` (launchpad, Surface storage, Agency hub) and `loop-base` (launchpad,
+workshop, Agency hub, Surface storage); the map; and a full Phobos scan from
+`cp-mid` — launch review, held ignition, a 36 s flight, three orbital captures,
+`SCAN COMPLETE`, then Phobos `CHARTED` back on the map. Both runs logged zero
+image 404s, zero broken `<img>` elements and zero manifest requests. Mining and
+debrief did not run in this session: the charted Phobos offered only a flyby, not
+a mining mission. Their presets passed the earlier five-screen pass with the same
+clean result. Nothing asked for deleted art, so nothing was restored.
+
 Still open: the retired `Screen` ids.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
