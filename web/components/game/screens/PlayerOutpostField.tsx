@@ -28,6 +28,7 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
   const habitatReady = !!state?.structures.some(structure => structure.type === 'habitat')
   const hasFrame = !!state?.structures.some(structure => structure.type === 'habitat-frame')
   const hasPower = !!state?.structures.some(structure => structure.type === 'solar-array' || structure.type === 'generator')
+  const hasCache = !!state?.structures.some(structure => structure.type === 'cache')
   const habitatStep = habitatConstructionStep({ hasFrame, selected: habitatSelected, hasPower, complete: habitatReady })
   const authenticatedField = !!game.authUserId && pbLandnam.authStore.record?.id === game.authUserId
 
@@ -88,6 +89,17 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
     else setStatus(`${label} refined from rover cargo.`)
     window.setTimeout(syncState, 200)
   }
+  const depositCargo = async () => {
+    const moved = ref.current?.deposit() ?? 0
+    if (!moved) {
+      setStatus(hasCache ? 'Move beside the cargo cache, then store cargo.' : 'Place a cargo cache first; it costs the two stone aboard the rover.')
+      return
+    }
+    setStatus(`Stored ${moved} units in the field cargo cache. Saving the field…`)
+    const saved = await ref.current?.saveNow()
+    if (!saved) setStatus('Cargo is in the cache, but the field save did not complete. Retry saving before leaving.')
+    else setStatus(`Stored ${moved} units in the field cargo cache. They remain banked in this field; mine fresh materials for construction.`)
+  }
 
   return <section className="game-screen" data-testid="player-outpost-field" aria-label={`${target.name} outpost construction`} style={{ position: 'absolute', inset: 0, zIndex: 30, background: '#090e18', color: '#eef4fb', display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr) auto', padding: 12, gap: 10 }}>
     <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -100,7 +112,11 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
         onReady={mission => { setState(mission); void verifyAndPersistGate(mission) }}
         onEvent={event => {
           if (event.type === 'mined') { setStatus(`${event.payload.amount} ${event.payload.resource ?? 'surface material'} collected from the tile.`); syncState() }
-          if (event.type === 'built') { setStatus(`${event.payload.structure.type === 'habitat-frame' ? 'Habitat foundation' : 'Solar array'} placed. The field is saving.`); syncState() }
+          if (event.type === 'built') {
+            const name = event.payload.structure.type === 'habitat-frame' ? 'Habitat foundation' : event.payload.structure.type === 'cache' ? 'Cargo cache' : 'Solar array'
+            setStatus(`${name} placed. The field is saving.`)
+            syncState()
+          }
           if (event.type === 'buildFailed') setStatus(`Build refused: ${event.payload.reason}`)
           if (event.type === 'crafted') setStatus('Refined material added to rover cargo.')
           if (event.type === 'craftFailed') setStatus(`Refining refused: ${event.payload.reason}`)
@@ -126,6 +142,8 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
           <button type="button" aria-label="Move rover up" onClick={() => ref.current?.move(3)}>↑</button>
         </div>
         <button type="button" data-testid="outpost-drill" onClick={() => { if (!ref.current?.mine()) { const rover = ref.current?.rover(); const cargo = ref.current?.currentState()?.rover.cargo; setStatus(outpostMiningFailureHint(rover && { used: rover.cargoUsed, capacity: rover.cargoCapacity, silica: cargo?.silica ?? 0 })) } }}>Drill</button>
+        {!hasCache && <button type="button" data-testid="outpost-build-cache" disabled={saving} onClick={() => build('cache', 'cargo cache')}>Build cargo cache · 2 stone</button>}
+        {hasCache && <button type="button" data-testid="outpost-deposit-cargo" disabled={saving || (ref.current?.rover()?.cargoUsed ?? 0) === 0} onClick={() => void depositCargo()}>Store cargo in cache</button>}
         <button type="button" onClick={() => ref.current?.toggleView()}>Change view</button>
         <button type="button" data-testid="outpost-refine-plate" disabled={saving} onClick={() => craft('iron-plate', 'iron plate')}>Refine iron plate</button>
         <button type="button" data-testid="outpost-refine-glass" disabled={saving} onClick={() => craft('glass', 'glass')}>Fuse glass</button>

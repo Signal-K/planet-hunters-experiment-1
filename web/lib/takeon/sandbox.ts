@@ -47,6 +47,9 @@ export const MOON_RESOURCE_BIOME_MATERIALS = {
 
 /** Starter outpost costs fit the TakeOn Scout's 10-unit hold with touchdown cargo aboard. */
 export const MOON_OUTPOST_STRUCTURE_COSTS = {
+  // The starter rover arrives with two stone. This is the existing TakeOn
+  // cache unload mechanic, made buildable from the Moon landing cargo.
+  cache: { stone: 2 },
   'habitat-frame': { 'iron-plate': 2, glass: 1, titanium: 1 },
   'solar-array': { iron: 2, silica: 2 },
 } as const
@@ -85,6 +88,7 @@ export function takeonYieldForBiome(biome: BiomeId): { resource: string; amount:
 export function applyMoonOutpostCosts(engine: SandboxEngine): () => void {
   if (!engine.STRUCTURES) return () => {}
   const original = {
+    cache: engine.STRUCTURES['cache']?.cost,
     'habitat-frame': engine.STRUCTURES['habitat-frame']?.cost,
     'solar-array': engine.STRUCTURES['solar-array']?.cost,
   }
@@ -93,6 +97,7 @@ export function applyMoonOutpostCosts(engine: SandboxEngine): () => void {
     if (structure) structure.cost = { ...cost }
   }
   return () => {
+    if (original.cache && engine.STRUCTURES?.['cache']) engine.STRUCTURES['cache'].cost = original.cache
     if (original['habitat-frame'] && engine.STRUCTURES?.['habitat-frame']) engine.STRUCTURES['habitat-frame'].cost = original['habitat-frame']
     if (original['solar-array'] && engine.STRUCTURES?.['solar-array']) engine.STRUCTURES['solar-array'].cost = original['solar-array']
   }

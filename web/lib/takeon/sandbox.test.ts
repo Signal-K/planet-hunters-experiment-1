@@ -19,17 +19,21 @@ describe('Moon outpost materials', () => {
     expect(RECIPES.find(recipe => recipe.id === 'glass')?.input).toEqual({ silica: 2 })
     expect(MOON_OUTPOST_STRUCTURE_COSTS['habitat-frame']).toEqual({ 'iron-plate': 2, glass: 1, titanium: 1 })
     expect(MOON_OUTPOST_STRUCTURE_COSTS['solar-array']).toEqual({ silica: 2, iron: 2 })
+    expect(MOON_OUTPOST_STRUCTURE_COSTS.cache).toEqual({ stone: 2 })
   })
 
   it('scopes the starter recipe costs to the outpost simulation and restores global rules', () => {
     const structures = {
+      cache: { cost: { regolith: 4, iron: 2 } },
       'habitat-frame': { cost: { 'iron-plate': 4, glass: 2, titanium: 2 } },
       'solar-array': { cost: { iron: 4, silica: 6 } },
     }
     const restore = applyMoonOutpostCosts({ STRUCTURES: structures } as unknown as SandboxEngine)
     expect(structures['habitat-frame'].cost).toEqual(MOON_OUTPOST_STRUCTURE_COSTS['habitat-frame'])
     expect(structures['solar-array'].cost).toEqual(MOON_OUTPOST_STRUCTURE_COSTS['solar-array'])
+    expect(structures.cache.cost).toEqual({ stone: 2 })
     restore()
+    expect(structures.cache.cost).toEqual({ regolith: 4, iron: 2 })
     expect(structures['habitat-frame'].cost).toEqual({ 'iron-plate': 4, glass: 2, titanium: 2 })
   })
 
@@ -56,6 +60,7 @@ describe('Moon outpost materials', () => {
       edits: { '1,2,3': 0 }, config: { body: { coreBiomes: [
         { id: 'crater-highlands', surface: [2, 1] }, { id: 'metallic-regolith', surface: [1, 2] },
       ] }, materials: { '2': { hardness: 2 }, '1': { hardness: 1 } }, rules: { structures: {
+        cache: { cost: { regolith: 4, iron: 2 } },
         'habitat-frame': { cost: { 'iron-plate': 4, glass: 2, titanium: 2 } },
         'solar-array': { cost: { iron: 4, silica: 6 } },
       } } } })
@@ -68,6 +73,7 @@ describe('Moon outpost materials', () => {
     expect(upgraded.config.materials['128']).toEqual({ hardness: 2, density: 0, yields: { resource: 'iron', amount: 2 } })
     expect(upgraded.config.materials['129']).toEqual({ hardness: 2, density: 0, yields: { resource: 'titanium', amount: 1 } })
     expect(upgraded.config.rules.structures['habitat-frame'].cost).toEqual(MOON_OUTPOST_STRUCTURE_COSTS['habitat-frame'])
+    expect(upgraded.config.rules.structures.cache.cost).toEqual({ stone: 2 })
     expect(upgradeMoonOutpostSnapshot(saved, 'another-field')).toBe(saved)
   })
 })
