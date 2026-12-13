@@ -91,11 +91,6 @@ export function wswChipsForMission(
 }
 
 /** WSW events a piece of Control Station equipment serves, by instrument id. */
-export function wswEventIdsForInstrument(equipmentId: string): string[] {
-  if (equipmentId === 'saturn-imager') return ['saturn-night-2026']
-  if (equipmentId === 'deep-space-telescope') return ['new-moon-hunt-2026-10']
-  return []
-}
 
 export interface WswBanner {
   live: boolean

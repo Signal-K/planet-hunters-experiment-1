@@ -401,6 +401,16 @@ every row and was seen to PASS and FAIL on Chromium (section 2). Item 6 remains.
 | 10 dispatch-gated CI jobs | — | Delete; they start runners to do nothing |
 | 307 unreferenced `web/public` PNGs | 23.7 MB | Delete after one asset reference pass |
 
+**Started 13 Dec.** The import graph found more than the 44 first reported: 60 dead
+source files (5,962 LOC) and 28 tests that covered only them (1,750 LOC). They are
+deleted, with 65 dead exports in 32 files. The set includes whole dead clusters:
+the Control Station, instrument feeds and subject loaders, ballots and consensus,
+the citizen-science ingest scripts, and the unused stage UI. Three authoring CLI
+entry points, the seed script and the config files were kept because scripts run
+them. The scene check still passes (`mission-log`), and typecheck, vitest and lint
+are green. Still open: 411 dead CSS classes, the 10 retired `Screen` ids, `specs/`,
+the design skill, the VSIX and the unreferenced PNGs.
+
 Expect the repository to drop from 2,691 to about 2,300 files and from 158 MB to about
 110 MB without changing what a player sees.
 
@@ -480,7 +490,7 @@ pocketbase                  83        433 KB
 tools                       26        284 KB
 specs                       11        7 broken symlinks
 src files (web)            488        unreferenced 81 -> 48 outside routes
-dead web code               44 files   4,512 LOC (13 files test-only)
+dead web code               88 files   7,712 LOC deleted 13 Dec (60 source, 28 test)
 dead exports               272 in 123 files
 dead CSS classes           411 / 1,446
 qa scenes                  111 rows   73 live, 38 retired, 25 presets unregistered

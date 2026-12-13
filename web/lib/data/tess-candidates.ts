@@ -65,30 +65,6 @@ function seededNoise(seed: number, index: number): number {
 // sparse dots) — was 220 total, i.e. ~44/sector once split 5 ways.
 const SYNTHETIC_POINT_COUNT = 1100
 
-export function tessLightcurvePoints(candidate: TessCandidate): LightcurvePoint[] {
-  if (candidate.lightcurvePoints?.length) return candidate.lightcurvePoints
-
-  const seed = hashId(candidate.id)
-  const points: LightcurvePoint[] = []
-  const spanDays = 27.4
-  const depth = candidate.depthPpm / 1_000_000
-  const transitWidth = Math.max(0.045, Math.min(0.16, candidate.periodDays * 0.018))
-
-  for (let i = 0; i < SYNTHETIC_POINT_COUNT; i += 1) {
-    const x = (i / (SYNTHETIC_POINT_COUNT - 1)) * spanDays
-    const phase = ((x - candidate.transitEpoch) % candidate.periodDays + candidate.periodDays) % candidate.periodDays
-    const distance = Math.min(phase, candidate.periodDays - phase)
-    const dip = depth * Math.exp(-0.5 * (distance / transitWidth) ** 2)
-    const trend = Math.sin((x / spanDays) * Math.PI * 2 + (seed % 31)) * 0.00018
-    const noise = seededNoise(seed, i) * 0.00046
-    points.push({
-      x: Math.round(x * 1000) / 1000,
-      y: Math.round((1 - dip + trend + noise) * 100000) / 100000,
-    })
-  }
-
-  return points
-}
 
 // `preferredId` is the player's satellite-pointing choice (see
 // Player.satelliteTargetId) — if it's still in the reviewable pool, honour
@@ -109,26 +85,10 @@ export function dailyTessCandidates(candidates: TessCandidate[], dateKey: string
   return picked
 }
 
-export interface SectorWindow {
-  label: string
-  points: LightcurvePoint[]
-}
 
 // Splits one continuous lightcurve into N contiguous, equal-width windows
 // (one per real sector). Falls back to a single window covering the whole
 // curve when the sector text can't be parsed into 2+ sectors.
-export function sectorWindows(points: LightcurvePoint[], sectorText: string): SectorWindow[] {
-  const sectors = parseSectorList(sectorText)
-  if (sectors.length < 2 || points.length < sectors.length * 2) {
-    return [{ label: sectors[0] ? `SECTOR ${sectors[0]}` : 'FULL RANGE', points }]
-  }
-  const chunkSize = Math.floor(points.length / sectors.length)
-  return sectors.map((label, index) => {
-    const start = index * chunkSize
-    const end = index === sectors.length - 1 ? points.length : start + chunkSize
-    return { label: `SECTOR ${label}`, points: points.slice(start, end) }
-  })
-}
 
 // Maps a confirmed discovery's player-measured orbital period and host
 // star temperature onto the same C/S/M/icy/gas-giant taxonomy every other
@@ -213,19 +173,7 @@ function parseLightcurvePoints(value: unknown): LightcurvePoint[] | undefined {
 // those live measurements — so the readout genuinely responds to marks
 // instead of just echoing precomputed candidate fields.
 
-export interface ObservatoryStats {
-  periodDays: number | null
-  radiusEarth: number | null
-  eqTempK: number | null
-  zone: 'FROZEN' | 'HABITABLE' | 'WARM' | null
-}
 
-export function periodFromRanges(ranges: TransitRange[]): number | null {
-  if (ranges.length < 2) return null
-  const centres = ranges.map(r => (r.x1 + r.x2) / 2).sort((a, b) => a - b)
-  const gaps = centres.slice(1).map((centre, index) => centre - centres[index])
-  return gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length
-}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function toTessCandidate(record: any): TessCandidate {

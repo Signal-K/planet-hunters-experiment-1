@@ -18,10 +18,6 @@ export function fleetCount(player: FleetPlayer, craft: OrbitalCraft): number {
   const launched = craft === 'space-telescope' ? player.transitSatelliteLaunchedAt : player.saturnImagerLaunchedAt
   return Math.max(launched ? 1 : 0, Object.values(player.agencyLaunches ?? {}).filter(row => row.craft === craft).length)
 }
-export function personalFleetCount(player: FleetPlayer, craft: OrbitalCraft): number {
-  const count = fleetCount(player, craft)
-  return player.agencyDonations?.[craft] ? Math.min(1, count) : count
-}
 export function recordAgencyLaunch<T extends FleetPlayer>(player: T, craft: OrbitalCraft, run: string, at: number): T {
   if (player.agencyLaunches?.[run]) return player
   const launches = mergeAgencyLaunches(player.agencyLaunches, undefined)

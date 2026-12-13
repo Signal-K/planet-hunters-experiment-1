@@ -46,25 +46,11 @@ export interface CustomizerPart {
   detailImg?: string
 }
 
-export interface OwnedCustomizerPart {
-  uid: string
-  partId: string
-}
 
 export type InstalledCustomizerParts = Record<string, string | undefined>
 export type InstalledCustomizerPartsByKind = Partial<Record<ShipRoomKind, string>>
 
-export interface CustomizerBuildState {
-  balance: number
-  installed: InstalledCustomizerPartsByKind
-  confirmed: boolean
-}
 
-export interface CustomizerBuildResult {
-  state: CustomizerBuildState
-  ok: boolean
-  reason?: 'confirmed' | 'incomplete-build' | 'insufficient-balance' | 'unknown-part'
-}
 
 export const CUSTOMIZER_PARTS: CustomizerPart[] = [
   // ── Engine ──────────────────────────────────────────────────────────

@@ -13,7 +13,3 @@ export const LAUNCH_TIMELINE = {
 } as const
 
 /** Wall-clock seconds for one launch tick, capped so a hitch cannot skip the cinematic. */
-export function launchFrameDt(deltaMS: number): number {
-  if (!Number.isFinite(deltaMS) || deltaMS <= 0) return 0
-  return Math.min(0.05, deltaMS / 1000)
-}

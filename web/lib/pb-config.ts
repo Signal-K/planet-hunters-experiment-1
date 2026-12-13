@@ -72,6 +72,3 @@ function isDeployedOrigin(): boolean {
   return !isLoopbackPbUrl(window.location.origin)
 }
 
-export function sharedBackendMisconfigured(): boolean {
-  return isDeployedOrigin() && isLoopbackPbUrl(sharedPbUrl())
-}

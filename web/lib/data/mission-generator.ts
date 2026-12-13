@@ -45,50 +45,7 @@ export function tagMissionCategories<T extends Mission>(missions: T[]): Array<T 
   return missions.map(mission => ({ ...mission, category: missionCategory(mission) }))
 }
 
-export interface PocketBaseMissionTemplateSeed {
-  slug: string
-  tag: string
-  difficulty: string
-  mineral_keys: string[]
-  cargo_min: number
-  cargo_max: number
-  drill_tier_min: number
-  orbit_max: number
-  payout_multiplier: number
-  client_role: string
-  payout_formula: string
-  scan_required?: boolean
-  scan_count?: number
-  scan_source?: string
-  deposits_to_map?: number
-  reveals_minerals?: boolean
-  reveals_landmarks?: string[]
-  unlocks_landing?: boolean
-  on_world_vehicle?: string
-  on_world_any_target?: boolean
-  construction_structure_kind?: string
-  construction_required_materials?: Record<string, number>
-  construction_placement_mode?: string
-  construction_build_time_ms?: number
-}
 
-export interface PocketBaseMissionSeed {
-  slug: string
-  title: string
-  brief: string
-  client_slug: string
-  tag: string
-  difficulty: string
-  locked: boolean
-  sequence: number
-  unlock_at: string
-  requires_minerals: Record<string, number>
-  requires_cargo_min: number
-  requires_drill_tier: number
-  requires_max_orbit: number
-  payout_francs: number
-  payout_affinity: number
-}
 
 const FUEL_DEPOT_CONSTRUCTION: MissionConstructionPlan = {
   structureKind: 'fuel-depot',
@@ -342,53 +299,4 @@ export function generateSelfDirectedMiningPoolFromRules(_input: MissionGenerator
   } satisfies Mission]
 }
 
-export function missionTemplatesToPocketBaseRows(templates = DEFAULT_MISSION_TEMPLATES): PocketBaseMissionTemplateSeed[] {
-  return templates.map(template => ({
-    slug: template.id,
-    tag: template.tag,
-    difficulty: template.difficulty,
-    mineral_keys: template.mineralKeys,
-    cargo_min: template.cargoRange[0],
-    cargo_max: template.cargoRange[1],
-    drill_tier_min: template.drillTierMin,
-    orbit_max: template.orbitMax,
-    payout_multiplier: template.payoutMultiplier,
-    client_role: template.clientRole,
-    payout_formula: template.payoutFormula,
-    scan_required: template.survey?.scanRequired,
-    scan_count: template.survey?.scanCount,
-    scan_source: template.survey?.scanSource,
-    deposits_to_map: template.survey?.depositsToMap,
-    reveals_minerals: template.survey?.revealsMinerals,
-    reveals_landmarks: template.survey?.revealsLandmarks,
-    unlocks_landing: template.survey?.unlocksLanding,
-    
-    on_world_any_target: template.survey?.anyTargetType,
-    construction_structure_kind: template.construction?.structureKind,
-    construction_required_materials: template.construction?.requiredMaterials,
-    construction_placement_mode: template.construction?.placementMode,
-    construction_build_time_ms: template.construction?.buildTimeMs,
-  }))
-}
 
-export function missionsToPocketBaseRows(missions: Mission[]): PocketBaseMissionSeed[] {
-  return missions
-    .filter((mission): mission is Mission & { client: string } => !!mission.client)
-    .map(mission => ({
-    slug: mission.id,
-    title: mission.title,
-    brief: mission.brief,
-    client_slug: mission.client,
-    tag: mission.tag,
-    difficulty: mission.difficulty,
-    locked: mission.locked,
-    sequence: mission.sequence,
-    unlock_at: mission.unlockAt ?? '',
-    requires_minerals: mission.requires.minerals,
-    requires_cargo_min: mission.requires.cargo_min,
-    requires_drill_tier: mission.requires.drill_tier,
-    requires_max_orbit: mission.requires.max_orbit,
-    payout_francs: mission.payout.francs,
-    payout_affinity: mission.payout.affinity,
-  }))
-}

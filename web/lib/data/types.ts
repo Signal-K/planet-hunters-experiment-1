@@ -74,12 +74,6 @@ export interface DailyQuestTemplate {
   requiresSurveyClear?: boolean
 }
 
-export interface DailyQuestProgress {
-  questId: string
-  progress: number
-  completed: boolean
-  date: string
-}
 
 export interface ProgramReward {
   /** Research progression granted when the owned operation is completed. */
@@ -237,13 +231,6 @@ export interface StructureBlueprint {
   description: string
 }
 
-export interface MarketTemplate {
-  id: string
-  label: string
-  currency: string
-  baseRate: number
-  volatility: number
-}
 
 export interface MissionTemplate {
   id: string

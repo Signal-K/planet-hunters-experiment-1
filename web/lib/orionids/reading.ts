@@ -5,7 +5,3 @@ export interface OrionidsReadingDetail {
   onPass?: () => void
 }
 
-export function openOrionidsReading(onPass?: () => void): void {
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new CustomEvent<OrionidsReadingDetail>(OPEN_ORIONIDS_READING_EVENT, { detail: { onPass } }))
-}

@@ -163,16 +163,6 @@ export function loadoutBonuses(installed: BuilderLoadout | null | undefined): { 
   }
 }
 
-export function fittedModules(installed: BuilderLoadout): Record<string, boolean> {
-  return {
-    nose: true,
-    engines: !!partIdForSlot(installed, BUILDER_SLOTS[0]),
-    'fuel-tank': !!partIdForSlot(installed, BUILDER_SLOTS[1]),
-    'cargo-hold': !!partIdForSlot(installed, BUILDER_SLOTS[2]),
-    'mining-laser': !!partIdForSlot(installed, BUILDER_SLOTS[3]),
-    booster: !!partIdForSlot(installed, BUILDER_SLOTS[4]),
-  }
-}
 
 export function builderLandscape(target: Pick<Target, 'id' | 'type' | 'archetype'> | null): BuilderLandscape {
   const palette = (target ? paletteForTarget(target) : paletteById('mars')) ?? paletteForTarget({ id: 'mars', type: 'planet' })

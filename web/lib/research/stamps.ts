@@ -165,9 +165,6 @@ export function isDiscoveryMission(id: string | null | undefined): boolean {
   return !!id && id.startsWith('exo-survey-')
 }
 
-export function dailyTasksFor(hasDiscovery: boolean): readonly { kind: StampKind; label: string }[] {
-  return hasDiscovery ? [...DAILY_TASKS, DISCOVERY_TASK] : DAILY_TASKS
-}
 
 export const RESEARCH_TITLE = 'Daily research'
 

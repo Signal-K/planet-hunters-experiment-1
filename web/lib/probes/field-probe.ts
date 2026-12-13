@@ -42,9 +42,6 @@ export function probeWeatherRates(body: Pick<BodyDef, 'weather'>, preset: Debris
   return { 'meteor-shower': preset ? (body.weather?.['meteor-shower'] ?? 0) * probeRatePerMinute(preset, at) / referencePeak : 0 }
 }
 
-export function impactBearing(pos: { x: number; y: number }, origin: { x: number; y: number }): number {
-  return (Math.atan2(pos.y - origin.y, pos.x - origin.x) * 180 / Math.PI + 360) % 360
-}
 export function cameraOffset(bearing: number, aim: number): number {
   return ((bearing - aim + 540) % 360) - 180
 }

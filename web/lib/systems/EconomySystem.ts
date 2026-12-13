@@ -86,17 +86,6 @@ export function sellUnitPrice(
 }
 
 /** Total francs a stash (or a subset of it) would fetch at current prices. */
-export function sellQuote(
-  stash: Record<string, number>,
-  player: Pick<GameState['player'], 'placed' | 'marketSupply' | 'marketSupplyUpdatedAt' | 'dailyEconomySnapshot' | 'researchPermanentBonuses' | 'communityBonus'>,
-  clientId?: string,
-  now: number = Date.now(),
-): number {
-  return Object.entries(stash).reduce(
-    (sum, [id, qty]) => sum + (qty > 0 ? sellUnitPrice(id, player, clientId, now).price * qty : 0),
-    0,
-  )
-}
 
 // ── Earth-side ore storage (silos) ───────────────────────────────────────────
 // A built Earth-side silo is what gives the player somewhere on Earth to KEEP

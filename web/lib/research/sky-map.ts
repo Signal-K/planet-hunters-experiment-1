@@ -42,9 +42,6 @@ export function mappedCount(map: SkyMap | undefined): number {
   return Object.keys(map ?? {}).filter(id => fieldCentre(id)).length
 }
 
-export function mappedPercent(map: SkyMap | undefined): number {
-  return (mappedCount(map) / TOTAL_FIELDS) * 100
-}
 
 /** Record a lock. A field already mapped keeps its first record. */
 export function markMapped(map: SkyMap | undefined, aim: SkyAim, week: string, instrument: SkyInstrument): SkyMap {
@@ -64,19 +61,8 @@ export function mergeSkyMaps(local: SkyMap | undefined, remote: SkyMap | undefin
   return out
 }
 
-export function formatAim(aim: SkyAim): string {
-  return `RA ${formatRa(aim.ra)} · DEC ${formatDec(aim.dec)}`
-}
 
 /** Galactic latitude in degrees (the north galactic pole is at RA 192.86, Dec +27.13). */
-export function galacticLatitude(aim: SkyAim): number {
-  const r = (aim.ra * Math.PI) / 180
-  const d = (aim.dec * Math.PI) / 180
-  const pr = (192.85948 * Math.PI) / 180
-  const pd = (27.12825 * Math.PI) / 180
-  const s = Math.sin(d) * Math.sin(pd) + Math.cos(d) * Math.cos(pd) * Math.cos(r - pr)
-  return (Math.asin(Math.max(-1, Math.min(1, s))) * 180) / Math.PI
-}
 
 /** Named places to steer by. They are landmarks on the chart; any other point can be locked too. */
 export interface Landmark { id: string; name: string; note: string; ra: number; dec: number }

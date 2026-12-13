@@ -123,9 +123,6 @@ export function chainStage(player: Pick<Player, 'showerChains'>, eventId: string
 }
 
 /** Story items held: one per finished mission. */
-export function chainItems(player: Pick<Player, 'showerChains'>, chain: TwoStepChain): ShowerStoryItem[] {
-  return chain.items.slice(0, chainStage(player, chain.eventId))
-}
 
 /** Recordings checked on the receiver since the shower run was finished. Earlier recordings (ORI-1) do not count. */
 type RecordingPlayer = Pick<Player, 'showerChains'> & { radioMeteorClassifications?: Record<string, { submittedAt?: number }> }

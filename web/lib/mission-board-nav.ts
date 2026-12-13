@@ -11,9 +11,6 @@ export function rememberMissionBoardTab(tab: MissionBoardTab): void {
   lastTab = tab
 }
 
-export function lastMissionBoardTab(): MissionBoardTab | null {
-  return lastTab
-}
 
 export function pendingMissionBoardMineral(): string | null {
   return pendingMineral

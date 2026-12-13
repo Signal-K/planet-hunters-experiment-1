@@ -58,44 +58,8 @@ async function panoptes<T>(path: string): Promise<T> {
 }
 
 /** Spectrograms the project still needs looked at, minus ones this player already did. */
-export async function fetchQueuedRadioSubjects(done: Record<string, unknown> = {}): Promise<RadioMeteorSubject[]> {
-  const workflow = await fetchActiveRadioWorkflow()
-  const data = await panoptes<{ subjects: Array<{ id: string; locations: Array<Record<string, string>>; metadata: Record<string, string> }> }>(`/subjects/queued?workflow_id=${workflow.id}&page_size=10`)
-  return data.subjects
-    .filter(s => !done[s.id])
-    .map(s => {
-      const imageUrl = Object.values(s.locations[0] ?? {})[0] ?? ''
-      const filename = s.metadata?.filename ?? s.metadata?.Filename ?? ''
-      return { id: s.id, workflowId: workflow.id, workflowName: workflow.name, imageUrl, filename, ...parseRadioFilename(filename) }
-    })
-    .filter(s => s.imageUrl)
-}
 
 /** Landnam-side record, through the offline outbox. */
-export function queueRadioMeteorClassification(c: RadioMeteorClassification, eventId?: string): void {
-  const user = pbLandnam.authStore.record?.id
-  if (!user) return
-  const subjectId = c.subjectId.replace(/["\\]/g, '')
-  void queueUpsert(
-    'radio_meteor_classifications',
-    `user = "${user}" && subject_id = "${subjectId}"`,
-    {
-      user,
-      subject_id: subjectId,
-      workflow_id: c.workflowId,
-      project_id: RADIO_METEOR_PROJECT_ID,
-      image_url: c.imageUrl,
-      filename: c.filename,
-      image_width: c.imageWidth,
-      image_height: c.imageHeight,
-      boxes: c.boxes,
-      echo_count: c.boxes.length,
-      event_id: eventId ?? '',
-      submitted_at: c.submittedAt,
-    },
-    pocketBaseId(`radio_meteor_classifications:${user}:${subjectId}`),
-  )
-}
 
 const RADIO_METEOR_PROJECT_ID = '2471'
 

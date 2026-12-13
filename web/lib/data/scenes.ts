@@ -110,9 +110,6 @@ export const SCENES: readonly SceneDefinition[] = [
 
 const BY_ID = new Map(SCENES.map(s => [s.id, s]))
 
-export function getScene(id: string): SceneDefinition | undefined {
-  return BY_ID.get(id)
-}
 
 /** Scene files on disk that no SceneDefinition claims. Asserted in tests so orphans get noticed. */
 export const KNOWN_SCENE_FILES: readonly string[] = [
@@ -123,7 +120,3 @@ export const KNOWN_SCENE_FILES: readonly string[] = [
   '/game/scenes/target-picker.scene.json',
 ]
 
-export function orphanedSceneFiles(): string[] {
-  const claimed = new Set(SCENES.map(s => s.sceneFile).filter((f): f is string => !!f))
-  return KNOWN_SCENE_FILES.filter(f => !claimed.has(f))
-}

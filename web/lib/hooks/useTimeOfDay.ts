@@ -74,10 +74,3 @@ export function useTimeOfDay(): TimeOfDay {
 }
 
 /** Season from the local month, or `?season=` when a preview is locked. */
-export function useBaseSeason(): Season {
-  const [season, setSeason] = useState<Season>('autumn')
-  useEffect(() => {
-    setSeason(lockedSeason() ?? previewSeason() ?? seasonForDate(new Date()))
-  }, [])
-  return season
-}

@@ -32,15 +32,6 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => I
 }
 
 /** Stores the blob; false when IndexedDB is unavailable (the capture still goes, without it). */
-export async function putCaptureBlob(key: string, blob: Blob): Promise<boolean> {
-  if (typeof indexedDB === 'undefined') return false
-  try {
-    await run('readwrite', store => { store.put(blob, key) })
-    return true
-  } catch {
-    return false
-  }
-}
 
 export async function readCaptureBlob(key: string): Promise<Blob | null> {
   if (typeof indexedDB === 'undefined') return null

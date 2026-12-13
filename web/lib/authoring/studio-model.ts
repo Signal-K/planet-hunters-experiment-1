@@ -128,10 +128,6 @@ export function stageSrc(entry: string, setup: Setup | null, bump: number): stri
 }
 
 /** A link that opens a repo file in Cursor, at a line when one is known. Needs the repo's path on this machine. */
-export function scriptHref(hostRoot: string, file: string, line?: number): string {
-  const root = hostRoot.replace(/\/+$/, '')
-  return `cursor://file${root.startsWith('/') ? '' : '/'}${root}/${file}${line ? `:${line}:1` : ''}`
-}
 
 const VIEWPORTS = {
   ph: { w: 390, h: 844, label: 'Phone', hint: 'portrait 390x844' },

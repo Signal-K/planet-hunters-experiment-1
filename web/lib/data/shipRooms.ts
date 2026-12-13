@@ -35,13 +35,6 @@ export interface ShipGridConfig {
   area: { x: number; y: number; w: number; h: number }
 }
 
-export interface ShipInteriorLayout {
-  rocketId: string
-  exteriorSrc: string
-  containerSrc: string
-  grid: ShipGridConfig
-  slots: ShipRoomSlot[]
-}
 
 // Grid-cell icons: bold, single-shape, high-contrast, flat-camera renders
 // (`rooms.py`'s `*_icon` builds) sized for the customiser's small grid cells

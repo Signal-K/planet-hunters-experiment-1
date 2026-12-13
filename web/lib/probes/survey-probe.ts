@@ -92,9 +92,6 @@ export function placeProbe<T extends Pick<Player, 'probes'>>(player: T, targetId
 /** How long this probe takes per sector. */
 export const sectorMsOf = (record: Pick<ProbeRecord, 'sectorMs'> | undefined) => record?.sectorMs ?? SECTOR_MS
 
-export function probesInOrbit(player: Pick<Player, 'probes'>): string[] {
-  return Object.keys(player.probes ?? {})
-}
 
 export function sectorIds(): string[] {
   const out: string[] = []
@@ -228,9 +225,6 @@ export function newSectors(record: ProbeRecord | undefined, now: number): string
 }
 
 /** New sectors waiting across every probe. */
-export function probeSectorsWaiting(player: Pick<Player, 'probes'>, now: number): number {
-  return Object.values(player.probes ?? {}).reduce((sum, record) => sum + ([1, 2, 3] as const).reduce((n, level) => n + newSectors(probePass(record, level), now).length, 0), 0)
-}
 
 /**
  * Download every newly mapped sector of every probe: the sectors go into the save and the day gets a

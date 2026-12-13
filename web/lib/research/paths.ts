@@ -20,10 +20,6 @@ export function pathThisWeek(choice: ResearchPathChoice | undefined, now: number
   return choice && choice.week === weekKey(now) ? choice.path : null
 }
 
-export function choosePath<T extends { researchPath?: ResearchPathChoice }>(player: T, path: ResearchPathId, now: number, pointing?: InstrumentPointing): T {
-  if (pathThisWeek(player.researchPath, now)) return player
-  return { ...player, researchPath: { week: weekKey(now), path, ...(path === 'explorer' && pointing ? { pointing } : {}) } }
-}
 
 /** A launched telescope is pointed once a week. The lock marks the sky field it falls in on the player's sky map. */
 export function pointTelescope<T extends { telescopeAim?: TelescopeAim; skyMap?: SkyMap }>(player: T, instrument: InstrumentPointing, now: number, aim?: SkyAim, sector?: string): T {
@@ -62,10 +58,6 @@ export function telescopesNeedingPointing(player: TelescopeOwner, now: number): 
 }
 
 /** Telescopes the player pointed this week. */
-export function pointedThisWeek(telescopeAim: TelescopeAim | undefined, now: number): InstrumentPointing[] {
-  const week = weekKey(now)
-  return (Object.keys(telescopeAim ?? {}) as InstrumentPointing[]).filter(id => telescopeAim?.[id]?.week === week)
-}
 
 export interface PathStep {
   id: string
@@ -233,9 +225,3 @@ export function claimResearchReward<T extends { researchPath?: ResearchPathChoic
 }
 
 /** Progress of one step within the week starting at `week`, as `{have, need}`. The Breakthrough counts any stamped days. */
-export function stepProgress(step: PathStep, stamps: ResearchStamps | undefined, week: string, now: number): { have: number; need: number } {
-  const end = stampDayKey(now)
-  const days = Object.keys(stamps ?? {}).filter(d => d >= week && d <= end)
-  if (step.days === 0) return { have: Math.min(5, days.filter(d => (stamps?.[d] ?? []).length > 0).length), need: 5 }
-  return { have: Math.min(step.days, days.filter(d => (stamps?.[d] ?? []).includes(step.kind)).length), need: step.days }
-}

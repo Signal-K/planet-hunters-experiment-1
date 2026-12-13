@@ -22,9 +22,6 @@ export const GROUND_TELESCOPE_EXTRA_ASTEROID_CANDIDATES = 1
 /** SSL-802: every ground telescope a player can own, one per annex slot. The first keeps its old id. */
 export const GROUND_TELESCOPE_IDS = [GROUND_TELESCOPE_STRUCTURE_ID, 'ground-telescope-2'] as const
 
-export function isGroundTelescopeId(kind: string): boolean {
-  return (GROUND_TELESCOPE_IDS as readonly string[]).includes(kind)
-}
 
 type GroundTelescopePlayer = {
   placed?: readonly string[]
