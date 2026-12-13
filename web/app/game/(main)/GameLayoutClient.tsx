@@ -34,37 +34,10 @@ import { OPEN_FRIENDS_EVENT, OPEN_SETTINGS_EVENT } from '@/lib/mining/openChrome
 import { heartbeatFriendPresence } from '@/lib/friends/client'
 import OrionidsShowerChrome from '@/components/game/orionids/OrionidsShowerChrome'
 
-const PROGRAM_PHASE = {
-  'hub': 'Base',
-  'surface-silo': 'Base',
-  'missions': 'Plan',
-  'targets': 'Plan',
-  'fab': 'Prepare',
-  'hangar': 'Prepare',
-  'rocket-buy': 'Prepare',
-  'launchpad': 'Prepare',
-  'flight': 'Operate',
-  'landing': 'Operate',
-  'mining': 'Operate',
-  'delivery': 'Operate',
-  'tess-discovery': 'Base',
-  'asteroid-discovery': 'Base',
-  'saturn-storm-search': 'Base',
-  'radio-meteors': 'Base',
-  'probe-scan': 'Base',
-  'probe-watch': 'Base',
-  'instrument-hub': 'Base',
-  'community-research': 'Base',
-  'sky-pointing': 'Base',
-  'debrief': 'Review',
-  'mission-history': 'Review',
-} satisfies Record<import('@/lib/game-types').Screen, string>
-
 function GameChrome({ children }: { children: ReactNode }) {
   const game = useGame()
   const arrivalScheduledFor = useRef<number | null>(null)
   const returnScheduledKey = useRef<string | null>(null)
-  const programMenu = useRef<HTMLDialogElement>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [friendsOpen, setFriendsOpen] = useState(false)
   const [orionidsEntryActive, setOrionidsEntryActive] = useState(false)
@@ -314,7 +287,6 @@ function GameChrome({ children }: { children: ReactNode }) {
     : currentScreen === 'mission-history' ? 'mission-history' : currentScreen === 'fab' ? 'fab' : 'hub'
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (programMenu.current?.open) return
       const action = resolveShortcut(event)
       if (action === 'close-tray') {
         setSettingsOpen(false); setFriendsOpen(false)
@@ -373,20 +345,7 @@ function GameChrome({ children }: { children: ReactNode }) {
               </SceneErrorBoundary>
             )}
           </div>
-          {!game.authGateOpen && currentScreen !== 'mining' && currentScreen !== 'hub' && currentScreen !== 'debrief' && (
-            <footer className="program-footer">
-              <button onClick={() => programMenu.current?.showModal()}>Menu</button>
-              <strong>{PROGRAM_PHASE[currentScreen]}</strong>
-              <span>Missions completed · {game.player.missionsDone}</span>
-              <dialog ref={programMenu} aria-label="Program menu">
-                <form method="dialog">
-                  <button autoFocus>Resume</button>
-                  <button onClick={() => setSettingsOpen(true)}>Settings</button>
-                </form>
-              </dialog>
-            </footer>
-          )}
-        <BackendStatus />
+          <BackendStatus />
         <div className="flight-plan-slot" data-testid="flight-plan-slot">
         </div>
           {children}
