@@ -3,6 +3,12 @@
 Landnám is a scene-first space-program game for the web. Scenes and missions
 are authored once and can be launched independently.
 
+## Play locally
+
+Run `make dev` on Linux with Node.js 24, npm, Bash, flock, curl, Git and several GiB free. First startup builds both PocketBase binaries and pinned TakeOn WASM. Linux x86-64 can bootstrap Go 1.25.6. Install that compiler first on other architectures.
+
+Open `http://localhost:4320/game` to register a pilot. The two local backends use ports 8090 and 8096. Each checkout gets private Compose volumes or, without Docker, its own directories in `.landnam-local/`. Ctrl+C stops the services. Reuse the same checkout to retain progress.
+
 ## Start and inspect a scene
 
 ```sh
