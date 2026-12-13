@@ -27,8 +27,6 @@
     "verify:dusk-contrast": "node scripts/verify-dusk-contrast.mjs",
     "verify:loop-text-floor": "node scripts/loop-text-floor.mjs",
     "qa:scenes": "node ../scripts/scene.mjs",
-    "missions:emit": "node --experimental-strip-types scripts/generate-missions.ts",
-    "ingest:shared-subjects": "node --experimental-strip-types scripts/run-shared-subject-ingest.ts",
     "lint:design-tokens": "node scripts/lint-design-tokens.mjs",
     "lint": "npm run lint:design-tokens && npm run verify:hue-palette && npm run verify:scene-surfaces && npm run typecheck",
     "test:file": "vitest run",
