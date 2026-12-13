@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clientContractsUnlocked, commitFirstOutpostGate, habitatConstructionStep } from './playerOutpost'
+import { clientContractsUnlocked, commitFirstOutpostGate, habitatConstructionStep, outpostMiningFailureHint } from './playerOutpost'
 
 describe('first outpost client gate', () => {
   it('keeps clients locked without a persisted habitat timestamp', () => {
@@ -18,6 +18,12 @@ describe('first outpost client gate', () => {
     expect(habitatConstructionStep({ hasFrame: true, selected: true, hasPower: false, complete: false })).toBe('power-habitat')
     expect(habitatConstructionStep({ hasFrame: true, selected: true, hasPower: true, complete: false })).toBe('completing-habitat')
     expect(habitatConstructionStep({ hasFrame: true, selected: true, hasPower: true, complete: true })).toBe('complete')
+  })
+
+  it('explains a full saved rover hold instead of claiming a tile has no material', () => {
+    expect(outpostMiningFailureHint({ used: 10, capacity: 10, silica: 2 })).toContain('Fuse glass from 2 silica')
+    expect(outpostMiningFailureHint({ used: 10, capacity: 10, silica: 0 })).toContain('there is not enough silica')
+    expect(outpostMiningFailureHint({ used: 8, capacity: 10 })).toContain('No material here')
   })
 
   it('does not unlock clients when either durable save is pending or failed', async () => {

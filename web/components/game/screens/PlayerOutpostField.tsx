@@ -8,7 +8,7 @@ import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnM
 import { takeonBodyForTarget } from '@/lib/takeon/bodies'
 import { LandnamSync } from '@/lib/takeon/LandnamSync'
 import { pbLandnam } from '@/lib/pb-landnam'
-import { commitFirstOutpostGate, habitatConstructionStep } from '@/lib/progression/playerOutpost'
+import { commitFirstOutpostGate, habitatConstructionStep, outpostMiningFailureHint } from '@/lib/progression/playerOutpost'
 
 const FIELD_ID = (targetId: string) => `player-outpost-${targetId}`
 
@@ -112,7 +112,12 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
       <p aria-live="polite" aria-label="Rover cargo" data-testid="outpost-cargo" style={{ margin: 0, color: '#b9c8d6' }}>
         Rover cargo: {Object.entries(state?.rover.cargo ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0).map(([resource, amount]) => `${resource} ${amount}`).join(' · ') || 'empty'}
       </p>
-      <p style={{ margin: 0, color: '#b9c8d6' }}>Foundation: 4 iron plates, 2 glass, 2 titanium. Solar array: 4 iron, 6 silica. Drill real TakeOn deposits (silica-rich regolith supplies glass), refine iron plates and glass from cargo, place the foundation, choose Habitat, then power it. The engine completes the selected habitat after about 30 powered seconds.</p>
+      <div role="list" aria-label="Moon resource guide" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', color: '#c8d4df' }}>
+        <span role="listitem"><i aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 12, marginRight: 5, background: '#8d8a86' }} />Crater highlands · iron ×2</span>
+        <span role="listitem"><i aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 12, marginRight: 5, background: '#9aa3b4' }} />Metallic regolith · titanium ×1</span>
+        <span role="listitem"><i aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 12, marginRight: 5, background: '#b8b6a7' }} />Silica-rich regolith · silica ×2</span>
+      </div>
+      <p style={{ margin: 0, color: '#b9c8d6' }}>Moon resources: drill Crater highlands for iron (2 per tile), Metallic regolith for titanium (1), and Silica-rich regolith for silica (2). Recipes use 2 iron → 1 plate and 2 silica → 1 glass. Starter foundation: 2 plates, 1 glass, 1 titanium; solar array: 2 iron, 2 silica. Place the foundation, choose Habitat, then power it; the engine completes it after about 30 powered seconds.</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <div role="group" aria-label="Move rover" style={{ display: 'inline-flex', gap: 4 }}>
           <button type="button" aria-label="Move rover right" onClick={() => ref.current?.move(0)}>→</button>
@@ -120,7 +125,7 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
           <button type="button" aria-label="Move rover left" onClick={() => ref.current?.move(2)}>←</button>
           <button type="button" aria-label="Move rover up" onClick={() => ref.current?.move(3)}>↑</button>
         </div>
-        <button type="button" data-testid="outpost-drill" onClick={() => { if (!ref.current?.mine()) setStatus('No material here. Move the rover and drill another exposed tile.') }}>Drill</button>
+        <button type="button" data-testid="outpost-drill" onClick={() => { if (!ref.current?.mine()) { const rover = ref.current?.rover(); const cargo = ref.current?.currentState()?.rover.cargo; setStatus(outpostMiningFailureHint(rover && { used: rover.cargoUsed, capacity: rover.cargoCapacity, silica: cargo?.silica ?? 0 })) } }}>Drill</button>
         <button type="button" onClick={() => ref.current?.toggleView()}>Change view</button>
         <button type="button" data-testid="outpost-refine-plate" disabled={saving} onClick={() => craft('iron-plate', 'iron plate')}>Refine iron plate</button>
         <button type="button" data-testid="outpost-refine-glass" disabled={saving} onClick={() => craft('glass', 'glass')}>Fuse glass</button>

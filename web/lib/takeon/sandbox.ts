@@ -33,14 +33,28 @@ export interface SandboxEngine {
   listBodyKinds(): BodyKind[]
   getBody(id: string): BodyDef | undefined
   cloneBody(def: BodyDef): BodyDef
+  STRUCTURES?: Record<string, StructureDef>
 }
 
 /** takeon built-in material ids used as subsurface fill under Landnam biomes. */
 const TAKEON_MATERIAL = { regolith: 1, rock: 2, basalt: 3, ice: 4 } as const
 
+/** Custom ids for the Moon's resource-bearing overrides of TakeOn built-ins. */
+export const MOON_RESOURCE_BIOME_MATERIALS = {
+  'crater-highlands': 128,
+  'metallic-regolith': 129,
+} as const
+
+/** Starter outpost costs fit the TakeOn Scout's 10-unit hold with touchdown cargo aboard. */
+export const MOON_OUTPOST_STRUCTURE_COSTS = {
+  'habitat-frame': { 'iron-plate': 2, glass: 1, titanium: 1 },
+  'solar-array': { iron: 2, silica: 2 },
+} as const
+
 /** Which takeon cargo resource a Landnam biome's surface voxel yields when drilled. */
 const BIOME_YIELD: Partial<Record<BiomeId, { resource: string; amount: number }>> = {
-  'crater-highlands': { resource: 'iron', amount: 1 },
+  // Starter seams fit the 10-unit Scout hold with touchdown cargo still aboard.
+  'crater-highlands': { resource: 'iron', amount: 2 },
   'metallic-regolith': { resource: 'titanium', amount: 1 },
   'silica-regolith': { resource: 'silica', amount: 2 },
   'salt-flats': { resource: 'silica', amount: 1 },
@@ -65,6 +79,23 @@ const BIOME_YIELD: Partial<Record<BiomeId, { resource: string; amount: number }>
 
 export function takeonYieldForBiome(biome: BiomeId): { resource: string; amount: number } | null {
   return BIOME_YIELD[biome] ?? null
+}
+
+/** Apply starter costs only while creating the dedicated Moon outpost sim. */
+export function applyMoonOutpostCosts(engine: SandboxEngine): () => void {
+  if (!engine.STRUCTURES) return () => {}
+  const original = {
+    'habitat-frame': engine.STRUCTURES['habitat-frame']?.cost,
+    'solar-array': engine.STRUCTURES['solar-array']?.cost,
+  }
+  for (const [type, cost] of Object.entries(MOON_OUTPOST_STRUCTURE_COSTS)) {
+    const structure = engine.STRUCTURES[type]
+    if (structure) structure.cost = { ...cost }
+  }
+  return () => {
+    if (original['habitat-frame'] && engine.STRUCTURES?.['habitat-frame']) engine.STRUCTURES['habitat-frame'].cost = original['habitat-frame']
+    if (original['solar-array'] && engine.STRUCTURES?.['solar-array']) engine.STRUCTURES['solar-array'].cost = original['solar-array']
+  }
 }
 
 /** Gameplay-scaled °C windows so a biome only rolls where it makes sense. */
@@ -109,6 +140,15 @@ export function registerLandnamSandbox(engine: SandboxEngine): void {
     engine.registerMaterial(materialDefForBiome(biome, engine.CUSTOM_MATERIAL_BASE))
     engine.registerBiome(biomeDefForBiome(biome, engine.CUSTOM_MATERIAL_BASE))
   }
+  // TakeOn's crater-highlands and metallic-regolith are built-in biome ids,
+  // so they are not in LANDNAM_BIOME_IDS. Shadow their default stone/regolith
+  // surface with explicit cargo-bearing materials. Their names remain valid
+  // in existing body allow-lists and saved worlds.
+  for (const biome of Object.keys(MOON_RESOURCE_BIOME_MATERIALS) as Array<keyof typeof MOON_RESOURCE_BIOME_MATERIALS>) {
+    const materialId = MOON_RESOURCE_BIOME_MATERIALS[biome]
+    engine.registerMaterial(materialDefForBiome(biome, engine.CUSTOM_MATERIAL_BASE, materialId))
+    engine.registerBiome(biomeDefForBiome(biome, engine.CUSTOM_MATERIAL_BASE, materialId))
+  }
 }
 
 /**
@@ -148,11 +188,11 @@ export function buildLandnamBody(
   return body
 }
 
-function materialDefForBiome(biome: BiomeId, base: number): MaterialDef {
+function materialDefForBiome(biome: BiomeId, base: number, materialId?: number): MaterialDef {
   const meta = BIOME_META[biome]
   const yields = takeonYieldForBiome(biome)
   return {
-    id: materialIdForBiome(biome, base),
+    id: materialId ?? materialIdForBiome(biome, base),
     name: meta.label,
     hardness: meta.lifeCapacity >= 2 ? 1 : 2,
     yields: yields ? { resource: yields.resource, amount: yields.amount } : null,
@@ -161,9 +201,9 @@ function materialDefForBiome(biome: BiomeId, base: number): MaterialDef {
   }
 }
 
-function biomeDefForBiome(biome: BiomeId, base: number): Biome {
+function biomeDefForBiome(biome: BiomeId, base: number, materialId?: number): Biome {
   const meta = BIOME_META[biome]
-  const surface = materialIdForBiome(biome, base)
+  const surface = materialId ?? materialIdForBiome(biome, base)
   const [r, g, b] = hexToRgb(NATURAL_BIOME_COLOUR[biome][0])
   const subsurface = meta.subsurface
     ? [TAKEON_MATERIAL.rock, TAKEON_MATERIAL.basalt]

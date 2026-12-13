@@ -23,3 +23,12 @@ export function habitatConstructionStep(input: { hasFrame: boolean; selected: bo
   if (!input.selected) return 'choose-habitat'
   return input.hasPower ? 'completing-habitat' : 'power-habitat'
 }
+
+/** Explain a refused drill when a saved rover arrives with a full hold. */
+export function outpostMiningFailureHint(hold?: { used: number; capacity: number; silica?: number } | null): string {
+  if (hold && hold.capacity > 0 && hold.used >= hold.capacity) {
+    if ((hold.silica ?? 0) >= 2) return `Cargo hold full (${hold.used}/${hold.capacity}). Fuse glass from 2 silica to 1 glass to free space before drilling.`
+    return `Cargo hold full (${hold.used}/${hold.capacity}). Free cargo space before drilling; there is not enough silica to fuse glass.`
+  }
+  return 'No material here. Move the rover and drill another exposed tile.'
+}

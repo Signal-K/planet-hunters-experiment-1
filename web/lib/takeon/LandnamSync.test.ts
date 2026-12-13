@@ -3,6 +3,8 @@ import { LandnamSync, type LandnamPersistenceClient } from './LandnamSync'
 import { getOutbox } from '@/lib/offline/pbOutbox'
 import type { MissionState, SyncAdapter } from '@takeon/engine'
 import { writeSolarFieldIdentity } from './solarFieldIdentity'
+import { ClientResponseError } from 'pocketbase'
+import { encodeCoreSnapshot } from './snapshot'
 
 describe('field sync', () => {
   it('unlocks an outpost only from a saved habitat record owned by the authenticated user', async () => {
@@ -10,7 +12,7 @@ describe('field sync', () => {
     const client = { authStore: { record: { id: 'outpost-user' } }, collection: () => ({ getFullList }) } as unknown as LandnamPersistenceClient
     const sync = new LandnamSync({ client })
     await expect(sync.hasPersistedHabitat('player-outpost-moon')).resolves.toBe(true)
-    expect(getFullList).toHaveBeenCalledWith({ filter: 'user = "outpost-user" && target_id = "player-outpost-moon" && blueprint_slug = "habitat"' })
+    expect(getFullList).toHaveBeenCalledWith({ filter: 'user = "outpost-user" && target_id = "player-outpost-moon" && blueprint_slug = "habitat"', requestKey: null })
   })
 
   it('does not unlock for an unfinished habitat frame or when signed out', async () => {
@@ -54,6 +56,52 @@ describe('field sync', () => {
     await expect(new LandnamSync({ client }).loadMission('site-mars')).resolves.toBeNull()
   })
 
+  it('refreshes an expired auth token and retries the protected field read once', async () => {
+    const getFirstListItem = vi.fn()
+      .mockRejectedValueOnce(new ClientResponseError({ status: 401 }))
+      .mockResolvedValueOnce({ body_id: 'moon--moon', rover: {}, snapshot: '' })
+    const getFullList = vi.fn().mockResolvedValue([])
+    const refreshAuth = vi.fn().mockResolvedValue(true)
+    const client = {
+      authStore: { record: { id: 'saved-player' } },
+      collection: (name: string) => name === 'voxel_worlds'
+        ? { getFirstListItem }
+        : { getFullList },
+    } as unknown as LandnamPersistenceClient
+
+    const restored = await new LandnamSync({ client, refreshAuth }).loadMission('player-outpost-moon')
+
+    expect(refreshAuth).toHaveBeenCalledTimes(1)
+    expect(getFirstListItem).toHaveBeenCalledTimes(2)
+    expect(getFirstListItem.mock.calls.every(([, options]) => options?.requestKey === null)).toBe(true)
+    expect(restored?.bodyId).toBe('moon--moon')
+  })
+
+  it('does not let concurrent views auto-cancel the same saved field read', async () => {
+    const filter = 'user = "saved-player" && target_id = "player-outpost-moon"'
+    const getFirstListItem = vi.fn().mockResolvedValue({ body_id: 'moon--moon', rover: {}, snapshot: '' })
+    const getFullList = vi.fn().mockResolvedValue([])
+    const client = {
+      authStore: { record: { id: 'saved-player' } },
+      collection: (name: string) => name === 'voxel_worlds'
+        ? { getFirstListItem }
+        : { getFullList },
+    } as unknown as LandnamPersistenceClient
+    const sync = new LandnamSync({ client })
+
+    const restored = await Promise.all([
+      sync.loadMission('player-outpost-moon'),
+      sync.loadMission('player-outpost-moon'),
+    ])
+
+    expect(restored.every(state => state?.bodyId === 'moon--moon')).toBe(true)
+    expect(getFirstListItem.mock.calls).toEqual([
+      [filter, { requestKey: null }],
+      [filter, { requestKey: null }],
+    ])
+    expect(getFullList.mock.calls.every(([options]) => options?.requestKey === null)).toBe(true)
+  })
+
   it('refuses a damaged core snapshot instead of regenerating a field', async () => {
     const client = {
       authStore: { record: { id: 'site-user' } },
@@ -62,6 +110,25 @@ describe('field sync', () => {
         : { getFullList: vi.fn().mockResolvedValue([]) },
     } as unknown as LandnamPersistenceClient
     await expect(new LandnamSync({ client }).loadMission('site-mars')).rejects.toThrow('Could not restore')
+  })
+
+  it('loads an older saved Moon outpost with current resource seams and keeps its player state', async () => {
+    const oldSnapshot = encodeCoreSnapshot(JSON.stringify({ v: 1, bodyId: 'moon--moon', seed: 1969,
+      rover: { cargo: { glass: 2, silica: 6, stone: 2 }, cargoUsed: 10 }, edits: { '1,2,3': 0 },
+      config: { body: { coreBiomes: [
+        { id: 'crater-highlands', surface: [2, 1] }, { id: 'metallic-regolith', surface: [1, 2] },
+      ] }, materials: { '1': { hardness: 2 }, '2': { hardness: 4 } } } }))
+    const client = {
+      authStore: { record: { id: 'saved-player' } },
+      collection: (name: string) => name === 'voxel_worlds'
+        ? { getFirstListItem: vi.fn().mockResolvedValue({ body_id: 'moon', rover: { cargo: { glass: 2, silica: 6, stone: 2 } }, edits: { '1,2,3': 0 }, snapshot: oldSnapshot }) }
+        : { getFullList: vi.fn().mockResolvedValue([]) },
+    } as unknown as LandnamPersistenceClient
+    const restored = await new LandnamSync({ client }).loadMission('player-outpost-moon')
+    const migrated = JSON.parse(restored!.coreSnapshot!)
+    expect(restored?.rover.cargo).toEqual({ glass: 2, silica: 6, stone: 2 })
+    expect(restored?.edits).toEqual({ '1,2,3': 0 })
+    expect(migrated.config.body.coreBiomes.map((biome: { surface: number[] }) => biome.surface)).toEqual([[128], [129]])
   })
 
   it('finishes an older field save before starting the next', async () => {
