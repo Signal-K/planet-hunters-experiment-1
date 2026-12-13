@@ -26,6 +26,7 @@ import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { supportsSolarField } from '@/lib/takeon/solarField'
 import { withoutShowerFragments } from '@/lib/orionids/shower-run'
 import { chainInstrument, getShowerChain, ORIONIDS_CHAIN } from '@/lib/orionids/chain'
+import { missionResearchXPReward } from '@/lib/systems/MissionCompletionSystem'
 
 export default function DebriefScreen({ mission, target, cargo, onDone, minerals: _minerals, clients, clientMissions: _clientMissions, explorationUnlocked: _explorationUnlocked, annotations: _annotations, missionsDone, shipDestroyed, rocket, rocketSource, deliveryTargetName, originTargetName, storageCapacity, storageUsed, stashUnits = 0, showerRun, homeSettlement, exits = [], scene }: {
   mission: Mission
@@ -262,7 +263,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           <section className={styles.card} data-surface="cream">
             <p className={styles.kicker}>Program Outcome</p>
             <p className={styles.note}>{mission.programReward.outcome}</p>
-            <p className={styles.place}>+{mission.programReward.researchXP} XP</p>
+            <p className={styles.place}>+{shipDestroyed ? 0 : missionResearchXPReward(mission)} XP</p>
           </section>
         ) : delivered && !(storyStep && mission.payout.francs === 0) ? (
           <section className={styles.card} data-surface="cream">

@@ -14,6 +14,7 @@ import { ORIONIDS_NIGHT_RUN_ID, orionidsNightRun, showerRunMission } from './dat
 import { SHOWERS, ORIONIDS_SHOWER_ID, showerForRunMission } from './data/showers'
 import { DEBRIS_PRESETS, isDebrisEventActive } from './data/sky-events'
 import { fleetCondition, SERVICED_CRAFT, type ServicedCraftId } from './agency/condition'
+import { FLYBY_RESEARCH_XP } from './systems/MissionCompletionSystem'
 
 export const TRANSIT_TELESCOPE_TARGET_ID = 'earth-orbit-transit-telescope'
 export const TRANSIT_TELESCOPE_MISSION_ID = 'story-transit-telescope-launch'
@@ -255,7 +256,7 @@ export function buildRuntimeCatalog({
       tag: 'PROGRAM', difficulty: target.difficulty, locked: false, sequence: missionsDone + 1,
       targetId: target.id, payload: { type: 'deep-space-survey' as const, name: 'Flyby instruments', cargoCost: 0 },
       requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: target.orbit },
-      programReward: { researchXP: 0, outcome: `Flyby of ${target.name} completed` },
+      programReward: { researchXP: FLYBY_RESEARCH_XP, outcome: `Flyby of ${target.name} completed` },
       payout: { francs: 0, affinity: 0 },
     })).filter(mission => !existingMissionIds.has(mission.id))
   // What each probe's downloaded survey opens: a free targeted run to the body and client contracts for its deposits.

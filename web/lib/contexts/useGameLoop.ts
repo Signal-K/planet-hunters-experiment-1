@@ -38,6 +38,7 @@ import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
 import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan, chartBodyFromFlyby } from '@/lib/systems/SurveyScanSystem'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
+import { applyMissionCompletionResearchXP } from '@/lib/systems/MissionCompletionSystem'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { queueCreate, queueUpdate } from '@/lib/offline/pbOutbox'
@@ -915,6 +916,13 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
   const onDebriefDone = useCallback((rawTotal: number, affinity = 0, consumed: Record<string, number> = {}, exitId?: DebriefExitId) => {
     const current = stateRef.current
     if (current.screen !== 'debrief' || !current.missionId || !current.targetId || !current.lastCargo) return
+    const currentRunId = current.player.missionRunId ?? `${current.missionId}:${current.player.missionsDone}`
+    if (isSettledMissionRun(current.player, {
+      runId: currentRunId,
+      missionId: current.missionId,
+      targetId: current.targetId,
+      launchedAt: current.player.transitStartedAt,
+    })) return
     // SSL-714: each Orionids mission hands over to the next one on the Events board.
     const runShower = showerForRunMission(current.missionId)
     if (runShower) requestMissionBoardTab('events')
@@ -934,6 +942,13 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     }
     setState(s => {
       if (s.screen !== 'debrief' || !s.missionId || !s.lastCargo) return s
+      const runId = s.player.missionRunId ?? `${s.missionId}:${s.player.missionsDone}`
+      if (isSettledMissionRun(s.player, {
+        runId,
+        missionId: s.missionId,
+        targetId: s.targetId ?? undefined,
+        launchedAt: s.player.transitStartedAt,
+      })) return s
       const m = catalog.missions.find(item => item.id === s.missionId)
         ?? s.player.dailyClientPool?.missions.find(item => item.id === s.missionId)
         ?? null
@@ -1013,7 +1028,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           completedIds: [...s.player.dailyClientPool.completedIds, s.missionId],
         }
         : s.player.dailyClientPool
-      const historyRunId = s.player.missionRunId ?? `${s.missionId}:${s.player.missionsDone}`
+      const historyRunId = runId
       const completedTarget = mission?.targetId
         ? catalog.targets.find(target => target.id === mission.targetId)
         : catalog.targets.find(target => target.id === s.targetId)
@@ -1027,6 +1042,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
           targetName: completedTarget?.name,
           completedAt: Date.now(),
           runId: historyRunId,
+          ...(s.player.shipDestroyed ? { failed: true as const } : {}),
           kind: isProgramOperation ? 'program' as const : 'client' as const,
         },
       ].slice(-100)
@@ -1160,7 +1176,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
                 ? 'launchpad'
                 : 'hub'),
       }
-      return applyGainResearchXP(next, mission?.programReward?.researchXP ?? 0)
+      return applyMissionCompletionResearchXP(next, mission, historyRunId)
     })
     // The destination HUD/debrief presents the collected reward. Keeping a
     // second global confirmation leaks it over the following mission setup.

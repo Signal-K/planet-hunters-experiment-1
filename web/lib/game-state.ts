@@ -165,6 +165,7 @@ function normalizeCompletedMissions(value: unknown): CompletedMissionRecord[] {
       && (record.clientName === undefined || typeof record.clientName === 'string')
       && (record.targetName === undefined || typeof record.targetName === 'string')
       && (record.runId === undefined || typeof record.runId === 'string')
+      && (record.researchXpAwarded === undefined || (typeof record.researchXpAwarded === 'number' && Number.isFinite(record.researchXpAwarded) && record.researchXpAwarded >= 0))
       && (record.kind === undefined || record.kind === 'client' || record.kind === 'program')
   }).slice(-100).map(record => ({ ...record, title: canonicalSaturnLabel(record.title) }))
 }

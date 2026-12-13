@@ -39,6 +39,9 @@ export interface CompletedMissionRecord {
   completedAt: number
   runId?: string
   kind?: 'client' | 'program' | 'transit'
+  failed?: true
+  /** Research XP credited by this completion, including a zero reward receipt. */
+  researchXpAwarded?: number
 }
 
 /**
