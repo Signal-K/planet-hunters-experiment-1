@@ -408,8 +408,20 @@ the Control Station, instrument feeds and subject loaders, ballots and consensus
 the citizen-science ingest scripts, and the unused stage UI. Three authoring CLI
 entry points, the seed script and the config files were kept because scripts run
 them. The scene check still passes (`mission-log`), and typecheck, vitest and lint
-are green. Still open: 411 dead CSS classes, the 10 retired `Screen` ids, `specs/`,
-the design skill, the VSIX and the unreferenced PNGs.
+are green.
+
+A second group deleted `specs/`, the 4.9 MB design skill, the 0.1.1 VSIX, three
+retired style documents, the martians submodule entry and its deploy workflow, and
+four workflows that only ran dead pipelines or dispatch-only jobs. It also deleted
+58 PNGs (5.8 MB) with no reference in code, the asset manifest or any data file. The
+first pass also caught what a plain name scan misses: the laser textures are built
+from a name scheme, so they were restored after the browser showed 404s. The Base
+and mining scenes render in Chromium after the pass.
+
+Still open: 411 dead CSS classes (they need a visual pass per file), the 10 retired
+`Screen` ids (removing them opens 34 dead branches in `useGameLoop`, `screen-back`
+and the layout maps; that is a code pass, not a deletion), and 189 PNGs that a name
+scan still lists but a scene may load by convention.
 
 Expect the repository to drop from 2,691 to about 2,300 files and from 158 MB to about
 110 MB without changing what a player sees.
