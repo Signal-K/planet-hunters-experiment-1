@@ -431,8 +431,16 @@ scan now reports no unused rule; the only leftovers are words in comments. Lint,
 typecheck, vitest and the authoring check pass. The production build still stops at
 `prebuild`, which needs Go; PostCSS parsed all 13 changed CSS files with 0 errors.
 
-Still open: the retired `Screen` ids and 189 PNGs that a name scan still lists but a
-scene may load by convention.
+The PNG pass is done. The baseline dwell (78 rows) found no image 404s, only the
+known 22 `wasm_exec.js` misses from the missing Go runtime. The manifest held 200
+entries; 174 PNGs were named only by the manifest. Deleting them and sweeping again
+found 1,818 image 404s across 24 files: 23 terrain plates that the Base requests by
+path and `control-station.png`. All 24 are restored with their manifest entries. The
+final sweep has no image 404s. 105 PNGs (1.7 MB) stay deleted. Ten sprites that the
+manifest test names and 36 that the base-world TOML names are kept. The earlier 189
+count was stale; the manifest now holds 95 entries.
+
+Still open: the retired `Screen` ids.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
 (2.2 s on each of the 78 stage pages, with `page.on('response')` recording every
