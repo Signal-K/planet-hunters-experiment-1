@@ -418,10 +418,15 @@ first pass also caught what a plain name scan misses: the laser textures are bui
 from a name scheme, so they were restored after the browser showed 404s. The Base
 and mining scenes render in Chromium after the pass.
 
-Still open: 411 dead CSS classes (they need a visual pass per file), the 10 retired
-`Screen` ids (removing them opens 34 dead branches in `useGameLoop`, `screen-back`
-and the layout maps; that is a code pass, not a deletion), and 189 PNGs that a name
-scan still lists but a scene may load by convention.
+Still open: 411 dead CSS classes (they need a visual pass per file), the retired
+`Screen` ids, and 189 PNGs that a name scan still lists but a scene may load by
+convention.
+
+The `Screen` removal is not a deletion. Removing the 10 ids opens 34 type errors, and
+`launchpad` is the reason: the launch flow sets `screen: 'launchpad'` and the guards
+in `useGameLoop`, `loadPlannedCargo` and `MissionRunLifecycle` read it. The router
+draws the Base for it, but the state uses it as a launch mode. Dropping it changes
+launch behaviour, so it needs a product decision and a code pass, not a sweep.
 
 Expect the repository to drop from 2,691 to about 2,300 files and from 158 MB to about
 110 MB without changing what a player sees.
