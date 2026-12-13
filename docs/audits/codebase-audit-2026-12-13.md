@@ -422,6 +422,12 @@ Still open: 411 dead CSS classes (they need a visual pass per file), the retired
 `Screen` ids, and 189 PNGs that a name scan still lists but a scene may load by
 convention.
 
+A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
+(2.2 s on each of the 78 stage pages, with `page.on('response')` recording every
+404) found **no missing art**. The only 404 on 22 scenes is `/takeon-go/wasm_exec.js`:
+that folder is gitignored and `predev` generates it with Go, which a cloud VM does
+not have. The 58 deleted PNGs are therefore unused, not merely unreferenced.
+
 The `Screen` removal is not a deletion. Removing the 10 ids opens 34 type errors, and
 `launchpad` is the reason: the launch flow sets `screen: 'launchpad'` and the guards
 in `useGameLoop`, `loadPlannedCargo` and `MissionRunLifecycle` read it. The router

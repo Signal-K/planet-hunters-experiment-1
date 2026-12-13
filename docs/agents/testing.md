@@ -104,6 +104,37 @@ The full sweep takes about 2 minutes for 78 rows. On 13 Dec 2026 all 78 passed.
 A `FAIL` line also prints the page text, so the report shows what the screen
 drew instead.
 
+### Catch missing art by dwelling
+
+`--check` returns as soon as the screen renders, so late image loads can escape it.
+Some art is also loaded by a name scheme, not a literal path, and a static scan
+misses it. Open every row, wait 2.2 s and record each 404:
+
+```js
+// /tmp/dwell.cjs — run with: NODE_PATH=$(npm root -g) node /tmp/dwell.cjs
+const { chromium } = require('playwright')
+const fs = require('node:fs')
+;(async () => {
+  const qa = JSON.parse(fs.readFileSync('qa/scenes.json', 'utf8'))
+  const rows = [...qa.scenes, ...(qa.missions ?? [])]
+  const browser = await chromium.launch({ headless: true })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const log = []
+  let current = ''
+  page.on('response', r => { if (r.status() === 404) log.push(`${current}\t${r.url()}`) })
+  for (const row of rows) {
+    current = row.id
+    await page.goto(`http://localhost:4320/game/stage?preset=${encodeURIComponent(row.web)}`, { waitUntil: 'load', timeout: 45000 })
+    await page.waitForTimeout(2200)
+  }
+  fs.writeFileSync('/tmp/dwell.log', log.join('\n') + '\n')
+  await browser.close()
+})()
+```
+
+On 13 Dec 2026 this found no missing art across all 78 rows. The only 404 was
+`/takeon-go/wasm_exec.js`, which `predev` generates with Go.
+
 `make test` runs the authoring check, the colocated Vitest suite and shared Go
 core tests. Its output filters preserve failure exit codes. Run it before a
 commit; for one file use
