@@ -16,9 +16,11 @@ canonical; area files point here. Keep work small, scene-first, and fast.
    suites by default.
 5. Open the affected scene in the VS Code/Cursor Simple Browser and inspect it.
    `node scripts/scene.mjs <scene> --check` navigates the open follower tab,
-   waits for the scene to mount, and reports its real viewport. No Playwright,
-   Cypress spec, e2e suite, or second test stack exists in this repository;
-   confirm by using the scene (cloud: `scene-drive.mjs`), not by writing a test.
+   waits for the requested screen to render, and reports its real viewport. A
+   mount of the stage wrapper is not proof. There is no Playwright and no second
+   test stack. One Cypress spec exists at Liam's request (Orionids badge chain;
+   see Rules). Colocated Vitest tests cover logic. Neither replaces a played
+   scene: confirm by using the scene (cloud: `scene-drive.mjs`).
 
 Open `http://localhost:4320/game/hub?follow=1` once using **Simple Browser:
 Show**. `make ensure` starts the local stack if needed. The dev bridge follows

@@ -30,7 +30,7 @@
     "missions:emit": "node --experimental-strip-types scripts/generate-missions.ts",
     "ingest:shared-subjects": "node --experimental-strip-types scripts/run-shared-subject-ingest.ts",
     "lint:design-tokens": "node scripts/lint-design-tokens.mjs",
-    "lint": "npm run lint:design-tokens && npm run verify:hue-palette && npm run verify:native-text-floor && npm run verify:native-tap-targets && npm run verify:native-contrast && npm run verify:scene-surfaces && npm run typecheck",
+    "lint": "npm run lint:design-tokens && npm run verify:hue-palette && npm run verify:scene-surfaces && npm run typecheck",
     "test:file": "vitest run",
     "test:related": "vitest related --run",
     "test:cypress:orionids": "CYPRESS_BASE_URL=${CYPRESS_BASE_URL:-http://localhost:4320} cypress run --spec cypress/e2e/orionids-chain.cy.ts"

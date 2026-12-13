@@ -12,7 +12,8 @@ sessions" in AGENTS.md). There is no e2e suite or separate test stack.
    must read `Landnam Preview`, not its warning state.
 2. Run a single authored scene: `node scripts/scene.mjs mining --check`.
    This sends the independent stage fixture to the registered follower, checks
-   that it mounted, and reports the actual viewport in the terminal and tab banner.
+   that the requested screen rendered (`[data-scene-rendered]`, not just the
+   stage wrapper), and reports the actual viewport in the terminal and tab banner.
 3. For a one-off interaction use
    `node scripts/dev-check.mjs --route /game/stage?preset=ui-mining --see "FIRE" --click "FIRE"`.
 4. Inspect the real scene for readable text, usable controls, clipping, and

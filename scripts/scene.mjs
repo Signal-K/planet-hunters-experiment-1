@@ -9,7 +9,9 @@
  *   node scripts/scene.mjs hub --preset full-base     open a named setup from fixtures/<scene>.toml in the Studio
  *
  * `--check` sends the selected stage to the Cursor/VS Code Simple Browser and
- * waits for its dev bridge to report that the independent scene mounted.
+ * waits for its dev bridge to report that the requested screen rendered. The
+ * stage wrapper alone is not enough: a preset that names a retired screen used
+ * to pass while the router showed the Base instead.
  */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -49,6 +51,9 @@ if (entry.objective) console.log(`objective: ${entry.objective}`)
 if (entry.complete) console.log(`complete: ${entry.complete}`)
 
 if (flags.includes('--check')) {
-  const check = spawnSync(process.execPath, [join(root, 'scripts', 'dev-check.mjs'), '--route', route, '--see', '[data-stage-ready="true"]'], { stdio: 'inherit' })
+  // Stage routes must prove the screen rendered, not just that the wrapper mounted.
+  // The Studio is an authoring harness, so it keeps the stage-ready marker.
+  const selector = route.startsWith('/game/stage') ? '[data-scene-rendered]' : '[data-stage-ready="true"]'
+  const check = spawnSync(process.execPath, [join(root, 'scripts', 'dev-check.mjs'), '--route', route, '--see', selector], { stdio: 'inherit' })
   process.exit(check.status ?? 1)
 }

@@ -45,6 +45,7 @@ import { dismissHubPrompt } from '@/lib/hub-prompts'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { resolveRun } from '@/lib/systems/RunRecovery'
 import { sceneParametersForScreen } from '@/lib/game-scenes'
+import { GAME_SCREENS } from '@/lib/game-screens'
 import { SurfaceLayout } from '@/components/layout/frame/ScreenLayouts'
 import { MissionBody } from '@/components/game/missions/MissionDefinition'
 import { missionInstanceDefinition } from '@/components/game/missions/mission-instance'
@@ -68,8 +69,12 @@ type ScreenContentProps = {
 
 // SSL-441: every scene change fades through a void veil instead of hard-cutting.
 export function ScreenContent(props: ScreenContentProps) {
+  // The screen a link or preset asked for. Kept so a check can tell a real render
+  // from the retired-screen fallback below, which otherwise passes as success.
+  const requestedScreen = props.screen
   // Retired screens can still occur in old links or saves; keep their data intact.
   if (['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
+  const screenRendered = requestedScreen === props.screen && GAME_SCREENS.includes(props.screen)
   const [mapScene, setMapScene] = useState<{ view: 'inner' | 'outer'; selectedLocationId: string | null }>({ view: 'inner', selectedLocationId: null })
   useEffect(() => {
     if (sceneParametersForScreen(props.screen, props.game).kind === 'solar-system-map') {
@@ -84,13 +89,22 @@ export function ScreenContent(props: ScreenContentProps) {
     : null
   return (
     <SceneTransition sceneKey={scene.kind}>
-      {/* SSL-35 / SSL-452: every screen renders inside the shared frame,
-          labelled with the layout type its route maps to in GAME_ROUTES. */}
-      <SurfaceLayout scene={parentScene}>
-        {missionInstance
-          ? <MissionBody definition={missionInstance.frontmatter} sceneKind={parentScene.kind} parameters={missionInstance.parameters}><ScreenBody {...props} onMapSceneChange={updateMapScene} /></MissionBody>
-          : <ScreenBody {...props} onMapSceneChange={updateMapScene} />}
-      </SurfaceLayout>
+      {/* `data-scene-rendered` is set only when the requested screen is the one the
+          router can draw. `scripts/scene.mjs --check` waits for it, so a preset that
+          names a retired screen fails instead of passing on the stage wrapper. */}
+      <div
+        style={{ display: 'contents' }}
+        data-scene-requested={requestedScreen}
+        data-scene-rendered={screenRendered ? props.screen : undefined}
+      >
+        {/* SSL-35 / SSL-452: every screen renders inside the shared frame,
+            labelled with the layout type its route maps to in GAME_ROUTES. */}
+        <SurfaceLayout scene={parentScene}>
+          {missionInstance
+            ? <MissionBody definition={missionInstance.frontmatter} sceneKind={parentScene.kind} parameters={missionInstance.parameters}><ScreenBody {...props} onMapSceneChange={updateMapScene} /></MissionBody>
+            : <ScreenBody {...props} onMapSceneChange={updateMapScene} />}
+        </SurfaceLayout>
+      </div>
     </SceneTransition>
   )
 }
