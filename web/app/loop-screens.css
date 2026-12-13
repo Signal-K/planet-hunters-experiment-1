@@ -82,10 +82,6 @@ body:has([data-screen="hub"]) {
   padding: 104px 12px 12px; background: var(--ln-blueprint-paper-2);
 }
 .transit-screen.theme-blueprint .transit-flight-vignette { display: none; }
-.transit-screen.theme-blueprint .transit-brief {
-  position: relative; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start;
-}
-.transit-screen.theme-blueprint .transit-brief__text { display: grid; gap: 10px; min-width: 0; }
 .transit-screen.theme-blueprint .transit-destination-chip,
 .transit-screen.theme-blueprint .transit-mission-card,
 .transit-screen.theme-blueprint .transit-flight-hud {
@@ -204,19 +200,6 @@ body:has([data-screen="hub"]) .suite-identity-chip {
 /* The callout text colours are inline dusk tokens (light). On the cream card they need the world ink. */
 .hub-callout--clear, .hub-callout--clear * { color: var(--ln-world-outline) !important; }
 .hub-callout--clear [aria-label="Dismiss"] > span { background: color-mix(in srgb, var(--ln-world-outline) 14%, transparent) !important; }
-.scene-icon-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 1px solid var(--ln-world-outline);
-  border-radius: 4px;
-  background: var(--ln-world-hull-lit);
-  color: var(--ln-world-outline);
-  cursor: pointer;
-}
-.scene-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .settings-cog {
   position: absolute;
   top: 8px;
@@ -261,12 +244,10 @@ body:has([data-screen="hub"]) .suite-identity-chip {
   .hub-callout--clear { top: 72px !important; }
   .portrait-canvas:has([data-screen="hub"]) .earth-base-structure--market { transform: translateX(-50%); }
   .portrait-canvas:has([data-screen="hub"]) .earth-base-structure--launchpad { transform: translateX(-50%) scale(.82); transform-origin: center bottom; }
-  .portrait-canvas:has([data-screen="hub"]) .hub-plot-anchor { bottom: var(--hub-ground) !important; }
 }
 
 @media (max-width: 520px) and (orientation: portrait) {
   .portrait-canvas:has([data-screen="hub"]) [data-screen="hub"] { --hub-ground: 20%; }
-  .hub-plot-anchor { bottom: var(--hub-ground) !important; }
   .portrait-canvas:has([data-screen="hub"]) .earth-base-structure--market { transform: translateX(-50%); }
   .portrait-canvas:has([data-screen="hub"]) .suite-hop-rail { top: 8px; right: 8px; flex-direction: row; }
   .portrait-canvas:has([data-screen="hub"]) .suite-identity-chip { display: none !important; }
@@ -278,7 +259,6 @@ body:has([data-screen="hub"]) .suite-identity-chip {
   .portrait-canvas:has([data-screen="hub"]) .suite-hop-rail { top: 8px !important; flex-direction: row !important; }
   .portrait-canvas:has([data-screen="hub"]) .suite-identity-chip { display: none !important; }
   .portrait-canvas:has([data-screen="hub"]) .earth-base-structure--launchpad { transform: translateX(-50%) scale(.82); transform-origin: center bottom; }
-  .portrait-canvas:has([data-screen="hub"]) .hub-plot-anchor { bottom: var(--hub-ground) !important; }
   [data-testid="orionids-teaser"] {
     top: 52px !important;
     bottom: auto !important;
@@ -412,5 +392,4 @@ body:has([data-screen="hub"]) .suite-identity-chip {
 .mining-hold__row span { flex: 1; }
 .mining-hold__row button { min-height: 44px; padding: 0 10px; background: #05080f; color: #fff; border: 1.5px solid rgba(255, 255, 255, 0.8); border-radius: 4px; font: inherit; cursor: pointer; }
 .mining-hold__protected { flex: 0 0 auto; color: #9fd6e4; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
-.mining-hold__empty { min-height: 32px; opacity: 0.7; }
 @media (max-width: 600px) { .mining-hold { top: 190px; } }

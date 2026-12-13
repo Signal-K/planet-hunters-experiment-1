@@ -390,7 +390,7 @@ every row and was seen to PASS and FAIL on Chromium (section 2). Item 6 remains.
 | Item | Size | Action |
 | --- | --- | --- |
 | 44 dead web files | 4,512 LOC | Delete, with the 764 LOC of tests that only cover them |
-| 411 dead CSS classes | ~28% of 1,446 | Delete after one visual pass per file |
+| 411 dead CSS classes | ~28% of 1,446 | **Done 13 Dec**: 6 dead modules deleted, 343 unused class rules removed after a before/after browser pass |
 | 10 retired ids in `Screen` | — | Remove; keep `LEGACY_SCREEN_IDS` for saved state |
 | `specs/` | 11 files, 7 broken | Delete the folder |
 | `.agents/skills/landnam-design/` | 83 files, 4.9 MB | Archive outside the repo |
@@ -418,9 +418,21 @@ first pass also caught what a plain name scan misses: the laser textures are bui
 from a name scheme, so they were restored after the browser showed 404s. The Base
 and mining scenes render in Chromium after the pass.
 
-Still open: 411 dead CSS classes (they need a visual pass per file), the retired
-`Screen` ids, and 189 PNGs that a name scan still lists but a scene may load by
-convention.
+The CSS pass is done. A fresh scan found 355 unused class names of 1,135. Six CSS
+modules had no importer and were deleted. A brace-aware script removed the rest by
+selector and kept comments, `@media` and `@font-face` blocks intact: 20 files
+changed, 2,611 lines deleted. The scan first removed `.backend-status--online` and
+`.backend-status--offline`, which `BackendStatus` builds as
+`backend-status--${health}`, and the `ln-scene-panel--` and
+`earth-base-structure--` families; the script now keeps every class with those
+prefixes. Six screens (Base hub, Mission Board, mining, Mission Planner, debrief,
+flight) were screenshotted before and after in Chromium and look unchanged. The
+scan now reports no unused rule; the only leftovers are words in comments. Lint,
+typecheck, vitest and the authoring check pass. The production build still stops at
+`prebuild`, which needs Go; PostCSS parsed all 13 changed CSS files with 0 errors.
+
+Still open: the retired `Screen` ids and 189 PNGs that a name scan still lists but a
+scene may load by convention.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
 (2.2 s on each of the 78 stage pages, with `page.on('response')` recording every
@@ -515,7 +527,7 @@ specs                       11        7 broken symlinks
 src files (web)            488        unreferenced 81 -> 48 outside routes
 dead web code               88 files   7,712 LOC deleted 13 Dec (60 source, 28 test)
 dead exports               272 in 123 files
-dead CSS classes           411 / 1,446
+dead CSS classes           0 unused / 1,042 class names
 qa scenes                  111 rows   73 live, 38 retired, 25 presets unregistered
 Screen union                23 ids    13 valid, 10 retired
 GameScreenRouter closure   319 modules 44,798 LOC

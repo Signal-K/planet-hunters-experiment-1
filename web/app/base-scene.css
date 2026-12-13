@@ -23,236 +23,46 @@
 @media (orientation: landscape) and (max-height: 640px) {
   .hub-building-name { display: none; }
 }
-.hub-mission-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: calc(100vw - 16px);
-  padding: 4px 4px 4px 14px;
-  border: 1px solid var(--ln-world-outline);
-  border-radius: 999px;
-  background: var(--ln-world-hull-lit);
-  color: var(--ln-world-outline);
-}
-.hub-mission-status__text {
-  font: 800 14px/1.2 var(--ln-font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.hub-mission-status__cta {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid var(--ln-world-outline);
-  border-radius: 999px;
-  background: var(--ln-world-trim-blue);
-  color: var(--ln-world-hull-lit);
-  font: 800 14px var(--ln-font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  cursor: pointer;
-}
 @media (max-width: 420px) {
-  .hub-mission-status { padding-left: 10px; gap: 6px; }
-  .hub-mission-status__text { font-size: 14px; letter-spacing: 0.04em; white-space: normal; max-width: 108px; }
 }
-
-.portrait-canvas:has([data-screen="hub"]) .hub-bottom-dock .hub-mission-status__cta {
-  background: var(--ln-world-trim-blue) !important;
-  color: var(--ln-world-hull-lit) !important;
-  border-color: var(--ln-world-outline) !important;
-}
-
-.hub-mission-status__short { display: none; }
 /* Short landscape (up to a 640px window): tuck the bar to the right of the dock so it never covers the structures or their labels. */
 @media (orientation: landscape) and (max-height: 640px) {
-  .hub-mission-status { position: absolute; right: 12px; bottom: 4px; }
-  .hub-mission-status__long { display: none; }
-  .hub-mission-status__short { display: inline; }
 }
 /* Too narrow for the text beside the dock (the dock is about 300px and centred): keep just the New mission button, so it never lands under the coach strip. */
 @media (orientation: landscape) and (max-height: 640px) and (max-width: 799px) {
-  .hub-mission-status { padding: 0; border: 0; background: none; }
-  .hub-mission-status__text { display: none; }
 }
 
 /* Narrow windows: the "No mission in progress" text only crowds the structure labels above it, so keep the button alone and lift it clear of them. */
 @media (max-width: 699px) {
-  .hub-mission-status { padding: 0; border: 0; background: none; margin-bottom: 10px; }
-  .hub-mission-status__text { display: none; }
 }
 
 /* New mission lives in the dock (Build, Mission, Menu). Three words need more room, and phones drop the arrows to fit. */
-.scene-dock--mission { max-width: min(460px, calc(100vw - 16px)); }
-.scene-dock-word--mission { background: var(--ln-world-trim-blue) !important; color: var(--ln-world-hull-lit) !important; }
-@media (max-width: 479px) { .scene-dock--mission .scene-dock-arrow { display: none; } }
+@media (max-width: 479px) { }
 
 /* SSL-628: scene-first Base controls. Small instrument plates hug the lower
    edges, leaving the landscape between them instead of forming a website nav. */
-.scene-location-dock {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px;
-  width: min(900px, calc(100vw - 32px));
-  padding: 6px;
-  border: 1px solid color-mix(in srgb, var(--ln-cyan) 52%, var(--ln-world-outline));
-  border-radius: 18px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--ln-world-outline) 96%, var(--ln-world-trim-blue)), color-mix(in srgb, var(--ln-void) 88%, var(--ln-world-outline)));
-  box-shadow: none;
-  pointer-events: none;
-}
-.scene-location-selector,
-.scene-location-actions {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ln-world-hull-lit) 20%, transparent);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ln-void) 38%, transparent);
-  overflow: hidden;
-  box-shadow: none;
-  pointer-events: auto;
-}
-.scene-location-selector { flex: 0 0 auto; }
-.scene-location-actions { min-width: 0; width: 100%; flex: 1 1 auto; }
-.scene-location-label {
-  display: flex;
-  place-items: center;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 88px;
-  min-height: 44px;
-  padding: 0 10px;
-  border-inline: 0;
-  border-bottom: 3px solid var(--ln-cyan);
-  background: color-mix(in srgb, var(--ln-void) 42%, transparent);
-  color: var(--ln-world-hull-lit);
-  font: 800 14px/1 var(--ln-font-display);
-  letter-spacing: 0.04em;
-}
-.scene-location-dock .scene-dock-arrow,
-.scene-location-dock .scene-dock-word {
-  min-height: 44px;
-  border: 0 !important;
-  border-radius: 0;
-  background: transparent !important;
-  color: var(--ln-world-hull-lit) !important;
-}
-.portrait-canvas:has([data-screen="hub"]) .hub-bottom-dock .scene-location-dock .scene-dock-arrow,
-.portrait-canvas:has([data-screen="hub"]) .hub-bottom-dock .scene-location-dock .scene-dock-word {
-  border: 0 !important;
-  background: transparent !important;
-  color: var(--ln-world-hull-lit) !important;
-}
-.scene-location-dock .scene-dock-arrow:disabled { opacity: 0.38; cursor: default; }
-.scene-location-actions .scene-dock-word {
-  flex: 1 1 0;
-  min-width: 88px;
-  gap: 8px;
-  padding-inline: 12px;
-  border-right: 1px solid color-mix(in srgb, var(--ln-world-hull-lit) 18%, transparent) !important;
-  font-size: 13px;
-  font-style: italic;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: none;
-}
-.scene-location-actions .scene-dock-word + .scene-dock-word { border-left: 1px solid color-mix(in srgb, var(--ln-world-hull-lit) 18%, transparent) !important; }
-.scene-location-actions .scene-dock-word svg { flex: 0 0 19px; width: 19px; height: 19px; }
-.scene-location-actions .scene-dock-word span { overflow: visible; text-overflow: clip; white-space: nowrap; text-align: center; }
-.scene-location-action--build svg { color: var(--ln-world-trim-teal); }
-.scene-location-action--mission svg { color: var(--ln-cyan); }
-.scene-location-action--menu svg { color: var(--ln-world-glass); }
-.scene-location-action--mission {
-  border-right-color: var(--ln-world-trim-blue) !important;
-}
-.portrait-canvas:has([data-screen="hub"]) .hub-bottom-dock .scene-location-action--mission {
-  border-right: 4px solid var(--ln-world-trim-blue) !important;
-}
 @media (max-width: 700px) {
-  .scene-location-dock { gap: 6px; width: calc(100vw - 24px); }
-  .scene-location-label { min-width: 62px; padding-inline: 6px; }
-  .scene-location-label svg { display: none; }
-  .scene-location-actions .scene-dock-word { min-width: 84px; padding-inline: 7px; }
 }
 
 @media (max-width: 1100px) {
-  .scene-location-dock { grid-template-columns: 1fr; }
-  .scene-location-selector { justify-self: center; }
-  .scene-location-actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
-  }
-  .scene-location-actions[data-action-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .scene-location-actions[data-action-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scene-location-actions .scene-dock-word {
-    min-width: 0;
-    width: 100%;
-    padding-inline: 6px;
-    gap: 6px;
-  }
-  .scene-location-actions .scene-dock-word span {
-    white-space: normal;
-    line-height: 1.05;
-  }
 }
 
 /* Narrow phones keep the same named controls, but use a deliberate two-column
    command grid so every icon and label remains visible and tappable. */
 @media (max-width: 479px) {
-  .scene-location-dock { flex-wrap: wrap; row-gap: 6px; width: calc(100vw - 16px); }
-  .scene-location-actions { width: 100%; margin-left: 0; max-width: none; }
-  .scene-location-actions .scene-dock-word {
-    grid-column: span 1;
-    min-width: 0;
-    padding-inline: 6px;
-    font-size: 12px;
-    font-style: normal;
-    letter-spacing: 0;
-  }
-  .scene-location-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scene-location-actions .scene-dock-word svg { display: block; }
-  .scene-location-actions .scene-dock-word span {
-    overflow-wrap: anywhere;
-    white-space: normal;
-    text-align: center;
-  }
 }
 
 /* SSL-365: on phones the Base dock takes as little of the scene as it can.
    Sideways on a short screen it is one row; upright it is the location row
    plus one row of actions with the icon over the label. */
 @media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (max-width: 1100px) {
-  .scene-location-dock { display: flex; align-items: center; width: auto; max-width: calc(100vw - 24px); padding: 4px; gap: 4px; border-radius: 14px; }
-  .scene-location-selector { flex: 0 0 auto; }
-  .scene-location-actions,
-  .scene-location-actions[data-action-count] { display: flex; width: auto; max-width: none; }
-  .scene-location-actions .scene-dock-word { flex: 0 0 auto; width: auto; min-width: 0; padding-inline: 12px; font-size: 14px; }
-  .scene-location-actions .scene-dock-word span { white-space: nowrap; }
-  .scene-location-label { min-width: 72px; }
 }
 /* globals.css caps the hub dock at 440px, which fits the old icon dock but
    clipped the location dock on wide screens (iPad landscape cut "Menu" to
    "Me"). The location dock sizes to its own controls instead. */
 @media (orientation: landscape) {
-  .portrait-canvas:has([data-screen="hub"]) .hub-bottom-dock-inner:has(.scene-location-dock) { width: auto !important; max-width: calc(100vw - 24px) !important; }
-  .portrait-canvas:has([data-screen="hub"]) [data-testid="base-dock"].scene-location-dock { width: auto; max-width: calc(100vw - 24px); }
 }
 @media (orientation: portrait) and (max-width: 700px) {
-  .scene-location-dock { display: flex; flex-direction: column; align-items: stretch; padding: 4px; gap: 4px; border-radius: 16px; }
-  .scene-location-selector { align-self: center; }
-  .scene-location-actions,
-  .scene-location-actions[data-action-count="3"] { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .scene-location-actions[data-action-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .scene-location-actions[data-action-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scene-location-actions .scene-dock-word { flex-direction: column; justify-content: center; gap: 3px; min-height: 52px; padding: 4px 2px; font-size: 14px; font-style: normal; letter-spacing: 0; }
-  .scene-location-actions .scene-dock-word svg { display: block; }
-  .scene-location-actions .scene-dock-word span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 }
 
 /* SSL-834: while the player builds on the Base, every piece of HUD is gone, the status chips drawn outside the hub included. */
@@ -261,29 +71,8 @@ body[data-hub-building] .sync-chip { display: none; }
 
 /* SSL-834: Subsurface is a round arrow in the bottom-left corner of the Base. Beside the dock where there is room;
    right above its left end where the dock spans the screen. */
-.hub-subsurface-arrow {
-  position: absolute;
-  left: max(16px, env(safe-area-inset-left, 0px));
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  padding: 0;
-  border: 1px solid color-mix(in srgb, var(--ln-cyan) 52%, var(--ln-world-outline));
-  border-radius: 50%;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--ln-world-outline) 96%, var(--ln-world-trim-blue)), color-mix(in srgb, var(--ln-void) 88%, var(--ln-world-outline)));
-  box-shadow: none;
-  color: var(--ln-world-hull-lit);
-  cursor: pointer;
-  pointer-events: auto;
-}
-.hub-subsurface-arrow:hover { color: var(--ln-cyan-bright); }
-.hub-subsurface-arrow:focus-visible { outline: 2px solid var(--ln-cyan-bright); outline-offset: 3px; }
 @media (max-width: 1040px) {
-  .hub-subsurface-arrow { bottom: calc(100% + 10px); }
 }
 /* Landscape phones keep the dock narrow and centred, so the corner is free. */
 @media (orientation: landscape) and (max-height: 500px) {
-  .hub-subsurface-arrow { bottom: 0; }
 }

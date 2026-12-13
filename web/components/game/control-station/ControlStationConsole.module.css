@@ -47,15 +47,6 @@
 .title { margin: 0; font: 800 clamp(22px, 2.6vw, 30px)/1.05 var(--ln-font-display); letter-spacing: 0.04em; text-transform: uppercase; }
 
 /* Desk header: a round instrument badge beside the title, the station's model plate in mono under it. */
-.deskHead { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid rgba(244, 239, 228, 0.22); }
-.deskIcon {
-  flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-  border: 2px solid rgba(244, 239, 228, 0.55);
-  background: radial-gradient(circle at 35% 30%, rgba(88, 208, 234, 0.35), rgba(8, 16, 34, 0.7));
-  box-shadow: none;
-  color: var(--cyan-soft);
-}
-.deskIcon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
 .subtitle { display: block; margin-top: 4px; color: var(--cyan-soft); font: 700 14px/1 var(--ln-font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
 
 /* Status tiles: four recessed readout windows, like the telescope counters. */
@@ -80,22 +71,6 @@
   box-shadow: none;
 }
 .key[data-on='true'] { border-color: var(--cyan); background: linear-gradient(155deg, rgba(88, 208, 234, 0.2), rgba(8, 16, 34, 0.3)); }
-.keyToggle {
-  min-height: 60px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.keyToggle:disabled { cursor: default; }
-.keyToggle:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
 /* Toggle switch: a recessed track with a cream knob that throws right when on. */
 .switch {
@@ -118,18 +93,7 @@
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
   transition: transform 0.18s ease;
 }
-.keyToggle[aria-pressed='true'] .switch { background: rgba(88, 208, 234, 0.55); }
-.keyToggle[aria-pressed='true'] .switch span { transform: translateX(20px); }
-.keyToggle:disabled .switch { opacity: 0.45; }
-
-.keyCopy { min-width: 0; display: grid; gap: 4px; }
-.keyCopy b { font: 800 16px/1.1 var(--ln-font-display); letter-spacing: 0.04em; text-transform: uppercase; }
-.keyCopy small { display: flex; align-items: center; gap: 6px; color: var(--mute); font: 700 14px/1.2 var(--ln-font-body); }
-.communityTag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(242, 194, 76, 0.18); color: var(--gold); font: 800 12px/1.3 var(--ln-font-body); letter-spacing: 0.08em; vertical-align: 2px; }
 .where { display: flex; align-items: center; gap: 6px; color: var(--mute); font: 600 14px/1.2 var(--ln-font-body); }
-.whereIcon { display: inline-grid; place-items: center; width: 22px; height: 22px; flex: none; color: var(--cream); }
-.whereIcon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.keyCopy em { color: var(--cyan-soft); font: 700 14px/1.2 var(--ln-font-body); font-style: normal; }
 .led { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #3a4558; box-shadow: none; }
 .led[data-on='true'] { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
 .led[data-ready='true'] { background: var(--gold); box-shadow: 0 0 7px var(--gold); }
@@ -162,21 +126,9 @@
 }
 .build:disabled { opacity: 0.6; cursor: not-allowed; }
 /* SSL-802: a telescope bought but not yet placed on the Base. */
-.placeNote {
-  margin: 0 8px 6px;
-  color: var(--gold);
-  font: 600 14px/1.3 var(--ln-font-body, inherit);
-}
 
 /* SSL-852: wear on an orbiting craft, and its servicing mission. */
 .condition { display: grid; gap: 6px; margin: 0 8px 6px; }
-.conditionBar { display: block; height: 6px; border-radius: 3px; background: rgba(244, 239, 228, 0.16); overflow: hidden; }
-.conditionBar i { display: block; height: 100%; background: var(--cyan); }
-.condition[data-state='worn'] .conditionBar i { background: var(--gold); }
-.condition[data-state='failed'] .conditionBar i { background: var(--ln-crimson); }
-.conditionText { color: var(--mute); font: 600 14px/1.3 var(--ln-font-body, inherit); }
-.condition[data-state='worn'] .conditionText { color: var(--gold); }
-.condition[data-state='failed'] .conditionText { color: var(--ln-crimson); }
 .condition .build { margin: 0; }
 
 /* History: the tally and the last few things classified. */
@@ -188,19 +140,6 @@
 .recent li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid rgba(244, 239, 228, 0.14); color: var(--mute); font: 600 14px/1.2 var(--ln-font-body); }
 .recent li b { color: var(--cream); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recent li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.logbook {
-  justify-self: start;
-  min-height: 44px;
-  padding: 0 18px;
-  border: 1px solid rgba(244, 239, 228, 0.5);
-  border-radius: 999px;
-  background: rgba(8, 16, 34, 0.3);
-  color: var(--cream);
-  font: 800 14px/1 var(--ln-font-display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
 
 /* ── Sky (right tone) ── */
 .sky {
@@ -217,46 +156,6 @@
 }
 
 /* Three-way slide switch: Explored / Unexplored / All. */
-.viewSwitch {
-  --pos: 0;
-  position: relative;
-  justify-self: end;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: min(100%, 380px);
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(8, 16, 34, 0.62);
-  box-shadow: none;
-}
-.viewThumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc((100% - 8px) / 3);
-  border-radius: 999px;
-  background: radial-gradient(circle at 40% 25%, #fffaf0, #e2d9c6);
-  box-shadow: none;
-  transform: translateX(calc(var(--pos) * 100%));
-  transition: transform 0.2s ease;
-}
-.viewSwitch button {
-  position: relative;
-  z-index: 1;
-  min-height: 44px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mute);
-  font: 800 14px/1 var(--ln-font-display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.viewSwitch button[aria-checked='true'] { color: #142840; }
-.viewSwitch button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
 
 /* The scope window: a dark sky behind a bezel, with a title bar like an instrument console. */
 .scope {
@@ -272,24 +171,7 @@
   box-shadow: none;
   overflow: hidden;
 }
-.scopeBar {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 16px 8px;
-  border-bottom: 1px solid rgba(157, 231, 239, 0.16);
-  background: linear-gradient(90deg, var(--teal), transparent 70%);
-  color: var(--mute);
-  font: 700 14px/1 var(--ln-font-mono);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.scopeBar b { color: var(--cream); font: 800 14px/1 var(--ln-font-display); letter-spacing: 0.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.scopeBar span:last-child { color: var(--gold); }
 /* A live lamp ahead of the scope name. */
-.scopeName { display: inline-flex; align-items: center; gap: 8px; }
-.scopeName::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); animation: lamp 2.4s ease-in-out infinite; }
 @keyframes lamp { 50% { opacity: 0.35; } }
 .field {
   position: relative;
@@ -305,7 +187,6 @@
 }
 
 /* ── Instrument dressing (from the v0 mockup), drawn in the house palette ── */
-.reticle { position: absolute; inset: 0; pointer-events: none; }
 .anomaly { transition: left 900ms cubic-bezier(0.3, 0.7, 0.2, 1), top 900ms cubic-bezier(0.3, 0.7, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { .anomaly { transition: none; } }
 
@@ -330,16 +211,11 @@
   mask: radial-gradient(closest-side, transparent calc(100% - 14px), #000 calc(100% - 14px));
   opacity: 0.8;
 }
-.crossH, .crossV { position: absolute; }
-.crossH { left: 0; right: 0; top: 50%; height: 1px; background: linear-gradient(90deg, transparent, rgba(157, 231, 239, 0.28) 20%, rgba(157, 231, 239, 0.28) 80%, transparent); }
-.crossV { top: 0; bottom: 0; left: 50%; width: 1px; background: linear-gradient(180deg, transparent, rgba(157, 231, 239, 0.28) 20%, rgba(157, 231, 239, 0.28) 80%, transparent); }
 .corner { position: absolute; width: 20px; height: 20px; border: 0 solid rgba(244, 239, 228, 0.6); }
 .corner[data-at='tl'] { top: 10px; left: 10px; border-top-width: 2px; border-left-width: 2px; }
 .corner[data-at='tr'] { top: 10px; right: 10px; border-top-width: 2px; border-right-width: 2px; }
 .corner[data-at='bl'] { bottom: 10px; left: 10px; border-bottom-width: 2px; border-left-width: 2px; }
 .corner[data-at='br'] { bottom: 10px; right: 10px; border-bottom-width: 2px; border-right-width: 2px; }
-.bead { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; transform: translate(-50%, -50%); border: 1.5px solid rgba(244, 239, 228, 0.7); border-radius: 50%; }
-.bead::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
 .scan { position: absolute; left: 0; right: 0; top: 30%; height: 1px; background: linear-gradient(90deg, transparent, rgba(157, 231, 239, 0.3), transparent); animation: scan 4s ease-in-out infinite; }
 .scan[data-late='true'] { top: 70%; animation-delay: 2s; }
 @keyframes scan { 0%, 100% { opacity: 0; transform: translateY(-10px); } 50% { opacity: 1; transform: translateY(0); } }
@@ -348,8 +224,7 @@
 .marks { position: absolute; z-index: 1; top: 16px; left: 40px; right: 40px; display: flex; justify-content: space-between; gap: 12px; pointer-events: none; color: var(--cyan-soft); font: 600 14px/1.2 var(--ln-font-mono); text-transform: uppercase; letter-spacing: 0.04em; text-shadow: 0 1px 2px #000; }
 .marks span:last-child { text-align: right; }
 .marks[data-at='bottom'] { top: auto; bottom: 16px; color: var(--mute); }
-@media (prefers-reduced-motion: reduce) { .scan, .scopeName::before { animation: none !important; } }
-.fieldEmpty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 24px; color: var(--mute); font: 600 15px/1.35 var(--ln-font-body); text-align: center; }
+@media (prefers-reduced-motion: reduce) { .scan{ animation: none !important; } }
 
 /* Each anomaly is a 44px tap target around a small glyph. */
 .anomaly {
@@ -409,8 +284,6 @@
 .earth { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ground { fill: #1d6f8f; }
 .atmosphere { fill: rgba(157, 231, 239, 0.28); }
-.orbitLine { fill: none; stroke: rgba(244, 239, 228, 0.35); stroke-width: 1.5; stroke-dasharray: 6 8; vector-effect: non-scaling-stroke; }
-.earthLabel { position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); color: var(--cyan-soft); font: 800 14px/1 var(--ln-font-display); letter-spacing: 0.16em; text-transform: uppercase; }
 .post {
   position: absolute;
   display: grid;
@@ -424,21 +297,6 @@
   color: var(--cream);
   transform: translate(-50%, -88%);
   cursor: pointer;
-}
-.postLabel {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: rgba(8, 16, 34, 0.6);
-  color: var(--cream);
-  font: 700 14px/1.2 var(--ln-font-display);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  pointer-events: none;
 }
 .post svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .post[data-place='orbit'], .post[data-place='offworld'], .post[data-place='relay'] { transform: translate(-50%, -50%); border-radius: 50%; }
@@ -463,49 +321,35 @@
   .workspace { grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.5fr); }
   .desk { padding-top: 64px; gap: 8px; }
   .title { font-size: 20px; }
-  .keyToggle { min-height: 50px; }
   .sky { gap: 6px; padding-top: 8px; grid-template-rows: auto minmax(0, 1fr) 86px; }
-  .scopeBar { padding: 6px 12px 4px; }
   .field { margin: 6px 8px 8px; }
   .history { padding-top: 8px; }
   .recent { display: none; }
   .tiles { display: none; }
-  .deskHead { padding-bottom: 8px; }
-  .deskIcon { display: none; }
-  .keyCopy em { display: none; }
 }
 
 @media (max-width: 520px) {
-  .scopeName { display: none; }
 }
 
 /* Upright: map with its switch on top, Earth under it, then the desk. The page scrolls as one. */
 @media (orientation: portrait) and (max-width: 820px) {
   .workspace { display: block; overflow-y: auto; }
   .sky { display: flex; flex-direction: column; padding-top: 68px; }
-  .viewSwitch { width: 100%; justify-self: stretch; }
   .scope { height: min(46vh, 420px); flex: none; }
   .horizon { height: 120px; flex: none; }
   .desk { overflow: visible; padding-top: 18px; padding-bottom: 28px; }
 }
 
 /* SSL-807: scan and logbook keys side by side. */
-.historyKeys { display: flex; flex-wrap: wrap; gap: 8px; }
-.scanKey { border-color: #ffb454; color: #ffb454; }
-.scanKey[data-scanning] { background: rgba(255, 180, 84, 0.16); }
 
 /* SSL-826: Saturn in the reticle, drawn large, once the Saturn satellite is on. */
 .anomaly[data-focus='true'] { width: 80px; height: 80px; color: var(--gold); }
 .anomaly[data-focus='true'] svg { width: 56px; height: 56px; stroke-width: 1; fill: currentColor; fill-opacity: 0.25; filter: drop-shadow(0 0 10px rgba(242, 194, 76, 0.55)); }
-.field[data-focus='saturn'] .bead { opacity: 0; }
 
 .programme { padding: var(--ln-s-2) var(--ln-s-3); font-size: var(--ln-fs-micro); line-height: 1.5; }
 .programme p { margin: 0 0 var(--ln-s-1); }
 
 .key summary { min-height:44px; padding:12px 0; cursor:pointer; font:700 14px/1.3 var(--ln-font-body); }
-
-.instrumentPicker { display:grid; gap:6px; font-size:14px; }
-.instrumentPicker select { min-height:44px; max-width:100%; padding:8px; background:#10182c; color:#f4efe4; border:1px solid #58758b; border-radius:8px; font:inherit; }
 @media (orientation:portrait) and (max-width:820px) {
  .scope { height:min(32vh,280px); }
  .horizon { height:64px; }
@@ -519,15 +363,10 @@
 
 .horizon { display:flex; align-items:center; gap:16px; overflow-x:auto; padding:12px 16px 28px; margin:0; }
 .horizon .post { position:relative; flex:0 0 64px; width:64px; height:64px; left:auto !important; top:auto !important; transform:none; margin-bottom:12px; }
-.horizon .postLabel { max-width:80px; white-space:normal; text-align:center; }
-.horizon .earthLabel { display:none; }
 
 /* A discovery is one object and one optional next action. The equipment desk is a separate view. */
 .discoveryScene { display:flex; flex-direction:column; align-items:center; overflow-y:auto; background:var(--ln-world-dusk-top); padding:76px 20px 24px; }
-.otherInstruments { position:absolute; top:12px; right:12px; z-index:4; min-height:44px; max-width:calc(100% - 128px); padding:10px 16px; border:0; border-radius:24px; background:var(--ln-world-dusk-mid); color:var(--dusk-ink); font:14px/1.4 var(--ln-font-body); cursor:pointer; }
-.discoverySpace { position:relative; isolation:isolate; flex:1 0 200px; width:100%; max-width:680px; display:grid; place-items:center; min-height:200px; }
-.discoveryWorld { z-index:1; width:clamp(140px,28vmin,240px); aspect-ratio:1; border:0; border-radius:50%; cursor:pointer; background:radial-gradient(ellipse at 28% 24%,var(--ln-cyan) 0%,var(--ln-world-dusk-mid) 48%,var(--ln-world-dusk-top) 77%); box-shadow:inset -15px -6px 25px var(--ln-world-dusk-top),0 0 45px color-mix(in srgb,var(--ln-cyan) 15%,transparent); }
-.discoveryWorld:focus-visible, .discoveryAction:focus-visible, .otherInstruments:focus-visible { outline:3px solid var(--ln-cyan); outline-offset:5px; }
+.discoverySpace { position:relative; isolation:isolate; flex:1 0 200px; width:100%; max-width:680px; display:grid; place-items:center; min-height:200px; } .discoveryAction:focus-visible{ outline:3px solid var(--ln-cyan); outline-offset:5px; }
 .discoveryCopy { flex:none; width:100%; max-width:440px; display:flex; flex-direction:column; gap:12px; padding:20px 0; }
 .discoveryCopy h1 { margin:0; font:600 clamp(22px,3vw,28px)/1.25 var(--ln-font-display); overflow-wrap:anywhere; }
 .discoveryCopy p { margin:0; font:16px/1.5 var(--ln-font-body); }
