@@ -23,7 +23,7 @@ mounted, so a blank screen passes.
 
 | # | Complaint | Evidence in one line |
 | --- | --- | --- |
-| 1 | Agents test slices, not the game | 14 instruction passages route verification to a seeded fixture, 5 to unit tests, **0** make the real app the default. `scene.mjs --check` asserts only the stage wrapper. 13 registered scenes set a retired screen that the router silently swaps for the Base. |
+| 1 | Agents test slices, not the game | 14 instruction passages route verification to a seeded fixture, 5 to unit tests, **0** make the real app the default. `scene.mjs --check` asserts only the stage wrapper. **38** registered scenes set a retired screen that the router silently swaps for the Base. |
 | 2 | Too much code | 2,691 tracked files, 158 MB. 76,251 web LOC, 33,400 Swift LOC that no rule allows building, 107.8 MB of PNG, 43,340 words of markdown. |
 | 3 | Slow change | One screen change sits behind a **319-module, 44,798-LOC** import graph. A new mission type needs **13 edits** and **5 registries** in sync. The suite and lint are both red on a clean checkout. |
 | 4 | Orphans and drift | 44 dead web files (4,512 LOC), 272 dead exports, 411 dead CSS classes, 12 instruction references that are broken or point at dead code, a design skill that says the game is in Godot, and an iOS rule that the folder beside it contradicts. |
@@ -75,11 +75,25 @@ That attribute is set by the stage wrapper, not by the screen. So:
 - `web/lib/game-screens.ts` lists 17 `RETIRED_SCREENS`; `web/lib/game-types.ts` still
   declares 10 of them in the `Screen` union.
 
-13 registered scenes are affected: `tess`, `tess-training`, `tess-pointing`, `galaxy`,
-`asteroid`, `asteroid-discovery`, `saturn`, `saturn-storm-search`,
-`community-research`, `sky-pointing`, `radio-meteors-leo1`, `probe-scan`,
-`probe-watch`. Eleven preset cases set a retired screen; the other two reuse one of
-those presets.
+**38 of the 111 registered rows** are affected, not the 13 first reported here. This
+file originally listed only the scenes whose ids name the retired screen; it missed
+rows that reach one through a shared preset. Counted from the code:
+
+- TESS and instruments: `tess`, `tess-training`, `tess-pointing`, `galaxy`,
+  `tess-receipt`, `instrument-hub`, `control-station`, `second-ground-telescope`,
+  `craft-service`, `probe-hub`, `agency-programme`, `discovery-follow-up`,
+  `discovery-follow-up-readings`.
+- Asteroid and Saturn: `asteroid`, `asteroid-discovery`, `saturn`,
+  `saturn-storm-search`.
+- Community research: `community-research`, its three event rows, its Geminids and
+  LEO-1 rows, `sky-pointing`, `agency-research`, and the four `research-passport`
+  rows (that feature's preset still sets `community-research`).
+- Probes: `probe-scan`, `probe-watch`, `probe-subsurface`, `probe-science`,
+  `probe-receipt`.
+- Radio meteors: `radio-meteors`, `radio-meteors-leo1`, `radio-receipt`,
+  `radio-receipt-pending`.
+
+About 25 preset cases set a retired screen; the rest reuse one of those presets.
 
 This is a code-path finding, not an observed one. See section 9.
 
@@ -252,7 +266,7 @@ expanded jobs across the 9 workflows start a runner on every push and do nothing
 | CSS classes defined, never referenced | **411 of 1,446 (28%)**; `globals.css` 243/438 (55%) |
 | `qa/scenes.json` web ids with no preset | 0 |
 | Presets never registered | 25 |
-| Registered scenes that open a retired screen and show the Base instead | 13 |
+| Registered scenes that open a retired screen and show the Base instead | 38 of 111 |
 
 The method was a static import graph resolving relative and `@/` specifiers. The
 deep dive found no computed `import()` and no re-export, so the "dead" set is not
@@ -341,7 +355,7 @@ Ordered by risk removed per hour. Stages 0 and 1 touch no player-visible code.
    retired-screen fixtures from `qa/scenes.json`.
 6. Delete `docs/agents/scene-tree.md` or regenerate it. It is 66% wrong.
 
-Items 1-4 are done (13 Dec, in this audit's Stage 0). Item 1 now sets
+Items 1-5 are done (13 Dec, in this audit's Stage 0). Item 1 now sets
 `data-scene-rendered` in `ScreenContent` and `scene.mjs --check` waits for it. Item 2
 fixed the preset list and the stale route-gap assertion. Item 3 scoped `npm run lint`
 to web. Item 4 corrected the Cypress sentence in `AGENTS.md`. Items 5 and 6 remain;
@@ -446,7 +460,7 @@ src files (web)            488        unreferenced 81 -> 48 outside routes
 dead web code               44 files   4,512 LOC (13 files test-only)
 dead exports               272 in 123 files
 dead CSS classes           411 / 1,446
-qa scenes                  111        13 open retired screens, 25 presets unregistered
+qa scenes                  111 rows   73 live, 38 retired, 25 presets unregistered
 Screen union                23 ids    13 valid, 10 retired
 GameScreenRouter closure   319 modules 44,798 LOC
 tests                      245 tracked, 246 discovered, 1,495 cases, 15,948 LOC, 24 s

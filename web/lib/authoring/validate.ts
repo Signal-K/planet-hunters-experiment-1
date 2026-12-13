@@ -129,8 +129,10 @@ const fileExists = (context: AuthoringContext, rel: string) => existsSync(join(c
 function qaSceneIds(context: AuthoringContext): Set<string> | null {
   const file = join(context.root, 'qa/scenes.json')
   if (!existsSync(file)) return null
-  const registry = JSON.parse(readFileSync(file, 'utf8')) as { scenes: { id: string }[] }
-  return new Set(registry.scenes.map(s => s.id))
+  // Retired rows keep their authored source valid: their screen is gone, but the
+  // fixture and ticket history still name them.
+  const registry = JSON.parse(readFileSync(file, 'utf8')) as { scenes: { id: string }[]; retired?: { id: string }[] }
+  return new Set([...registry.scenes, ...(registry.retired ?? [])].map(s => s.id))
 }
 const EPS = 0.001
 

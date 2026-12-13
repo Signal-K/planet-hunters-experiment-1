@@ -1,7 +1,11 @@
 # Scene registry
 
 `scenes.json` is the launch registry for authored web fixtures, so a scene can
-be reached without a playthrough or a test matrix.
+be reached without a playthrough or a test matrix. `scenes` holds the rows a
+person can open. `retired` holds rows whose screen is no longer in
+`GAME_SCREENS`: the router would show the Base instead, so `--check` refuses
+them. Keep retired rows there for their history and ticket ids, and never add a
+live row whose preset sets a retired screen.
 
 ```sh
 node scripts/scene.mjs list
