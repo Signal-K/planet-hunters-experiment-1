@@ -9,6 +9,14 @@ Run `make dev` on Linux with Node.js 24, npm, Bash, flock, curl, Git and several
 
 Open `http://localhost:4320/game` to register a pilot. The two local backends use ports 8090 and 8096. Each checkout gets private Compose volumes or, without Docker, its own directories in `.landnam-local/`. Ctrl+C stops the services. Reuse the same checkout to retain progress.
 
+For concurrent checkouts, set three distinct ports before running `make dev`:
+`LANDNAM_WEB_PORT`, `SHARED_PB_PORT`, and `LANDNAM_PB_DEV_PORT`.
+To run without Docker on a new checkout, set `LANDNAM_LOCAL_RUNTIME=binary`.
+The launcher rejects inherited PocketBase and Clerk configuration. First
+startup needs read access to the pinned TakeOn revision or a matching local
+source checkout supplied through `TAKEON_GO_REPO`. Go and npm download
+caches can be shared between checkouts. Account data stays checkout-specific.
+
 ## Start and inspect a scene
 
 ```sh

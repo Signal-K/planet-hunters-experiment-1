@@ -25,7 +25,10 @@ if [ ! -d "$source_dir/.git" ] && [ ! -f "$source_dir/.git" ]; then
   git -C "$source_dir" remote add origin https://github.com/Signal-K/takeon.git
 fi
 if ! git -C "$source_dir" cat-file -e "$revision^{commit}" 2>/dev/null; then
-  git -C "$source_dir" fetch --quiet --depth=1 origin "$revision"
+  if ! git -C "$source_dir" fetch --quiet --depth=1 origin "$revision"; then
+    echo "Cannot fetch pinned TakeOn $revision. Check repository read access or set TAKEON_GO_REPO to a checkout at that commit." >&2
+    exit 1
+  fi
 fi
 if [ -n "${TAKEON_GO_REPO:-}" ]; then
   [ "$(git -C "$source_dir" rev-parse HEAD)" = "$revision" ] || { echo 'TAKEON_GO_REPO is not at the pinned revision.' >&2; exit 1; }

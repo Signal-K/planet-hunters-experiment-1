@@ -15,9 +15,25 @@ command -v node >/dev/null && [[ $(node -p 'process.versions.node.split(".")[0]'
 for f in web/.env web/.env.local web/.env.development web/.env.development.local; do
   [[ ! -e $f ]] || fail "Move $f aside before isolated startup: Next.js loads credentials from it."
 done
-node - <<'JS'
+web_port=${LANDNAM_WEB_PORT:-4320}
+shared_port=${SHARED_PB_PORT:-8090}
+game_port=${LANDNAM_PB_DEV_PORT:-8096}
+while IFS= read -r key; do
+  case "$key" in
+    *CLERK*|*POCKETBASE*|*POSTHOG*|PB_*|*_PB_*|RESEND_API_KEY|NEXT_PUBLIC_LANDNAM_ENV)
+      case "$key" in LANDNAM_PB_PORT|LANDNAM_PB_DEV_PORT|SHARED_PB_PORT) continue;; esac
+      [[ -z ${!key} ]] || fail "Unset $key before isolated startup."
+      ;;
+  esac
+done < <(compgen -e)
+export SHARED_PB_PORT="$shared_port" LANDNAM_PB_DEV_PORT="$game_port"
+node - "$web_port" "$shared_port" "$game_port" <<'JS'
 const net = require('node:net');
-for (const port of [4320, 8090, 8096]) {
+const ports = process.argv.slice(2).map(Number);
+if (new Set(ports).size !== 3 || ports.some(p => !Number.isInteger(p) || p < 1 || p > 65535)) {
+  console.error("Choose three distinct TCP ports in 1..65535"); process.exit(1);
+}
+for (const port of ports) {
   const server = net.createServer();
   server.once('error', err => {console.error('Cannot bind localhost port', port, err.message); process.exitCode=1;});
   server.listen(port,'127.0.0.1', () => server.close());
@@ -38,8 +54,8 @@ if [[ $(go version 2>/dev/null || true) != "go version go$gover "* ]]; then
   unlink "$archive"
   export PATH="$state/go/bin:$PATH"
 fi
-export GOTOOLCHAIN=auto GOPATH="$state/gopath" GOCACHE="$state/gocache"
-(cd pocketbase && CGO_ENABLED=0 go build -p 3 -o "$state/bin/shared" ./cmd/shared-dev && CGO_ENABLED=0 go build -p 3 -o "$state/bin/landnam" .)
+export GOTOOLCHAIN=auto GOPATH="${GOPATH:-$state/gopath}" GOCACHE="${GOCACHE:-$state/gocache}"
+(cd pocketbase && CGO_ENABLED=0 go build -buildvcs=false -p 3 -o "$state/bin/shared" ./cmd/shared-dev && CGO_ENABLED=0 go build -buildvcs=false -p 3 -o "$state/bin/landnam" .)
 (
   cd web
   lock=$(sha256sum package-lock.json package.json)
@@ -51,7 +67,7 @@ export GOTOOLCHAIN=auto GOPATH="$state/gopath" GOCACHE="$state/gocache"
 )
 clean=(env -i "PATH=$PATH" "HOME=$state" LANG=C.UTF-8)
 docker_local=(env -u DOCKER_HOST -u DOCKER_CONTEXT -u DOCKER_TLS -u DOCKER_TLS_VERIFY -u DOCKER_CERT_PATH docker --host=unix:///var/run/docker.sock)
-compose=("${docker_local[@]}" compose -p "$project" -f "$root/compose.isolated.yml")
+compose=("${docker_local[@]}" compose --env-file /dev/null -p "$project" -f "$root/compose.isolated.yml")
 pids=()
 docker_started=false
 cleanup() {
@@ -60,7 +76,7 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-if "${docker_local[@]}" info >/dev/null 2>&1 && "${docker_local[@]}" compose version >/dev/null 2>&1; then
+if [[ ${LANDNAM_LOCAL_RUNTIME:-auto} != binary ]] && "${docker_local[@]}" info >/dev/null 2>&1 && "${docker_local[@]}" compose version >/dev/null 2>&1; then
   mode=compose
 else
   mode=binary
@@ -73,9 +89,9 @@ if [[ $mode == compose ]]; then
   docker_started=true
   "${compose[@]}" up -d --force-recreate
 else
-  "${clean[@]}" LANDNAM_PASSWORD_AUTH_ONLY=1 "$state/bin/shared" serve --http=127.0.0.1:8090 --dir="$state/shared" >"$state/shared.log" 2>&1 &
+  "${clean[@]}" LANDNAM_PASSWORD_AUTH_ONLY=1 "$state/bin/shared" serve --http="127.0.0.1:$shared_port" --dir="$state/shared" >"$state/shared.log" 2>&1 &
   pids+=($!)
-  "${clean[@]}" SHARED_PB_URL=http://localhost:8090 "$state/bin/landnam" serve --http=127.0.0.1:8096 --dir="$state/landnam" >"$state/landnam.log" 2>&1 &
+  "${clean[@]}" SHARED_PB_URL="http://localhost:$shared_port" "$state/bin/landnam" serve --http="127.0.0.1:$game_port" --dir="$state/landnam" >"$state/landnam.log" 2>&1 &
   pids+=($!)
 fi
 wait_url() {
@@ -86,16 +102,18 @@ wait_url() {
   if $docker_started; then "${compose[@]}" logs --tail 20; fi
   fail "Timed out waiting for $1. Binary logs live in $state."
 }
-for port in 8090 8096; do wait_url "http://localhost:$port/api/health"; done
-curl --noproxy '*' -fsS http://localhost:8090/api/collections/users/auth-methods | node -e '
+for port in "$shared_port" "$game_port"; do wait_url "http://localhost:$port/api/health"; done
+curl --noproxy '*' -fsS "http://localhost:$shared_port/api/collections/users/auth-methods" | node -e '
 let data="";process.stdin.on("data", s=>data+=s);process.stdin.on("end",()=>{
  if(!JSON.parse(data).password?.enabled) { console.error("Local password authentication is disabled"); process.exit(1) }
 })'
 cd web
 "${clean[@]}" NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_LANDNAM_ENV=development \
-  NEXT_PUBLIC_SHARED_PB_URL=http://localhost:8090 NEXT_PUBLIC_LANDNAM_PB_URL=http://localhost:8096 \
-  node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port 4320 &
+  SHARED_PB_INTERNAL_URL="http://localhost:$shared_port" LANDNAM_PB_INTERNAL_URL="http://localhost:$game_port" \
+  NEXT_PUBLIC_SHARED_PB_URL="http://localhost:$shared_port" NEXT_PUBLIC_LANDNAM_PB_URL="http://localhost:$game_port" \
+  node node_modules/next/dist/bin/next dev --hostname 127.0.0.1 --port "$web_port" &
 pids+=($!)
-wait_url http://localhost:4320/game
-echo "Ready: http://localhost:4320/game ($mode, checkout $project). Ctrl+C stops the stack."
+wait_url "http://localhost:$web_port/game"
+wait_url "http://localhost:$web_port/game/missions"
+echo "Ready: http://localhost:$web_port/game ($mode, checkout $project). Ctrl+C stops the stack."
 wait -n "${pids[@]}"
