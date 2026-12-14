@@ -26,19 +26,24 @@ describe('solar system navigation', () => {
 
   afterEach(() => { act(() => root.unmount()); element.remove() })
 
-  it('opens Mars directly without zooming and removes its two moons from selection', () => {
+  it('opens a planet system before selecting the planet or one of its moons', () => {
     render('system')
     click('mars')
-    expect(pick).toHaveBeenCalledWith('mars')
-    expect(openMoons).not.toHaveBeenCalled()
-    expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('system')
-    expect(element.querySelector('[data-testid="map-node-phobos"]')).toBeNull()
-    expect(element.querySelector('[data-testid="map-node-deimos"]')).toBeNull()
-    pick.mockClear()
-    render('system')
-    click('jupiter')
-    expect(openMoons).toHaveBeenCalledWith('jupiter')
+    expect(openMoons).toHaveBeenCalledWith('mars')
     expect(pick).not.toHaveBeenCalled()
+    render('moons', 'mars')
+    click('phobos')
+    expect(pick).toHaveBeenCalledWith('phobos')
+    click('mars')
+    expect(pick).toHaveBeenCalledWith('mars')
+    pick.mockClear(); openMoons.mockClear()
+    render('system')
+    click('earth')
+    expect(pick).toHaveBeenCalledWith('earth')
+    expect(openMoons).not.toHaveBeenCalled()
+    render('system')
+    click('venus')
+    expect(pick).toHaveBeenCalledWith('venus')
   })
 
   it('only draws the reachable candidates supplied for the current rocket', () => {
@@ -48,11 +53,8 @@ describe('solar system navigation', () => {
     expect(mars?.querySelector('canvas')).toBeNull()
     expect(mars?.querySelector('svg clipPath')).not.toBeNull()
     expect(element.querySelector('[data-testid="map-node-neptune"]')).toBeNull()
-    expect(element.querySelector('[data-testid="map-hint"]')?.textContent).toContain('Choose a planet')
     expect(element.querySelector('[data-testid="map-view-inner"]')).not.toBeNull()
     expect(element.querySelector('[data-testid="map-view-outer"]')).not.toBeNull()
-    expect(element.querySelector('[data-testid="map-node-phobos"]')).toBeNull()
-    expect(element.querySelector('[data-testid="map-node-deimos"]')).toBeNull()
   })
 })
 
@@ -87,7 +89,7 @@ describe('location mission list', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('offers the flyby on an uncharted location so its close pass charts the body', () => {
+  it('offers the scanning satellite on an uncharted location and holds the flyby', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 0 } } }
@@ -97,21 +99,31 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
     expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
-    // The flyby charts the body too, so the gate must not ask only for a satellite.
+    // The scanning satellite charts the body; the flyby is a later close pass.
     expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Uncharted')
-    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Fly by Mars to chart it and unlock its missions')
-    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).not.toContain('Scan to unlock missions')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Launch a scanning satellite to chart this location and unlock its missions.')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).not.toContain('Fly by Mars to chart it')
     expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).not.toBeNull()
-    const completed = { ...player, chartedBodies: { ...player.chartedBodies, mars: { chartedAt: 10, researchXpAwarded: 0 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 10 }] }
-    act(() => root.render(<MissionBoard catalog={buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: completed })} player={completed} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
-    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).toBeNull()
-    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Fit a lander')
-    click('mercury')
-    expect(element.querySelector('[data-testid="location-step-flyby-mercury"]')).not.toBeNull()
+    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')?.textContent).toContain('Locked')
+    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')?.textContent).toContain('Chart Mars with the scanning satellite first')
+    expect((element.querySelector('[data-testid="location-step-flyby-mars"] button') as HTMLButtonElement)?.disabled).toBe(true)
     act(() => root.unmount())
   })
 
-  it('marks a flyby chart as charted but keeps the survey scan open', () => {
+  it('offers surface work only after the body is charted and flown by', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
+    click('mars'); click('mars')
+    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Land at Mars')
+    expect(Array.from(element.querySelectorAll('[data-testid="location-surface-work"] button')).some(button => button.textContent?.trim() === 'Land and send rover')).toBe(true)
+    act(() => root.unmount())
+  })
+
+  it('marks a chart without scan XP as charted and keeps the survey scan open', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], planetScanSatelliteLaunchedAt: 1, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 0 } } }
@@ -119,9 +131,10 @@ describe('location mission list', () => {
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
-    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Charted by flyby')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Charted')
+    expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('This location is charted. Run the survey scan')
     expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Run survey scan')).toBe(true)
-    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Fly by Mars first')
+    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Fly by Mars after the scan')
     act(() => root.unmount())
   })
 

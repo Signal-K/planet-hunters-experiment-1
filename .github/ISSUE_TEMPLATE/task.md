@@ -12,11 +12,11 @@ assignees: ''
 
 ## Platform
 
-<!-- web / native / both -->
+<!-- web -->
 
 ## Files or screens to touch
 
-<!-- List the real code paths, scenes, and/or native screens. -->
+<!-- List the real code paths and scenes. -->
 
 ## Done when
 

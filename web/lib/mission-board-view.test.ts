@@ -35,10 +35,17 @@ describe('mission board view', () => {
     expect(steps.find(step => step.id === 'flyby-mars')?.state).toBe('done')
     expect(steps.find(step => step.id === 'flyby-jupiter')).toBeDefined()
     expect(steps.find(step => step.id === 'probe-launch-jupiter')).toBeUndefined()
+    expect(steps.find(step => step.id === 'flyby-mercury')?.state).toBe('locked')
+    expect(steps.find(step => step.id === 'flyby-mercury')?.lockLine).toContain('scanning satellite')
+  })
+  it('offers a flyby once its body is charted', () => {
+    const current = player({ chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } } })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current })
+    const steps = programChain(catalog, current, NOW)
     expect(['available', 'current']).toContain(steps.find(step => step.id === 'flyby-mercury')?.state)
   })
   it('retains an active science flight for recovery without offering another launch', () => {
-    const current = player({ transitSatelliteLaunchedAt: 1 })
+    const current = player({ transitSatelliteLaunchedAt: 1, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } } })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current, missionId: TRANSIT_TELESCOPE_MISSION_ID })
     const steps = programChain(catalog, current, NOW)
     expect(catalog.missions.find(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)).toBeDefined()
@@ -57,7 +64,7 @@ describe('mission board view', () => {
   })
 
   it('keeps a resource-focus haul available without making it the current step', () => {
-    const focused = player({ resourceFocus: { label: 'Mineral Vault', minerals: { aluminium: 15 } } })
+    const focused = player({ resourceFocus: { label: 'Mineral Vault', minerals: { aluminium: 15 } }, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } } })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: focused })
     const steps = programChain(catalog, focused, NOW)
     const focus = steps.find(step => step.id === RESOURCE_FOCUS_MISSION_ID)

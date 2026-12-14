@@ -26,7 +26,7 @@ import { usesTakeOnSurface } from '@/lib/mission-surface'
 import { DEBRIS_PRESETS, applyDebrisMined, getSkyEvent } from '@/lib/data/sky-events'
 import { debrisNow } from '@/lib/hooks/useDebrisEvent'
 import { FIREBALL_2026_BADGE, FIREBALL_SUBJECT_ID, grantFireballCatch } from '@/lib/orionids/fireball'
-import { addStamp } from '@/lib/research/stamps'
+import { stampPlayer } from '@/lib/game-state-write'
 import { showerForRunMission, showerForResource } from '@/lib/data/showers'
 import { debriefExits } from '@/lib/debrief-exits'
 import { onlineTelescopes } from '@/lib/research/paths'
@@ -449,7 +449,7 @@ export default function MissionOperationRoutes({
               // SSL-658: a catch goes in its own shower's ledger, so another shower's run never counts it.
               const caughtShower = showerForResource(resourceId)
               if (!caughtShower) return mined
-              return addStamp(addShowerCatches(mined, caughtShower.id, 1), 'event', now)
+              return stampPlayer(addShowerCatches(mined, caughtShower.id, 1), 'event', now)
             })
           }}
           onEventProof={screenshot => {

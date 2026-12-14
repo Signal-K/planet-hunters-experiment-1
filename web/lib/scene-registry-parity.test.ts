@@ -5,25 +5,18 @@ import { DEV_GROUPS, SANDBOX_FIXTURES, resolvePreset } from './devPresets'
 import { GAME_SCREENS } from './game-screens'
 
 // qa/scenes.json is the launch registry: every row must open a screen the
-// router draws, under a name a person can find. Native fixtures must resolve
-// unless a row explicitly defers them.
+// router draws, under a name a person can find. The native client is parked.
 type Row = { id: string; web?: string; native?: string; nativeDeferred?: string }
 const root = join(process.cwd(), '..')
 const raw = JSON.parse(readFileSync(join(root, 'qa/scenes.json'), 'utf8'))
 const registry = raw.scenes as Row[]
 const all = registry
-const swift = ['SceneCatalog.swift', 'SceneCatalog+BaseWorld.swift']
-  .map(f => readFileSync(join(root, 'native/App', f), 'utf8')).join('\n')
-const nativeIds = new Set([...swift.matchAll(/scene\("([^"\\]+)"/g)].map(m => m[1]))
 const webKeys = new Set<string>([...DEV_GROUPS.flatMap(g => g.shots.map(shot => shot.key)), ...SANDBOX_FIXTURES])
 
 describe('scene registry parity', () => {
   it('has unique ids', () => {
     const ids = all.map(s => s.id)
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
-  })
-  it('every iOS fixture exists in SceneCatalog', () => {
-    expect(all.filter(s => !s.nativeDeferred && !!s.native && !nativeIds.has(s.native)).map(s => `${s.id} -> ${s.native}`)).toEqual([])
   })
   it('every web fixture exists as a dev preset', () => {
     expect(all.filter(s => !s.web || !webKeys.has(s.web)).map(s => `${s.id} -> ${s.web}`)).toEqual([])

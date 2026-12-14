@@ -1,6 +1,6 @@
 # Scene verification
 
-The workspace-owned **Landnam Preview** extension is a thin web interaction surface. It opens a populated disposable sandbox fixture (not an account or saved player state), embeds one persistent preview panel, and shows its follower heartbeat. It never manages the local stack: run `make ensure` separately when needed. Its bridge turns ordinary game-screen targets and authoring-file changes into playable stage fixtures. Scene updates do not require reloading Cursor. Install `tools/landnam-preview/landnam-preview-0.1.5.vsix` locally during development.
+The workspace-owned **Landnam Preview** extension is a thin web interaction surface. It opens the real `/game` route with the reusable local account, embeds one persistent preview panel, and shows its follower heartbeat. It never manages the local stack: run `make ensure` separately when needed. Its bridge keeps ordinary game-screen targets on the real route; authoring-file changes open a stage fixture for debugging. Scene updates do not require reloading Cursor. Install `tools/landnam-preview/landnam-preview-0.1.5.vsix` locally during development.
 
 Confirm a change by using the scene, never by writing an e2e test or scripted
 flow. Locally the Landnam Preview panel is the surface; in a cloud session
@@ -10,12 +10,14 @@ sessions" in AGENTS.md). There is no e2e suite or separate test stack.
 
 1. Run **Landnam Preview: Open** from the Command Palette. Its status bar item
    must read `Landnam Preview`, not its warning state.
-2. Run a single authored scene: `node scripts/scene.mjs mining --check`.
-   This sends the independent stage fixture to the registered follower, checks
-   that the requested screen rendered (`[data-scene-rendered]`, not just the
-   stage wrapper), and reports the actual viewport in the terminal and tab banner.
+2. Smoke-check one scene: `node scripts/scene.mjs mining --check`. This sends
+   the stage fixture to the registered follower, checks that the requested
+   screen rendered (`[data-scene-rendered]`, not just the stage wrapper), and
+   reports the actual viewport. A pass proves the screen renders; it does not
+   prove the real route or a saved value.
 3. For a one-off interaction use
-   `node scripts/dev-check.mjs --route /game/stage?preset=ui-mining --see "FIRE" --click "FIRE"`.
+   `node scripts/dev-check.mjs --route /game/hub --see "Launch" --click "Launch"`.
+   Add `?preset=` only to debug a fixture.
 4. Inspect the real scene for readable text, usable controls, clipping, and
    whether the gameplay object is the thing being acted on.
 
@@ -141,9 +143,15 @@ commit; for one file use
 `cd web && npm run test:file -- <path>`.
 
 Use a small source check only when it protects changed logic. The acceptance
-check is the independent mission or scene fixture, not a repository-wide test
-suite. Record the scene, viewport, and commands actually used in the Linear
-handoff.
+check is the real route played like a person; the fixture is a debugging tool,
+not a repository-wide test suite. Record the route, viewport, and commands
+actually used in the Linear handoff.
+
+A change is accepted when all three hold:
+
+1. The changed screen renders on the real `/game` route.
+2. The changed value saves through the normal signed-in UI.
+3. The same value is there after a reload without `preset` or `preview`.
 
 ## Mining timing checks (local only)
 
@@ -163,7 +171,10 @@ those changes in the playable fixture. Keep architecture/contract checks when
 they protect a specific failure (for example, server/client import boundaries
 or authored fixture coverage).
 
-SSL-872 retired five such test files; Git history is their archive. Route
+SSL-872 retired five such test files. This Stage 3 pass removed three more
+(`loopScreenChrome`, `SurveySheet`, `ui-strings`) and the one source-text case
+in `HubScreen.test.ts`; the remaining `readFileSync` tests read data, TOML,
+schemas or architecture boundaries. Git history is their archive. Route
 behavior remains covered by game-route, game-screens and screen-layouts tests.
 The cycle-validation workflow runs the complete web suite once, including the
 mission subset, and runs the authoring check in that same job.
@@ -171,7 +182,10 @@ mission subset, and runs the authoring check in that same job.
 ## Verify a changed saved choice in the same slice
 
 Start or reuse the local stack before implementing a saved feature. In the
-cloud, keep `bash scripts/dev-local.sh` in a live execution session. Check
+cloud, keep `bash scripts/dev-local.sh` in a live execution session. The first
+run downloads a pinned Go toolchain into `.tools/` and builds
+`pocketbase/.bin`; no system Go is needed. Without Go the Takeon WASM build is
+skipped and the app uses its fallback renderer. Check
 `http://localhost:8090/api/health`, `http://localhost:8096/api/health` and
 `http://localhost:4320/api/backend-health`; the web endpoint must report both
 backends healthy. Do not launch duplicates over an existing healthy stack.

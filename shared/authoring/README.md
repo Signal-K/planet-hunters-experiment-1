@@ -6,19 +6,21 @@ start fixture, one objective, and an observable completion state.
 
 ## Workflow
 
-- Edit `scenes/<id>.toml` for scene objects and the web/iOS implementation map.
+- Edit `scenes/<id>.toml` for scene objects and the web implementation map.
 - Edit `missions/<id>.toml` for the shared mission declaration. Its mandatory
-  `[harness]` points to the independent web preset and iOS `SceneCatalog` id.
+  `[harness]` points to the independent web preset.
 - Register player-facing scene and mission fixtures in `qa/scenes.json`.
+  `npm run sync:shared` writes the runtime copy, the DEV groups and the
+  preview map from it.
 - Run `node scripts/authoring.mjs check` after source changes. Use `compile`
   only to regenerate the runtime manifests.
 - Use `/game/studio?scene=<id>` for the blueprint and build contract. Use
   `node scripts/scene.mjs <id> --check` for the real web fixture in the Simple
-  Browser, and launch the printed iOS fixture separately.
+  Browser.
 
 Studio never embeds the game as its editor. It is deliberately a scene graph
-and adapter contract, like an engine editor. The web runtime and iOS app are
-the two builds of that graph.
+and adapter contract, like an engine editor. The web runtime is the build of
+that graph.
 
 ## Narrative boundary
 

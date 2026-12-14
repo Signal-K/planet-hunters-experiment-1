@@ -1,6 +1,7 @@
 'use client'
 
-import { missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
+import { hasFlybyMission, missionLocationGate } from '@/lib/mission-order'
+import { agencyTier } from '@/lib/agency/construction-translation'
 import { planQuote } from '@/lib/mission-planner'
 import { padNeedsService } from '@/lib/data/building-levels'
 import { useEffect } from 'react'
@@ -78,7 +79,6 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       onSurveyMissionComplete={() => game.go('debrief')}
       onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
-      onOpenWorkshop={() => game.go('hangar')}
       onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
       onOpenEvent={eventId => { requestMissionBoardEvent(eventId); game.goToMissions() }}
       onPickTarget={game.onPickTarget}
@@ -122,7 +122,8 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
     catalog: game.catalog,
   })
   const padWorn = padNeedsService(game.player)
-  const customHold = missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
+  const locationGate = missionLocationGate(game.player, game.mission, target.id, hasFlybyMission(game.catalog, target.id), target.name)
+  const customHold = locationGate?.line ?? (game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined)
   const launchReady = check.ok && !padWorn && !customHold
   const vehicleName = selectedVehicle ? ROCKET_MODELS.find(model => model.id === selectedVehicle.rocketId)?.name : null
   const hold = check.holds?.[0]

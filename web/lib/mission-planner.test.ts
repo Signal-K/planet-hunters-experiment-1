@@ -35,7 +35,7 @@ describe('self-planned missions', () => {
 
   it('blocks unscanned mining and deliveries before cargo can be deducted', () => {
     const p = { ...player(), chartedBodies: {} }
-    for (const work of ['mine', 'deliver'] as const) expect(planQuote({ ...plan, work }, p, STATIC_CATALOG).issues).toContain('Scan this location from the map first.')
+    for (const work of ['mine', 'deliver'] as const) expect(planQuote({ ...plan, work }, p, STATIC_CATALOG).issues).toContain('Chart Mercury with the scanning satellite first.')
     const mission = missionFromPlan(plan, target, STATIC_CATALOG.minerals)
     const before = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, player: p }
     expect(loadPlannedCargo(before, mission)).toBeNull()

@@ -111,3 +111,6 @@ web/public/minimal/
 minimal/.vite/
 minimal/node_modules/
 /.landnam-local/
+
+# Local Go toolchain downloaded by scripts/ensure-pocketbase.sh
+.tools/

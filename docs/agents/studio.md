@@ -21,5 +21,5 @@ but never requires campaign state or a prior manual click-path to begin.
 mission definitions. Its required `[harness]` block records the independent
 run contract. `node scripts/authoring.mjs check` catches source/output drift.
 
-No snapshot board, iframe game preview, browser runner, native screenshot
-matrix, or full-suite verification belongs in this workflow.
+No snapshot board, iframe game preview, browser runner or full-suite
+verification belongs in this workflow.

@@ -1,6 +1,5 @@
 import { stableSeed } from '@/lib/data/biomes'
 import { missionZone, zoneLongitude, type MissionZone } from '@/lib/data/mission-zone'
-import { loadSolarRuntime } from '@takeon/solar-preview'
 
 export interface SolarLandingPreview {
   bodyId: string
@@ -70,7 +69,10 @@ export function landingTerrain(landing: SolarLandingPreview, materials: Readonly
 
 const landingCache = new Map<string, Promise<SolarLandingPreview>>()
 
-export function loadSolarTransport(): Promise<SolarTransport> {
+export async function loadSolarTransport(): Promise<SolarTransport> {
+  // Load the WASM runtime only when a surface needs it. A top-level import
+  // makes every dev script that touches this module resolve the package.
+  const { loadSolarRuntime } = await import('@takeon/solar-preview')
   return loadSolarRuntime({ wasmURL: '/takeon-go/solar.wasm', wasmExecURL: '/takeon-go/wasm_exec.js' })
 }
 

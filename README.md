@@ -27,8 +27,9 @@ node scripts/scene.mjs orionids-shower-mining --check
 
 Open `http://localhost:4320/game/hub?follow=1` in VS Code/Cursor **Simple
 Browser: Show** once. The scene command routes that tab to an isolated fixture
-and the check command reports whether it mounted. For a one-off interaction,
-use `node scripts/dev-check.mjs --route <route> --see <text> --click <text>`.
+for debugging. Play the real `/game` route with a local account to accept a
+change. For a one-off interaction, use
+`node scripts/dev-check.mjs --route <route> --see <text> --click <text>`.
 
 No Chromium, Chrome, Playwright, Cypress, browser test stack, or screenshot
 matrix is required or installed.

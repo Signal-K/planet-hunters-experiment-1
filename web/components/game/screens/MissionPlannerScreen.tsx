@@ -93,7 +93,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
       {quote.issues.length > 0 && <ul className={styles.issues} role="status">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
         {player.activeMission && <p role="status">Your current flight stays active while you plan. Reviewing this saved plan parks that flight so you can resume it later.</p>}
         <footer className={styles.actions}><button data-testid="planner-save" disabled={!!quote.issues.length} onClick={save}>Save plan</button><button className={styles.primary} data-testid="planner-review" disabled={!savedId || !player.missionPlans?.[savedId] || !!quote.issues.length} onClick={() => savedId && onReview(savedId)}>Review & launch →</button></footer>
-        {savedId && <p role="status">Plan saved. Review opens the usual rocket and launch checks.</p>}
+        {savedId && <p role="status">{quote.issues.length ? 'This plan needs the steps above before it can launch.' : 'Plan saved. Review opens the usual rocket and launch checks.'}</p>}
       </section>
     </main>
   </div>

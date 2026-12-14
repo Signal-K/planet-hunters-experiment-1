@@ -77,19 +77,9 @@ export const GAME_ROUTES = [
   // Post-mission summary
   { path: '/game/debrief', screen: 'debrief', surface: 'rocket-travel' },
 
-  // Instrument
-  { path: '/game/instrument-hub', screen: 'instrument-hub', surface: 'planet-surface' },
-  { path: '/game/tess-discovery', screen: 'tess-discovery', surface: 'planet-surface' },
-  { path: '/game/asteroid-discovery', screen: 'asteroid-discovery', surface: 'planet-surface' },
-  { path: '/game/saturn-storm-search', screen: 'saturn-storm-search', surface: 'planet-surface' },
-  { path: '/game/radio-meteors', screen: 'radio-meteors', surface: 'planet-surface' },
-  { path: '/game/probe-scan', screen: 'probe-scan', surface: 'planet-surface' },
-  { path: '/game/probe-watch', screen: 'probe-watch', surface: 'planet-surface' },
   { path: '/game/hangar', screen: 'hangar', surface: 'planet-surface' },
   { path: '/game/launchpad', screen: 'launchpad', surface: 'planet-surface' },
   { path: '/game/mission-history', screen: 'mission-history', surface: 'planet-surface' },
-  { path: '/game/community-research', screen: 'community-research', surface: 'planet-surface' },
-  { path: '/game/sky-pointing', screen: 'sky-pointing', surface: 'planet-surface' },
 
   // Dev-only
   { path: '/game/launcher', surface: 'dev', dev: true },

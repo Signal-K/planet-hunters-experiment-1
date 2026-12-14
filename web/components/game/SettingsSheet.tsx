@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from 'react'
 import { useGame } from '@/game-context'
 import { pbShared } from '@/lib/pb'
-import { DEV_GROUPS } from '@/lib/devPresets'
 import { canOfferFullscreen, enterFullscreen, readFullscreenEnv } from '@/lib/fullscreen'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import { readStoredOrientation, storeOrientation, type OrientationPreference } from '@/lib/orientation'
@@ -16,6 +15,12 @@ import LandnamSyncStatus from '@/components/game/LandnamSyncStatus'
 
 interface SettingsSheetProps {
   onClose: () => void
+}
+
+type DevGroup = {
+  label: string
+  color: string
+  shots: { key: string; label: string; hint: string }[]
 }
 
 const ORIENTATION_CHOICES: { id: OrientationPreference; label: string }[] = [
@@ -57,6 +62,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
   const [showFullscreen, setShowFullscreen] = useState(false)
   const [orientation, setOrientation] = useState<OrientationPreference>('auto')
   const [showDebug, setShowDebug] = useState(false)
+  const [devGroups, setDevGroups] = useState<DevGroup[]>([])
   const email = pbShared.authStore.record?.email as string | undefined
 
   useEffect(() => {
@@ -76,6 +82,15 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
       document.removeEventListener('fullscreenchange', update)
     }
   }, [])
+
+  useEffect(() => {
+    if (!showDebug) return
+    let live = true
+    void import('@/lib/devPresets').then(({ DEV_GROUPS }) => {
+      if (live) setDevGroups(DEV_GROUPS)
+    })
+    return () => { live = false }
+  }, [showDebug])
 
   function chooseOrientation(next: OrientationPreference) {
     setOrientation(next)
@@ -279,7 +294,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                     </div>
                     <button type="button" className="ops-settings__btn" onClick={() => { onClose(); window.location.href = '/game' }}>Open</button>
                   </Row>
-                  {DEV_GROUPS.map(group => (
+                  {devGroups.map(group => (
                     <div key={group.label} className="ops-settings__presets">
                       <h4 className="ops-settings__label">{group.label}</h4>
                       <div className="ops-settings__preset-row">

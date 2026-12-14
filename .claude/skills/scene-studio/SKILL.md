@@ -9,4 +9,4 @@ Start with `node scripts/studio.mjs where <ticket or files>` and `node scripts/s
 
 Use the sandbox stage for independent scene checks. `[[things]]` describe what can be present; `[[presets]]` name useful combinations and state what to do, what should happen, and what must not. Put multi-scene work in `shared/authoring/flows/` and verify each named preset exists.
 
-Author source TOML, not generated runtime files. Run `node scripts/authoring.mjs check` after authoring changes. When a scene task is delivered, mark addressed feedback and record proof in Linear. Keep sandbox and preset support honest: it is web-stage only until native parity exists.
+Author source TOML, not generated runtime files. Run `node scripts/authoring.mjs check` after authoring changes. When a scene task is delivered, mark addressed feedback and record proof in Linear. Keep sandbox and preset support honest: it is web-stage only.

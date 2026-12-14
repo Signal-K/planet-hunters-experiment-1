@@ -457,7 +457,33 @@ debrief did not run in this session: the charted Phobos offered only a flyby, no
 a mining mission. Their presets passed the earlier five-screen pass with the same
 clean result. Nothing asked for deleted art, so nothing was restored.
 
-Still open: the retired `Screen` ids.
+Mining and debrief (14 Dec, `localhost`, `cp-mid`): the Phobos scan charts the
+body but does not open its surface. `Plan a mission` refused the saved mining
+plan with "Fly by Phobos first." The Phobos flyby ran through launch review,
+held ignition, arrival and `RETURN TO BASE`. The surface then offered `Land and
+send rover`; the Mining trip flew out, mined 6 units with the laser, returned,
+`SETTLE CARGO` sold all 6 for ₣5,427,200, and the debrief read `MISSION Mining
+trip · RETURNED FROM Phobos · Sold · 6 units` with the vehicle cost and net.
+Every screen logged zero image 404s and zero broken images (60 images on the
+debrief). The only 404 was `/takeon-go/wasm_exec.js`. No deleted art was
+requested, so nothing was restored.
+
+GameCanvas removal (14 Dec): the plays above confirmed that no page renders it.
+`web/lib/engine/GameCanvas.tsx`, its barrel export and `AssetManager.loadManifest`
+are deleted. The manifest file stays: `scripts/sync-native-assets.mjs` reads it
+for the native report and `manifest.test.ts` guards its entries. Typecheck
+passes.
+
+Retired `Screen` ids (14 Dec): done. `launchpad` stays in the union because the
+launch flow sets it and `useGameLoop`, `loadPlannedCargo` and
+`MissionRunLifecycle` read it. The other nine (`tess-discovery`,
+`asteroid-discovery`, `saturn-storm-search`, `radio-meteors`, `probe-scan`,
+`probe-watch`, `instrument-hub`, `sky-pointing`, `community-research`) are out
+of the union, the location set, the back map, the route layouts and the
+program-phase labels. Code that pointed at them now points at `hub`, which is
+what the router drew for them anyway. `LEGACY_SCREEN_IDS` and `RETIRED_SCREENS`
+still map old saves and links. Typecheck passes, 39 focused tests pass, and a
+launch from `cp-mid` reached the Moon transit after ignition.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
 (2.2 s on each of the 78 stage pages, with `page.on('response')` recording every
@@ -465,28 +491,22 @@ A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell p
 that folder is gitignored and `predev` generates it with Go, which a cloud VM does
 not have. The 58 deleted PNGs are therefore unused, not merely unreferenced.
 
-The `Screen` removal is not a deletion. Removing the 10 ids opens 34 type errors, and
-`launchpad` is the reason: the launch flow sets `screen: 'launchpad'` and the guards
-in `useGameLoop`, `loadPlannedCargo` and `MissionRunLifecycle` read it. The router
-draws the Base for it, but the state uses it as a launch mode. Dropping it changes
-launch behaviour, so it needs a product decision and a code pass, not a sweep.
-
 Expect the repository to drop from 2,691 to about 2,300 files and from 158 MB to about
 110 MB without changing what a player sees.
 
-### Stage 2 — one decision you must make: `native/`
+### Stage 2 — `native/` is parked (14 Dec)
 
-`native/` is 713 files, 33,400 Swift LOC, 54.5 MB, has no CI, and is forbidden by the
-root rules and frozen by a 26 November note — while 21 commits landed after that note.
-It also keeps six features the notes say were deleted.
+Liam chose to park it. The 713 files (33,400 Swift LOC, 54.5 MB) are deleted from the
+tip, and every one stays in history at `3cb0b6ad2` on `cycle/12`.
 
-- **Keep it live:** delete the freeze rules, add a macOS CI job, and name it as a
-  supported target in one place.
-- **Park it:** delete `native/` from this repository, keep the history in a branch or a
-  separate repository, and delete `native/AGENTS.md`.
+The authoring pipeline is now web-only: the compiler no longer writes Swift outputs,
+validation skips native source paths, the engine map reports 0 native components, and
+the three Swift parity tests are gone. The native-only scripts, package scripts,
+container mount and Claude read rules are gone too. Old authoring `native` fields stay
+as metadata; nothing reads them.
 
-Either choice is cheaper than the current state. Leaving it as is costs every agent
-search noise and every clone 55 MB, and it keeps a rule that cannot be obeyed.
+Checks after the cut: authoring check 0 errors, engine map current, typecheck 0, full
+web suite 216 files and 1,353 tests pass.
 
 ### Stage 3 — put the game back in the loop (one to two days)
 
@@ -499,6 +519,27 @@ search noise and every clone 55 MB, and it keeps a rule that cannot be obeyed.
    changed value saves, and the same value is there after a reload.
 4. Keep unit tests for saves, migrations, the outbox, payments and mission transitions.
    Delete the 24 source-text tests.
+
+**Started 14 Dec.** Step 5, the cloud-session rule, `testing.md`, `workflow.md`,
+`web/AGENTS.md` and the root README now name the real `/game` route with the
+reusable local account as the acceptance path; the stage fixture is a debugging
+tool. `testing.md` lists the three checks: the screen renders, the changed value
+saves, and the value survives a reload. `preview-target.mjs` no longer rewrites
+`/game/<screen>` to a stage preset, so the follower opens the game the player
+uses. The 41-row file-to-fixture table stays for now; Stage 4 replaces it with
+the registry.
+
+The local stack now starts without system Go: `scripts/ensure-pocketbase.sh`
+downloads a pinned Go toolchain into `.tools/` for the one-time binary build,
+and `dev-local.sh` starts Next directly so the Go-only WASM predev is skipped.
+The real `/game` route was played with a local account and stayed signed in
+after a reload. Three source-text test files and the one source-text case in
+`HubScreen.test.ts` are deleted; the suite is 213 files and 1,340 tests.
+
+The dev seed script runs again: `solarLandingPreview` loads
+`@takeon/solar-preview` with a dynamic import, so tsx can seed without the WASM
+runtime. The seeded `ui-agency-gradient` account changed the sky-event city to
+London and kept it after a reload (latitude 52, timezone Europe/London).
 
 ### Stage 4 — shrink the change surface (one to two weeks, one scene at a time)
 
@@ -513,6 +554,41 @@ search noise and every clone 55 MB, and it keeps a rule that cannot be obeyed.
    `MiningSystem`) behind one interface.
 5. Split `docs/agents/product.md`: a rules page of at most one page, and the history in
    `notes/decisions/`. It is 5,937 words, 105 bullets and 41 ticket ids.
+
+**Started 14 Dec.** `shared/authoring/qa/scenes.json` is the one registry.
+`scripts/generate-scene-registry.mjs` writes the runtime copy, the DEV panel
+groups and the preview map; the hand-kept `DEV_GROUPS` array and the
+`preview-target` `SCREENS` table are gone. `sync:shared --check` reports drift.
+The 81 registered rows pass the scene check, and the focused registry tests
+pass.
+
+**Step 2, 14 Dec.** The game provider, the game layout and Settings load
+`devPresets` only when a `?preset=` or `?dev=1` route asks for it.
+`DevShortcuts` is a `next/dynamic` chunk. Normal routes no longer include the
+fixture data. The Dev panel and its 69 presets were seen on `/game/hub?dev=1`;
+`/game?preset=cp-mid` and `/game/hub` still load.
+
+**Step 3, 14 Dec.** `web/lib/game-state-write.ts` is the one writer for a
+player change. Every product caller now uses `writePlayer`, `writeResearchStamp`
+or `stampPlayer`; `addStamp` is imported only by that writer and tests.
+Mission-run queue writes live in `web/lib/mission-run-sync.ts`. `useGameLoop`
+receives a `GamePersistence` port from `useGamePersistence`, so it imports no
+PocketBase, outbox, run-table or Orionids writer. `useAuthSync` keeps auth,
+account UI and routing; local account-save slot reads and clears go through
+`web/lib/account-save-slot.ts`. `useRemoteGameState` owns the `game_states` load,
+compare-and-swap save, outbox queue, reset delete and launch-receipt repair.
+Live proof on 14 Dec: a Moon mining run opened `in_progress` / `transit`,
+changed to `in_progress` / `debrief` with `{"nickel":1}`, and closed
+`completed` / `debrief`. A run whose id was lost on reload also closed on
+debrief. A second save check charted the Moon with the scanning satellite,
+ran the flyby, reloaded `/game/hub`, and read the same chart and flyby back
+from the remote row. The scanning satellite charts; the flyby no longer does.
+The Program/Operations list also locks an uncharted flyby with "Chart this
+location with the scanning satellite first"; this was seen live for Mercury.
+**Location order, 14 Dec.** `web/lib/mission-order.ts` is the one chart -> flyby
+-> surface gate. The mission board, planner and launch check call it. The
+surface button needs a completed flyby; an orbital survey stops at the chart.
+61 focused tests pass. Items 4-5 remain.
 
 ---
 

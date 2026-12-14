@@ -29,10 +29,8 @@ describe('engine authoring contract', () => {
 
   it('declares every system owner and reports real route gaps, not first-case-per-line counts', () => {
     const map = JSON.parse(readFileSync(join(root, 'shared/engine/game-map.generated.json'), 'utf8'))
-    expect(map.counts.nativeScreenCases).toBe(25)
-    // probe-scan, probe-watch, radio-meteors and sky-pointing are retired screens
-    // (SSL-892, SSL-953), so no live route lacks a native case. The old list was a
-    // snapshot of the pre-retirement router and kept the suite red.
+    // The native client is parked, so the map has no native screen cases.
+    expect(map.counts.nativeScreenCases).toBe(0)
     expect(map.gaps.routesWithoutNativeCase).toEqual([])
     expect(map.gaps.scenesWithoutMechanics).toEqual([])
     expect(map.gaps.unownedDomainFiles).toEqual([])

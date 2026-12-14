@@ -13,7 +13,6 @@ import { MISSIONS, TARGETS, } from '@/lib/data'
 import { DEFAULT_STATE, loadState, mergeRemoteState, normalizeAndRepair } from '@/lib/game-state'
 import { REMOTE_MERGED_EVENT, sameContent } from '@/lib/sync/casSave'
 import { useRuntimeCatalog } from '@/lib/contexts/useRuntimeCatalog'
-import { resolvePreset, DEV_GROUPS } from '@/lib/devPresets'
 import { pbShared } from '@/lib/pb'
 import { identifyUser } from '@/lib/posthog'
 import { enqueueSurvey } from '@/lib/surveys'
@@ -23,19 +22,19 @@ import { useCatalogSync } from '@/lib/contexts/useCatalogSync'
 import { useDailyEconomySync } from '@/lib/contexts/useDailyEconomySync'
 import { useDailyClientPoolSync } from '@/lib/contexts/useDailyClientPoolSync'
 import { useGameLoop } from '@/lib/contexts/useGameLoop'
+import { useGamePersistence } from '@/lib/contexts/useGamePersistence'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
-import { addStamp } from '@/lib/research/stamps'
+import { stampPlayer } from '@/lib/game-state-write'
 import { applyFriendGiftToPlayer, friendGiftToastMessage } from '@/lib/friends/applyGift'
 import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { GAME_STATE_STORAGE_KEY, gameStateStorageKey } from '@/lib/game-state-storage'
 import { canonicalGamePath, entryScreenForPath, isMissionSetupInternalScreen } from '@/lib/game-route'
 import { pushScreenPath, screenForPath } from '@/lib/offline/offlineNav'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
-import { PROBE_FIXTURE_KEY, mergeProbeObservations } from '@/lib/probes/field-probe'
 import { captureOrionidsQueryFlag } from '@/lib/data/sky-events'
 import { lockBaseWorldPreview, sanitizeEarthBiome } from '@/lib/scene/base-world'
 
@@ -123,51 +122,14 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       setHydrated(true)
       return
     }
-    if (presetName) {
-      const preset = resolvePreset(presetName)
-      if (preset) {
-        isPreview.current = true
-        const art = params.get('baseArt')
-        const biomeParam = params.get('biome')
-        if (preset.screen === 'probe-watch' && preset.player) {
-          try { preset.player = { ...preset.player, probeObservations: mergeProbeObservations(preset.player.probeObservations, JSON.parse(localStorage.getItem(PROBE_FIXTURE_KEY) ?? '{}')) } } catch { /* broken fixture save starts empty */ }
-        }
-        const presetPlayer = preset.player
-        const playerPatch = presetPlayer && (art || biomeParam) ? {
-          player: {
-            ...presetPlayer,
-            ...(biomeParam ? { earthBiome: sanitizeEarthBiome(biomeParam) } : {}),
-            ...(art === 'empty' ? { placed: [], placementPlots: {} } : {}),
-            ...(art === 'starter' ? {
-              placed: ['hangar', 'launchpad', 'command', 'refinery'],
-              placementPlots: { hangar: 0, launchpad: 1, command: 2, refinery: 3 },
-            } : {}),
-            ...(art === 'built' ? {
-              placed: ['command', 'refinery', 'launchpad', 'surface-silo'],
-              placementPlots: { command: 0, refinery: 1, launchpad: 3 },
-              agencyLevels: { launch: 3, refining: 3, 'ore-storage': 3 },
-            } : {}),
-          },
-        } : {}
-        setState({
-          ...DEFAULT_STATE,
-          ...preset,
-          ...playerPatch,
-          ...(art ? { tutorial: false, popup: null } : {}),
-        })
-        if (!routePreset && urlSync) window.history.replaceState({}, '', window.location.pathname)
-        setHydrated(true)
-        return
-      }
-    }
-    // A signed-in PocketBase session is restored synchronously from
-    // localStorage. Hydrate only that account's private slot; the unscoped
-    // key is the guest/legacy slot and must not bleed into a new account
-    // while remote sync is warming up (KES-324).
-    // SSL-559: IndexedDB is the primary offline cache, localStorage the fallback (and the
-    // fresher copy wins if a tab died between the two writes). PocketBase reconciles afterwards.
-    const slotKey = gameStateStorageKey(STORAGE_KEY, pbShared.authStore.record?.id)
-    void (async () => {
+    const hydrateSaved = async () => {
+      // A signed-in PocketBase session is restored synchronously from
+      // localStorage. Hydrate only that account's private slot; the unscoped
+      // key is the guest/legacy slot and must not bleed into a new account
+      // while remote sync is warming up (KES-324).
+      // SSL-559: IndexedDB is the primary offline cache, localStorage the fallback (and the
+      // fresher copy wins if a tab died between the two writes). PocketBase reconciles afterwards.
+      const slotKey = gameStateStorageKey(STORAGE_KEY, pbShared.authStore.record?.id)
       const fallback = loadState(slotKey)
       const cachedRaw = await readCachedSave(slotKey)
       let loadedState = fallback
@@ -202,7 +164,48 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       setHydrated(true)
       const record = pbShared.authStore.record
       if (record?.id) identifyUser(record.id, record.email ? { email: record.email } : undefined)
-    })()
+    }
+    if (presetName) {
+      // Presets are a dev-only path. Keep the fixture data out of the game
+      // bundle unless a preset URL actually asks for it.
+      void import('@/lib/devPresets').then(({ resolvePreset }) => {
+        const preset = resolvePreset(presetName)
+        if (!preset) {
+          void hydrateSaved()
+          return
+        }
+        isPreview.current = true
+        const art = params.get('baseArt')
+        const biomeParam = params.get('biome')
+        const presetPlayer = preset.player
+        const playerPatch = presetPlayer && (art || biomeParam) ? {
+          player: {
+            ...presetPlayer,
+            ...(biomeParam ? { earthBiome: sanitizeEarthBiome(biomeParam) } : {}),
+            ...(art === 'empty' ? { placed: [], placementPlots: {} } : {}),
+            ...(art === 'starter' ? {
+              placed: ['hangar', 'launchpad', 'command', 'refinery'],
+              placementPlots: { hangar: 0, launchpad: 1, command: 2, refinery: 3 },
+            } : {}),
+            ...(art === 'built' ? {
+              placed: ['command', 'refinery', 'launchpad', 'surface-silo'],
+              placementPlots: { command: 0, refinery: 1, launchpad: 3 },
+              agencyLevels: { launch: 3, refining: 3, 'ore-storage': 3 },
+            } : {}),
+          },
+        } : {}
+        setState({
+          ...DEFAULT_STATE,
+          ...preset,
+          ...playerPatch,
+          ...(art ? { tutorial: false, popup: null } : {}),
+        })
+        if (!routePreset && urlSync) window.history.replaceState({}, '', window.location.pathname)
+        setHydrated(true)
+      }).catch(() => { void hydrateSaved() })
+      return
+    }
+    void hydrateSaved()
   }, [])
 
   // Survey on return visit
@@ -244,9 +247,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   // Running this before the auth hook could observe a newly signed-in PocketBase
   // record while React still held the previous player's state (KES-324).
   useEffect(() => {
-    if (hydrated && isPreview.current && state.screen === 'probe-watch') {
-      try { localStorage.setItem(PROBE_FIXTURE_KEY, JSON.stringify(state.player.probeObservations ?? {})) } catch { /* unavailable fixture storage */ }
-    }
     if (!hydrated || isPreview.current) return
     if (skipNextLocalPersist.current) {
       skipNextLocalPersist.current = false
@@ -287,7 +287,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     return () => { document.documentElement.style.removeProperty('--agency-accent'); delete document.documentElement.dataset.agencyGradient }
   }, [state.player.agencyAccent, state.player.chartedBodies, state.player.locationColourMissions, runtimeCatalog.targets])
 
-  const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast })
+  const persistence = useGamePersistence()
+  const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast, persistence })
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 
@@ -311,12 +312,12 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     const amount = giftAmount(mineral)
     if (amount <= 0 || (state.player.stash?.[mineral] ?? 0) < amount) throw new Error('Not enough in your stash')
     await sendFriendGiftRequest(recipientId, mineral)
-    setState(s => {
-      const have = s.player.stash?.[mineral] ?? 0
-      const stash = { ...(s.player.stash ?? {}), [mineral]: Math.max(0, have - amount) }
-      return { ...s, player: addStamp({ ...s.player, stash }, 'gift', Date.now()) }
+    loop.setPlayer(player => {
+      const have = player.stash?.[mineral] ?? 0
+      const stash = { ...(player.stash ?? {}), [mineral]: Math.max(0, have - amount) }
+      return stampPlayer({ ...player, stash }, 'gift', Date.now())
     })
-  }, [state.player.stash])
+  }, [loop.setPlayer, state.player.stash])
   // Sync location changes to the URL. Mission creation is one location at
   // /game/missions; its target, vehicle, and preflight steps stay in React
   // state and never trigger a Next route transition.
@@ -383,13 +384,17 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       skipTutorial: () => tutorial.skipTutorial([0, 1, 2, 3, 4, 5, 6, 8, 9, 30, 31, 32, 33, 40, 41]),
       // Load any DEV preset (m1-mining, ui-mission-board, ship-customizer, ...)
       // into the live signed-in session. Returns false for an unknown key.
-      scenario: (name: string) => {
+      scenario: async (name: string) => {
+        const { resolvePreset } = await import('@/lib/devPresets')
         const p = resolvePreset(name)
         if (!p) return false
         setState(s => ({ ...s, ...p }))
         return true
       },
-      scenarios: () => DEV_GROUPS.flatMap(g => g.shots.map(sh => sh.key)),
+      scenarios: async () => {
+        const { DEV_GROUPS } = await import('@/lib/devPresets')
+        return DEV_GROUPS.flatMap(g => g.shots.map(sh => sh.key))
+      },
     }
     return () => { delete w.__landnam }
   })

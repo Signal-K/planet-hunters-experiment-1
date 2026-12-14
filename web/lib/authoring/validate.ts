@@ -84,7 +84,7 @@ function loadMechanics(root: string): Pick<AuthoringContext, 'mechanics' | 'cont
     for (const mechanic of data.mechanics) {
       if (ids.has(mechanic.id)) report(`duplicate mechanic ${mechanic.id}`)
       ids.add(mechanic.id)
-      for (const path of [...mechanic.web, ...mechanic.native]) {
+      for (const path of mechanic.web) {
         if (path.split('/').includes('..') || !existsSync(join(root, path))) report(`${mechanic.id}: missing or invalid source ${path}`)
       }
     }
@@ -149,7 +149,7 @@ const sceneRules: Rule<SceneDoc> = ({ value, relPath, context, report }) => {
   if (value.preview.state !== undefined && context.presets && !context.presets.has(value.preview.state)) {
     report(['preview', 'state'], 'preset', `"${value.preview.state}" is not a stage fixture (see web/lib/devPresets.ts)`)
   }
-  for (const group of ['web', 'native', 'engine'] as const) {
+  for (const group of ['web', 'engine'] as const) {
     value.runtime[group]?.forEach((file, i) => {
       if (!fileExists(context, file)) report(['runtime', group, i], 'file-missing', `${file} does not exist`)
     })

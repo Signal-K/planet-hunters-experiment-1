@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE, normalizeAndRepair, mergeRemoteState } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
-import { applyStartScan, applyCaptureScan, missionNeedsScan, locationScanned, surveyScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS, flybyComplete, chartBodyFromFlyby } from './SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, missionNeedsScan, locationScanned, surveyScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS, flybyComplete } from './SurveyScanSystem'
 
 const state = (player: object) => ({ player } as unknown as GameState)
 
@@ -87,15 +87,15 @@ it('does not revive a cleared expired scan from the cloud, while allowing a late
   expect(mergeRemoteState(cleared, later).player.activeScan?.targetId).toBe('mars')
 })
 
-it('charts the body a flyby visited, without paying scan XP', () => {
-  expect(chartBodyFromFlyby(undefined, 'mars', 500)).toEqual({ mars: { chartedAt: 500, researchXpAwarded: 0 } })
-  const charted = { mars: { chartedAt: 1, researchXpAwarded: 12 } }
-  expect(chartBodyFromFlyby(charted, 'mars', 500)).toBe(charted)
-  expect(chartBodyFromFlyby(charted, undefined, 500)).toBe(charted)
+it('holds a flyby until the scanning satellite charts the body', () => {
+  const player = { explorationUnlocked: true, chartedBodies: {}, probes: {} }
+  const flyby = { id: 'flyby-mars', payload: { type: 'deep-space-survey' as const, name: 'Flyby instruments', cargoCost: 0 } }
+  expect(missionNeedsScan(player, flyby, 'mars')).toBe(true)
+  expect(missionNeedsScan({ ...player, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } }, flyby, 'mars')).toBe(false)
 })
 
-it('never counts a flyby chart as a survey scan', () => {
-  const flyby = { chartedBodies: chartBodyFromFlyby(undefined, 'mars', 500), probes: {} }
+it('never counts a chart without scan XP as a survey scan', () => {
+  const flyby = { chartedBodies: { mars: { chartedAt: 500, researchXpAwarded: 0 } }, probes: {} }
   expect(locationScanned(flyby, 'mars')).toBe(true)
   expect(surveyScanned(flyby, 'mars')).toBe(false)
   const scanned = { chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, probes: {} }
@@ -104,8 +104,8 @@ it('never counts a flyby chart as a survey scan', () => {
   expect(surveyScanned({ chartedBodies: {} }, 'earth')).toBe(true)
 })
 
-it('still runs the survey scan on a body a flyby charted', () => {
-  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, chartedBodies: chartBodyFromFlyby(undefined, 'moon', 1) } }
+it('still runs the survey scan on a body charted without scan XP', () => {
+  const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, chartedBodies: { moon: { chartedAt: 1, researchXpAwarded: 0 } } } }
   const started = applyStartScan(base, 'moon', 1000)
   expect(started.player.activeScan?.targetId).toBe('moon')
   expect(started.player.chartedBodies?.moon.researchXpAwarded).toBe(0)
@@ -114,9 +114,9 @@ it('still runs the survey scan on a body a flyby charted', () => {
   expect(done.player.researchXP).toBe((DEFAULT_STATE.player.researchXP ?? 0) + 12)
 })
 
-it('lets a flyby reach a body before it is charted', () => {
+it('leaves an uncharted body for the scanning satellite, not a flyby', () => {
   const player = { explorationUnlocked: true, chartedBodies: {}, probes: {} }
-  expect(missionNeedsScan(player, { id: 'flyby-mars', payload: { type: 'deep-space-survey' as const, name: 'Flyby instruments', cargoCost: 0 } }, 'mars')).toBe(false)
+  expect(missionNeedsScan(player, { id: 'flyby-mars', payload: { type: 'deep-space-survey' as const, name: 'Flyby instruments', cargoCost: 0 } }, 'mars')).toBe(true)
   expect(missionNeedsScan(player, { id: 'story-survey-scope', payload: { type: 'deep-space-survey' as const, name: 'Scope', cargoCost: 0 } }, 'mars')).toBe(true)
 })
 

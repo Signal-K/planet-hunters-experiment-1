@@ -27,13 +27,14 @@ is the default for Codex playthroughs, including saved-progress checks.
 3. Implement web before starting another slice.
 4. Run the smallest relevant type/build or colocated test. Do not run broad
    suites by default.
-5. Open the affected scene in the VS Code/Cursor Simple Browser and inspect it.
-   `node scripts/scene.mjs <scene> --check` navigates the open follower tab,
-   waits for the requested screen to render, and reports its real viewport. A
-   mount of the stage wrapper is not proof. There is no Playwright and no second
-   test stack. One Cypress spec exists at Liam's request (Orionids badge chain;
-   see Rules). Colocated Vitest tests cover logic. Neither replaces a played
-   scene: confirm by using the scene (cloud: `scene-drive.mjs`).
+5. Play the affected screen on the real `/game` route with the reusable local
+   account, in the VS Code/Cursor Simple Browser. `node scripts/scene.mjs
+   <scene> --check` is a render smoke check: it waits for the requested screen
+   to render and reports its real viewport, but a mount is not proof. The stage
+   fixture (`/game/stage?preset=`) is a debugging tool, not the acceptance path.
+   There is no Playwright and no second test stack. One Cypress spec exists at
+   Liam's request (Orionids badge chain; see Rules). Colocated Vitest tests cover
+   logic. Neither replaces a played scene (cloud: `scene-drive.mjs`).
 
 Open `http://localhost:4320/game/hub?follow=1` once using **Simple Browser:
 Show**. `make ensure` starts the local stack if needed. The dev bridge follows
@@ -49,7 +50,8 @@ to be visible to him as it happens.
   editing, and finish, show and commit it before starting the next. Do not
   batch several scenes into one pass.
 - Confirm a change by playing the scene, the way a person would:
-  `node scripts/scene-drive.mjs open <scene-id>`, then `look` (what is on
+  `node scripts/scene-drive.mjs open /game/<screen>` for the real route (or a
+  scene id for its debugging fixture), then `look` (what is on
   screen and where), `click "<text>"`, `tap x y`, `key ArrowDown --hold 800`,
   `wait`, `shot --all`. One browser stays open between commands, so state
   carries over. Each action saves a screenshot; look at it.
@@ -76,8 +78,9 @@ to be visible to him as it happens.
 - Feedback that applies beyond the current scene is a rule: write it as a
   note in `notes/decisions/` and a line in `docs/agents/product.md` in the same
   commit, and mirror the note into Craft (folder Landnam decisions).
-- Work in the account-free stage fixture (`/game/stage?preset=`). Use a local
-  account only to check the signed-in path before a commit that touches it.
+- Work on the real `/game` route with the reusable local account. Use the
+  account-free stage fixture (`/game/stage?preset=`) only to debug one screen
+  in isolation.
 - Cloud sessions have no Docker stack and no running backend. Before driving a
   scene or checking a backend change, start the local one:
   `LANDNAM_MINING_DEV=1 nohup bash scripts/dev-local.sh > /tmp/dev-local.log 2>&1 &`
@@ -94,8 +97,8 @@ to be visible to him as it happens.
 - Work directly on the current cycle branch (`cycle/<N>`, matching the active
   Linear cycle); never push to `main`. One coherent ticket outcome
   is one commit. Use Linear for the task record and handoff.
-- Web is the only supported target. Do not add iOS, macOS, iPadOS,
-  Android, desktop, Electron, Godot, or e2e test suites (Playwright/Cypress
+- Web is the only supported target. Do not add desktop, Electron, Godot,
+  or e2e test suites (Playwright/Cypress
   specs, scripted playthroughs). `scripts/scene-drive.mjs` drives the real
   scene by hand and is allowed.
   One Cypress spec exists at Liam's request: the Orionids badge chain,
@@ -106,7 +109,8 @@ to be visible to him as it happens.
   Do not add others.
 - Every gameplay surface is an in-world scene, not a card grid. Every scene and
   mission must have an authored fixture and a deep link. Register it in
-  `qa/scenes.json` and `scripts/preview-target.mjs` so it can be launched alone.
+  `shared/authoring/qa/scenes.json`; `npm run sync:shared` writes the runtime
+  registry and preview map.
 - Scene and mission data lives in `shared/authoring/`; run
   `node scripts/authoring.mjs check` after changing it. Never hand-edit its
   generated runtime outputs.
@@ -122,9 +126,9 @@ to be visible to him as it happens.
 ## Verification
 
 Web: `cd web && npm run typecheck`, then a focused `npm run test:file -- <path>`
-when logic changed, and a checked Simple Browser scene. State
-exactly what ran and what was skipped; source checks never substitute for a
-rendered scene.
+when logic changed, and the changed screen played on the real `/game` route.
+State exactly what ran and what was skipped; source checks never substitute for
+a played scene.
 
 ## Saved-feature verification (Liam, 29 Nov 2026)
 

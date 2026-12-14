@@ -1,4 +1,4 @@
-import { Sprite, Container } from 'pixi.js'
+import { Sprite, Container, Texture } from 'pixi.js'
 import type { Application } from 'pixi.js'
 import type { Component, ComponentData } from '../types'
 import type { GameObject } from '../GameObject'
@@ -6,9 +6,7 @@ import { AssetManager, PLACEHOLDER_TINT } from '../AssetManager'
 
 export interface SpriteRendererData {
   type: 'SpriteRenderer'
-  /** Logical sprite name, resolved via the AssetManager manifest (preferred). */
-  sprite?: string
-  /** Direct asset URL, used if `sprite` is not set (legacy/back-compat). */
+  /** Direct asset URL for the sprite texture. */
   textureUrl?: string
   anchorX?: number
   anchorY?: number
@@ -20,7 +18,6 @@ export class SpriteRenderer implements Component {
   gameObject!: GameObject
   private sprite: Sprite | null = null
   private container: Container
-  private spriteName?: string
   private textureUrl?: string
   private anchorX: number
   private anchorY: number
@@ -28,7 +25,6 @@ export class SpriteRenderer implements Component {
   private assets: AssetManager
 
   constructor(data: Omit<SpriteRendererData, 'type'>, container: Container, assets: AssetManager) {
-    this.spriteName = data.sprite
     this.textureUrl = data.textureUrl
     this.anchorX = data.anchorX ?? 0.5
     this.anchorY = data.anchorY ?? 0.5
@@ -38,14 +34,11 @@ export class SpriteRenderer implements Component {
   }
 
   start(): void {
-    const resolve = this.spriteName
-      ? this.assets.loadTexture(this.spriteName)
-      : this.textureUrl
-        ? this.assets.loadTextureByUrl(this.textureUrl)
-        : Promise.resolve({ texture: undefined, isPlaceholder: true })
+    const pending = this.textureUrl
+      ? this.assets.loadTextureByUrl(this.textureUrl)
+      : Promise.resolve({ texture: Texture.WHITE, isPlaceholder: true })
 
-    resolve.then(result => {
-      if (!result.texture) return
+    pending.then(result => {
       this.sprite = new Sprite(result.texture)
       this.sprite.anchor.set(this.anchorX, this.anchorY)
       this.sprite.tint = result.isPlaceholder ? PLACEHOLDER_TINT : (this.tint ?? 0xffffff)
@@ -75,7 +68,6 @@ export class SpriteRenderer implements Component {
   toJSON(): ComponentData {
     return {
       type: 'SpriteRenderer',
-      ...(this.spriteName !== undefined && { sprite: this.spriteName }),
       ...(this.textureUrl !== undefined && { textureUrl: this.textureUrl }),
       anchorX: this.anchorX,
       anchorY: this.anchorY,

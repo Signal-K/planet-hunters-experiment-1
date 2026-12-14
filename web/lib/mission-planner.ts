@@ -1,4 +1,4 @@
-import { flybyComplete, locationScanned } from '@/lib/systems/SurveyScanSystem'
+import { missionLocationGate, hasFlybyMission } from '@/lib/mission-order'
 import { communityWorlds } from '@/lib/agency/community'
 import type { GameState, Player } from '@/lib/game-types'
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
@@ -81,10 +81,10 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   const issues: string[] = []
   if (!player.explorationUnlocked) issues.push('Finish training to plan your own mission.')
   if (!target) issues.push('Choose a reachable destination for this work.')
-  if (target && plan.work !== 'survey' && !locationScanned(player, target.id)) issues.push('Scan this location from the map first.')
-  // Chart it, fly by it, then land. A lander or rover only goes down after a
-  // close pass has mapped the ground (Liam, 12 Dec 2026).
-  if (target && plan.work !== 'survey' && !flybyComplete(player, target.id)) issues.push(`Fly by ${target.name} first.`)
+  if (target) {
+    const gate = missionLocationGate(player, { id: plan.id, customPlan: plan, targetId: target.id, deliveryTargetId: plan.work === 'deliver' ? target.id : undefined }, target.id, hasFlybyMission(catalog, target.id), target.name)
+    if (gate) issues.push(gate.line)
+  }
 
   if (plan.zone !== undefined && (plan.work === 'survey' || !supportsSolarField(plan.targetId))) issues.push('This landing site is only available for supported surface destinations.')
   if (plan.zone !== undefined && plan.work === 'deliver' && !LANDNAM_TO_TAKEON_MINERAL[plan.mineral]) issues.push('Choose cargo supported by the surface rover.')
@@ -110,12 +110,11 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
     outboundMs: target ? travelDurationMs(target, MISSION_ORBIT_MS) : 0 }
 }
 /** Load from Earth exactly at launch, after all launch guards. Plans never reserve ore. */
-export function loadPlannedCargo(state: GameState, mission: Mission): GameState | null {
+export function loadPlannedCargo(state: GameState, mission: Mission, hasFlyby = true): GameState | null {
   const plan = mission.customPlan
   if (!plan) return state
   if (!state.player.explorationUnlocked || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
-  if (plan.work !== 'survey' && !locationScanned(state.player, plan.targetId)) return null
-  if (plan.work !== 'survey' && !flybyComplete(state.player, plan.targetId)) return null
+  if (missionLocationGate(state.player, mission, plan.targetId, hasFlyby)) return null
   if (plan.work === 'survey' && !hasAgencyUnlock(state.player, 'data-hub')) return null
   if (plan.work === 'survey' && state.player.probes?.[plan.targetId]) return null
   const stash = { ...(state.player.stash ?? {}) }

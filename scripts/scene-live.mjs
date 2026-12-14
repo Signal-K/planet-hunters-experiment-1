@@ -17,7 +17,7 @@ import { spawn, spawnSync } from 'node:child_process'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const [name, ...flags] = process.argv.slice(2)
-const withIos = flags.includes('--ios')
+const withIos = flags.includes('--ios') && existsSync(join(root, 'native/Landnam.xcodeproj'))
 if (!name) {
   console.error('Usage: node scripts/scene-live.mjs <scene id> [--ios]')
   process.exit(2)

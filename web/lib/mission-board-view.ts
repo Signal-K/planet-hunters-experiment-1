@@ -19,6 +19,7 @@ import { SPACETOBER_PEAK_BADGE, SPACETOBER_WEEK_BADGE, type OrionidsFind } from 
 import { chainInstrument, chainRecordings, chainStage, getShowerChain, type TwoStepChain } from '@/lib/orionids/chain'
 import { showerPreset } from '@/lib/data/showers'
 import { agencyTargets } from '@/lib/rockets'
+import { hasFlybyMission, missionLocationGate } from '@/lib/mission-order'
 import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, wswChipsForMission } from '@/lib/wsw'
 
 export type ProgramStepState = 'done' | 'current' | 'available' | 'locked'
@@ -110,10 +111,15 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
   for (const mission of catalog.missions.filter(item => item.id.startsWith('flyby-'))) {
     const completed = player.completedMissions?.some(record => record.id === mission.id) ?? false
     const reachable = agencyTargets(mission, catalog, player).length > 0
+    const target = catalog.targets.find(item => item.id === mission.targetId)
+    const locationGate = missionLocationGate(player, mission, mission.targetId, hasFlybyMission(catalog, mission.targetId), target?.name)
+    const gateLine = completed ? null
+      : locationGate?.line
+      ?? (reachable ? null : 'Requires a rocket that can reach this location')
     steps.push({
       id: mission.id, title: mission.title, detail: mission.programReward?.outcome ?? mission.brief,
-      brief: mission.brief, lockLine: completed || reachable ? null : 'Requires a rocket that can reach this location',
-      state: completed ? 'done' : reachable ? 'available' : 'locked', kind: 'instrument',
+      brief: mission.brief, lockLine: gateLine,
+      state: completed ? 'done' : gateLine ? 'locked' : 'available', kind: 'instrument',
     })
   }
 

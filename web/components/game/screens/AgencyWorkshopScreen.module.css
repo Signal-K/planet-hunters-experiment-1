@@ -11,7 +11,8 @@
 .hudRight { display:flex; align-items:center; gap:10px; }
 .balance { color:#f4d274; font:900 16px var(--ln-font-display); white-space:nowrap; }
 .boardButton { color:#102842; background:#9de7ef; border-color:#c8f5f4; }
-.rocketRail { position:relative; z-index:5; display:flex; flex:0 0 auto; align-self:center; align-items:center; gap:5px; max-width:calc(100% - 32px); min-height:64px; margin:9px auto 0; padding:5px 8px; overflow-x:auto; border:1px solid rgba(194,223,229,.38); border-radius:6px; background:rgba(13,30,51,.85); box-shadow:0 4px 12px rgba(10,20,35,.24); }
+.rocketRail { position:relative; z-index:5; display:flex; flex:0 0 auto; align-self:center; align-items:center; gap:5px; max-width:calc(100% - 32px); min-height:64px; margin:9px auto 0; padding:5px 8px; overflow-x:auto; border:1px solid rgba(194,223,229,.38); border-radius:6px; background:rgba(13,30,51,.85); box-shadow:0 4px 12px rgba(10,20,35,.24); scrollbar-width:none; }
+.rocketRail::-webkit-scrollbar { display:none; }
 .rocketOption { display:flex; align-items:center; gap:8px; flex:0 0 auto; min-width:156px; min-height:50px; padding:4px 9px; border:1px solid transparent; border-radius:4px; color:#eef4f2; background:transparent; text-align:left; cursor:pointer; }
 .rocketOption[data-selected="true"] { border-color:#6ed4e4; background:#214c6b; box-shadow:inset 0 -3px #9de7ef; }
 .rocketOption:disabled { opacity:.6; cursor:default; }

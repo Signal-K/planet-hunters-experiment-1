@@ -61,7 +61,7 @@ export function pointInBounds(point: Vector2, bounds: EntityBounds): boolean {
 }
 
 /**
- * Forwards pointer events from the React GameCanvas wrapper into the runtime,
+ * Forwards pointer events from the scene canvas into the runtime,
  * converting viewport coordinates to world-space and dispatching to:
  *  - global listeners (every event), and
  *  - entity-specific listeners (only when the event falls within that entity's bounds).
