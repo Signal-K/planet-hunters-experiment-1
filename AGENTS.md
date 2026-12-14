@@ -81,8 +81,8 @@ to be visible to him as it happens.
 - Work directly on the current cycle branch (`cycle/<N>`, matching the active
   Linear cycle); never push to `main`. One coherent ticket outcome
   is one commit. Use Linear for the task record and handoff.
-- Web is the only supported target. Do not add iOS, macOS, iPadOS,
-  Android, desktop, Electron, Godot, or e2e test suites (Playwright/Cypress
+- Web is the only supported target. Do not add desktop, Electron, Godot,
+  or e2e test suites (Playwright/Cypress
   specs, scripted playthroughs). `scripts/scene-drive.mjs` drives the real
   scene by hand and is allowed.
   One Cypress spec exists at Liam's request: the Orionids badge chain,

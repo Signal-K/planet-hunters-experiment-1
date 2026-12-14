@@ -8,4 +8,4 @@ The SSL-520 dusk scene rules at the bottom of `web/app/globals.css` stay outside
 
 Web `public/fonts/*.woff2` is the only font source. A resave that changes only font timestamps is left untouched.
 
-The native client is parked: `native/` is not in this repository. Its token aliases and art triage notes stay in git history.
+The native client is parked: `native/` is not in this repository. Its code and tokens stay in git history.
