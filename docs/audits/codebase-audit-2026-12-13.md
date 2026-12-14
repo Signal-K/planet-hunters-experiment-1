@@ -457,6 +457,17 @@ debrief did not run in this session: the charted Phobos offered only a flyby, no
 a mining mission. Their presets passed the earlier five-screen pass with the same
 clean result. Nothing asked for deleted art, so nothing was restored.
 
+Mining and debrief (14 Dec, `localhost`, `cp-mid`): the Phobos scan charts the
+body but does not open its surface. `Plan a mission` refused the saved mining
+plan with "Fly by Phobos first." The Phobos flyby ran through launch review,
+held ignition, arrival and `RETURN TO BASE`. The surface then offered `Land and
+send rover`; the Mining trip flew out, mined 6 units with the laser, returned,
+`SETTLE CARGO` sold all 6 for ₣5,427,200, and the debrief read `MISSION Mining
+trip · RETURNED FROM Phobos · Sold · 6 units` with the vehicle cost and net.
+Every screen logged zero image 404s and zero broken images (60 images on the
+debrief). The only 404 was `/takeon-go/wasm_exec.js`. No deleted art was
+requested, so nothing was restored.
+
 Still open: the retired `Screen` ids.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
