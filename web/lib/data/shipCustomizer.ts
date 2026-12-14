@@ -451,7 +451,7 @@ export const CUSTOMIZER_PARTS: CustomizerPart[] = [
     mass: 3,
     power: -2,
     description: 'Detaches to descend and land on a target, then re-docks with the ship in orbit for the return leg.',
-    unlockedAtMissions: 4,
+    unlockedAtMissions: 2,
     img: '/game/assets/rockets/parts/lander-module-t1_icon.png',
     detailImg: '/game/assets/rockets/parts/lander-module-t1.png',
   },

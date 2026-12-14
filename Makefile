@@ -11,8 +11,8 @@ help:
 	@echo "Landnam — available targets"
 	@echo ""
 	@echo "  Dev"
-	@echo "    dev            Run everything locally with no Docker: shared PB stand-in :8090,"
-	@echo "                   Landnam PB :$(LANDNAM_PB_DEV_PORT), web :$(LANDNAM_WEB_PORT) (scripts/dev-local.sh)"
+	@echo "    dev            Run the isolated local game with Compose or private binaries"
+	@echo "                   Web localhost:4320, local PocketBase ports 8090 and 8096"
 	@echo "    shared-dev     Run only the shared PB stand-in (pocketbase/cmd/shared-dev) on :8090"
 	@echo "    up             Start frontend + parent-owned PocketBase (:$(LANDNAM_WEB_PORT) / shared :8090 / landnam :$(LANDNAM_PB_PORT))"
 	@echo "                   Also starts the Cursor helper (lets the Studio open scripts in Cursor). The web"
@@ -73,7 +73,7 @@ dev-mining:
 	LANDNAM_MINING_DEV=1 ./scripts/dev-local.sh
 
 dev:
-	./scripts/dev-local.sh
+	./scripts/isolated-local.sh
 
 shared-dev:
 	cd pocketbase && go run ./cmd/shared-dev serve --http=127.0.0.1:8090 --dir=pb_data_shared

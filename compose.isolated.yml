@@ -1,0 +1,27 @@
+# Both private backends share one network namespace for localhost auth exchange.
+services:
+  shared:
+    image: alpine:3.21.3@sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c
+    entrypoint: /bin/shared-dev
+    command: ["serve", "--http=0.0.0.0:8090", "--dir=/data"]
+    environment:
+      LANDNAM_PASSWORD_AUTH_ONLY: "1"
+    volumes:
+      - ./.landnam-local/bin/shared:/bin/shared-dev:ro
+      - shared-data:/data
+    ports:
+      - "127.0.0.1:${SHARED_PB_PORT:-8090}:8090"
+      - "127.0.0.1:${LANDNAM_PB_DEV_PORT:-8096}:8096"
+  landnam:
+    image: alpine:3.21.3@sha256:a8560b36e8b8210634f77d9f7f9efd7ffa463e380b75e2e74aff4511df3ef88c
+    network_mode: service:shared
+    entrypoint: /bin/landnam
+    command: ["serve", "--http=0.0.0.0:8096", "--dir=/data"]
+    environment:
+      SHARED_PB_URL: http://localhost:8090
+    volumes:
+      - ./.landnam-local/bin/landnam:/bin/landnam:ro
+      - landnam-data:/data
+volumes:
+  shared-data:
+  landnam-data:

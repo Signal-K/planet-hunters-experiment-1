@@ -16,8 +16,8 @@ import board from '@/components/game/MissionBoard.module.css'
 import styles from './MissionPlannerScreen.module.css'
 
 const duration = (ms: number) => ms < 60_000 ? `${Math.ceil(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.ceil(ms % 60_000 / 1000)} s`
-export default function MissionPlannerScreen({ player, catalog, initialPlan, initialTargetId, embedded = false, onBack, onSave, onReview, onScan }: {
-  player: Player; catalog: Catalog; initialPlan?: MissionPlan; initialTargetId?: string; embedded?: boolean; onBack: () => void; onSave: (plan: MissionPlan) => void; onReview: (id: string) => void; onScan?: (id: string) => void
+export default function MissionPlannerScreen({ player, catalog, initialPlan, initialTargetId, initialZone, embedded = false, onBack, onSave, onReview, onScan }: {
+  player: Player; catalog: Catalog; initialPlan?: MissionPlan; initialTargetId?: string; initialZone?: MissionZone; embedded?: boolean; onBack: () => void; onSave: (plan: MissionPlan) => void; onReview: (id: string) => void; onScan?: (id: string) => void
 }) {
   const [mapOpen, setMapOpen] = useState(false)
   useEffect(() => { setMapOpen(window.matchMedia('(min-width: 651px)').matches) }, [])
@@ -29,7 +29,9 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
     const plan: MissionPlan = selection
       ? { id: 'self-plan-draft', ...selection, work: selection.work === 'survey' ? 'mine' : selection.work ?? 'mine', amount: selection.work === 'survey' ? 6 : 3, createdAt: Date.now() }
       : (initialPlan && initialPlan.work !== 'survey' ? initialPlan : undefined) ?? { id: 'self-plan-draft', targetId: first[0]?.id ?? '', work: 'mine' as const, mineral: firstOre ?? 'nickel', amount: 3, createdAt: Date.now() }
-    return initialTargetId && first.some(target => target.id === initialTargetId) ? { ...plan, targetId: initialTargetId } : plan
+    if (initialTargetId && first.some(target => target.id === initialTargetId)) plan.targetId = initialTargetId
+    if (initialZone && supportsSolarField(plan.targetId) && plan.work === 'mine') plan.zone = initialZone
+    return plan
   })
   const [savedId, setSavedId] = useState<string | null>(selection ? null : initialPlan?.id ?? null)
   const mapView = (id: string): 'inner' | 'outer' | 'belt' | 'moons' => { const body = catalog.targets.find(target => target.id === id); return moonParent(id) ? 'moons' : body?.type === 'asteroid' ? 'belt' : (body?.orbit ?? 0) <= 4 ? 'inner' : 'outer' }

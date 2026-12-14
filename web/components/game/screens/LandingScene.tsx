@@ -18,6 +18,8 @@ interface Props {
   mode: LandingSequenceMode
   realism?: number
   zone?: MissionZone
+  /** Only the vehicle's fitted lander detaches. A run without one must not draw a substitute. */
+  landerFitted?: boolean
   onReady?: (ready: boolean) => void
 }
 
@@ -33,12 +35,17 @@ function rng(seed0: number) {
 /**
  * Descent and ascent over the destination's own Takeon landscape. Takeon draws
  * the ground (read-only, the same world the rovers later work on); this layer
- * adds the star field, the lander with its plume and dust, the landing ring and
- * the orbiter. Altitude runs from 1 (orbit: the world is a small, hazy diorama
- * in space) to 0 (surface: the field fills the view). No rover is passed, so
- * Takeon draws none: a landing has no vehicle on the ground yet.
+ * adds the star field, the fitted lander module with its plume and dust, and the
+ * landing ring. Altitude runs from 1 (orbit: the world is a small, hazy diorama
+ * in space) to 0 (surface: the field fills the view).
+ *
+ * Only the lander is drawn. The boosters and core stage stayed with the transfer
+ * vehicle in orbit, so this scene shows the fitted Lander Module T1 (the same
+ * capsule and four legs as the Workshop part), not a launch stack or a satellite.
+ * No rover is passed, so Takeon draws none: a landing has no vehicle on the
+ * ground yet.
  */
-export default function LandingScene({ target, progress, mode, realism = 0, zone, onReady }: Props) {
+export default function LandingScene({ target, progress, mode, realism = 0, zone,   landerFitted = false, onReady }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 160, h: 100 })
   const [tick, setTick] = useState(0)
@@ -96,9 +103,6 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
   const flick = 0.75 + 0.25 * Math.sin(tick * 0.85)
   const legs = Math.min(1, Math.max(0, (low - 0.45) / 0.35))
   const dust = Math.max(0, (low - 0.82) / 0.18)
-  const orbX = padX
-  const orbY = lerp(landerY - 13, -14, ease(low))
-  const orbA = Math.max(0, 1 - low * 1.25)
 
   // The world below: its limb rises and flattens as the lander drops, then the
   // field fades in over it so the hand-off to the ground is never a hard edge.
@@ -114,7 +118,7 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
   const glowRim = atmo === 'none' ? 0 : lerp(1, 0.25, t)
 
   return (
-    <div ref={ref} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#02040b' }}>
+    <div ref={ref} data-target={target.id} data-lander={landerFitted ? 'fitted' : 'missing'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#02040b' }}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
         {stars.map((s, i) => <circle key={i} cx={s.x * W} cy={s.y * H} r={s.s * starK} fill="#fff" opacity={s.o} />)}
       </svg>
@@ -190,14 +194,6 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
           <ellipse cx={padX} cy={padY + 2} rx={lerp(2, 5, low)} ry={lerp(0.5, 1.1, low)} fill="#70d9ea" opacity="0.25" />
         </g>
 
-        <g transform={`translate(${orbX} ${orbY})`} opacity={orbA}>
-          <rect x={-5} y={-2.2} width={10} height={4.4} rx={0.8} fill="#cfd8e4" stroke="#8fa0b4" strokeWidth="0.3" />
-          <rect x={-13} y={-1} width={7} height={2} fill="#2f6fa8" stroke="#8ec5f0" strokeWidth="0.2" />
-          <rect x={6} y={-1} width={7} height={2} fill="#2f6fa8" stroke="#8ec5f0" strokeWidth="0.2" />
-          <circle cx={0} cy={0} r={1.1} fill="#0b1522" />
-        </g>
-        <line x1={padX} y1={landerY - 6} x2={orbX} y2={orbY + 3} stroke="#70d9ea" strokeWidth="0.25" strokeDasharray="1 1.4" opacity={0.5 * orbA} />
-
         {dust > 0 && Array.from({ length: 9 }, (_, i) => {
           const dir = i % 2 ? 1 : -1
           return <ellipse key={i} cx={padX + dir * (i + 1) * 2.2 * dust} cy={padY + 1.5 - (i % 3) * 0.8} rx={2 + i * 0.5} ry={0.9 + (i % 3) * 0.3} fill="#d9cdb8" opacity={0.3 * dust * (1 - i / 11)} filter="url(#ls-blur)" />
@@ -205,51 +201,54 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
 
         <ellipse cx={padX + 2} cy={padY + 3} rx={lerp(1, 5, low)} ry={lerp(0.2, 0.9, low)} fill="#000" opacity={0.35 * low} />
 
-        <g transform={`translate(${padX} ${landerY}) scale(${scale})`}>
+        {landerFitted && <g transform={`translate(${padX} ${landerY}) scale(${scale})`} data-testid="landing-lander">
           {burning && <>
-            <ellipse cx={0} cy={6} rx={4.5 * flick} ry={7 * flick} fill="url(#ls-glow)" />
+            <ellipse cx={0} cy={6.5} rx={4.2 * flick} ry={6.4 * flick} fill="url(#ls-glow)" />
             {/* Layered flame from the shared engine burn: sheath, body, hot core, each licking on its own phase. */}
             {[['#ff5a1f', 1, 1, 0.8], ['#ff9a2e', 0.7, 0.8, 0.9], ['#ffd35c', 0.46, 0.6, 0.95], ['#fff6df', 0.24, 0.4, 1]].map(([color, w, l, opacity], layer) => (
-              <path key={layer} transform="translate(0 3.9)" d={flamePathData({ length: 13 * (0.7 + 0.3 * low), width: 4.6, time: tick * 0.04, seed: layer * 0.9 }, w as number, l as number)} fill={color as string} opacity={opacity as number} />
+              <path key={layer} transform="translate(0 4.25)" d={flamePathData({ length: 9 * (0.7 + 0.3 * low), width: 4.2, time: tick * 0.04, seed: layer * 0.9 }, w as number, l as number)} fill={color as string} opacity={opacity as number} />
             ))}
           </>}
-          {/* Landing legs: struts with foot pads, swung out as the ground nears. */}
+          {/* Rear legs sit behind the hull and the descent engine. */}
           {[-1, 1].map((d) => {
-            const ex = d * (2.4 + 3.8 * legs)
-            const ey = 1.2 + 4.3 * legs
+            const ex = d * (1.8 + 2.2 * legs)
+            const ey = 4.4 + 0.6 * legs
+            return (
+              <g key={`rear-${d}`} opacity={0.55 + 0.45 * legs}>
+                <line x1={d * 1.5} y1={1.2} x2={ex} y2={ey} stroke="#4f5f74" strokeWidth="0.5" strokeLinecap="round" />
+                <ellipse cx={ex} cy={ey + 0.1} rx={0.85} ry={0.26} fill="#3c4a5c" stroke="#68788d" strokeWidth="0.18" />
+              </g>
+            )
+          })}
+          {/* Descent engine. */}
+          <path d="M-1.2 2.6L-1.9 4.2Q0 4.9 1.9 4.2L1.2 2.6Z" fill="url(#ls-hull)" stroke="#47576b" strokeWidth="0.25" />
+          <ellipse cx={0} cy={4.2} rx={1.95} ry={0.5} fill="#1a2433" stroke="#47576b" strokeWidth="0.2" />
+          {/* Lander Module T1: the Workshop part's capsule, hatch and legs. No nose cone or fins. */}
+          <path d="M-2.8 0.9C-2.8 -3.1 -1.6 -5.5 0 -5.9C1.6 -5.5 2.8 -3.1 2.8 0.9L2.8 2.4Q0 3.15 -2.8 2.4Z" fill="url(#ls-hull)" stroke="#6b7a90" strokeWidth="0.3" strokeLinejoin="round" />
+          <path d="M-2.8 0.8L-2.8 2.4Q0 3.15 2.8 2.4L2.8 0.8Q0 1.6 -2.8 0.8Z" fill="#2c3d52" />
+          <path d="M-2.8 0.8Q0 1.6 2.8 0.8" fill="none" stroke="#8fa0b4" strokeWidth="0.18" opacity="0.8" />
+          <path d="M-2.8 0.9C-2.8 -3.1 -1.6 -5.5 0 -5.9C1.6 -5.5 2.8 -3.1 2.8 0.9L2.8 2.4Q0 3.15 -2.8 2.4Z" fill="url(#ls-shade)" />
+          <path d="M-1.1 -5.1Q-1.4 -2.4 -1.1 0.7" fill="none" stroke="#6b7a90" strokeWidth="0.14" opacity="0.7" />
+          <path d="M1.4 -5.0Q1.6 -2.2 1.4 0.8" fill="none" stroke="#6b7a90" strokeWidth="0.14" opacity="0.7" />
+          <ellipse cx={0} cy={-5.1} rx={0.95} ry={0.34} fill="#31445a" stroke="#8fa0b4" strokeWidth="0.18" />
+          <path d="M-2.2 -3.4Q-1.9 -5.1 -0.6 -5.7" fill="none" stroke="#fff" strokeWidth="0.3" strokeLinecap="round" opacity="0.5" />
+          <rect x={0.95} y={-1.15} width={1.05} height={1.5} rx={0.18} fill="#2c3d52" stroke="#6b7a90" strokeWidth="0.16" />
+          <circle cx={-0.5} cy={-2.05} r={1.15} fill="#7d8da3" stroke="#47576b" strokeWidth="0.25" />
+          <circle cx={-0.5} cy={-2.05} r={0.85} fill="url(#ls-glass)" />
+          <ellipse cx={-0.85} cy={-2.35} rx={0.28} ry={0.18} fill="#fff" opacity="0.75" transform="rotate(-35 -0.85 -2.35)" />
+          {/* Front legs and foot pads, swung out as the ground nears. */}
+          {[-1, 1].map((d) => {
+            const ex = d * (2.4 + 3.2 * legs)
+            const ey = 4.7 + 0.7 * legs
             return (
               <g key={d} opacity={0.5 + 0.5 * legs}>
-                <line x1={d * 2.3} y1={1.1} x2={ex} y2={ey} stroke="#5f6e84" strokeWidth="0.55" strokeLinecap="round" />
-                <line x1={d * 2.3} y1={2.3} x2={d * 2.4 + (ex - d * 2.4) * 0.6} y2={2.3 + (ey - 2.3) * 0.7} stroke="#8393a9" strokeWidth="0.3" strokeLinecap="round" />
+                <line x1={d * 2.2} y1={0.6} x2={ex} y2={ey} stroke="#8fa0b4" strokeWidth="0.55" strokeLinecap="round" />
+                <line x1={d * 2.2} y1={1.1} x2={d * 2.2 + (ex - d * 2.2) * 0.62} y2={1.1 + (ey - 1.1) * 0.72} stroke="#5f6e84" strokeWidth="0.26" strokeLinecap="round" />
                 <ellipse cx={ex} cy={ey + 0.1} rx={1.15} ry={0.32} fill="#47576b" stroke="#8fa0b4" strokeWidth="0.2" />
               </g>
             )
           })}
-          {/* Engine bell. */}
-          <path d="M-1.1 2.1L-1.9 3.9Q0 4.5 1.9 3.9L1.1 2.1Z" fill="url(#ls-hull)" stroke="#47576b" strokeWidth="0.25" />
-          <ellipse cx={0} cy={3.95} rx={1.9} ry={0.5} fill="#1a2433" stroke="#47576b" strokeWidth="0.2" />
-          {/* Side fins, lit side and shadow side, plus the front fin seen end-on. */}
-          <path d="M-2.5 -0.2L-5.1 3.4L-2.5 2.5Z" fill="#d8573c" stroke="#7d2f20" strokeWidth="0.25" strokeLinejoin="round" />
-          <path d="M2.5 -0.2L5.1 3.4L2.5 2.5Z" fill="#a63f2c" stroke="#7d2f20" strokeWidth="0.25" strokeLinejoin="round" />
-          {/* Fuselage: a cylinder lit from the upper left, with a rounded base. */}
-          <path d="M-2.6 -3.2L-2.6 2.3Q0 3.3 2.6 2.3L2.6 -3.2Z" fill="url(#ls-hull)" stroke="#6b7a90" strokeWidth="0.3" strokeLinejoin="round" />
-          <path d="M-2.6 0.2L-2.6 1Q0 1.9 2.6 1L2.6 0.2Q0 1.1 -2.6 0.2Z" fill="#1f4a7a" />
-          <path d="M-2.6 0.2L-2.6 1Q0 1.9 2.6 1L2.6 0.2Q0 1.1 -2.6 0.2Z" fill="url(#ls-shade)" />
-          <path d="M-2.6 -3.2L-2.6 2.3Q0 3.3 2.6 2.3L2.6 -3.2Z" fill="url(#ls-shade)" />
-          <path d="M-2.6 -0.8Q0 0 2.6 -0.8" fill="none" stroke="#6b7a90" strokeWidth="0.18" opacity="0.7" />
-          <path d="M-2.6 -2.3Q0 -1.6 2.6 -2.3" fill="none" stroke="#6b7a90" strokeWidth="0.18" opacity="0.6" />
-          {/* Nose cone. */}
-          <path d="M-2.6 -3.2C-2.6 -5.2 -1.1 -6.6 0 -7.3C1.1 -6.6 2.6 -5.2 2.6 -3.2Q0 -2.4 -2.6 -3.2Z" fill="url(#ls-hull)" stroke="#6b7a90" strokeWidth="0.3" strokeLinejoin="round" />
-          <path d="M-2.6 -3.2C-2.6 -5.2 -1.1 -6.6 0 -7.3C1.1 -6.6 2.6 -5.2 2.6 -3.2Q0 -2.4 -2.6 -3.2Z" fill="url(#ls-shade)" />
-          <ellipse cx={0} cy={-7.3} rx={0.25} ry={0.25} fill="#d8573c" />
-          <path d="M-1.7 -5.3Q-1.2 -6.3 -0.5 -6.7" fill="none" stroke="#fff" strokeWidth="0.3" strokeLinecap="round" opacity="0.6" />
-          {/* Porthole with rim and a glint. */}
-          <circle cx={-0.1} cy={-1.7} r={1.15} fill="#7d8da3" stroke="#47576b" strokeWidth="0.25" />
-          <circle cx={-0.1} cy={-1.7} r={0.85} fill="url(#ls-glass)" />
-          <ellipse cx={-0.45} cy={-2.0} rx={0.28} ry={0.18} fill="#fff" opacity="0.75" transform="rotate(-35 -0.45 -2)" />
-          {/* Front fin end-on, over the hull. */}
-          <path d="M-0.5 1.7L0.5 1.7L0.5 3.6Q0 3.9 -0.5 3.6Z" fill="#e0644a" stroke="#7d2f20" strokeWidth="0.2" />
-        </g>
+        </g>}
 
         {[5, W - 5].map((gx, gi) => (
         <g key={gi} transform={`translate(${gx} ${topPad}) scale(${gi ? -1 : 1} 1)`}>

@@ -87,6 +87,7 @@ export const NATURAL_BIOME_COLOUR: Record<BiomeId, readonly [string, string]> = 
   cryovolcanic: ['#c9c6a8', '#8f8c70'],
   'carbonaceous-rubble': ['#4a443e', '#2e2a27'],
   'metallic-regolith': ['#9aa0aa', '#686e78'],
+  'silica-regolith': ['#b8b6a7', '#77776f'],
   'cloud-platform': ['#c9b896', '#97866a'],
   'salt-flats': ['#ece2df', '#c4aeb0'],
   'obsidian-shelf': ['#2b2438', '#151021'],

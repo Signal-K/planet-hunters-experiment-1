@@ -2,6 +2,7 @@
 import { accentColour, accentGradient } from '@/lib/launchpad/workshop'
 
 import { rocketBuilderStats, asLoadout } from '@/lib/launchpad/rocketBuilder'
+import { activeVehicleFor } from '@/lib/launchpad/vehicle'
 
 import { stampLedger } from '@/lib/sync/ledger'
 import { deviceId } from '@/lib/sync/deviceId'
@@ -278,7 +279,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [setState])
   const { catalog } = useCatalogSync(state, setState, hydrated, isPreview.current, ui.addToast)
   useDailyEconomySync(setState, hydrated, isPreview.current)
-  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.explorationUnlocked, state.player.missionsDone, state.player.clientMissions)
+  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.explorationUnlocked && !!state.player.firstOutpostPlacedAt, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
     document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
@@ -439,12 +440,14 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       hydrated,
       authUserId: auth.authUserId,
       landnamSynced: auth.landnamSynced,
+      markFirstOutpostPlaced: auth.markFirstOutpostPlaced,
       mission,
       target,
       sceneScope,
       toasts: ui.toasts,
       addToast: ui.addToast,
-      laserChargeCap: rocketBuilderStats(state.rocket, asLoadout(state.player.shipCustomizerParts)).laser,
+      // The active run's own pinned fit decides its laser charges, not later Workshop edits.
+      laserChargeCap: rocketBuilderStats(state.rocket, activeVehicleFor(state.player)?.loadout ?? asLoadout(state.player.shipCustomizerParts)).laser,
       // UI
       go: ui.go,
       goBack: ui.goBack,

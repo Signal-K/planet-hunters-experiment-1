@@ -110,3 +110,4 @@ web/.studio/
 web/public/minimal/
 minimal/.vite/
 minimal/node_modules/
+/.landnam-local/

@@ -17,6 +17,7 @@ import {
 } from './biomes'
 
 const MARS = { id: 'mars', type: 'planet' as const }
+const MOON = { id: 'moon', type: 'planet' as const }
 const CANDIDATE = { id: 'exo-toi-700', type: 'exoplanet' as const, archetype: 'S' as const, planetRadiusEarth: 1.1, periodDays: 37, starTeffK: 3480 }
 const HOT_JUPITER = { id: 'exo-hot', type: 'exoplanet' as const, archetype: 'gas-giant' as const, planetRadiusEarth: 12, periodDays: 3, starTeffK: 6100 }
 
@@ -99,6 +100,11 @@ describe('surface sampling', () => {
     const seen = new Set<BiomeId>()
     for (let i = 0; i < 24; i++) seen.add(sampleSurface(MARS, -1.4 + i * 0.12, i * 0.5).biome)
     expect(seen.size).toBeGreaterThan(2)
+  })
+
+  it('keeps silica-bearing regolith available on the Moon for the first outpost recipes without changing Mars', () => {
+    expect(biomeIdsForTarget(MOON, 'dormant')).toContain('silica-regolith')
+    expect(biomeIdsForTarget(MARS, 'dormant')).not.toContain('silica-regolith')
   })
 })
 

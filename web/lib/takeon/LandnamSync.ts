@@ -1,4 +1,5 @@
 import { encodeCoreSnapshot, decodeCoreSnapshot } from './snapshot'
+import { upgradeMoonOutpostSnapshot } from './moonResourceSnapshot'
 import {
   LocalSync,
   type Anomaly,
@@ -16,13 +17,14 @@ import {
 } from '@takeon/engine'
 import { getOutbox, isQueuedUpsert } from '@/lib/offline/pbOutbox'
 import { newRecordId, type OutboxOp } from '@/lib/offline/outbox'
-import { pbLandnam } from '@/lib/pb-landnam'
+import { ClientResponseError } from 'pocketbase'
+import { pbLandnam, refreshLandnamAuthOnce } from '@/lib/pb-landnam'
 
 type JsonRecord = Record<string, unknown>
 
 interface LandnamCollection {
-  getFullList(options?: { filter?: string; sort?: string }): Promise<JsonRecord[]>
-  getFirstListItem(filter: string): Promise<JsonRecord>
+  getFullList(options?: { filter?: string; sort?: string; requestKey?: string | null }): Promise<JsonRecord[]>
+  getFirstListItem(filter: string, options?: { requestKey?: string | null }): Promise<JsonRecord>
   create(data: JsonRecord): Promise<JsonRecord>
   update(id: string, data: JsonRecord): Promise<JsonRecord>
   delete(id: string): Promise<boolean>
@@ -44,6 +46,8 @@ export interface LandnamSyncOptions {
     banked: Partial<Record<ResourceKey, number>>
   ) => Promise<number>
   spendCredits?: (amount: number) => Promise<boolean>
+  /** Refresh an expired linked session before retrying a protected field read. */
+  refreshAuth?: () => Promise<boolean>
 }
 
 const BLUEPRINT_BY_TAKEON_TYPE: Record<StructureType, string> = {
@@ -80,6 +84,14 @@ function isPendingField(op: OutboxOp, filter: string): boolean {
 function isNotFound(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'status' in error && error.status === 404
 }
+
+function pbErrorContext(error: unknown): string {
+  if (error instanceof ClientResponseError && error.status === 0) return ' (PocketBase request was cancelled or unreachable)'
+  if (error instanceof ClientResponseError) return ` (PocketBase HTTP ${error.status})`
+  return ''
+}
+
+const FIELD_READ_OPTIONS = { requestKey: null } as const
 
 function textField(record: JsonRecord, key: string, fallback = ''): string {
   const value = record[key]
@@ -147,12 +159,25 @@ export class LandnamSync implements SyncAdapter {
   private readonly client: LandnamPersistenceClient
   private readonly fallback: SyncAdapter
   private readonly options: LandnamSyncOptions
+  private readonly refreshAuth: () => Promise<boolean>
 
   constructor(options: LandnamSyncOptions = {}) {
     this.client = options.client
       ?? pbLandnam as unknown as LandnamPersistenceClient
     this.fallback = options.fallback ?? new LocalSync()
     this.options = options
+    this.refreshAuth = options.refreshAuth ?? refreshLandnamAuthOnce
+  }
+
+  private async readWithAuthRetry<T>(read: () => Promise<T>): Promise<T> {
+    try {
+      return await read()
+    } catch (error) {
+      if (!(error instanceof ClientResponseError)
+        || (error.status !== 401 && error.status !== 403)
+        || !await this.refreshAuth()) throw error
+      return read()
+    }
   }
 
   private get userId(): string | null {
@@ -228,20 +253,22 @@ export class LandnamSync implements SyncAdapter {
 
     let world: JsonRecord
     try {
-      world = await this.client.collection('voxel_worlds').getFirstListItem(filter)
+      world = await this.readWithAuthRetry(() => this.client.collection('voxel_worlds').getFirstListItem(filter, FIELD_READ_OPTIONS))
     } catch (error) {
       if (isNotFound(error)) return null
-      throw new Error('Could not load this field. Reconnect and try again.', { cause: error })
+      throw new Error(`Could not load this field${pbErrorContext(error)}. Reconnect and try again.`, { cause: error })
     }
 
     try {
-      const structureRecords = await this.client.collection('structures').getFullList({
+      const structureRecords = await this.readWithAuthRetry(() => this.client.collection('structures').getFullList({
         filter: this.worldFilter(userId, id),
-      })
+        ...FIELD_READ_OPTIONS,
+      }))
       const rover = objectField<MissionState['rover'] | null>(world, 'rover', null)
       if (!rover) return null
 
-      const coreSnapshot = decodeCoreSnapshot(world.snapshot)
+      const decodedSnapshot = decodeCoreSnapshot(world.snapshot)
+      const coreSnapshot = upgradeMoonOutpostSnapshot(decodedSnapshot, id)
       if (typeof world.snapshot === 'string' && world.snapshot && !coreSnapshot) {
         throw new Error('Saved field snapshot is damaged')
       }
@@ -279,6 +306,19 @@ export class LandnamSync implements SyncAdapter {
     return save
   }
 
+  /** True only after a completed habitat is present in this user's saved field. */
+  async hasPersistedHabitat(missionId: string): Promise<boolean> {
+    await this.saveTail
+    const userId = this.userId
+    if (!userId) return false
+    const worldFilter = this.worldFilter(userId, missionId)
+    await getOutbox().flush()
+    if (await getOutbox().has(op => isPendingField(op, worldFilter))) return false
+    const filter = `${worldFilter} && blueprint_slug = "habitat"`
+    const structures = await this.readWithAuthRetry(() => this.client.collection('structures').getFullList({ filter, ...FIELD_READ_OPTIONS }))
+    return structures.some(structure => textField(structure, 'blueprint_slug') === 'habitat')
+  }
+
   private async persistMission(state: MissionState, roverName: string): Promise<void> {
     const userId = this.userId
     if (!userId) {
@@ -311,7 +351,7 @@ export class LandnamSync implements SyncAdapter {
         weather: state.weather ?? null,
         snapshot: state.coreSnapshot ? encodeCoreSnapshot(state.coreSnapshot) : undefined,
       }
-      const existing = await worlds.getFirstListItem(filter).catch((error: unknown) => {
+      const existing = await this.readWithAuthRetry(() => worlds.getFirstListItem(filter, FIELD_READ_OPTIONS)).catch((error: unknown) => {
         if (isNotFound(error)) return null
         throw error
       })
@@ -352,9 +392,10 @@ export class LandnamSync implements SyncAdapter {
     structures: Structure[]
   ): Promise<void> {
     const collection = this.client.collection('structures')
-    const existing = await collection.getFullList({
+    const existing = await this.readWithAuthRetry(() => collection.getFullList({
       filter: this.worldFilter(userId, missionId),
-    })
+      ...FIELD_READ_OPTIONS,
+    }))
     const byStructureId = new Map(
       existing.map(record => [textField(record, 'structure_id'), record])
     )

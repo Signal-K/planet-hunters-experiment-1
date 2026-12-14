@@ -3,6 +3,20 @@
 Landnám is a scene-first space-program game for the web. Scenes and missions
 are authored once and can be launched independently.
 
+## Play locally
+
+From the repository root in a Codex session, run **`make dev`** on Linux with Node.js 24, npm, Bash, flock, curl, Git and several GiB free. First startup builds both PocketBase binaries and pinned TakeOn WASM. Linux x86-64 can bootstrap Go 1.25.6. Install that compiler first on other architectures.
+
+Open `http://localhost:4320/game` to register a pilot. The two local backends use ports 8090 and 8096. Each checkout gets private Compose volumes or, without Docker, its own directories in `.landnam-local/`. Ctrl+C stops the services. Reuse the same checkout to retain progress.
+
+For concurrent checkouts, set three distinct ports before running `make dev`:
+`LANDNAM_WEB_PORT`, `SHARED_PB_PORT`, and `LANDNAM_PB_DEV_PORT`.
+To run without Docker on a new checkout, set `LANDNAM_LOCAL_RUNTIME=binary`.
+The launcher rejects inherited PocketBase and Clerk configuration. First
+startup needs authenticated Git read access to `Signal-K/takeon` at the commit in `web/takeon-revision.txt` or a matching local
+source checkout supplied through `TAKEON_GO_REPO`. Go and npm download
+caches can be shared between checkouts. Account data stays checkout-specific. On a new checkout with less than 1 GiB remaining after the build, the launcher selects local binaries automatically. Existing checkouts retain their storage mode. Allow several GiB for the build itself and outbound access for toolchain and package downloads.
+
 ## Start and inspect a scene
 
 ```sh

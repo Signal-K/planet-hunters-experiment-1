@@ -1,4 +1,4 @@
-import { notificationForTakeonEvent } from './events'
+import { eventNeedsImmediateFieldSave, notificationForTakeonEvent } from './events'
 import { describe, expect, it } from 'vitest'
 
 describe('Takeon host event notifications', () => {
@@ -54,5 +54,12 @@ describe('Takeon host event notifications', () => {
         },
       },
     })).toBeNull()
+  })
+
+  it('persists mined, crafted and built actions that can bypass stateChanged', () => {
+    expect(eventNeedsImmediateFieldSave('mined')).toBe(true)
+    expect(eventNeedsImmediateFieldSave('crafted')).toBe(true)
+    expect(eventNeedsImmediateFieldSave('built')).toBe(true)
+    expect(eventNeedsImmediateFieldSave('craftFailed')).toBe(false)
   })
 })

@@ -5,6 +5,7 @@ import { mergeAgencyLevels, mergeAgencyUnlocks, translateConstruction } from '@/
 import { sanitizeMissionPlans, sanitizeDeliveryReceipts } from '@/lib/mission-planner'
 import { mergePassportWeeks, mergeFirstStamps, sanitizeFirstStamps } from '@/lib/research/passport'
 import { earnedRocketParts, sanitizeLivery } from '@/lib/launchpad/workshop'
+import { asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { mergeProbeObservations } from './probes/field-probe'
 import { sanitizeGroundTelescopeLevels } from './ground-telescope-upgrades'
 import { mergeCraftServicedAt, mergeStormDays } from '@/lib/agency/condition'
@@ -165,6 +166,7 @@ function normalizeCompletedMissions(value: unknown): CompletedMissionRecord[] {
       && (record.clientName === undefined || typeof record.clientName === 'string')
       && (record.targetName === undefined || typeof record.targetName === 'string')
       && (record.runId === undefined || typeof record.runId === 'string')
+      && (record.researchXpAwarded === undefined || (typeof record.researchXpAwarded === 'number' && Number.isFinite(record.researchXpAwarded) && record.researchXpAwarded >= 0))
       && (record.kind === undefined || record.kind === 'client' || record.kind === 'program')
   }).slice(-100).map(record => ({ ...record, title: canonicalSaturnLabel(record.title) }))
 }
@@ -335,6 +337,24 @@ export function normalizeState(input: PartialSave): GameState {
   const pendingTerritoryClaimFor = legacyClaim
     ? { targetId: legacyClaim.targetId, clientId: legacyClaim.clientId ?? legacyClaim.contractorId ?? '' }
     : undefined
+  const stagedRockets = player.activeMission ? [] : (player.stagedRockets ?? (player.pendingLaunch && player.pendingRocketId && missionId && targetId
+    ? [{
+        id: `legacy-${player.pendingRocketId}-${missionId}-${targetId}`,
+        rocketId: player.pendingRocketId,
+        rocket: { ...DEFAULT_STATE.rocket, ...input.rocket },
+        location: player.pendingRocketLocation ?? 'launchpad',
+        source: player.pendingRocketSource ?? 'company',
+        missionId,
+        targetId,
+        deliveryTargetId: input.deliveryTargetId,
+      }]
+    : []))
+  // A save from before the loadout was pinned has staged vehicles with no fit
+  // of their own. Freeze each on the bench fit it was built with, so a later
+  // Workshop edit cannot change a rocket that is already waiting on the pad.
+  const pinnedStagedRockets = stagedRockets.map(vehicle => vehicle.loadout
+    ? vehicle
+    : { ...vehicle, loadout: asLoadout(player.shipCustomizerParts) })
   return {
     ...DEFAULT_STATE,
     ...input,
@@ -356,20 +376,8 @@ export function normalizeState(input: PartialSave): GameState {
         ? (player.pendingRocketLocation ?? 'launchpad')
         : undefined,
       // Convert the former single pending-vehicle save shape into the prepared
-      // vehicle ledger. It is assigned to the mission the player was setting
-      // up, so a later move can say exactly which preparation will be changed.
-      stagedRockets: player.activeMission ? [] : (player.stagedRockets ?? (player.pendingLaunch && player.pendingRocketId && missionId && targetId
-        ? [{
-            id: `legacy-${player.pendingRocketId}-${missionId}-${targetId}`,
-            rocketId: player.pendingRocketId,
-            rocket: { ...DEFAULT_STATE.rocket, ...input.rocket },
-            location: player.pendingRocketLocation ?? 'launchpad',
-            source: player.pendingRocketSource ?? 'company',
-            missionId,
-            targetId,
-            deliveryTargetId: input.deliveryTargetId,
-          }]
-        : [])),
+      // vehicle ledger, then pin any pre-change vehicle to the bench fit.
+      stagedRockets: pinnedStagedRockets,
       selectedStagedRocketId: player.activeMission ? undefined : (player.selectedStagedRocketId ?? (player.pendingLaunch && player.pendingRocketId && missionId && targetId
         ? `legacy-${player.pendingRocketId}-${missionId}-${targetId}`
         : undefined)),

@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
-import { agencyRocket } from '@/lib/rockets'
+import { agencyRocket, rocketUnlocked } from '@/lib/rockets'
+import { rocketConfigForModel } from '@/lib/data/rockets'
 import { formatCurrency } from '@/lib/format'
-import { BUILDER_SLOTS, asLoadout, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
+import { BUILDER_SLOTS, asLoadout, installSlot, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { weekKey } from '@/lib/research/paths'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
+import { activeVehicleFor, vehicleReadiness, WORKSHOP_SOCKETS } from '@/lib/launchpad/vehicle'
 import type { RocketModel } from '@/lib/data'
 import type { BuilderSlot } from '@/lib/launchpad/rocketBuilder'
 import type { useGame } from '@/game-context'
@@ -23,38 +25,32 @@ const STATION_ART: Record<string, string> = {
   'cargo-hold': `${ASSET}launchpad-icon-cargo-hold.png`,
   'mining-laser': `${ASSET}launchpad-icon-mining-laser.png`,
   booster: `${ASSET}launchpad-icon-booster.png`,
+  lander: '/game/assets/rockets/parts/lander-module-t1_icon.png',
 }
 const HULL_ART: Record<string, string> = {
   explorer: ROCKET_ASSETS.explorer.blueprint,
   prospector: ROCKET_ASSETS.prospector.blueprint,
   surveyor: ROCKET_ASSETS.surveyor.blueprint,
 }
-const SHORT_STATION_NAME: Record<string, string> = { engine: 'Engine', 'fuel-tank': 'Fuel', 'cargo-hold': 'Cargo', 'mining-laser': 'Laser', booster: 'Booster' }
-const STATIONS: Array<{ slot: BuilderSlot; x: number; y: number }> = [
-  { slot: BUILDER_SLOTS[0], x: 86, y: 83 },
-  { slot: BUILDER_SLOTS[1], x: 65, y: 84 },
-  { slot: BUILDER_SLOTS[2], x: 49, y: 53 },
-  { slot: BUILDER_SLOTS[3], x: 17, y: 29 },
-  { slot: BUILDER_SLOTS[4], x: 83, y: 19 },
-]
-
-function unlockedRocket(model: RocketModel, missionsDone: number, blueprints: string[] | undefined) {
-  return !model.locked && (model.missionsRequired <= missionsDone || !!blueprints?.includes(`rocket:${model.id}`))
-}
+const SHORT_STATION_NAME: Record<string, string> = { engine: 'Engine', 'fuel-tank': 'Fuel', 'cargo-hold': 'Cargo', 'mining-laser': 'Laser', booster: 'Booster', lander: 'Lander' }
+const STATIONS: Array<{ slot: BuilderSlot }> = BUILDER_SLOTS.map(slot => ({ slot }))
 
 export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onBack?: () => void }) {
   const { player } = game
   const [now, setNow] = useState(0)
-  const [selectedRocketId, setSelectedRocketId] = useState(() => agencyRocket(player).id)
+  // The Workshop starts on the hull that is already assembled for this job, not on the best blueprint.
+  const [selectedRocketId, setSelectedRocketId] = useState(() => activeVehicleFor(player)?.rocketId ?? agencyRocket(player).id)
   const [selectedSlotId, setSelectedSlotId] = useState('cargo-hold')
   const [partIndex, setPartIndex] = useState(0)
+  const [fitMessage, setFitMessage] = useState('')
   useEffect(() => setNow(Date.now()), [])
 
   const padLevel = agencyTier(player, 'launch')
   const rockets = ROCKET_MODELS.filter(model => !model.locked)
   const selectedRocket = rockets.find(model => model.id === selectedRocketId) ?? rockets[0]
-  const isReady = (model: RocketModel) => unlockedRocket(model, player.missionsDone, player.unlockedBlueprints) && rocketPadLevel(model) <= padLevel
+  const isReady = (model: RocketModel) => rocketUnlocked(model, player) && rocketPadLevel(model) <= padLevel
   const slots = useMemo(() => STATIONS.map(station => ({ ...station, parts: workshopParts(station.slot, player) })), [player])
+  const sockets = WORKSHOP_SOCKETS[selectedRocket.id]
   const selectedStation = slots.find(station => station.slot.id === selectedSlotId) ?? slots[2]
   const installed = asLoadout(player.shipCustomizerParts)
   const installedId = partIdForSlot(installed, selectedStation.slot)
@@ -72,6 +68,50 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const cyclePart = (direction: number) => {
     const count = selectedStation.parts.length
     if (count > 1) setPartIndex(index => (index + direction + count) % count)
+  }
+  const fitSelectedLander = () => {
+    if (selectedStation.slot.id !== 'lander' || !selectedPart) return
+    const next = installSlot(installed, selectedStation.slot, selectedPart.id)
+    const ok = game.confirmShipCustomizerBuild(next, installed)
+    setFitMessage(ok ? `${selectedPart.name} fitted to your rocket.` : 'Not enough funds or this lander is locked.')
+  }
+  const removeLander = () => {
+    if (selectedStation.slot.id !== 'lander' || !installed.lander) return
+    game.setPlayer(current => {
+      const next = { ...(current.shipCustomizerParts ?? {}) }
+      delete next.lander
+      return { ...current, shipCustomizerParts: next }
+    })
+    setFitMessage('Lander module removed. A surface mission will hold until one is fitted again.')
+  }
+  // Workshop -> pad. An existing vehicle for this job rolls out with the fit on
+  // the bench now; otherwise the hull is bought and staged. The same readiness
+  // rule as the pad is used here, so a refused fit never charges funds or cargo.
+  const assembleAndRollOut = () => {
+    const mission = game.mission
+    const target = game.target
+    if (!mission || !target || !game.missionId || !game.targetId) {
+      setFitMessage('Choose a mission on the board first.')
+      return
+    }
+    if (!isReady(selectedRocket)) {
+      setFitMessage('This hull is not unlocked in the bay yet.')
+      return
+    }
+    const staged = game.player.stagedRockets?.find(vehicle => vehicle.missionId === game.missionId && vehicle.targetId === game.targetId && vehicle.rocketId === selectedRocket.id)
+    const rocket = staged?.rocket ?? rocketConfigForModel(selectedRocket)
+    if (mission.payload?.type === 'rover') rocket.drill = 'cargo-module-t1'
+    const readiness = vehicleReadiness({
+      mission, target,
+      vehicle: { rocket, loadout: installed, landerFitted: !!installed.lander },
+      player: game.player, catalog: game.catalog,
+    })
+    if (!readiness.ok) {
+      setFitMessage(readiness.problems[0] ?? 'This fit cannot fly the selected mission.')
+      return
+    }
+    if (staged) game.onMoveStagedRocket(staged.id, { pinLoadout: true })
+    else game.onPurchaseRocket(selectedRocket.id)
   }
 
   return <main className={styles.screen} data-screen="hangar" aria-label="Agency workshop">
@@ -92,7 +132,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
 
     <nav className={styles.rocketRail} aria-label="Rocket blueprints">
       {rockets.map(model => {
-        const unlocked = unlockedRocket(model, player.missionsDone, player.unlockedBlueprints)
+        const unlocked = rocketUnlocked(model, player)
         const ready = isReady(model)
         const status = ready ? 'Ready in bay' : unlocked ? `Needs level ${rocketPadLevel(model)} launchpad` : `${model.missionsRequired} missions to unlock`
         return <button key={model.id} type="button" className={styles.rocketOption} data-selected={model.id === selectedRocket.id} data-unlocked={unlocked} disabled={!ready} onClick={() => setSelectedRocketId(model.id)} aria-pressed={model.id === selectedRocket.id} aria-label={`${model.name}: ${status}`}>
@@ -107,18 +147,23 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
       <div className={styles.bayTag}><span className={styles.liveLight} /> AIRFRAME CUTAWAY <span>·</span> LEVEL {selectedRocket.tier}</div>
       <div className={styles.shipFrame}>
         <img className={styles.ship} src={HULL_ART[selectedRocket.id] ?? ROCKET_ASSETS.explorer.blueprint} alt={`${selectedRocket.name} rocket cutaway`} />
-        {slots.map(({ slot, x, y, parts }) => {
+        {sockets && slots.map(({ slot, parts }) => {
+          const socket = sockets[slot.id]
           const fitted = partIdForSlot(installed, slot)
           const selected = slot.id === selectedStation.slot.id
-          return <button key={slot.id} type="button" className={styles.hotspot} style={{ left: `${x}%`, top: `${y}%` }} data-active={selected} data-fitted={!!fitted} onClick={() => selectStation(slot.id)} aria-pressed={selected} aria-label={`${slot.label}: ${fitted ? 'fitted' : 'not fitted'}, ${parts.length} unlocked parts`}>
+          return <button key={slot.id} type="button" className={styles.hotspot} style={{ left: `${socket.x}%`, top: `${socket.y}%` }} data-active={selected} data-fitted={!!fitted} onClick={() => selectStation(slot.id)} aria-pressed={selected} aria-label={`${slot.label}: ${fitted ? 'fitted' : 'not fitted'}, ${parts.length} unlocked parts`}>
             <img src={STATION_ART[slot.id]} alt="" />
             <span className={styles.hotspotLabel}>{slot.label}</span>
           </button>
         })}
       </div>
+      {!sockets && <p className={styles.hullNote}>Single-frame hull. Fit parts from the stations below. No modular cutaway is drawn for this model.</p>}
       <div className={styles.rocketStats} aria-label={`${selectedRocket.name} specifications`}>
         <strong>{selectedRocket.name}</strong><span>{selectedRocket.stats.cargo}U cargo</span><i /> <span>Orbit {selectedRocket.stats.maxOrbit}</span><i /> <span>Laser T{selectedRocket.stats.drillTier}</span>
       </div>
+      <button type="button" className={styles.assembleButton} data-testid="workshop-assemble" onClick={assembleAndRollOut} disabled={!game.missionId || !game.targetId}>
+        {game.missionId && game.targetId ? 'Assemble & roll out' : 'Choose a mission to assemble'}
+      </button>
     </section>
 
     <footer className={styles.workbench}>
@@ -129,7 +174,10 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
           return <button key={slot.id} type="button" className={styles.stationButton} data-active={active} onClick={() => selectStation(slot.id)} aria-pressed={active}>
             <img src={STATION_ART[slot.id]} alt="" />
             <span>{SHORT_STATION_NAME[slot.id]}</span>
-            <small>{fitted ? 'Fitted' : `${parts.length} unlocked`}</small>
+            <small>
+              <span className={styles.stationLong}>{fitted ? 'Fitted' : `${parts.length} unlocked`}</span>
+              <span className={styles.stationShort}>{fitted ? 'Fitted' : `${parts.length} parts`}</span>
+            </small>
           </button>
         })}
       </nav>
@@ -150,7 +198,10 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
           <button type="button" onClick={() => cyclePart(-1)} disabled={selectedStation.parts.length < 2} aria-label="Previous unlocked part">‹</button>
           <span>{selectedStation.parts.length ? `${activePartIndex + 1} / ${selectedStation.parts.length}` : '—'}</span>
           <button type="button" onClick={() => cyclePart(1)} disabled={selectedStation.parts.length < 2} aria-label="Next unlocked part">›</button>
+          {selectedStation.slot.id === 'lander' && selectedPart && <button type="button" className={styles.fitButton} disabled={selectedPart.id === installed.lander} onClick={fitSelectedLander}>{selectedPart.id === installed.lander ? 'Fitted' : `Fit · ${formatCurrency(workshopPartPrice(selectedPart.id, player), { compact: true })}`}</button>}
+          {selectedStation.slot.id === 'lander' && installed.lander && <button type="button" className={styles.removeButton} onClick={removeLander}>Remove</button>}
         </div>
+        {fitMessage && selectedStation.slot.id === 'lander' && <p role="status" className={styles.fitMessage}>{fitMessage}</p>}
         <div className={styles.researchStrip}>
           <img src={weeklyPart?.img ?? STATION_ART.engine} alt="" />
           <div><span>COMMUNITY PART</span><strong>{weeklyPart?.name.split(' · ')[0] ?? 'Weekly research part'}</strong></div>

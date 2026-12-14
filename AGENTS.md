@@ -3,6 +3,19 @@
 Landnam ships only a Next.js web build. `AGENTS.md` is
 canonical; area files point here. Keep work small, scene-first, and fast.
 
+## Codex sessions
+
+Start a playable local game from the repository root with `make dev`.
+Wait for the launcher to print **Ready**, then open `http://localhost:4320/game`
+on the same computer. Create an ordinary local account for saved gameplay.
+Keep the launcher running and use Ctrl+C to stop it. Each checkout owns its
+two PocketBase stores. Restart it to resume the same pilot.
+
+Use the README’s **Play locally** prerequisites on a fresh computer. The build
+needs Node 24, writable storage, and authenticated read access to the pinned
+TakeOn source. The launcher selects Docker Compose or private binaries. This
+is the default for Codex playthroughs, including saved-progress checks.
+
 ## Fast loop
 
 1. Confirm you are on the current cycle branch: `cycle/<N>` for the active

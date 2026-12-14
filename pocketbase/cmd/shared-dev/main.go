@@ -41,17 +41,20 @@ func main() {
 	app := pocketbase.New()
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		if err := ensureDevSuperuser(se.App); err != nil {
-			log.Printf("shared-dev: superuser not provisioned: %v", err)
+		if os.Getenv("LANDNAM_PASSWORD_AUTH_ONLY") != "1" {
+			if err := ensureDevSuperuser(se.App); err != nil {
+				log.Printf("shared-dev: superuser not provisioned: %v", err)
+			}
+
+			se.Router.POST("/auth/local-dev-auth", func(e *core.RequestEvent) error {
+				return handleLocalDevAuth(e)
+			})
+
+			se.Router.POST("/auth/landnam/clerk-ensure", func(e *core.RequestEvent) error {
+				return e.NoContent(http.StatusNoContent)
+			})
+
 		}
-
-		se.Router.POST("/auth/local-dev-auth", func(e *core.RequestEvent) error {
-			return handleLocalDevAuth(e)
-		})
-
-		se.Router.POST("/auth/landnam/clerk-ensure", func(e *core.RequestEvent) error {
-			return e.NoContent(http.StatusNoContent)
-		})
 
 		se.Router.GET("/api/ss/subjects/last-confirmed", func(e *core.RequestEvent) error {
 			latest, err := e.App.FindRecordsByFilter("subjects", "confirmed = true", "-confirmed_at", 1, 0)

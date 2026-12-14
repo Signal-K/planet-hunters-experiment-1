@@ -26,24 +26,19 @@ describe('solar system navigation', () => {
 
   afterEach(() => { act(() => root.unmount()); element.remove() })
 
-  it('opens a planet system before selecting the planet or one of its moons', () => {
+  it('opens Mars directly without zooming and removes its two moons from selection', () => {
     render('system')
-    click('mars')
-    expect(openMoons).toHaveBeenCalledWith('mars')
-    expect(pick).not.toHaveBeenCalled()
-    render('moons', 'mars')
-    click('phobos')
-    expect(pick).toHaveBeenCalledWith('phobos')
     click('mars')
     expect(pick).toHaveBeenCalledWith('mars')
-    pick.mockClear(); openMoons.mockClear()
-    render('system')
-    click('earth')
-    expect(pick).toHaveBeenCalledWith('earth')
     expect(openMoons).not.toHaveBeenCalled()
+    expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('system')
+    expect(element.querySelector('[data-testid="map-node-phobos"]')).toBeNull()
+    expect(element.querySelector('[data-testid="map-node-deimos"]')).toBeNull()
+    pick.mockClear()
     render('system')
-    click('venus')
-    expect(pick).toHaveBeenCalledWith('venus')
+    click('jupiter')
+    expect(openMoons).toHaveBeenCalledWith('jupiter')
+    expect(pick).not.toHaveBeenCalled()
   })
 
   it('only draws the reachable candidates supplied for the current rocket', () => {
@@ -53,8 +48,11 @@ describe('solar system navigation', () => {
     expect(mars?.querySelector('canvas')).toBeNull()
     expect(mars?.querySelector('svg clipPath')).not.toBeNull()
     expect(element.querySelector('[data-testid="map-node-neptune"]')).toBeNull()
+    expect(element.querySelector('[data-testid="map-hint"]')?.textContent).toContain('Choose a planet')
     expect(element.querySelector('[data-testid="map-view-inner"]')).not.toBeNull()
     expect(element.querySelector('[data-testid="map-view-outer"]')).not.toBeNull()
+    expect(element.querySelector('[data-testid="map-node-phobos"]')).toBeNull()
+    expect(element.querySelector('[data-testid="map-node-deimos"]')).toBeNull()
   })
 })
 
@@ -104,6 +102,12 @@ describe('location mission list', () => {
     expect(element.querySelector('[aria-label="Location scan"]')?.textContent).toContain('Fly by Mars to chart it and unlock its missions')
     expect(element.querySelector('[aria-label="Location scan"]')?.textContent).not.toContain('Scan to unlock missions')
     expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).not.toBeNull()
+    const completed = { ...player, chartedBodies: { ...player.chartedBodies, mars: { chartedAt: 10, researchXpAwarded: 0 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 10 }] }
+    act(() => root.render(<MissionBoard catalog={buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: completed })} player={completed} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).toBeNull()
+    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Fit a lander')
+    click('mercury')
+    expect(element.querySelector('[data-testid="location-step-flyby-mercury"]')).not.toBeNull()
     act(() => root.unmount())
   })
 

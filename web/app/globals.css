@@ -3750,35 +3750,6 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 /* Keep the mission board coach below the header and above the first orbit, away from Menu. */
 .game-stage-main:has([data-screen="missions"]) .flight-plan-slot > .flight-plan-chip { top: calc(env(safe-area-inset-top, 0px) + 68px); bottom: auto; }
 
-.program-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-shrink: 0;
-  padding: 0 12px env(safe-area-inset-bottom, 0px);
-  background: var(--ln-void);
-  color: var(--ln-text);
-  font: 600 14px var(--ln-font-display);
-}
-.program-footer dialog {
-  margin: auto;
-  padding: 12px;
-  background: var(--ln-void);
-  color: var(--ln-text);
-  border: 1px solid var(--ln-hairline);
-}
-.program-footer form { display: grid; gap: 4px; }
-.program-footer button {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 12px;
-  color: inherit;
-  font: inherit;
-  background: transparent;
-  border: 1px solid var(--ln-hairline);
-  cursor: pointer;
-}
-
 .game-stage [data-surface="cream"], .game-screen [data-surface="cream"] { color:#f4efe4; background:#173d56; border:1px solid #58758b; box-shadow:none; }
 .mining-menu-options { width:100%; border-top:1px solid #58758b; }
 .mining-menu-options summary { min-height:44px; padding:12px 0; cursor:pointer; font:700 14px/1.3 var(--ln-font-body); }
@@ -3786,7 +3757,3 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .mining-guide-dock .mining-guide-top { padding-top:20px; }
 .mining-guide-scroll .mining-guide-column { gap:8px; }
 .mining-guide-actions [data-testid="mining-resume-btn"] { background:#9de7ef; color:#142840; border-color:#9de7ef; }
-
-.program-footer { gap: 8px; }
-.program-footer > span { min-width: 0; overflow-wrap: anywhere; text-align: right; }
-.program-footer > button, .program-footer > strong { flex-shrink: 0; }

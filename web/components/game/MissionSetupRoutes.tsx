@@ -1,16 +1,15 @@
 'use client'
 
 import { missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
-import { agencyTier } from '@/lib/agency/construction-translation'
 import { planQuote } from '@/lib/mission-planner'
 import { padNeedsService } from '@/lib/data/building-levels'
-import { communityBonusRate } from '@/lib/research/marketplace'
 import { useEffect } from 'react'
 import type { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
 import { missionResumeScreen } from '@/lib/mission-resume'
-import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
-import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig, validateBuild } from '@/lib/data'
+import { asLoadout } from '@/lib/launchpad/rocketBuilder'
+import { assembledVehicleFromStaged, landerPartId, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig } from '@/lib/data'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
 import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
 import MissionLaunchControl from '@/components/game/screens/MissionLaunchControl'
@@ -79,6 +78,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       onSurveyMissionComplete={() => game.go('debrief')}
       onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
+      onOpenWorkshop={() => game.go('hangar')}
       onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
       onOpenEvent={eventId => { requestMissionBoardEvent(eventId); game.goToMissions() }}
       onPickTarget={game.onPickTarget}
@@ -109,15 +109,32 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
   const preparing = !selectedVehicle || selectedVehicle.location !== 'launchpad'
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own
   // parts, so the job is checked against it, not against the design the builder would make for this job.
-  const flyingRocket = selectedVehicle?.rocket ?? game.rocket
+  const flyingVehicle = selectedVehicle ? assembledVehicleFromStaged(selectedVehicle, game.player) : null
+  const flyingRocket = flyingVehicle?.rocket ?? game.rocket
   const flyingDisplay = rocketDisplayForConfig(flyingRocket)
-  const check = validateBuild({ mission: game.mission, target, rocket: flyingRocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(game.player.shipCustomizerParts)), fuelFraction: communityBonusRate(game.player).fuel, launchpadLevel: agencyTier(game.player, 'launch') })
+  const loadout = asLoadout(game.player.shipCustomizerParts)
+  const check = vehicleReadiness({
+    mission: game.mission,
+    target,
+    // A pad vehicle keeps the fit it rolled out with; the bench is only a fallback.
+    vehicle: flyingVehicle ?? { rocket: flyingRocket, loadout, landerFitted: !!landerPartId(loadout) },
+    player: game.player,
+    catalog: game.catalog,
+  })
   const padWorn = padNeedsService(game.player)
   const customHold = missionNeedsScan(game.player, game.mission, target.id) ? 'Scan this location from the map first.' : game.mission.customPlan ? planQuote(game.mission.customPlan, game.player, game.catalog).issues[0] : undefined
   const launchReady = check.ok && !padWorn && !customHold
   const vehicleName = selectedVehicle ? ROCKET_MODELS.find(model => model.id === selectedVehicle.rocketId)?.name : null
   const hold = check.holds?.[0]
-  const blockedReason = launchReady ? null : customHold ? customHold : padWorn ? 'The launchpad needs service. Tap it on the Base.' : hold ? buildHoldLine(hold, vehicleName) : (check.problems[0] ?? 'Mission requirements not met')
+  // The bench may already have a lander while the selected pad vehicle does not.
+  // Say the action that fixes it: roll that vehicle out again, do not refit the bench.
+  const stalePadLander = !!selectedVehicle && selectedVehicle.location === 'launchpad' && !flyingVehicle?.landerFitted && !!landerPartId(asLoadout(game.player.shipCustomizerParts)) && check.missingEquipment.includes('lander')
+  const blockedReason = launchReady ? null
+    : customHold ? customHold
+    : padWorn ? 'The launchpad needs service. Tap it on the Base.'
+    : stalePadLander ? 'This vehicle is on the pad without a lander. Roll it out again from the Workshop with the fitted lander.'
+    : hold ? buildHoldLine(hold, vehicleName)
+    : (check.problems[0] ?? 'Mission requirements not met')
   // Nothing is built or launched that cannot do the job (Liam, 02.11).
   // SSL-842: Launch stays on screen through the lift-off; a second tap must not launch again.
   const actionDisabled = launchPending || !selectedVehicle || selectedVehicle.location === 'hangar' || !launchReady
@@ -135,7 +152,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
         rocketImage={flyingDisplay.img}
         rocketName={flyingDisplay.name}
       />}
-      {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} targetName={target.name} placed={game.player.placed} onComplete={onLaunchComplete} />}
+      {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} modelId={selectedVehicle?.rocketId} vehicleStage={selectedVehicle?.stage ?? 'stack'} targetName={target.name} placed={game.player.placed} onComplete={onLaunchComplete} />}
     </div>
   )
 }

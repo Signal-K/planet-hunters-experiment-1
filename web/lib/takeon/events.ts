@@ -47,6 +47,11 @@ export function notificationForTakeonEvent(
   }
 }
 
+/** State-changing TakeOn actions that must be saved even without stateChanged. */
+export function eventNeedsImmediateFieldSave(type: TakeonHostEvent['type']): boolean {
+  return type === 'mined' || type === 'crafted' || type === 'built'
+}
+
 export function bindTakeonHostEvents(
   events: EventBus,
   onEvent: (event: TakeonHostEvent) => void

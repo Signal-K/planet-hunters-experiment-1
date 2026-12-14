@@ -3,20 +3,31 @@
 import { useEffect, useRef, useState } from 'react'
 import { BASE_SCENE_ASSET_MANIFEST, drawBaseScene } from '@takeon/base-scene'
 import { ASSET_ROOT } from '@/lib/scene/base-site'
+import { EXPLORER_UPPER_STAGE_FRAME, launchArtFor, type LaunchArt, type VehicleStage } from '@/lib/launchpad/vehicle'
+import FlameCanvas from '@/components/fx/FlameCanvas'
 import styles from './LaunchSequence.module.css'
 
 interface Props {
   rocketName: string
   rocketImage: string
+  /** The assembled hull. Explorer has measured stage art; other hulls use their own exterior. */
+  modelId?: string
+  vehicleStage?: VehicleStage
   targetName: string
   placed?: string[]
   onComplete: () => void
 }
 export const LAUNCH_COMPLETE_MS = 4_600
 const FADE_FROM_MS = 4_000
+/** Side boosters are spent after the lower atmosphere. */
+export const BOOSTER_SEPARATION_MS = 2_000
+
+function fallbackArt(rocketImage: string): LaunchArt {
+  return { src: rocketImage, aspect: 960 / 400, rotated: true, stacked: false, nozzle: { x: .5, y: .97 }, flameWidth: .26, flameHeight: .34 }
+}
 
 /** Launch is an action the player holds through the full ascent. Releasing early resets ignition. */
-export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, placed, onComplete }: Props) {
+export function LaunchSequenceCanvas({ rocketName, rocketImage, modelId, vehicleStage = 'stack', targetName, placed, onComplete }: Props) {
   const [elapsed, setElapsed] = useState(0)
   const [holding, setHolding] = useState(false)
   const baseRef = useRef<HTMLCanvasElement>(null)
@@ -104,8 +115,14 @@ export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, plac
 
   const progress = elapsed / LAUNCH_COMPLETE_MS
   const fade = Math.max(0, Math.min(1, (elapsed - FADE_FROM_MS) / (LAUNCH_COMPLETE_MS - FADE_FROM_MS)))
-  const phase = elapsed < 900 ? 'Ignition · hold to light engines' : elapsed < 2_000 ? 'Liftoff · keep holding' : elapsed < FADE_FROM_MS ? 'Ascent · leaving the atmosphere' : 'Heading out · keep holding'
+  const phase = elapsed < 900 ? 'Ignition · hold to light engines' : elapsed < BOOSTER_SEPARATION_MS ? 'Liftoff · keep holding' : elapsed < FADE_FROM_MS ? 'Ascent · boosters away' : 'Heading out · keep holding'
   const ascent = Math.max(0, (elapsed - 900) / (LAUNCH_COMPLETE_MS - 900))
+  const art = modelId ? launchArtFor(modelId) : fallbackArt(rocketImage)
+  const separated = vehicleStage !== 'stack' || (art.stacked && elapsed >= BOOSTER_SEPARATION_MS)
+  // The surviving upper stage's nozzle is measured in the same 169 × 450 frame.
+  const nozzleY = separated && art.stacked ? EXPLORER_UPPER_STAGE_FRAME.height / 450 : art.nozzle.y
+  const displayHeight = pad ? pad.height * .92 : 0
+  const displayWidth = displayHeight * (art.rotated ? 1 / art.aspect : art.aspect)
 
   return (
     <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < 900 ? 'countdown' : 'ascent'}>
@@ -113,9 +130,13 @@ export function LaunchSequenceCanvas({ rocketName, rocketImage, targetName, plac
       <div className={styles.starfield} data-testid="launch-starfield" aria-hidden="true" />
       <div className={styles.horizon} aria-hidden="true" />
       <canvas ref={baseRef} className={styles.base} aria-hidden="true" style={{ opacity: Math.max(0, 1 - ascent * 1.4) }} />
-      {pad && <div className={styles.padRocket} style={{ left: pad.x, top: pad.y, width: pad.width, height: pad.height, '--rocket-length': `${pad.height}px`, '--rocket-width': `${pad.width}px`, transform: `translateY(-${ascent * (pad.y + pad.height + 80)}px)` } as React.CSSProperties}>
-        <img src={rocketImage} alt="" aria-hidden="true" />
-        <div className={styles.padFlame} aria-hidden="true" style={{ opacity: holding && elapsed >= 900 ? 1 : 0 }} />
+      {pad && <div className={styles.padRocket} data-stage={separated ? 'upper' : 'stack'} style={{ left: pad.x + pad.width * .5, top: pad.y + pad.height * .04, width: displayWidth, height: displayHeight, '--rocket-length': `${displayHeight}px`, '--rocket-width': `${displayWidth}px`, transform: `translateX(-50%) translateY(-${ascent * (pad.y + pad.height + 80)}px)` } as React.CSSProperties}>
+        {separated && art.stacked
+          ? <div className={styles.upperStage}><img src={art.src} alt="" aria-hidden="true" className={styles.upperStageImage} /></div>
+          : <img src={art.src} alt="" aria-hidden="true" className={art.rotated ? styles.rotatedRocket : styles.stackedRocket} />}
+        <div className={styles.padFlame} aria-hidden="true" style={{ left: `${art.nozzle.x * 100}%`, top: `${nozzleY * 100}%`, width: `${art.flameWidth * 100}%`, height: `${art.flameHeight * 100}%`, opacity: holding && elapsed >= 900 ? 1 : 0 }}>
+          <FlameCanvas className={styles.flameCanvas} widthRatio={.6} power={1.15} seed={3} />
+        </div>
       </div>}
       <p className={styles.caption} role="status"><span>{rocketName}</span><span>{phase}</span></p>
       <p className={styles.route}>Orbit → {targetName}</p>

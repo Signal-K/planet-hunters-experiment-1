@@ -1,6 +1,7 @@
 import { agencyLevel, hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import { weeklyRocketPartById } from '@/lib/data/weeklyRocketParts'
 import { earnedRocketParts, workshopPartPrice } from '@/lib/launchpad/workshop'
+import { asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { MISSIONS } from '@/lib/data'
 import { rocketPrice } from '@/lib/rockets'
 // Pure state-transition functions for the economy system.
@@ -188,6 +189,9 @@ export function applyPurchaseRocket(s: GameState, rocket: RocketModel): GameStat
     missionId,
     targetId,
     deliveryTargetId: s.deliveryTargetId,
+    payload: MISSIONS.find(mission => mission.id === s.missionId)?.payload ?? null,
+    loadout: asLoadout(s.player.shipCustomizerParts),
+    stage: 'stack' as const,
   }
   return {
     ...s,
@@ -281,6 +285,11 @@ export function applyAssembleFabricatedRocket(s: GameState, rocket: RocketModel)
     missionId,
     targetId,
     deliveryTargetId: s.deliveryTargetId,
+    payload: s.player.dailyClientPool?.missions.find(mission => mission.id === s.missionId)?.payload
+      ?? MISSIONS.find(mission => mission.id === s.missionId)?.payload
+      ?? null,
+    loadout: asLoadout(s.player.shipCustomizerParts),
+    stage: 'stack' as const,
   }
   return {
     ...s,

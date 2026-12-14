@@ -1,13 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FlightEvent, FlightSnapshot } from '@takeon/engine'
+import type { FlightEvent, FlightSnapshot } from '@takeon/flight-engine'
 import type { Target } from '@/lib/data'
 import type { InstalledCustomizerPartsByKind } from '@/lib/data'
 import TakeOnFlight, { type TakeOnFlightHandle } from '@/components/takeon/TakeOnFlight'
 import { MiningDPad, MiningFireButton } from '@/components/game/screens/MiningControls'
 import { DEFAULT_LIVERY, flightCraftLook, flightDestinationLook, seedFromText, type RocketLivery as FlightLivery } from '@/lib/flight/looks'
 import { LIVERY_COLORS, sanitizeLivery, type RocketLivery } from '@/lib/launchpad/workshop'
+import { boostersSeparated, type AssembledVehicle } from '@/lib/launchpad/vehicle'
 import styles from './FlightScene.module.css'
 import Transit3DScene from './Transit3DScene'
 
@@ -39,6 +40,8 @@ interface Props {
   agencyAccent?: string
   livery?: RocketLivery
   fragmentCount?: number
+  /** The assembled hull and fitted job this flight carries. */
+  vehicle?: AssembledVehicle | null
 }
 
 /**
@@ -61,6 +64,7 @@ export default function TransitScreen({
   parts,
   livery,
   agencyAccent,
+  vehicle,
 }: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [paint, setPaint] = useState<FlightLivery>(DEFAULT_LIVERY)
@@ -194,10 +198,12 @@ export default function TransitScreen({
   const boosts = snapshot?.boosts ?? 1
   const charge = Math.min(1, boosts + (snapshot?.boostCharge ?? 0))
   const inCruise = snapshot?.phase === 'cruise'
+  // A return leg always shows the surviving upper stage; the boosters were spent on the way out.
+  const separated = boostersSeparated({ stage: vehicle?.stage, returning, progress: exact / 100 })
 
   return (
-    <div ref={rootRef} className={styles.screen} data-screen="transit" data-testid="transit-screen" data-phase={snapshot?.phase ?? 'departure'} aria-label="Flight">
-      <Transit3DScene target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} flightState={() => flightRef.current?.state() ?? null} />
+    <div ref={rootRef} className={styles.screen} data-screen="transit" data-testid="transit-screen" data-phase={snapshot?.phase ?? 'departure'} data-stage={separated ? 'upper' : 'stack'} aria-label="Flight">
+      <Transit3DScene target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} separated={separated} rocketId={vehicle?.rocketId} flightState={() => flightRef.current?.state() ?? null} />
       {/* Takeon's flight engine still owns steering and travel timing. Its legacy canvas is kept offscreen as the
           simulation host; the destination and hazards are rendered by Transit3DScene. */}
       <div className={styles.simulationHost} aria-hidden="true">

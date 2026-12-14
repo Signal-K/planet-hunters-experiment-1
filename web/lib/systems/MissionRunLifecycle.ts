@@ -11,6 +11,14 @@ export interface MissionRunIdentity {
   launchedAt?: number | null
 }
 
+/** Stable identity shared by debrief settlement and completion history. */
+export function missionRunIdForCompletion(
+  player: Pick<Player, 'missionRunId' | 'missionsDone'>,
+  missionId: string,
+): string {
+  return player.missionRunId ?? `${missionId}:${player.missionsDone}`
+}
+
 const RUN_SCREENS = new Set<Screen>(['flight', 'landing', 'mining', 'delivery', 'debrief'])
 
 /** True when this sortie was already collected. A later flight of the same contract is not settled. */
@@ -50,6 +58,7 @@ export function clearActiveRunPlayer(player: Player): Player {
     returningToEarth: false,
     headingToDelivery: false,
     shipDestroyed: false,
+    activeVehicle: undefined,
   }
 }
 

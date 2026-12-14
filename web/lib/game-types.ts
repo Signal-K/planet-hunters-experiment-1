@@ -39,6 +39,9 @@ export interface CompletedMissionRecord {
   completedAt: number
   runId?: string
   kind?: 'client' | 'program' | 'transit'
+  failed?: true
+  /** Research XP credited by this completion, including a zero reward receipt. */
+  researchXpAwarded?: number
 }
 
 /**
@@ -84,7 +87,10 @@ export interface MissionRunSnapshot {
   returningToEarth?: boolean
   headingToDelivery?: boolean
   shipDestroyed?: boolean
+  /** The assembled vehicle this paused run launched with. */
+  activeVehicle?: import('@/lib/launchpad/vehicle').AssembledVehicle
 }
+
 
 export type Screen =
   | 'hub'
@@ -156,6 +162,8 @@ export interface PlayerLocation {
 }
 
 export interface Player {
+  /** Set only after the TakeOn habitat is confirmed in the authenticated voxel field. */
+  firstOutpostPlacedAt?: number
   /** Launch of the dedicated planetary survey satellite, independent of science telescopes. */
   planetScanSatelliteLaunchedAt?: number | null
   skyEventLocation?: PlayerLocation | null
@@ -201,6 +209,8 @@ export interface Player {
   /** Prepared single-use vehicles. A vehicle stays assigned to its mission
    * until it is explicitly moved or consumed at launch. */
   stagedRockets?: StagedRocket[]
+  /** The one assembled vehicle the active run launched with, kept across flight, landing and debrief. */
+  activeVehicle?: import('@/lib/launchpad/vehicle').AssembledVehicle
   /** The prepared vehicle currently being inspected in mission setup. */
   selectedStagedRocketId?: string
   /** The ore and amount chosen for the free mining run (applied to the authored run in game-context). */
@@ -464,6 +474,12 @@ export interface StagedRocket {
   missionId: string
   targetId: string
   deliveryTargetId?: string | null
+  /** The fitted payload this hull was staged for, so the flight and landing carry it. */
+  payload?: import('@/lib/data').MissionPayload | null
+  /** The fitted loadout pinned when this vehicle rolled onto the pad. Later Workshop edits do not change it. */
+  loadout?: import('@/lib/launchpad/rocketBuilder').BuilderLoadout
+  /** Where the stack is in its flight; new vehicles start as a full stack. */
+  stage?: import('@/lib/launchpad/vehicle').VehicleStage
 }
 
 export interface GameState {
@@ -517,6 +533,7 @@ export interface GameActions {
   landnamSynced: boolean
   authGateOpen: boolean
   authGateError: string | null
+  markFirstOutpostPlaced: () => Promise<boolean>
   signInFromGate: (email: string, password: string) => Promise<void>
   /** Resolves 'code' when the reset continues with an emailed code (Clerk). */
   requestPasswordResetFromGate: (email: string) => Promise<'code' | void>
@@ -548,7 +565,8 @@ export interface GameActions {
   onPickTarget: (id: string) => void
   prepareAgencyRocket: () => void
   onPurchaseRocket: (rocketId: string) => void
-  onMoveStagedRocket: (stagedRocketId: string) => void
+  /** `pinLoadout` re-pins the current Workshop fit when the bay rolls this vehicle out again. */
+  onMoveStagedRocket: (stagedRocketId: string, options?: { pinLoadout?: boolean }) => void
   onFabricateRocketPart: (rocketId: string, componentId: string) => void
   onAssembleFabricatedRocket: (rocketId: string) => void
   onTransferToLaunchpad: () => void

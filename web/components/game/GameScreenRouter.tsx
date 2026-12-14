@@ -18,6 +18,7 @@ import { SurfaceSiloPanel } from '@/components/game/hub/SurfaceSiloPanel'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import HubScreen from '@/components/game/screens/HubScreen'
 import AgencyWorkshopScreen from '@/components/game/screens/AgencyWorkshopScreen'
+import { transitDestination } from '@/lib/launchpad/vehicle'
 
 const ScreenLoading = () => (
   <div className="game-screen-loading" role="status" aria-label="Loading screen">
@@ -204,9 +205,14 @@ function ScreenBody({
     }, 7000)
   }, [game.onLaunch])
   const rocketDisplay = rocketDisplayForConfig(game.rocket)
-  const transitTarget = game.player.headingToDelivery && game.deliveryTargetId
-    ? game.catalog.targets.find(t => t.id === game.deliveryTargetId) ?? game.target
-    : game.target
+  // One destination rule for the whole flight: a delivery leg shows its berth, a
+  // return leg always shows Earth (never the body the player just left).
+  const transitTarget = transitDestination(game.catalog.targets, {
+    targetId: game.targetId,
+    deliveryTargetId: game.deliveryTargetId,
+    headingToDelivery: !!game.player.headingToDelivery,
+    returningToEarth: !!game.player.returningToEarth,
+  }) ?? game.target
   // Debrief should attribute the Earth-return leg to the ship's last waypoint —
   // for two-leg "mine then deliver" missions that's the delivery target, not
   // the original mining site, otherwise the delivery stop reads as if it never happened.
