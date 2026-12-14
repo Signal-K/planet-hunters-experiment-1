@@ -45,6 +45,7 @@
 .stationButton img { width:44px; height:40px; object-fit:contain; image-rendering:pixelated; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 .stationButton span { white-space:nowrap; }
 .stationButton small { color:#91dce7; font:600 14px var(--ln-font-body); }
+.stationShort { display:none; }
 .partReadout { display:grid; grid-template-columns:minmax(0,1fr) 250px minmax(250px,.52fr); align-items:center; gap:14px; width:min(1160px,100%); min-height:92px; margin:0 auto; padding-top:7px; border-top:1px solid rgba(173,224,232,.28); }
 .partFocus { display:flex; align-items:center; min-width:0; gap:12px; }
 .partGlyph { flex:0 0 64px; width:64px; height:64px; display:grid; place-items:center; border:2px solid #5ca0b4; background:#dae6df; box-shadow:3px 3px 0 rgba(0,0,0,.22); }
@@ -88,9 +89,11 @@
   .rocketStats strong { font-size:14px; }
   .workbench { min-height:0; padding:4px 7px max(6px,env(safe-area-inset-bottom)); }
   .stationRail { justify-content:flex-start; gap:2px; margin-bottom:4px; }
-  .stationButton { flex:1 0 66px; min-width:66px; min-height:67px; padding:1px 3px; font-size:14px; }
+  .stationButton { flex:1 0 58px; min-width:58px; min-height:67px; padding:1px 3px; font-size:14px; }
   .stationButton img { width:35px; height:34px; }
   .stationButton small { font-size:14px; white-space:nowrap; }
+  .stationLong { display:none; }
+  .stationShort { display:inline; }
   .partReadout { grid-template-columns:minmax(0,1fr) 92px; gap:5px; min-height:83px; padding-top:5px; }
   .partFocus { gap:7px; }
   .partGlyph { flex-basis:48px; width:48px; height:48px; }
@@ -122,12 +125,13 @@
   .rocketOption img { width:34px; height:28px; }
   .rocketOption small { font-size:14px; }
   .hotspotLabel { display:none; }
+  .hullNote { display:none; }
   .bay { padding:0 0 64px; }
   .bayTag { display:none; }
   .shipFrame { width:auto; height:min(51vh,224px); max-width:min(72vw,760px); max-height:calc(100% - 20px); flex:0 0 auto; transform:translateX(-9vw); }
-  .rocketStats { bottom:6px; }
+  .rocketStats { bottom:66px; }
   .workbench { box-sizing:border-box; position:absolute; z-index:8; inset:auto 0 0; display:flex; align-items:stretch; justify-content:center; width:100%; height:62px; min-height:0; padding:3px 10px max(3px,env(safe-area-inset-bottom)); border-top:2px solid rgba(202,233,231,.72); background:linear-gradient(180deg,rgba(23,52,75,.96),rgba(10,29,49,.98)); }
-  .stationRail { display:grid; grid-template-columns:repeat(5,minmax(70px,112px)); justify-content:center; align-self:stretch; gap:3px; min-width:0; margin:0; overflow:hidden; }
+  .stationRail { display:grid; grid-template-columns:repeat(6,minmax(70px,112px)); justify-content:center; align-self:stretch; gap:3px; min-width:0; margin:0; overflow:hidden; }
   .stationButton { min-width:0; min-height:0; height:100%; padding:1px 3px; gap:0; border:1px solid transparent; border-radius:4px; }
   .stationButton[data-active="true"] { border-color:#a4e5e8; border-bottom:2px solid #f3d36d; background:linear-gradient(180deg,rgba(88,157,179,.55),rgba(26,74,101,.65)); }
   .stationButton img { width:30px; height:29px; }
@@ -159,7 +163,7 @@
   .partGlyph { width:36px; height:36px; flex-basis:36px; }
   .partCopy p { -webkit-line-clamp:1; }
   .researchStrip { display:none; }
-  .stationRail { grid-template-columns:repeat(5,minmax(48px,1fr)); }
+  .stationRail { grid-template-columns:repeat(6,minmax(48px,1fr)); }
   .stationButton span { font-size:14px; }
 }
 @media(min-width:761px) and (max-height:540px) and (orientation:landscape) {

@@ -174,7 +174,10 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
           return <button key={slot.id} type="button" className={styles.stationButton} data-active={active} onClick={() => selectStation(slot.id)} aria-pressed={active}>
             <img src={STATION_ART[slot.id]} alt="" />
             <span>{SHORT_STATION_NAME[slot.id]}</span>
-            <small>{fitted ? 'Fitted' : `${parts.length} unlocked`}</small>
+            <small>
+              <span className={styles.stationLong}>{fitted ? 'Fitted' : `${parts.length} unlocked`}</span>
+              <span className={styles.stationShort}>{fitted ? 'Fitted' : `${parts.length} parts`}</span>
+            </small>
           </button>
         })}
       </nav>
