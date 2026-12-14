@@ -18,7 +18,8 @@
   "vars": {
     "NEXT_PUBLIC_SHARED_PB_URL": "https://signal-k-pocketbase.fly.dev",
     "NEXT_PUBLIC_LANDNAM_PB_URL": "https://signal-k-pocketbase.fly.dev",
-    "NEXT_PUBLIC_LANDNAM_ENV": "production"
+    "NEXT_PUBLIC_LANDNAM_ENV": "production",
+    "NEXT_PUBLIC_LANDNAM_STAGE_GUEST_ENABLED": "false"
   },
   "env": {
     "staging": {
@@ -32,7 +33,8 @@
       "vars": {
         "NEXT_PUBLIC_SHARED_PB_URL": "https://signal-k-pocketbase.fly.dev",
         "NEXT_PUBLIC_LANDNAM_PB_URL": "https://signal-k-pocketbase.fly.dev",
-        "NEXT_PUBLIC_LANDNAM_ENV": "staging"
+        "NEXT_PUBLIC_LANDNAM_ENV": "staging",
+        "NEXT_PUBLIC_LANDNAM_STAGE_GUEST_ENABLED": "true"
       }
     }
   }

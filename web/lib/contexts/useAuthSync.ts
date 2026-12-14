@@ -233,6 +233,13 @@ export function useAuthSync({
     return () => { active = false }
   }, [authUserId, hydrated, isPreview])
 
+  useEffect(() => {
+    if (isPreview) {
+      setAuthGateOpen(false)
+      setAuthGateError(null)
+    }
+  }, [isPreview])
+
   // Keep the shared-backend session alive for the whole time the player is
   // actually here — without this, isValid's client-side exp check inevitably
   // trips mid-session (see SESSION_REFRESH_INTERVAL_MS above) and the player
@@ -281,7 +288,9 @@ export function useAuthSync({
   // landnam-sync state machinery on every refresh tick (that would repeatedly
   // re-trigger the game_states load and landnam-auth exchange effects, and
   // flash "NOT SYNCED" every few minutes, for no actual change).
-  useEffect(() => pbShared.authStore.onChange((_token, record) => {
+  useEffect(() => {
+    if (isPreview) return
+    return pbShared.authStore.onChange((_token, record) => {
     const previousUserId = knownAuthRecordId.current
     if (record?.id && record.id === knownAuthRecordId.current) {
       setAuthUserId(record.id)
@@ -304,7 +313,8 @@ export function useAuthSync({
     if (!record) pbLandnam.authStore.clear()
     setAuthUserId(record?.id ?? null)
     if (record?.id) identifyUser(record.id, record.email ? { email: record.email } : undefined)
-  }), [])
+    })
+  }, [isPreview, resetRemoteIdentity, setState, storageKey])
 
   // Exchange the shared-backend session for a native Landnam auth token.
   // pbLandnam never otherwise sees the shared session (players authenticate
@@ -704,6 +714,7 @@ export function useAuthSync({
   }, [authUserId, beforeReset, resetRemoteSave, setState, storageKey])
 
   const signOut = useCallback(async () => {
+    if (isPreview) return
     const signedOutUserId = authUserId
     if (signedOutUserId) await flushBeforeSignOut(signedOutUserId)
 

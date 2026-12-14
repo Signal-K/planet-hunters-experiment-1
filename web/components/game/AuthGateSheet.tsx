@@ -8,6 +8,8 @@ import { STAGING_PLAYTEST_EMAIL_SUFFIX } from '@/lib/staging-account'
 interface AuthGateSheetProps {
   error: string | null
   entry?: 'orionids' | null
+  allowStageGuest?: boolean
+  onPlayAsGuest?: () => boolean
   onSignIn: (email: string, password: string) => Promise<void>
   /** Resolves 'verify' when an emailed code must finish sign-up. */
   onCreateAccount: (email: string, password: string) => Promise<'verify' | void>
@@ -33,7 +35,7 @@ export default function AuthGateSheet(props: AuthGateSheetProps) {
   )
 }
 
-function AuthGateSheetPanel({ error, entry = null, onSignIn, onCreateAccount, onVerifyAccount, onRequestPasswordReset, onConfirmPasswordReset }: AuthGateSheetProps) {
+function AuthGateSheetPanel({ error, entry = null, allowStageGuest = false, onPlayAsGuest, onSignIn, onCreateAccount, onVerifyAccount, onRequestPasswordReset, onConfirmPasswordReset }: AuthGateSheetProps) {
   const [requestedEntry, setRequestedEntry] = useState<'orionids' | null>(entry)
   const [mode, setMode] = useState<GateMode>(() => {
     if (typeof window === 'undefined') return 'signin'
@@ -337,6 +339,22 @@ function AuthGateSheetPanel({ error, entry = null, onSignIn, onCreateAccount, on
           <div className="auth-gate__quick">
             <button type="button" className="auth-gate__quick-btn" data-testid="auth-gate-quick-account" disabled={submitting} onClick={handleQuickAccount}>
               Local: create test account
+            </button>
+          </div>
+        )}
+
+        {allowStageGuest && (
+          <div className="auth-gate__quick" data-testid="stage-guest-entry">
+            <button
+              type="button"
+              className="auth-gate__quick-btn"
+              data-testid="auth-gate-play-as-guest"
+              disabled={submitting}
+              onClick={() => {
+                if (!onPlayAsGuest?.()) setValidationError('Guest play is only available on the staging site without a signed-in account.')
+              }}
+            >
+              Play as guest · save on this browser
             </button>
           </div>
         )}

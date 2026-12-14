@@ -14,6 +14,7 @@ import { DEFAULT_STATE, loadState, mergeRemoteState, normalizeAndRepair } from '
 import { REMOTE_MERGED_EVENT, sameContent } from '@/lib/sync/casSave'
 import { useRuntimeCatalog } from '@/lib/contexts/useRuntimeCatalog'
 import { pbShared } from '@/lib/pb'
+import { pbLandnam } from '@/lib/pb-landnam'
 import { identifyUser } from '@/lib/posthog'
 import { enqueueSurvey } from '@/lib/surveys'
 import { useUIActions } from '@/lib/contexts/useUIActions'
@@ -37,6 +38,7 @@ import { pushScreenPath, screenForPath } from '@/lib/offline/offlineNav'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import { captureOrionidsQueryFlag } from '@/lib/data/sky-events'
 import { lockBaseWorldPreview, sanitizeEarthBiome } from '@/lib/scene/base-world'
+import { isStageGuestAllowedOnCurrentHost, STAGE_GUEST_MODE_KEY, STAGE_GUEST_SAVE_KEY, stageGuestStorageKey } from '@/lib/stage-guest'
 
 export type { Screen, Player, GameState } from '@/lib/game-types'
 
@@ -45,7 +47,13 @@ export type { Screen, Player, GameState } from '@/lib/game-types'
 const STORAGE_KEY = GAME_STATE_STORAGE_KEY
 // ── Context ────────────────────────────────────────────────────────────────────
 
-const GameContext = createContext<(GameState & GameActions) | null>(null)
+const GameContext = createContext<(GameState & GameActions & { stageGuestMode: boolean; canPlayAsStageGuest: boolean; startStageGuest: () => boolean }) | null>(null)
+
+function stageGuestSelectedAtStartup(): boolean {
+  if (typeof window === 'undefined' || !isStageGuestAllowedOnCurrentHost()) return false
+  if (pbShared.authStore.token || pbShared.authStore.record?.id || pbLandnam.authStore.token || pbLandnam.authStore.record?.id) return false
+  try { return window.localStorage.getItem(STAGE_GUEST_MODE_KEY) === 'active' } catch { return false }
+}
 
 export function GameProvider({ children, urlSync = true }: { children: React.ReactNode; /** false = never push the router (isolated dev stage keeps its own URL). */ urlSync?: boolean }) {
   const [state, setStateRaw] = useState<GameState>(DEFAULT_STATE)
@@ -71,6 +79,10 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
         || new URLSearchParams(window.location.search).has('preset')
         || window.location.pathname.endsWith('/game/ship-customizer')),
   )
+  const stageGuestAtStartup = useRef(stageGuestSelectedAtStartup())
+  const [stageGuestSelected, setStageGuestSelected] = useState(false)
+  const stageGuestMode = stageGuestAtStartup.current || stageGuestSelected
+  const localOnly = isPreview.current || stageGuestMode
   // Hydration strips ?preset= before MiningScreen mounts. Keep ?orionids=
   // in localStorage so the dev shower still turns on after that.
   if (typeof window !== 'undefined') captureOrionidsQueryFlag()
@@ -129,7 +141,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       // while remote sync is warming up (KES-324).
       // SSL-559: IndexedDB is the primary offline cache, localStorage the fallback (and the
       // fresher copy wins if a tab died between the two writes). PocketBase reconciles afterwards.
-      const slotKey = gameStateStorageKey(STORAGE_KEY, pbShared.authStore.record?.id)
+      const guestMode = stageGuestAtStartup.current
+      const slotKey = stageGuestStorageKey(guestMode, pbShared.authStore.record?.id)
       const fallback = loadState(slotKey)
       const cachedRaw = await readCachedSave(slotKey)
       let loadedState = fallback
@@ -160,6 +173,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
         ? loadedState.screen
         : entryScreenForPath(path, loadedState.player.placed, followsEditor)
       const entryState = entryScreen ? { ...loadedState, screen: entryScreen } : loadedState
+      if (guestMode) setStageGuestSelected(true)
       setState(entryState)
       setHydrated(true)
       const record = pbShared.authStore.record
@@ -236,10 +250,10 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     setState,
     stateRef,
     hydrated,
-    isPreview: isPreview.current,
+    isPreview: localOnly,
     addToast: ui.addToast,
     normalizeAndRepair,
-    storageKey: STORAGE_KEY,
+    storageKey: stageGuestStorageKey(stageGuestMode, null),
     beforeReset: () => { skipNextLocalPersist.current = true },
   })
 
@@ -250,20 +264,21 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     if (!hydrated || isPreview.current) return
     if (skipNextLocalPersist.current) {
       skipNextLocalPersist.current = false
-      localStorage.removeItem(STORAGE_KEY)
-      void dropCachedSave(gameStateStorageKey(STORAGE_KEY, auth.authUserId))
+      const key = stageGuestStorageKey(stageGuestMode, auth.authUserId)
+      localStorage.removeItem(key)
+      void dropCachedSave(key)
       return
     }
     // updatedAt (STS-635) is stamped only in the serialized write, not fed back
     // into React state, so this effect can't retrigger itself. It's read back
     // on next load via loadState()/normalizeState() and used as a tie-breaker
     // in mergeRemoteState when local and remote missionsDone are equal.
-    const key = gameStateStorageKey(STORAGE_KEY, auth.authUserId)
+    const key = stageGuestStorageKey(stageGuestMode, auth.authUserId)
     const json = JSON.stringify({ ...state, updatedAt: Date.now() })
     try { localStorage.setItem(key, json) } catch { /* quota: the IndexedDB copy below still lands */ }
     void cacheSave(key, json)
-    if (key !== STORAGE_KEY) localStorage.removeItem(STORAGE_KEY)
-  }, [state, hydrated, auth.authUserId])
+    if (!stageGuestMode && key !== STORAGE_KEY) localStorage.removeItem(STORAGE_KEY)
+  }, [state, hydrated, auth.authUserId, stageGuestMode])
   // SSL-559: a save write merged in another device's progress; fold it into the live state.
   useEffect(() => {
     const onMerged = (event: Event) => {
@@ -277,9 +292,9 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     window.addEventListener(REMOTE_MERGED_EVENT, onMerged)
     return () => window.removeEventListener(REMOTE_MERGED_EVENT, onMerged)
   }, [setState])
-  const { catalog } = useCatalogSync(state, setState, hydrated, isPreview.current, ui.addToast)
-  useDailyEconomySync(setState, hydrated, isPreview.current)
-  useDailyClientPoolSync(setState, hydrated, isPreview.current, !!state.player.explorationUnlocked && !!state.player.firstOutpostPlacedAt, state.player.missionsDone, state.player.clientMissions)
+  const { catalog } = useCatalogSync(state, setState, hydrated, localOnly, ui.addToast)
+  useDailyEconomySync(setState, hydrated, localOnly)
+  useDailyClientPoolSync(setState, hydrated, localOnly, !!state.player.explorationUnlocked && !!state.player.firstOutpostPlacedAt, state.player.missionsDone, state.player.clientMissions)
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
     document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
@@ -287,12 +302,33 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     return () => { document.documentElement.style.removeProperty('--agency-accent'); delete document.documentElement.dataset.agencyGradient }
   }, [state.player.agencyAccent, state.player.chartedBodies, state.player.locationColourMissions, runtimeCatalog.targets])
 
-  const persistence = useGamePersistence()
+  const persistence = useGamePersistence(stageGuestMode)
   const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast, persistence })
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 
   const researchLanding = useCallback(() => setState(state => applyResearchLanding(state)), [])
+  const canPlayAsStageGuest = isStageGuestAllowedOnCurrentHost()
+    && !pbShared.authStore.token
+    && !pbShared.authStore.record?.id
+    && !pbLandnam.authStore.token
+    && !pbLandnam.authStore.record?.id
+  const startStageGuest = useCallback((): boolean => {
+    if (!isStageGuestAllowedOnCurrentHost() || pbShared.authStore.token || pbShared.authStore.record?.id || pbLandnam.authStore.token || pbLandnam.authStore.record?.id) return false
+    try { window.localStorage.setItem(STAGE_GUEST_MODE_KEY, 'active') } catch { return false }
+    stageGuestAtStartup.current = true
+    setStageGuestSelected(true)
+    const guestState = loadState(STAGE_GUEST_SAVE_KEY)
+    const entryScreen = entryScreenForPath(window.location.pathname, guestState.player.placed)
+    setState(entryScreen ? { ...guestState, screen: entryScreen } : guestState)
+    return true
+  }, [setState])
+  const markFirstOutpostPlaced = useCallback(async (): Promise<boolean> => {
+    if (!stageGuestMode) return auth.markFirstOutpostPlaced()
+    const firstOutpostPlacedAt = stateRef.current.player.firstOutpostPlacedAt ?? Date.now()
+    setState(current => ({ ...current, player: { ...current.player, firstOutpostPlacedAt } }))
+    return true
+  }, [auth.markFirstOutpostPlaced, setState, stageGuestMode, stateRef])
 
   // KES-83: a claimed friend gift reaches player state through the same setState
   // path (and, for blueprints, the same unlockBlueprint action) as every other reward.
@@ -444,8 +480,11 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       catalog: runtimeCatalog,
       hydrated,
       authUserId: auth.authUserId,
+      stageGuestMode,
+      canPlayAsStageGuest,
+      startStageGuest,
       landnamSynced: auth.landnamSynced,
-      markFirstOutpostPlaced: auth.markFirstOutpostPlaced,
+      markFirstOutpostPlaced,
       mission,
       target,
       sceneScope,

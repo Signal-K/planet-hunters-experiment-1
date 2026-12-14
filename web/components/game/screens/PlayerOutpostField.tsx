@@ -1,6 +1,6 @@
 'use client'
 
-import { defaultSpec, type MissionState, type StructureType } from '@takeon/engine'
+import { defaultSpec, type MissionState, type StructureType, type SyncAdapter } from '@takeon/engine'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Target } from '@/lib/data'
 import { useGame } from '@/game-context'
@@ -11,10 +11,9 @@ import { pbLandnam } from '@/lib/pb-landnam'
 import { commitFirstOutpostGate, habitatConstructionStep, outpostMiningFailureHint } from '@/lib/progression/playerOutpost'
 
 /** Authenticated, durable outpost construction in the ordinary post-lander field. */
-export default function PlayerOutpostField({ target, siteId, onBack }: { target: Target; siteId: string; onBack: () => void }) {
+export default function PlayerOutpostField({ target, siteId, adapter, localOnly = false, onBack }: { target: Target; siteId: string; adapter: SyncAdapter; localOnly?: boolean; onBack: () => void }) {
   const game = useGame()
   const ref = useRef<TakeOnMountHandle>(null)
-  const adapter = useMemo(() => new SolarFieldSync(), [game.authUserId])
   const rover = useMemo(() => defaultSpec(), [])
   const [state, setState] = useState<MissionState | null>(null)
   const [status, setStatus] = useState('Move the rover with the arrows. Drill nearby ground to collect TakeOn materials.')
@@ -28,7 +27,7 @@ export default function PlayerOutpostField({ target, siteId, onBack }: { target:
   const hasPower = !!state?.structures.some(structure => structure.type === 'solar-array' || structure.type === 'generator')
   const hasCache = !!state?.structures.some(structure => structure.type === 'cache')
   const habitatStep = habitatConstructionStep({ hasFrame, selected: habitatSelected, hasPower, complete: habitatReady })
-  const authenticatedField = !!game.authUserId && pbLandnam.authStore.record?.id === game.authUserId
+  const authenticatedField = localOnly || (!!game.authUserId && pbLandnam.authStore.record?.id === game.authUserId)
 
   const verifyAndPersistGate = useCallback(async (snapshot: MissionState) => {
     setState(snapshot)
@@ -39,11 +38,20 @@ export default function PlayerOutpostField({ target, siteId, onBack }: { target:
     try {
       const saved = await ref.current?.saveNow()
       if (!saved?.structures.some(structure => structure.type === 'habitat')) throw new Error('Completed habitat was not included in the field save')
-      const committed = await commitFirstOutpostGate(
-        () => adapter.hasPersistedHabitat(fieldId),
-        () => game.markFirstOutpostPlaced(),
-      )
-      if (!committed) throw new Error('The habitat or account progress is not confirmed by PocketBase. Client contracts remain locked; reconnect and verify again.')
+      let committed = false
+      if (localOnly) {
+        const persisted = await adapter.loadMission(fieldId)
+        committed = !!persisted?.structures.some(structure => structure.type === 'habitat')
+          && await game.markFirstOutpostPlaced()
+      } else if (adapter instanceof SolarFieldSync) {
+        committed = await commitFirstOutpostGate(
+          () => adapter.hasPersistedHabitat(fieldId),
+          () => game.markFirstOutpostPlaced(),
+        )
+      }
+      if (!committed) throw new Error(localOnly
+        ? 'The habitat could not be confirmed in this browser save. Client contracts remain locked; save again and retry.'
+        : 'The habitat or account progress is not confirmed by PocketBase. Client contracts remain locked; reconnect and verify again.')
       marked.current = true
       setStatus('Habitat saved. Client contracts are now available on the Mission Board.')
     } catch (error) {
@@ -52,7 +60,7 @@ export default function PlayerOutpostField({ target, siteId, onBack }: { target:
       verification.current = false
       setSaving(false)
     }
-  }, [adapter, fieldId, game.markFirstOutpostPlaced])
+  }, [adapter, fieldId, game.markFirstOutpostPlaced, localOnly])
 
   const syncState = useCallback(() => {
     const current = ref.current?.currentState()

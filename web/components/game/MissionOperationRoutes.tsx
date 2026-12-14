@@ -330,7 +330,7 @@ export default function MissionOperationRoutes({
           onComplete={cargo => { game.completeStep(6); if (landerFitted) { game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo })); game.go('landing') } else game.onMiningDone(cargo) }} />
       }
       if (game.mission.customPlan?.work === 'mine' && game.mission.customPlan.zone) {
-        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent={game.visualFixture !== 'solar-mining'} runId={game.visualFixture === 'solar-mining' ? undefined : game.player.missionRunId}
+        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent={game.visualFixture !== 'solar-mining' && !game.stageGuestMode} stageGuestMode={game.stageGuestMode} runId={game.visualFixture === 'solar-mining' || game.stageGuestMode ? undefined : game.player.missionRunId}
           onPause={() => { game.setPlayer(player => ({ ...player, missionPhase: 'mining' })); game.go('hub') }}
           onComplete={cargo => {
             game.completeStep(6)

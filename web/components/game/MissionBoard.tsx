@@ -62,6 +62,7 @@ const MissionPlannerScreen = dynamic(() => import('@/components/game/screens/Mis
 interface MissionBoardProps {
   catalog: Catalog
   player: Player
+  localOnly?: boolean
   initialPlan?: MissionPlan
   cards: MissionRelayCardModel[]
   selectedIndex: number
@@ -656,7 +657,7 @@ function LocationScan({ target, player, onStart, onCapture, onResolve, onSurveyM
 }
 
 export default function MissionBoard({
-  catalog, player, initialPlan, cards, onAccept, onClose, onOpenWorkshop, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
+  catalog, player, localOnly = false, initialPlan, cards, onAccept, onClose, onOpenWorkshop, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
   onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
   const [scanTarget, setScanTarget] = useState<string | null>(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('scan') === '1' || new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') ? 'mars' : player.activeMission?.id === 'story-planet-scan-satellite-launch' ? player.activeMission.target?.id ?? player.activeScan?.targetId ?? null : null)
@@ -681,6 +682,7 @@ export default function MissionBoard({
     setAnomalies(targets); setClaims(trips)
   }
   useEffect(()=>{
+    if (localOnly) return
     // Disposable authored fixtures never read claims or write a real treasury.
     const preset = new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '')
     if (window.location.pathname === '/game/stage' && (preset === 'ui-map-live-event' || preset === 'ui-map-event-expired')) return
@@ -702,7 +704,7 @@ export default function MissionBoard({
     const clock=setInterval(()=>setAnomalyNow(Date.now()),1000)
     const poll=setInterval(load,5000)
     return ()=>{active=false;clearInterval(clock);clearInterval(poll)}
-  },[])
+  },[localOnly])
   const liveAnomalies=anomalies.filter(a=>a.left>0 && a.expires>anomalyNow)
   const selectedAnomaly=liveAnomalies.find(a=>a.id===anomalyId)
   const selectedClaim=claims.find(c=>c.anomaly===anomalyId)

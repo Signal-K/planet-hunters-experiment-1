@@ -65,20 +65,21 @@ export default function LandnamSyncStatus({ preview = false, settings = false }:
     try { window.localStorage.setItem(LAST_UPLOAD_KEY, String(at)) } catch { /* private mode */ }
   }, [outbox, online, hadWaiting])
   useEffect(() => {
+    if (game.stageGuestMode) return
     const box = getOutbox()
     const unsubscribe = box.subscribe(setMainOutbox)
     const solar = getSolarFieldOutbox()
     const unsubscribeSolar = solar.subscribe(setSolarOutbox)
     const stop = box.start()
     return () => { unsubscribe(); unsubscribeSolar(); stop() }
-  }, [])
+  }, [game.stageGuestMode])
   const [trayOpen, setTrayOpen] = useState(false)
   const [anchor, setAnchor] = useState<{ left: number; bottom: number } | null>(null)
 
   useTopChipInset(!settings)
   const label = syncLabel(game.landnamSynced, outbox, online) ?? 'SYNCED'
   const state = syncState(game.landnamSynced, outbox, online)
-  const signedIn = preview || !!game.authUserId
+  const signedIn = !game.stageGuestMode && (preview || !!game.authUserId)
   const hasProblem = state === 'problem'
   const host = useChipSlot(mounted && signedIn && !settings && hasProblem)
   if (!mounted || !signedIn) return null
