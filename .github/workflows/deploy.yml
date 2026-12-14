@@ -66,6 +66,7 @@ jobs:
           NEXT_PUBLIC_SHARED_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_ENV: production
+          NEXT_PUBLIC_LANDNAM_STAGE_GUEST_ENABLED: 'false'
           # Landnam's Clerk production instance (SSL-668). Empty keeps the
           # PocketBase sign-in until the repository variable is set.
           NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
@@ -130,6 +131,8 @@ jobs:
           NEXT_PUBLIC_SHARED_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_PB_URL: https://signal-k-pocketbase.fly.dev
           NEXT_PUBLIC_LANDNAM_ENV: staging
+          # Guest play is staging-only and must be inlined by Next.js at build time.
+          NEXT_PUBLIC_LANDNAM_STAGE_GUEST_ENABLED: 'true'
           NEXT_PUBLIC_SOLAR_FIELD_MISSIONS: '1'
           NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW: '1'
           # Same Clerk production instance as playlandnam.space; staging is
