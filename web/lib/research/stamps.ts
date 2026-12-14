@@ -5,7 +5,7 @@ export const STAMP_KINDS = ['classification', 'survey', 'discovery-mission', 'ev
 export type StampKind = typeof STAMP_KINDS[number]
 export type ResearchStamps = Record<string, StampKind[]>
 
-type StampPlayer = Pick<Player, 'researchStamps' | 'researchFirstStamps' | 'researchStampProjects'>
+export type StampPlayer = Pick<Player, 'researchStamps' | 'researchFirstStamps' | 'researchStampProjects'>
 
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/
 const DAY_MS = 86_400_000

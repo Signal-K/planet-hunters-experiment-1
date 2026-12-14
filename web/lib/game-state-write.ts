@@ -1,5 +1,5 @@
 import type { GameState, Player } from '@/lib/game-types'
-import { addStamp, type StampKind } from '@/lib/research/stamps'
+import { addStamp, type StampKind, type StampPlayer } from '@/lib/research/stamps'
 
 /**
  * The one place a player change becomes a new game state. Returns the same
@@ -10,7 +10,12 @@ export function writePlayer(state: GameState, update: Player | ((player: Player)
   return player === state.player ? state : { ...state, player }
 }
 
+/** Write one research stamp on a player. Domain helpers use this instead of `addStamp`. */
+export function stampPlayer<T extends StampPlayer>(player: T, kind: StampKind, at: number, project?: string): T {
+  return addStamp(player, kind, at, project)
+}
+
 /** Write one research stamp through the player writer. */
 export function writeResearchStamp(state: GameState, kind: StampKind, at: number, project?: string): GameState {
-  return writePlayer(state, player => addStamp(player, kind, at, project))
+  return writePlayer(state, player => stampPlayer(player, kind, at, project))
 }

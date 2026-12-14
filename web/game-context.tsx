@@ -21,12 +21,13 @@ import { useCatalogSync } from '@/lib/contexts/useCatalogSync'
 import { useDailyEconomySync } from '@/lib/contexts/useDailyEconomySync'
 import { useDailyClientPoolSync } from '@/lib/contexts/useDailyClientPoolSync'
 import { useGameLoop } from '@/lib/contexts/useGameLoop'
+import { useGamePersistence } from '@/lib/contexts/useGamePersistence'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
-import { addStamp } from '@/lib/research/stamps'
+import { stampPlayer } from '@/lib/game-state-write'
 import { applyFriendGiftToPlayer, friendGiftToastMessage } from '@/lib/friends/applyGift'
 import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { GAME_STATE_STORAGE_KEY, gameStateStorageKey } from '@/lib/game-state-storage'
@@ -285,7 +286,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     return () => { document.documentElement.style.removeProperty('--agency-accent'); delete document.documentElement.dataset.agencyGradient }
   }, [state.player.agencyAccent, state.player.chartedBodies, state.player.locationColourMissions, runtimeCatalog.targets])
 
-  const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast })
+  const persistence = useGamePersistence()
+  const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast, persistence })
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 
@@ -312,7 +314,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     loop.setPlayer(player => {
       const have = player.stash?.[mineral] ?? 0
       const stash = { ...(player.stash ?? {}), [mineral]: Math.max(0, have - amount) }
-      return addStamp({ ...player, stash }, 'gift', Date.now())
+      return stampPlayer({ ...player, stash }, 'gift', Date.now())
     })
   }, [loop.setPlayer, state.player.stash])
   // Sync location changes to the URL. Mission creation is one location at

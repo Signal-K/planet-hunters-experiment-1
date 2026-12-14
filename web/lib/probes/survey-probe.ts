@@ -6,7 +6,7 @@ import { agencyLevel } from '@/lib/agency/construction-translation'
 import { probeSectorHours } from '@/lib/data/building-levels'
 import type { Mission, Target } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
-import { addStamp } from '@/lib/research/stamps'
+import { stampPlayer } from '@/lib/game-state-write'
 /** Sectors across and down a body's map. */
 export const PROBE_COLS = 6
 export const PROBE_ROWS = 4
@@ -199,7 +199,7 @@ export function logProbeSpectrum<T extends ProbePlayer>(player: T, targetId: str
   const marks = [...new Set(wavelengths.filter(nm => Number.isFinite(nm) && nm >= BAND_MIN_NM && nm <= BAND_MAX_NM).map(Math.round))].sort((a, b) => a - b)
   if (!marks.length || marks.length > 12) return player
   const probes = { ...player.probes, [targetId]: { ...record, readings: { ...record.readings, [sector]: { ...reading, analysis: { at, wavelengths: marks } } } } }
-  return addStamp({ ...player, probes }, 'classification', at, 'deposit-survey')
+  return stampPlayer({ ...player, probes }, 'classification', at, 'deposit-survey')
 }
 
 export const probeSectorGoal = (record: Pick<ProbeRecord, 'goalSectors'> | undefined) => Math.max(1, Math.min(24, Math.floor(record?.goalSectors ?? 24)))
@@ -248,7 +248,7 @@ export function collectProbeData<T extends ProbePlayer>(player: T, targets: read
     }
     if (next !== record) probes = { ...probes, [id]: next }
   }
-  return changed ? addStamp({ ...player, probes }, 'probe-observation', at, 'deposit-survey') : player
+  return changed ? stampPlayer({ ...player, probes }, 'probe-observation', at, 'deposit-survey') : player
 }
 
 export interface SurveyTotal { mineral: string; tonnes: number; sectors: number }

@@ -15,8 +15,8 @@ export type FollowUpProject = 'tess' | 'asteroid' | 'saturn'
 export type ScanPlayer = Pick<Player, 'explorationUnlocked' | 'planetScanSatelliteLaunchedAt' | 'activeScan' | 'chartedBodies' | 'probes'>
 
 /**
- * A body is charted when any completed visit mapped it: a survey scan, a flyby,
- * or existing personal probe downloads. A chart unlocks surface work.
+ * A survey-satellite scan or existing personal probe data charts a body.
+ * A flyby is a later close pass and does not chart. A chart unlocks surface work.
  */
 export function locationScanned(player: Pick<Player, 'chartedBodies' | 'probes'>, targetId: string): boolean {
   return targetId === 'earth' || (targetId.startsWith('earth-orbit-') || targetId.endsWith('-shower-field')) || !!player.chartedBodies?.[targetId]
@@ -25,8 +25,7 @@ export function locationScanned(player: Pick<Player, 'chartedBodies' | 'probes'>
 
 /**
  * Only a real survey scan pays the scan rewards (research XP and the manual
- * follow-up). A flyby charts the body but its chart pays 0 XP, so it never
- * counts as scanned here.
+ * follow-up). Older saves may hold a flyby chart with 0 XP; it is still not a scan.
  */
 export function surveyScanned(player: Pick<Player, 'chartedBodies' | 'probes'>, targetId: string): boolean {
   if ((player.chartedBodies?.[targetId]?.researchXpAwarded ?? 0) > 0) return true
@@ -36,9 +35,9 @@ export function surveyScanned(player: Pick<Player, 'chartedBodies' | 'probes'>, 
 
 /** Deployment is the prerequisite itself; training and the Earth programme bootstrap the fleet. */
 export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'chartedBodies' | 'probes'>, mission: Pick<Mission, 'payload' | 'customPlan' | 'deliveryTargetId'> & { id?: string }, targetId: string): boolean {
-  // A flyby is the first visit: its close pass charts the body, so an uncharted
-  // destination must not block it.
-  if (mission.id?.startsWith('flyby-')) return false
+  // The scanning satellite charts a body first. The flyby is a close pass
+  // after the chart, so an uncharted destination must block it.
+  if (mission.id?.startsWith('flyby-')) return [targetId, mission.deliveryTargetId].some(id => !!id && !locationScanned(player, id))
   if (mission.customPlan?.work === 'survey' || mission.payload?.instrumentId === 'survey-probe') return false
   // This mission is the way an uncharted body gets its first scan. Requiring
   // chart data here creates a circular prerequisite that blocks the launch.
@@ -47,26 +46,13 @@ export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'c
 }
 
 /**
- * A body is opened for surface work in this order: fly by it, then land. The
- * close pass is the first visit and charts the ground, so it comes before any
- * lander or rover is sent down (Liam, 12 Dec 2026).
+ * A body is opened for surface work in this order: chart it with the scanning
+ * satellite, fly by it, then land. The close pass maps the ground for the
+ * lander and rover (Liam, 12 Dec 2026).
  */
 export function flybyComplete(player: Pick<Player, 'completedMissions'>, targetId: string | undefined): boolean {
   if (!targetId) return false
   return (player.completedMissions ?? []).some(record => record.targetId === targetId && record.id.startsWith('flyby-'))
-}
-
-/**
- * A close pass maps the ground: a completed flyby charts the body it visited.
- * The scan still pays the research XP, so the flyby itself awards none.
- */
-export function chartBodyFromFlyby(
-  chartedBodies: Player['chartedBodies'],
-  targetId: string | undefined,
-  chartedAt: number,
-): Player['chartedBodies'] {
-  if (!targetId || chartedBodies?.[targetId]) return chartedBodies
-  return { ...chartedBodies, [targetId]: { chartedAt, researchXpAwarded: 0 } }
 }
 
 export function scanProgress(player: Pick<Player, 'activeScan'>, _now: number): number {

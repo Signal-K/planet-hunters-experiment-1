@@ -568,16 +568,27 @@ pass.
 fixture data. The Dev panel and its 69 presets were seen on `/game/hub?dev=1`;
 `/game?preset=cp-mid` and `/game/hub` still load.
 
-**Step 3 started, 14 Dec.** `web/lib/game-state-write.ts` is the one writer
-for a player change. `useGameLoop.setPlayer` and `stampResearch`, the friend
-gift, client sales and the ground-telescope stamp now pass through it.
-Mission-run queue writes now live in `web/lib/mission-run-sync.ts`;
-`useGameLoop` no longer imports PocketBase or the outbox. Live proof on 14 Dec:
-a Moon mining run opened `in_progress` / `transit`, changed to `in_progress` /
-`debrief` with `{"nickel":1}`, and closed `completed` / `debrief`. A run whose
-id was lost on reload also closed on debrief. The full split of `useGameLoop`
-and `useAuthSync` remains, as do the pure probe helpers that still call
-`addStamp` directly. Items 3-5 remain.
+**Step 3, 14 Dec.** `web/lib/game-state-write.ts` is the one writer for a
+player change. Every product caller now uses `writePlayer`, `writeResearchStamp`
+or `stampPlayer`; `addStamp` is imported only by that writer and tests.
+Mission-run queue writes live in `web/lib/mission-run-sync.ts`. `useGameLoop`
+receives a `GamePersistence` port from `useGamePersistence`, so it imports no
+PocketBase, outbox, run-table or Orionids writer. `useAuthSync` keeps auth,
+account UI and routing; local account-save slot reads and clears go through
+`web/lib/account-save-slot.ts`. `useRemoteGameState` owns the `game_states` load,
+compare-and-swap save, outbox queue, reset delete and launch-receipt repair.
+Live proof on 14 Dec: a Moon mining run opened `in_progress` / `transit`,
+changed to `in_progress` / `debrief` with `{"nickel":1}`, and closed
+`completed` / `debrief`. A run whose id was lost on reload also closed on
+debrief. A second save check charted the Moon with the scanning satellite,
+ran the flyby, reloaded `/game/hub`, and read the same chart and flyby back
+from the remote row. The scanning satellite charts; the flyby no longer does.
+The Program/Operations list also locks an uncharted flyby with "Chart this
+location with the scanning satellite first"; this was seen live for Mercury.
+**Location order, 14 Dec.** `web/lib/mission-order.ts` is the one chart -> flyby
+-> surface gate. The mission board, planner and launch check call it. The
+surface button needs a completed flyby; an orbital survey stops at the chart.
+61 focused tests pass. Items 4-5 remain.
 
 ---
 

@@ -16,7 +16,7 @@ This file records the audit evidence. Screen classification is enforced in `web/
 3. **A tutorial hint pointed at the rover.** The `mine-survey` hint existed in the mining try; the flow itself only routes to the rover for missions that declare a starter-rover survey. The hint stays because survey missions do enter the rover screen. First-run mining never entered the rover.
 4. **Two narratives were live at once.** The operating model says Earth refinery L1, sites, deeds and treasury are live; the five-stop note said refinery and settlements were parked. Both cannot be true.
 5. **No contractor wording remains in player copy.** Only the legacy-save migration in `game-state.ts` mentions it, which is correct.
-6. **Narrative Ledger was dev-only** (`dev: true` route; it is now a shipped service screen and the roadmap) and is accurate: client growth planned, market/refining/treasury adapting.
+6. **Narrative Ledger was dev-only** (`dev: true` route; it was later retired, and the route folds to the Hub) and is accurate: client growth planned, market/refining/treasury adapting.
 7. **Registry gaps (SSL-677): resolved.** 14 scene TOMLs had no registry row; all are registered and a test enforces it. Hub subsurface and Targets share an iOS fixture with the Hub shaft and Mission board because iOS has no dedicated scene for them.
 
 ## Decisions
@@ -43,4 +43,4 @@ Academy, crew, hiring and training; Skill tree, skill points and licence grades;
 
 ## Restored 2026-10-24 (shipping this week)
 
-Friends (callsign, requests, daily gifts, read-only visits, presence heartbeat, notification bell) and the Narrative Ledger were deleted in 1eb8b5b6 and restored the same day on web and iOS. World Space Week and the Orionids event were never removed. Friends opens from the Base menu on web and from the top-right HUD on iOS. The Narrative Ledger is now the in-game roadmap: every deleted system above is listed there as planned with how it was previously built, and the Hub menu opens it (role `service`). A friend visit now shows discoveries only, because the field builds it used to show are deleted.
+Friends (callsign, requests, daily gifts, read-only visits, presence heartbeat, notification bell) and the Narrative Ledger were deleted in 1eb8b5b6 and restored the same day on web and iOS. World Space Week and the Orionids event were never removed. Friends opens from the Base menu on web and from the top-right HUD on iOS. The Narrative Ledger was later retired (SSL-892): `/game/narrative-ledger` folds to the Hub, and neither the screen nor `web/lib/data/narrative-ledger.ts` exists. A friend visit now shows discoveries only, because the field builds it used to show are deleted.
