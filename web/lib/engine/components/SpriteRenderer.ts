@@ -6,8 +6,6 @@ import { AssetManager, PLACEHOLDER_TINT } from '../AssetManager'
 
 export interface SpriteRendererData {
   type: 'SpriteRenderer'
-  /** Legacy logical sprite name. Kept for scene round-trip; the web build loads by `textureUrl`. */
-  sprite?: string
   /** Direct asset URL for the sprite texture. */
   textureUrl?: string
   anchorX?: number
@@ -20,7 +18,6 @@ export class SpriteRenderer implements Component {
   gameObject!: GameObject
   private sprite: Sprite | null = null
   private container: Container
-  private spriteName?: string
   private textureUrl?: string
   private anchorX: number
   private anchorY: number
@@ -28,7 +25,6 @@ export class SpriteRenderer implements Component {
   private assets: AssetManager
 
   constructor(data: Omit<SpriteRendererData, 'type'>, container: Container, assets: AssetManager) {
-    this.spriteName = data.sprite
     this.textureUrl = data.textureUrl
     this.anchorX = data.anchorX ?? 0.5
     this.anchorY = data.anchorY ?? 0.5
@@ -72,7 +68,6 @@ export class SpriteRenderer implements Component {
   toJSON(): ComponentData {
     return {
       type: 'SpriteRenderer',
-      ...(this.spriteName !== undefined && { sprite: this.spriteName }),
       ...(this.textureUrl !== undefined && { textureUrl: this.textureUrl }),
       anchorX: this.anchorX,
       anchorY: this.anchorY,
