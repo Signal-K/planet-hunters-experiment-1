@@ -43,7 +43,6 @@ import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
 import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
-import MapPlanet3D from './screens/MapPlanet3D'
 import TakeonBodyPlaceholder from './screens/TakeonBodyPlaceholder'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
@@ -183,9 +182,7 @@ const DEEP_FIELD = (() => {
   return clusters.flatMap(cluster => Array.from({ length: cluster.count }, () => ({
     x: Math.max(1, Math.min(99, cluster.x + (rand() * 2 - 1) * cluster.spreadX)),
     y: Math.max(3, Math.min(97, cluster.y + (rand() * 2 - 1) * cluster.spreadY)),
-    hue: Math.floor(rand() * 4),
     size: rand() > 0.88 ? 0.26 + rand() * 0.18 : 0.08 + rand() * 0.12,
-    ring: rand() > 0.8,
   })))
 })()
 
@@ -251,12 +248,8 @@ const shortName = (name: string) => name.replace(/^\d+\s+/, '')
 
 function MapGlobe({ target }: { target?: Target }) {
   const body = target ?? { id: 'earth', type: 'planet' as const }
-  const [ready, setReady] = useState(false)
-  const onReady = useCallback((value: boolean) => setReady(value), [])
-  const colours = terrainLookForTarget(body).ground
-  return <i className={styles.gxPlanet} data-planet={body.id} data-rendered={ready || undefined}>
-    {!ready && <TakeonBodyPlaceholder target={body} />}
-    <MapPlanet3D targetId={body.id} colours={colours} onReady={onReady} />
+  return <i className={styles.gxPlanet} data-planet={body.id}>
+    <TakeonBodyPlaceholder target={body} />
     <b className={styles.gxPlanetLight} aria-hidden="true" />
   </i>
 }
@@ -387,9 +380,8 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates,
     {STARS.map((s, i) => <i key={i} className={styles.gxStar} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, opacity: s.glow, background: s.tint, color: s.tint }} />)}
     <svg className={styles.gxConstellation} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <g>
-        {DEEP_FIELD.map((star, index) => <g key={index} data-hue={star.hue}>
+        {DEEP_FIELD.map((star, index) => <g key={index}>
           <circle className={styles.gxSystemGlow} cx={star.x} cy={star.y} r={star.size * 3.4} />
-          {star.ring && <ellipse className={styles.gxSystemRing} cx={star.x} cy={star.y} rx={star.size * 2.2} ry={star.size * 0.95} transform={`rotate(-24 ${star.x} ${star.y})`} />}
           <circle className={styles.gxSystemCore} cx={star.x} cy={star.y} r={star.size} />
         </g>)}
       </g>

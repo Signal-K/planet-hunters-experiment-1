@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createOutbox, memoryStore, newRecordId } from './outbox'
-import { executeOnPocketBase } from './pbOutbox'
+import { executeOnPocketBase, gameStateUpsertOwnerMatches } from './pbOutbox'
 import type { PassportResponse } from '@/lib/research/passport'
 import { pbLandnam } from '@/lib/pb-landnam'
 
@@ -48,5 +48,15 @@ describe.skipIf(!live)('web outbox against a local PocketBase', () => {
     await box.flush()
     const replay = await pbLandnam.send<PassportResponse>('/api/community/research/passport', { method: 'GET' })
     expect(replay).toEqual(receipt)
+  })
+
+})
+
+describe('game save outbox ownership', () => {
+  it('accepts only the authenticated owner and matching owner filter', () => {
+    const op = { type: 'upsert' as const, collection: 'game_states', id: 'save', filter: 'user = "owner-a"', data: { user: 'owner-a', state: {}, missions_done: 0 } }
+    expect(gameStateUpsertOwnerMatches(op, 'owner-a')).toBe(true)
+    expect(gameStateUpsertOwnerMatches(op, 'owner-b')).toBe(false)
+    expect(gameStateUpsertOwnerMatches({ ...op, filter: 'user = "owner-b"' }, 'owner-a')).toBe(false)
   })
 })
