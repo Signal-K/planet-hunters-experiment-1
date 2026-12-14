@@ -566,7 +566,18 @@ pass.
 `devPresets` only when a `?preset=` or `?dev=1` route asks for it.
 `DevShortcuts` is a `next/dynamic` chunk. Normal routes no longer include the
 fixture data. The Dev panel and its 69 presets were seen on `/game/hub?dev=1`;
-`/game?preset=cp-mid` and `/game/hub` still load. Items 3-5 remain.
+`/game?preset=cp-mid` and `/game/hub` still load.
+
+**Step 3 started, 14 Dec.** `web/lib/game-state-write.ts` is the one writer
+for a player change. `useGameLoop.setPlayer` and `stampResearch`, the friend
+gift, client sales and the ground-telescope stamp now pass through it.
+Mission-run queue writes now live in `web/lib/mission-run-sync.ts`;
+`useGameLoop` no longer imports PocketBase or the outbox. Live proof on 14 Dec:
+a Moon mining run opened `in_progress` / `transit`, changed to `in_progress` /
+`debrief` with `{"nickel":1}`, and closed `completed` / `debrief`. A run whose
+id was lost on reload also closed on debrief. The full split of `useGameLoop`
+and `useAuthSync` remains, as do the pure probe helpers that still call
+`addStamp` directly. Items 3-5 remain.
 
 ---
 

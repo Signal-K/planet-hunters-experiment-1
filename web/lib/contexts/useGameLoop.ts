@@ -5,6 +5,7 @@ import { loadPlannedCargo } from '@/lib/mission-planner'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { addStamp, isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
+import { writePlayer, writeResearchStamp } from '@/lib/game-state-write'
 import { communityBonusRate } from '@/lib/research/marketplace'
 import { padNeedsService } from '@/lib/data/building-levels'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
@@ -38,9 +39,7 @@ import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
 import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan, chartBodyFromFlyby } from '@/lib/systems/SurveyScanSystem'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
-import { pbShared } from '@/lib/pb'
-import { pbLandnam } from '@/lib/pb-landnam'
-import { queueCreate, queueUpdate } from '@/lib/offline/pbOutbox'
+import { completeMissionRun, landnamUserId, recordMissionLog, setMissionRunPhase, sharedUserId, startMissionRun } from '@/lib/mission-run-sync'
 import { grantOrionidsPlanetFind } from '@/lib/orionids/finds'
 import { queueMeteoriteMastery, queueOrionidsFind } from '@/lib/orionids/persist'
 import { applyClientSale } from '@/lib/client-sales'
@@ -311,10 +310,7 @@ function grantWswBadges(player: Player, type: WswMissionType, at: number, starte
 export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopOpts) {
   const missionRunIdRef = useRef<string | null>(null)
   const setPlayer: React.Dispatch<React.SetStateAction<import('@/lib/game-types').Player>> = useCallback(
-    (update) => setState(s => ({
-      ...s,
-      player: typeof update === 'function' ? update(s.player) : update,
-    })),
+    (update) => setState(s => writePlayer(s, update)),
     [setState],
   )
 
@@ -681,20 +677,17 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         doneSteps: { ...s.doneSteps, 5: true },
       }
     })
-    const userId = pbLandnam.authStore.record?.id
+    const userId = landnamUserId()
     if (userId) {
       // The id is minted here so the run can be updated straight away, even
       // while offline; the outbox replays the create, then its updates, in
       // order once a connection returns (SSL-321). transitStartedAt is unique
       // per launch, so the state write below only ever lands on its own run.
-      const runId = queueCreate('mission_runs', {
-        user: userId,
-        mission_id: currentMission.id,
-        target_id: current.targetId,
-        status: 'in_progress',
-        phase: 'transit',
+      const runId = startMissionRun({
+        userId,
+        missionId: currentMission.id,
+        targetId: current.targetId,
         cargo: currentMission.customPlan?.work === 'deliver' ? { [currentMission.customPlan.mineral]: currentMission.customPlan.amount } : {},
-        launched_at: new Date().toISOString(),
       })
       missionRunIdRef.current = runId
       setState(s => (s.player.activeMission?.id === currentMission.id && s.player.transitStartedAt === launchedTransitStartedAt)
@@ -724,9 +717,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     })
     const runId = stateRef.current.player.missionRunId ?? missionRunIdRef.current
     if (runId && stateRef.current.visualFixture !== 'solar-mining') {
-      queueUpdate('mission_runs', runId, {
-        status: 'in_progress', phase: hasDelivery ? 'transit' : 'debrief', cargo,
-      })
+      setMissionRunPhase(runId, hasDelivery ? 'transit' : 'debrief', cargo)
     }
     // The transit/debrief screen supplies this status in its own persistent
     // readout. A global toast survives the route change and obscures the next
@@ -737,11 +728,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     const startedAt = Date.now()
     setState(s => applyDeliveryArrived(s, startedAt))
     const runId = stateRef.current.player.missionRunId ?? missionRunIdRef.current
-    if (runId) {
-      queueUpdate('mission_runs', runId, {
-        status: 'in_progress', phase: 'delivery',
-      })
-    }
+    if (runId) setMissionRunPhase(runId, 'delivery')
     // The dedicated delivery view has the berth and transfer state in its
     // persistent HUD. Keeping another global notification across this route
     // change makes the compact layout look like a stack of modal surfaces.
@@ -758,11 +745,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       return applyDeliveryUnloadComplete(s, arrivalAt, transitStartedAt)
     })
     const runId = stateRef.current.player.missionRunId ?? missionRunIdRef.current
-    if (runId) {
-      queueUpdate('mission_runs', runId, {
-        status: 'in_progress', phase: 'transit', cargo: {},
-      })
-    }
+    if (runId) setMissionRunPhase(runId, 'transit', {})
     // Transit owns the inbound status. Do not leave a transient toast over
     // the next operation once the transfer screen disappears.
   }, [catalog.targets, setState, stateRef])
@@ -807,7 +790,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     })
     const runId = current.player.missionRunId ?? missionRunIdRef.current
     if (runId && current.visualFixture !== 'solar-mining') {
-      queueUpdate('mission_runs', runId, { status: 'in_progress', phase: 'transit', cargo })
+      setMissionRunPhase(runId, 'transit', cargo)
     }
     addToast(hasDelivery ? 'Redock complete — course set for delivery' : 'Redock complete — return to Earth for recovery', 'ok')
   }, [addToast, catalog.targets, setState, stateRef])
@@ -858,10 +841,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
 
   // SSL-663: one stamp per research task kind per UTC day, for the calendar in the Control Station.
   const stampResearch = useCallback((kind: StampKind, project?: string) => {
-    setState(s => {
-      const player = addStamp(s.player, kind, Date.now(), project)
-      return player === s.player ? s : { ...s, player }
-    })
+    setState(s => writeResearchStamp(s, kind, Date.now(), project))
   }, [setState])
 
   const resolveSurveyScan = useCallback(() => {
@@ -1166,33 +1146,27 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     // second global confirmation leaks it over the following mission setup.
     // The solar stage is an isolated playtest, even in a signed-in browser.
     if (current.visualFixture === 'solar-mining') return
-    const userId = pbShared.authStore.record?.id
+    const userId = sharedUserId()
     if (userId) {
-      queueCreate('mission_log', {
-        user: userId,
-        mission_id: current.missionId,
-        target_id: current.targetId,
-        payout_francs: total,
-        minerals_delivered: effectiveConsumed,
-        missions_done_after: newMissionsDone,
-        completed_at: new Date().toISOString(),
+      recordMissionLog({
+        userId,
+        missionId: current.missionId,
+        targetId: current.targetId,
+        payoutFrancs: total,
+        mineralsDelivered: effectiveConsumed,
+        missionsDoneAfter: newMissionsDone,
       })
     }
     const runId = current.player.missionRunId ?? missionRunIdRef.current
-    const completedRun = {
-      status: 'completed', phase: 'debrief', cargo: current.deliveredCargo ?? current.lastCargo,
-      payout_francs: total, completed_at: new Date().toISOString(),
-    }
-    if (runId) {
-      queueUpdate('mission_runs', runId, completedRun)
-    } else if (userId) {
-      // SSL-553: a run whose id was lost (reload, merge) used to stay in_progress
-      // forever while the save said activeMission = null. Close it by contract.
-      void pbLandnam.collection('mission_runs')
-        .getFullList({ filter: pbLandnam.filter('user = {:user} && status = "in_progress" && mission_id = {:mission}', { user: userId, mission: current.missionId }) })
-        .then(runs => runs.forEach(run => queueUpdate('mission_runs', run.id, completedRun)))
-        .catch(() => {})
-    }
+    // SSL-553: a run whose id was lost (reload, merge) used to stay in_progress
+    // forever while the save said activeMission = null. Close it by contract.
+    completeMissionRun({
+      userId,
+      runId,
+      missionId: current.missionId,
+      cargo: current.deliveredCargo ?? current.lastCargo,
+      payoutFrancs: total,
+    })
     missionRunIdRef.current = null
     // Unconditional analytics event — separate from the (now sampled)
     // survey queue below, so mission-completion volume and drop-off stay

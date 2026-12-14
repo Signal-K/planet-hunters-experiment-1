@@ -309,12 +309,12 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     const amount = giftAmount(mineral)
     if (amount <= 0 || (state.player.stash?.[mineral] ?? 0) < amount) throw new Error('Not enough in your stash')
     await sendFriendGiftRequest(recipientId, mineral)
-    setState(s => {
-      const have = s.player.stash?.[mineral] ?? 0
-      const stash = { ...(s.player.stash ?? {}), [mineral]: Math.max(0, have - amount) }
-      return { ...s, player: addStamp({ ...s.player, stash }, 'gift', Date.now()) }
+    loop.setPlayer(player => {
+      const have = player.stash?.[mineral] ?? 0
+      const stash = { ...(player.stash ?? {}), [mineral]: Math.max(0, have - amount) }
+      return addStamp({ ...player, stash }, 'gift', Date.now())
     })
-  }, [state.player.stash])
+  }, [loop.setPlayer, state.player.stash])
   // Sync location changes to the URL. Mission creation is one location at
   // /game/missions; its target, vehicle, and preflight steps stay in React
   // state and never trigger a Next route transition.

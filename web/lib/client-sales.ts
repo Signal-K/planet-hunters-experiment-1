@@ -8,7 +8,8 @@
 //     does not push the market price down (it never reaches the open market).
 
 import { CLIENT_SLOTS } from '@/lib/data/clients'
-import { stampDayKey, addStamp } from '@/lib/research/stamps'
+import { stampDayKey } from '@/lib/research/stamps'
+import { writeResearchStamp } from '@/lib/game-state-write'
 import { sellUnitPrice } from '@/lib/systems/EconomySystem'
 import type { GameState, Player } from '@/lib/game-types'
 export const CLIENT_SALE_DAILY_UNITS = 10
@@ -50,8 +51,11 @@ export function applyClientSale(s: GameState, clientId: string, level: number, m
   stash[mineral] = row.held - units
   if (stash[mineral] <= 0) delete stash[mineral]
   const clientSales = { ...(s.player.clientSales ?? {}), [clientId]: { day: stampDayKey(now), units: soldToday(s.player.clientSales, clientId, now) + units } }
-  const player = addStamp({ ...s.player, stash, clientSales, francs: s.player.francs + row.price * units }, 'exchange-sale', now)
-  return { ...s, player }
+  return writeResearchStamp(
+    { ...s, player: { ...s.player, stash, clientSales, francs: s.player.francs + row.price * units } },
+    'exchange-sale',
+    now,
+  )
 }
 
 /** Two saves: the later day wins; on the same day the larger count (sales only add up). */

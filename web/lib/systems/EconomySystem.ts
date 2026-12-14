@@ -7,7 +7,7 @@ import { rocketPrice } from '@/lib/rockets'
 // Covers: sell minerals, refinery queue, launchpad upgrade.
 
 import type { GameState } from '@/lib/game-types'
-import { addStamp } from '@/lib/research/stamps'
+import { writeResearchStamp } from '@/lib/game-state-write'
 import { STRUCTURE_PRICES } from '@/lib/data/economy'
 import { nextGroundTelescopeId } from './InstrumentFeedSystem'
 import type { ShipRoomKind, RocketModel, } from '@/lib/data'
@@ -161,15 +161,15 @@ export function applyBuildGroundTelescope(s: GameState): GameState {
   if (!id) return s
   if (!s.player.explorationUnlocked) return s
   if (s.player.francs < STRUCTURE_PRICES.groundTelescope) return s
-  return {
+  // SSL-852: building a telescope is putting an agency craft up, the same research stamp as a launch.
+  return writeResearchStamp({
     ...s,
-    // SSL-852: building a telescope is putting an agency craft up, the same research stamp as a launch.
-    player: addStamp({
+    player: {
       ...s.player,
       francs: s.player.francs - STRUCTURE_PRICES.groundTelescope,
       placed: [...s.player.placed, id],
-    }, 'launch', Date.now(), 'asteroid-discovery'),
-  }
+    },
+  }, 'launch', Date.now(), 'asteroid-discovery')
 }
 
 /** Buy the rocket a mission will fly. Francs used to be deducted inline in
