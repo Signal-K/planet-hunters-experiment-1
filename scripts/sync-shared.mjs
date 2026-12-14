@@ -53,7 +53,7 @@ const start = css.indexOf(begin);
 const finish = css.indexOf(end);
 if (start < 0 || finish < start) throw new Error("globals.css is missing generated shared-token markers");
 const nextCss = `${css.slice(0, start)}${cssBlock()}${css.slice(finish + end.length)}`;
-for (const anchor of ["--ln-void: #0a0a0c", "--ln-amber: #175f9b", "--ln-map-sun: #eefcff", "--ln-blueprint-bg: #eef3f8", "--ln-play: #2ec4b6"]) {
+for (const anchor of ["--ln-void: #0a0a0c", "--ln-amber: #175f9b", "--ln-map-sun: #eefcff", "--ln-blueprint-bg: #10182c", "--ln-blueprint-paper: #173d56", "--ln-blueprint-ink: #f4efe4", "--ln-play: #2ec4b6"]) {
   if (!nextCss.includes(anchor)) throw new Error(`Generated palette dropped ${anchor}`);
 }
 // SSL-520 dusk scene rules live outside the generated block. Regenerating tokens must not delete them.
