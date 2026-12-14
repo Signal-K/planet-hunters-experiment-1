@@ -134,7 +134,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, r
     setMountKey(key => key + 1)
     setMounted(true)
   }
-  if (outpostOpen) return <PlayerOutpostField target={target} onBack={() => void closeOutpost()} />
+  if (outpostOpen) return <PlayerOutpostField target={target} siteId={solarFieldId(target.id, zone)} onBack={() => void closeOutpost()} />
   return <div className={styles.screen} data-testid="solar-mining-preview">
     {mounted && <div className={styles.field} inert={busy}><TakeOnMount key={mountKey} ref={ref} adapter={adapter} missionId={solarFieldId(target.id, zone)} bodyId={takeonBodyForTarget(target)}
       target={target} zone={zone} rover={rover} startView="iso" requireSolarTerrain allowSolarFieldCreation solarMining

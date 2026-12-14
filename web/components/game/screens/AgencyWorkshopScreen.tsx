@@ -12,6 +12,7 @@ import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { weekKey } from '@/lib/research/paths'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { activeVehicleFor, vehicleReadiness, WORKSHOP_SOCKETS } from '@/lib/launchpad/vehicle'
+import { consumeWorkshopStation } from '@/lib/mission-board-nav'
 import type { RocketModel } from '@/lib/data'
 import type { BuilderSlot } from '@/lib/launchpad/rocketBuilder'
 import type { useGame } from '@/game-context'
@@ -40,7 +41,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const [now, setNow] = useState(0)
   // The Workshop starts on the hull that is already assembled for this job, not on the best blueprint.
   const [selectedRocketId, setSelectedRocketId] = useState(() => activeVehicleFor(player)?.rocketId ?? agencyRocket(player).id)
-  const [selectedSlotId, setSelectedSlotId] = useState('cargo-hold')
+  const [selectedSlotId, setSelectedSlotId] = useState(() => consumeWorkshopStation() ?? 'cargo-hold')
   const [partIndex, setPartIndex] = useState(0)
   const [fitMessage, setFitMessage] = useState('')
   useEffect(() => setNow(Date.now()), [])

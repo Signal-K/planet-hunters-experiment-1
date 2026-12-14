@@ -6,17 +6,15 @@ import type { Target } from '@/lib/data'
 import { useGame } from '@/game-context'
 import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnMount'
 import { takeonBodyForTarget } from '@/lib/takeon/bodies'
-import { LandnamSync } from '@/lib/takeon/LandnamSync'
+import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { commitFirstOutpostGate, habitatConstructionStep, outpostMiningFailureHint } from '@/lib/progression/playerOutpost'
 
-const FIELD_ID = (targetId: string) => `player-outpost-${targetId}`
-
 /** Authenticated, durable outpost construction in the ordinary post-lander field. */
-export default function PlayerOutpostField({ target, onBack }: { target: Target; onBack: () => void }) {
+export default function PlayerOutpostField({ target, siteId, onBack }: { target: Target; siteId: string; onBack: () => void }) {
   const game = useGame()
   const ref = useRef<TakeOnMountHandle>(null)
-  const adapter = useMemo(() => new LandnamSync(), [game.authUserId])
+  const adapter = useMemo(() => new SolarFieldSync(), [game.authUserId])
   const rover = useMemo(() => defaultSpec(), [])
   const [state, setState] = useState<MissionState | null>(null)
   const [status, setStatus] = useState('Move the rover with the arrows. Drill nearby ground to collect TakeOn materials.')
@@ -24,7 +22,7 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
   const [habitatSelected, setHabitatSelected] = useState(false)
   const verification = useRef(false)
   const marked = useRef(false)
-  const fieldId = FIELD_ID(target.id)
+  const fieldId = siteId
   const habitatReady = !!state?.structures.some(structure => structure.type === 'habitat')
   const hasFrame = !!state?.structures.some(structure => structure.type === 'habitat-frame')
   const hasPower = !!state?.structures.some(structure => structure.type === 'solar-array' || structure.type === 'generator')
@@ -108,7 +106,7 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
     </header>
     {!authenticatedField ? <div role="status" style={{ display: 'grid', placeContent: 'center', textAlign: 'center', padding: 24, border: '1px solid #34475b', borderRadius: 8 }}><h3>Connect your account to build an outpost</h3><p>This field must be saved to your signed-in Landnam account before it can unlock client contracts.</p><button type="button" onClick={onBack}>Back to mining</button></div> : <>
     <div style={{ position: 'relative', minHeight: 0, overflow: 'hidden', border: '1px solid #34475b', borderRadius: 8 }}>
-      <TakeOnMount ref={ref} adapter={adapter} missionId={fieldId} bodyId={takeonBodyForTarget(target)} target={target} rover={rover} startView="iso"
+      <TakeOnMount ref={ref} adapter={adapter} missionId={fieldId} bodyId={takeonBodyForTarget(target)} target={target} rover={rover} startView="iso" requireSolarTerrain solarMining
         onReady={mission => { setState(mission); void verifyAndPersistGate(mission) }}
         onEvent={event => {
           if (event.type === 'mined') { setStatus(`${event.payload.amount} ${event.payload.resource ?? 'surface material'} collected from the tile.`); syncState() }
@@ -128,12 +126,7 @@ export default function PlayerOutpostField({ target, onBack }: { target: Target;
       <p aria-live="polite" aria-label="Rover cargo" data-testid="outpost-cargo" style={{ margin: 0, color: '#b9c8d6' }}>
         Rover cargo: {Object.entries(state?.rover.cargo ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0).map(([resource, amount]) => `${resource} ${amount}`).join(' · ') || 'empty'}
       </p>
-      <div role="list" aria-label="Moon resource guide" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 14px', color: '#c8d4df' }}>
-        <span role="listitem"><i aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 12, marginRight: 5, background: '#8d8a86' }} />Crater highlands · iron ×2</span>
-        <span role="listitem"><i aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 12, marginRight: 5, background: '#9aa3b4' }} />Metallic regolith · titanium ×1</span>
-        <span role="listitem"><i aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 12, marginRight: 5, background: '#b8b6a7' }} />Silica-rich regolith · silica ×2</span>
-      </div>
-      <p style={{ margin: 0, color: '#b9c8d6' }}>Moon resources: drill Crater highlands for iron (2 per tile), Metallic regolith for titanium (1), and Silica-rich regolith for silica (2). Recipes use 2 iron → 1 plate and 2 silica → 1 glass. Starter foundation: 2 plates, 1 glass, 1 titanium; solar array: 2 iron, 2 silica. Place the foundation, choose Habitat, then power it; the engine completes it after about 30 powered seconds.</p>
+      <p style={{ margin: 0, color: '#b9c8d6' }}>This is the same saved landing site and rover. Drill local resource tiles, refine materials when needed, place the habitat foundation, choose Habitat, then power it. The TakeOn field saves construction progress as you work.</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <div role="group" aria-label="Move rover" style={{ display: 'inline-flex', gap: 4 }}>
           <button type="button" aria-label="Move rover right" onClick={() => ref.current?.move(0)}>→</button>

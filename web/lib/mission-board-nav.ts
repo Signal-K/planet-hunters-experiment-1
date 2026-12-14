@@ -4,6 +4,7 @@ let pending: MissionBoardTab | null = null
 let pendingEvent: string | null = null
 let pendingMineral: string | null = null
 let pendingSite: { targetId: string; runId: string | null } | null = null
+let pendingWorkshopStation: 'lander' | null = null
 let lastTab: MissionBoardTab | null = null
 
 /** The tab the player last used. Coming back to the board (Back from a launch review, a remount) keeps it instead of snapping to Contracts. */
@@ -29,6 +30,17 @@ export function requestMissionBoardSite(tab: 'free' | 'contracts', targetId: str
 
 export function pendingMissionBoardSite(): { targetId: string; runId: string | null } | null {
   return pendingSite
+}
+
+/** Return from the board's lander gate to the exact Workshop station. */
+export function requestWorkshopStation(station: 'lander'): void {
+  pendingWorkshopStation = station
+}
+
+export function consumeWorkshopStation(): 'lander' | null {
+  const station = pendingWorkshopStation
+  pendingWorkshopStation = null
+  return station
 }
 
 /** Next Mission Board open lands on this tab (Program from the telescope prompt, for example). */

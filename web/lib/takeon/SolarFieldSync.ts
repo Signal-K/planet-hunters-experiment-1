@@ -33,6 +33,24 @@ export class SolarFieldSync extends LandnamSync {
   private site: string | null = null
   private tail: Promise<void> = Promise.resolve()
 
+  /** Read the same versioned solar field that the rover edits before opening the client-contract gate. */
+  override async hasPersistedHabitat(id: string): Promise<boolean> {
+    await this.tail
+    const owner = this.owner ?? pbLandnam.authStore.record?.id ?? null
+    if (!owner || pbLandnam.authStore.record?.id !== owner || !pbLandnam.authStore.token) return false
+    const generalOutbox = getOutbox()
+    await generalOutbox.flush()
+    if (await generalOutbox.has(op => op.type === 'solar-field' && op.user === owner && op.site === id)) return false
+    const outbox = getSolarFieldOutbox()
+    await outbox.flush()
+    if (outbox.pending().some(item => item.op.type === 'solar-field' && item.op.user === owner && item.op.site === id)) return false
+    const result = await pbLandnam.send<{ revision: number; state: MissionState | null }>('/api/solar-fields', { query: { site: id }, requestKey: null })
+    if (pbLandnam.authStore.record?.id !== owner || !Number.isSafeInteger(result.revision) || !result.state || result.state.id !== id) return false
+    const identity = readSolarFieldIdentity(result.state.coreSnapshot)
+    if (!identity || solarFieldId(identity.bodyId, identity.zone) !== id) return false
+    return result.state.structures.some(structure => structure.type === 'habitat')
+  }
+
   override async loadMission(id: string): Promise<MissionState | null> {
     await this.tail
     const owner = pbLandnam.authStore.record?.id
