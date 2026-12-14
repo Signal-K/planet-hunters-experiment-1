@@ -18,7 +18,10 @@ import { installChunkRecovery } from '@/lib/chunk-recovery'
 import { queueEventBadge, queueFragmentLedger, queueMeteoriteMastery, queueOrionidsFind, readAtlasLookedUp } from '@/lib/orionids/persist'
 import { grantLookedUp, LOOKED_UP_BADGE_ID, LOOKED_UP_LANDNAM_SUBJECT, LOOKED_UP_MARKER } from '@/lib/orionids/looked-up'
 import { ORIONIDS_EVENT_ID } from '@/lib/orionids/finds'
-import DevShortcuts from '@/components/dev/DevShortcuts'
+import dynamic from 'next/dynamic'
+import { isDevLauncherEnabled } from '@/lib/devAccess'
+
+const DevShortcuts = dynamic(() => import('@/components/dev/DevShortcuts'), { ssr: false })
 import ClerkGate from '@/components/game/ClerkGate'
 import AuthGateSheet from '@/components/game/AuthGateSheet'
 import SettingsSheet from '@/components/game/SettingsSheet'
@@ -59,7 +62,12 @@ function GameChrome({ children }: { children: ReactNode }) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [friendsOpen, setFriendsOpen] = useState(false)
   const [orionidsEntryActive, setOrionidsEntryActive] = useState(false)
+  const [devShortcuts, setDevShortcuts] = useState(false)
   const { phase: backdropSkyPhase } = useTimeOfDay()
+
+  useEffect(() => {
+    setDevShortcuts(isDevLauncherEnabled() && new URLSearchParams(window.location.search).get('dev') === '1')
+  }, [])
 
   useEffect(() => {
     if (!game.hydrated || !game.authUserId || game.authGateOpen || game.awaitingRemoteState) return
@@ -353,7 +361,7 @@ function GameChrome({ children }: { children: ReactNode }) {
         <div className="game-stage-main">
           <OrionidsShowerChrome />
           <LandnamSyncStatus />
-          <DevShortcuts />
+          {devShortcuts && <DevShortcuts />}
           {/* Suite return rail (SSL-296): hop back to the SSC garden / Spectra. */}
           {/* The route page remains mounted below as a URL/state synchronizer,
               but the visible game tree belongs to this persistent layout. */}

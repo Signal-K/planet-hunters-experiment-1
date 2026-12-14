@@ -560,7 +560,13 @@ London and kept it after a reload (latitude 52, timezone Europe/London).
 groups and the preview map; the hand-kept `DEV_GROUPS` array and the
 `preview-target` `SCREENS` table are gone. `sync:shared --check` reports drift.
 The 81 registered rows pass the scene check, and the focused registry tests
-pass. Items 2-5 remain.
+pass.
+
+**Step 2, 14 Dec.** The game provider, the game layout and Settings load
+`devPresets` only when a `?preset=` or `?dev=1` route asks for it.
+`DevShortcuts` is a `next/dynamic` chunk. Normal routes no longer include the
+fixture data. The Dev panel and its 69 presets were seen on `/game/hub?dev=1`;
+`/game?preset=cp-mid` and `/game/hub` still load. Items 3-5 remain.
 
 ---
 
