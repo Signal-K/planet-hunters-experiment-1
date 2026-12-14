@@ -96,7 +96,8 @@ to be visible to him as it happens.
   Do not add others.
 - Every gameplay surface is an in-world scene, not a card grid. Every scene and
   mission must have an authored fixture and a deep link. Register it in
-  `qa/scenes.json` and `scripts/preview-target.mjs` so it can be launched alone.
+  `shared/authoring/qa/scenes.json`; `npm run sync:shared` writes the runtime
+  registry and preview map.
 - Scene and mission data lives in `shared/authoring/`; run
   `node scripts/authoring.mjs check` after changing it. Never hand-edit its
   generated runtime outputs.

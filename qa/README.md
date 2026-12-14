@@ -1,7 +1,8 @@
 # Scene registry
 
-`scenes.json` is the launch registry for authored web fixtures, so one screen
-can be debugged without a playthrough. A row is a debugging fixture, not the
+`shared/authoring/qa/scenes.json` is the source. `npm run sync:shared` writes
+`qa/scenes.json`, the DEV panel groups and the preview map; do not edit the
+copy. The registry lets one screen be debugged without a playthrough. A row is a debugging fixture, not the
 acceptance path; play the real `/game` route to accept a change. Every row must name a preset
 whose screen is in `GAME_SCREENS`. A row with a retired screen shows the Base
 instead and fails `--check`, so do not register one. `scene-registry-parity`

@@ -9,17 +9,11 @@ const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1)!
 const TRANSPORT_MISSION = MISSIONS.find(m => m.id === 'lnm_m3_relay_bennu_vesta')!
 
 describe('DEV_GROUPS', () => {
-  it('has groups for each agency training stage (SSL-332)', () => {
+  it('groups the authored registry by flow', () => {
     const labels = DEV_GROUPS.map(g => g.label)
-    expect(labels).toContain('Extraction')
-    expect(labels).toContain('Transport')
-    // Post-onboarding story mission (telescope launch) — replayable once
-    // self-directed + the space telescope are built.
-    expect(labels).toContain('First Satellite Launch')
-    expect(labels).toContain('Recent UI')
-    expect(labels).toContain('Gaps and checkpoints')
-    expect(labels).toHaveLength(5)
-    expect(labels).not.toContain('Mission 2')
+    expect(labels).toContain('Base, contract, launch, mine, debrief, build')
+    expect(labels).toContain('Sky events and special missions')
+    expect(new Set(labels).size).toBe(labels.length)
   })
 
   it('every game-state shot resolves to a non-null preset', () => {

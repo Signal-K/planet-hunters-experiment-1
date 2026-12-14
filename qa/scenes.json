@@ -1,777 +1,799 @@
 {
- "flows": {
-  "onboarding": "First run and Flight Plan",
-  "core-loop": "Base, contract, launch, mine, debrief, build",
-  "ship": "Rocket art and customiser",
-  "instruments": "Telescopes and classification",
-  "field": "Rover on a surface",
-  "progression": "Skills, academy, refinery",
-  "records": "Logs",
-  "chrome": "Shared chrome"
- },
- "viewports": {
-  "ph": [
-   390,
-   844
+  "flows": {
+    "onboarding": "First run and Flight Plan",
+    "core-loop": "Base, contract, launch, mine, debrief, build",
+    "ship": "Rocket art and customiser",
+    "instruments": "Telescopes and classification",
+    "field": "Rover on a surface",
+    "progression": "Skills, academy, refinery",
+    "records": "Logs",
+    "chrome": "Shared chrome",
+    "events": "Sky events and special missions"
+  },
+  "viewports": {
+    "ph": [
+      390,
+      844
+    ],
+    "ls": [
+      926,
+      428
+    ],
+    "dk": [
+      1440,
+      900
+    ]
+  },
+  "scenes": [
+    {
+      "id": "agency-gradient",
+      "name": "Earned agency gradient",
+      "flow": "onboarding",
+      "web": "ui-agency-gradient",
+      "tickets": [
+        "SSL-895"
+      ],
+      "objective": "Preview and save the earned Mars gradient on the shared Takeon rover."
+    },
+    {
+      "id": "timed-asteroid",
+      "name": "Timed asteroid mining",
+      "flow": "core-loop",
+      "web": "ui-timed-asteroid",
+      "tickets": [
+        "SSL-911",
+        "SSL-912"
+      ],
+      "objective": "Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."
+    },
+    {
+      "id": "timed-comet",
+      "name": "Timed comet gas capture",
+      "flow": "core-loop",
+      "web": "ui-timed-comet",
+      "tickets": [
+        "SSL-911",
+        "SSL-912"
+      ],
+      "objective": "Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."
+    },
+    {
+      "id": "flight-base",
+      "name": "Base with active flight",
+      "flow": "core-loop",
+      "web": "sandbox-transit-base",
+      "tickets": [
+        "SSL-942"
+      ],
+      "objective": "Review live orbital progress from Base and use Jump in to return to manual flight control."
+    },
+    {
+      "id": "ground-telescope-upgrades",
+      "name": "Ground telescope upgrades",
+      "flow": "progression",
+      "web": "hub-telescope-upgrades",
+      "native": "ground-telescope-upgrades-phone",
+      "tickets": [
+        "SSL-855",
+        "SSL-802"
+      ],
+      "objective": "Open Menu > Build. Upgrade the unplaced telescope with 1 U iron, then 2 U; level 3 disables further upgrades. Place it to observe."
+    },
+    {
+      "id": "hub",
+      "name": "Earth Base",
+      "flow": "core-loop",
+      "web": "m1-hub",
+      "native": "hub-phone",
+      "tickets": [
+        "SSL-345",
+        "SSL-451",
+        "SSL-873",
+        "SSL-875"
+      ]
+    },
+    {
+      "id": "constellation-hub",
+      "name": "Base with unlocked constellation",
+      "flow": "core-loop",
+      "web": "constellation-hub",
+      "native": "hub-constellations-landscape",
+      "tickets": [
+        "SSL-684"
+      ]
+    },
+    {
+      "id": "location-scan",
+      "name": "Satellite location survey",
+      "flow": "core-loop",
+      "web": "ui-location-scan",
+      "tickets": [
+        "SSL-870"
+      ],
+      "aliasOf": "missions",
+      "objective": "Capture three aligned orbital readings, then choose an unlocked mission at that location."
+    },
+    {
+      "id": "mission-board",
+      "name": "Contract board",
+      "flow": "core-loop",
+      "web": "ui-mission-board",
+      "native": "launchpad-ops-phone",
+      "tickets": [
+        "SSL-425"
+      ],
+      "aliasOf": "missions"
+    },
+    {
+      "id": "launch-review",
+      "name": "Launch review",
+      "flow": "core-loop",
+      "web": "ui-launch-review",
+      "native": "launch-review-phone",
+      "tickets": [
+        "SSL-426",
+        "SSL-450",
+        "SSL-411"
+      ]
+    },
+    {
+      "id": "mining",
+      "name": "Mining",
+      "flow": "core-loop",
+      "web": "m1-mining",
+      "native": "mining-laser-live",
+      "tickets": [
+        "SSL-411",
+        "SSL-709",
+        "SSL-430"
+      ]
+    },
+    {
+      "id": "mining-survey",
+      "name": "Mining mapped probe findings",
+      "flow": "core-loop",
+      "web": "ui-mining-survey",
+      "nativeDeferred": "Probe readings are not yet in the native companion model (SSL-773/851 scope); ordinary native mining remains supported.",
+      "tickets": [
+        "SSL-879"
+      ]
+    },
+    {
+      "id": "mining-actions",
+      "name": "Mining action row",
+      "flow": "core-loop",
+      "web": "m1-mining",
+      "native": "mining-actionrow-phone",
+      "tickets": [
+        "SSL-411"
+      ]
+    },
+    {
+      "id": "play-loop",
+      "name": "Core loop start",
+      "flow": "core-loop",
+      "web": "loop-base",
+      "nativeDeferred": "Web only.",
+      "tickets": [
+        "SSL-892"
+      ]
+    },
+    {
+      "id": "free-mining-silo-full",
+      "name": "Free mining run, silo full",
+      "flow": "core-loop",
+      "web": "ui-free-mining-silo-full",
+      "nativeDeferred": "Web only.",
+      "tickets": [
+        "SSL-845"
+      ]
+    },
+    {
+      "id": "free-mining",
+      "name": "Free mining run",
+      "flow": "core-loop",
+      "web": "ui-free-mining",
+      "native": "mining-laser-live",
+      "tickets": [
+        "SSL-711",
+        "SSL-863"
+      ]
+    },
+    {
+      "id": "focus-run",
+      "name": "Materials focus run",
+      "flow": "core-loop",
+      "web": "ui-focus-run",
+      "native": "mining-focus-run",
+      "tickets": [
+        "SSL-840"
+      ],
+      "note": "A construction goal bigger than the hold: return a partial haul, store it, and the next trip asks only for the rest. iOS board view: mission-focus-run-phone."
+    },
+    {
+      "id": "leonids-shower-mining",
+      "name": "Leonids shower run",
+      "flow": "core-loop",
+      "web": "ui-leonids-shower-mining-fresh",
+      "native": "mining-shower-live",
+      "tickets": [
+        "SSL-658",
+        "SSL-863"
+      ]
+    },
+    {
+      "id": "orionids-shower-mining",
+      "name": "Orionids shower run",
+      "flow": "core-loop",
+      "web": "ui-orionids-shower-mining-fresh",
+      "native": "mining-shower-live",
+      "tickets": []
+    },
+    {
+      "id": "flight",
+      "name": "Transit",
+      "flow": "core-loop",
+      "web": "telescope-transit",
+      "native": "flight-live",
+      "tickets": []
+    },
+    {
+      "id": "debrief",
+      "name": "Debrief",
+      "flow": "core-loop",
+      "web": "m1-debrief",
+      "native": "debrief-phone",
+      "tickets": [
+        "SSL-462",
+        "SSL-874"
+      ]
+    },
+    {
+      "id": "customiser",
+      "name": "Ship customiser",
+      "flow": "ship",
+      "web": "ship-customizer",
+      "native": "hangar-workshop-phone",
+      "tickets": [
+        "SSL-427",
+        "SSL-472"
+      ]
+    },
+    {
+      "id": "hangar-assembly",
+      "name": "Hangar assembly",
+      "flow": "ship",
+      "web": "ui-hangar-assembly",
+      "native": "hangar-workshop-phone",
+      "tickets": [
+        "SSL-427"
+      ],
+      "aliasOf": "hangar"
+    },
+    {
+      "id": "mission-log",
+      "name": "Mission log",
+      "flow": "records",
+      "web": "ui-mission-log",
+      "native": "mission-log-phone",
+      "tickets": [],
+      "aliasOf": "mission-history"
+    },
+    {
+      "id": "signal-dialogue",
+      "name": "Signals ready dismissal",
+      "flow": "records",
+      "web": "ui-signal-dialogue",
+      "native": "hub-phone",
+      "tickets": [
+        "SSL-868"
+      ],
+      "objective": "Dismiss the current signals, navigate away and back; the popup stays closed while the Data hub remains accessible."
+    },
+    {
+      "id": "sky-dialogue",
+      "name": "Sky dialogue",
+      "flow": "records",
+      "web": "ui-sky-dialogue",
+      "native": "community-research-phone",
+      "tickets": [
+        "SSL-790"
+      ]
+    },
+    {
+      "id": "mission-planner",
+      "name": "Mission planner",
+      "flow": "core-loop",
+      "web": "ui-mission-planner",
+      "nativeDeferred": "SSL-851 explicitly schedules iOS after web",
+      "tickets": [
+        "SSL-851"
+      ]
+    },
+    {
+      "id": "planner-survey",
+      "name": "Survey mission planner",
+      "flow": "core-loop",
+      "web": "ui-mission-planner-survey",
+      "nativeDeferred": "SSL-851 explicitly schedules iOS after web",
+      "tickets": [
+        "SSL-851"
+      ]
+    },
+    {
+      "id": "planner-delivery",
+      "name": "Delivery mission planner",
+      "flow": "core-loop",
+      "web": "ui-mission-planner-delivery",
+      "nativeDeferred": "SSL-851 explicitly schedules iOS after web",
+      "tickets": [
+        "SSL-851"
+      ]
+    },
+    {
+      "id": "rocket-workshop",
+      "name": "Rocket workshop",
+      "flow": "core-loop",
+      "web": "ui-rocket-workshop",
+      "nativeDeferred": "iOS comes in cycle 13 — Liam, SSL-850 comment, 19 Nov 2026",
+      "tickets": [
+        "SSL-850"
+      ]
+    },
+    {
+      "id": "first-fab",
+      "name": "Fab, first mission",
+      "flow": "core-loop",
+      "web": "m1-fab",
+      "native": "first-fab-live",
+      "tickets": []
+    },
+    {
+      "id": "first-return",
+      "name": "Return flight",
+      "flow": "core-loop",
+      "web": "m1-return",
+      "native": "return-live",
+      "tickets": []
+    },
+    {
+      "id": "first-home",
+      "name": "Home delivery sheet",
+      "flow": "core-loop",
+      "web": "m1-home",
+      "native": "home-live",
+      "tickets": []
+    },
+    {
+      "id": "transport-hub",
+      "name": "Transport hub",
+      "flow": "core-loop",
+      "web": "transport-hub",
+      "native": "transport-hub-live",
+      "tickets": []
+    },
+    {
+      "id": "transport-fab",
+      "name": "Transport fab",
+      "flow": "core-loop",
+      "web": "transport-fab",
+      "native": "transport-fab-live",
+      "tickets": []
+    },
+    {
+      "id": "transport-mining",
+      "name": "Transport mining",
+      "flow": "core-loop",
+      "web": "transport-mining",
+      "native": "transport-mining-live",
+      "tickets": []
+    },
+    {
+      "id": "solar-site-mining",
+      "name": "Solar site mining",
+      "flow": "core-loop",
+      "web": "solar-site-mining",
+      "tickets": [
+        "SSL-891"
+      ]
+    },
+    {
+      "id": "solar-field-mining",
+      "name": "Solar field mining preview",
+      "flow": "core-loop",
+      "web": "solar-field-mining",
+      "tickets": [
+        "SSL-891",
+        "SSL-897"
+      ]
+    },
+    {
+      "id": "solar-playtest",
+      "name": "Solar mission playtest",
+      "flow": "core-loop",
+      "web": "solar-playtest",
+      "tickets": [
+        "SSL-891",
+        "SSL-897"
+      ]
+    },
+    {
+      "id": "solar-site-delivery",
+      "name": "Solar site delivery",
+      "flow": "core-loop",
+      "web": "solar-site-delivery",
+      "tickets": [
+        "SSL-891"
+      ]
+    },
+    {
+      "id": "transport-delivery",
+      "name": "Transport delivery",
+      "flow": "core-loop",
+      "web": "transport-delivery",
+      "native": "transport-delivery-live",
+      "tickets": []
+    },
+    {
+      "id": "transport-debrief",
+      "name": "Transport debrief",
+      "flow": "core-loop",
+      "web": "transport-debrief",
+      "native": "transport-debrief-live",
+      "tickets": []
+    },
+    {
+      "id": "telescope-hub",
+      "name": "Telescope hub",
+      "flow": "instruments",
+      "web": "telescope-hub",
+      "native": "telescope-hub-live",
+      "tickets": []
+    },
+    {
+      "id": "telescope-fab",
+      "name": "Telescope fab",
+      "flow": "instruments",
+      "web": "telescope-fab",
+      "native": "telescope-fab-live",
+      "tickets": []
+    },
+    {
+      "id": "telescope-debrief",
+      "name": "Telescope debrief",
+      "flow": "instruments",
+      "web": "telescope-debrief",
+      "native": "telescope-debrief-live",
+      "tickets": []
+    },
+    {
+      "id": "landing",
+      "name": "Landing",
+      "flow": "core-loop",
+      "web": "ui-landing",
+      "native": "landing-live",
+      "tickets": []
+    },
+    {
+      "id": "landing-ascend",
+      "name": "Landing: ascent",
+      "flow": "core-loop",
+      "web": "ui-landing-ascend",
+      "native": "landing-live",
+      "tickets": []
+    },
+    {
+      "id": "rocket-buy",
+      "name": "Rocket buy",
+      "flow": "ship",
+      "web": "ui-rocket-buy",
+      "native": "rocket-buy-live",
+      "tickets": []
+    },
+    {
+      "id": "hangar-surveyor",
+      "name": "Hangar: Surveyor",
+      "flow": "ship",
+      "web": "ui-hangar-surveyor",
+      "native": "hangar-surveyor-phone",
+      "tickets": [
+        "SSL-611"
+      ]
+    },
+    {
+      "id": "cp-early",
+      "name": "Checkpoint early (~15 min)",
+      "flow": "core-loop",
+      "web": "cp-early",
+      "native": "cp-early",
+      "tickets": []
+    },
+    {
+      "id": "cp-mid",
+      "name": "Checkpoint mid (~35 min)",
+      "flow": "core-loop",
+      "web": "cp-mid",
+      "native": "cp-mid",
+      "tickets": []
+    },
+    {
+      "id": "cp-late",
+      "name": "Checkpoint late (~55 min)",
+      "flow": "core-loop",
+      "web": "cp-late",
+      "native": "cp-late",
+      "tickets": []
+    },
+    {
+      "id": "delivery",
+      "name": "Cargo Delivery",
+      "flow": "core-loop",
+      "web": "transport-delivery",
+      "native": "transport-delivery-live",
+      "tickets": []
+    },
+    {
+      "id": "fab",
+      "name": "Assembly",
+      "flow": "core-loop",
+      "web": "telescope-fab",
+      "native": "telescope-fab-live",
+      "tickets": []
+    },
+    {
+      "id": "hangar",
+      "name": "Hangar",
+      "flow": "ship",
+      "web": "ui-hangar-assembly",
+      "native": "hangar-workshop-phone",
+      "tickets": []
+    },
+    {
+      "id": "mission-history",
+      "name": "Mission Log",
+      "flow": "records",
+      "web": "ui-mission-log",
+      "native": "mission-log-phone",
+      "tickets": []
+    },
+    {
+      "id": "missions",
+      "name": "Mission Board",
+      "flow": "core-loop",
+      "web": "ui-mission-board",
+      "native": "mission-board-live",
+      "tickets": [
+        "SSL-876"
+      ]
+    },
+    {
+      "id": "targets",
+      "name": "Solar System Map",
+      "flow": "core-loop",
+      "web": "ui-target-picker",
+      "native": "mission-board-live",
+      "tickets": []
+    },
+    {
+      "id": "transit",
+      "name": "Transit",
+      "flow": "core-loop",
+      "web": "sandbox-transit",
+      "native": "transit-live",
+      "tickets": []
+    },
+    {
+      "id": "clients-surplus",
+      "name": "Clients: sell surplus",
+      "flow": "core-loop",
+      "web": "ui-clients-surplus",
+      "tickets": [
+        "SSL-734"
+      ],
+      "native": "mission-board-live"
+    },
+    {
+      "id": "events-specials-gold",
+      "name": "Events: special missions, gold",
+      "flow": "events",
+      "web": "ui-events-specials-gold",
+      "tickets": [
+        "SSL-657"
+      ],
+      "native": "mission-board-live"
+    },
+    {
+      "id": "events-specials-silver",
+      "name": "Events: special missions, silver",
+      "flow": "events",
+      "web": "ui-events-specials-silver",
+      "tickets": [
+        "SSL-657"
+      ],
+      "native": "mission-board-live"
+    },
+    {
+      "id": "leonids-events",
+      "name": "Leonids: events board",
+      "flow": "events",
+      "web": "ui-leonids-events",
+      "tickets": [
+        "SSL-831"
+      ],
+      "native": "mission-board-live"
+    },
+    {
+      "id": "leonids-shower-debrief",
+      "name": "Leonids run: debrief",
+      "flow": "events",
+      "web": "ui-leonids-shower-debrief",
+      "tickets": [
+        "SSL-831"
+      ],
+      "native": "debrief-phone"
+    },
+    {
+      "id": "leonids-events-leo1",
+      "name": "Leonids: LEO-1 step",
+      "flow": "events",
+      "web": "ui-leonids-events-leo1",
+      "tickets": [
+        "SSL-831"
+      ],
+      "native": "mission-board-live"
+    },
+    {
+      "id": "probe-launch",
+      "name": "Survey probe: launch",
+      "flow": "core-loop",
+      "web": "ui-probe-launch",
+      "tickets": [
+        "SSL-773"
+      ],
+      "native": "mission-board-live"
+    },
+    {
+      "id": "probe-debrief",
+      "name": "Survey probe: debrief",
+      "flow": "core-loop",
+      "web": "ui-probe-debrief",
+      "tickets": [
+        "SSL-773"
+      ],
+      "native": "telescope-debrief-live"
+    },
+    {
+      "id": "hub-first-run",
+      "name": "Base: first-run Agency landmark",
+      "flow": "core-loop",
+      "web": "hub-first-run",
+      "nativeDeferred": "iOS scene parity parked per Liam, 11 Nov; SSL-785 bundles the sprite only.",
+      "tickets": [
+        "SSL-785",
+        "SSL-873",
+        "SSL-875"
+      ]
+    },
+    {
+      "id": "surface-silo",
+      "name": "Surface Silo contents",
+      "flow": "core-loop",
+      "web": "ui-surface-silo",
+      "native": "surface-silo-live",
+      "tickets": [
+        "SSL-857"
+      ]
+    },
+    {
+      "id": "flight-return",
+      "name": "3D return flight, offline and livery",
+      "flow": "core-loop",
+      "web": "ui-flight-return",
+      "native": "return-live",
+      "nativeDeferred": "SSL-848 explicitly schedules the native 3D renderer after web; KES-529 supplies the later shared draw-list API.",
+      "tickets": [
+        "SSL-847",
+        "SSL-848",
+        "SSL-861"
+      ]
+    },
+    {
+      "id": "map-live-event",
+      "name": "Live shower at Earth",
+      "flow": "core-loop",
+      "web": "ui-map-live-event",
+      "tickets": [
+        "SSL-890"
+      ],
+      "objective": "At 2026-11-17T12:00:00Z, select the live Leonids marker at Earth, inspect the objective and start the existing shower run."
+    },
+    {
+      "id": "map-event-expired",
+      "name": "Expired shower keeps its reward",
+      "flow": "core-loop",
+      "web": "ui-map-event-expired",
+      "tickets": [
+        "SSL-890"
+      ],
+      "objective": "At 2026-12-01T12:00:00Z, no live Leonids marker remains; its completed chain and gold badge remain in Events."
+    },
+    {
+      "id": "rocket-pad",
+      "name": "Rocket pad structure",
+      "flow": "core-loop",
+      "web": "hub-first-run",
+      "tickets": [
+        "SSL-942"
+      ],
+      "objective": "Inspect the pad structure as part of the Base scene."
+    },
+    {
+      "id": "transport-delivery-timed",
+      "name": "Timed delivery",
+      "flow": "core-loop",
+      "web": "transport-delivery-timed",
+      "tickets": []
+    },
+    {
+      "id": "orionids-ready",
+      "name": "Orionids: ready",
+      "flow": "events",
+      "web": "ui-orionids-ready",
+      "tickets": []
+    },
+    {
+      "id": "orionids-shower-debrief",
+      "name": "Orionids shower debrief",
+      "flow": "events",
+      "web": "ui-orionids-shower-debrief",
+      "tickets": []
+    }
   ],
-  "ls": [
-   926,
-   428
-  ],
-  "dk": [
-   1440,
-   900
+  "missions": [
+    {
+      "id": "client-contract",
+      "name": "Client contract",
+      "scene": "mission-board",
+      "web": "ui-mission-board",
+      "native": "launchpad-ops-phone",
+      "objective": "Choose one client job, a target, and a compatible vehicle.",
+      "complete": "The contract is accepted and its flight state exists."
+    },
+    {
+      "id": "belt-courier-run",
+      "name": "Belt courier run",
+      "scene": "transport-hub",
+      "web": "transport-hub",
+      "native": "transport-hub-live",
+      "objective": "Mine the requested Bennu cargo and unload it at Vesta.",
+      "complete": "Cargo is delivered and the return debrief settles."
+    },
+    {
+      "id": "self-directed-mining",
+      "name": "Self-directed mining",
+      "scene": "cp-mid",
+      "web": "cp-mid",
+      "native": "cp-mid",
+      "objective": "Pick a reachable target, mine, then sell or store the haul.",
+      "complete": "The return allocation is settled without a client contract."
+    },
+    {
+      "id": "launch-telescope",
+      "name": "Launch telescope",
+      "scene": "telescope-hub",
+      "web": "telescope-hub",
+      "native": "telescope-hub-live",
+      "objective": "Assemble and launch the telescope, then reach first light.",
+      "complete": "The telescope is in orbit and its first observation is open."
+    },
+    {
+      "id": "orionids-shower",
+      "name": "Orionids shower",
+      "scene": "orionids-shower-mining",
+      "web": "ui-orionids-shower-mining-fresh",
+      "native": "mining-shower-live",
+      "objective": "Fire the ship laser through the active shower and collect seams.",
+      "complete": "The mining run returns to the normal debrief path."
+    }
   ]
- },
- "scenes": [
-  {
-   "id": "agency-gradient",
-   "name": "Earned agency gradient",
-   "flow": "onboarding",
-   "web": "ui-agency-gradient",
-   "tickets": [
-    "SSL-895"
-   ],
-   "objective": "Preview and save the earned Mars gradient on the shared Takeon rover."
-  },
-  {
-   "id": "timed-asteroid",
-   "name": "Timed asteroid mining",
-   "flow": "core-loop",
-   "web": "ui-timed-asteroid",
-   "tickets": [
-    "SSL-911",
-    "SSL-912"
-   ],
-   "objective": "Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."
-  },
-  {
-   "id": "timed-comet",
-   "name": "Timed comet gas capture",
-   "flow": "core-loop",
-   "web": "ui-timed-comet",
-   "tickets": [
-    "SSL-911",
-    "SSL-912"
-   ],
-   "objective": "Capture three aligned satellite readings, send the ship, steer the Takeon flight through the debris, strike three pockets on arrival, collect the payout and eligible sample bonus. No account or real treasury writes."
-  },
-  {
-   "id": "flight-base",
-   "name": "Base with active flight",
-   "flow": "core-loop",
-   "web": "sandbox-transit-base",
-   "tickets": [
-    "SSL-942"
-   ],
-   "objective": "Review live orbital progress from Base and use Jump in to return to manual flight control."
-  },
-  {
-   "id": "ground-telescope-upgrades",
-   "name": "Ground telescope upgrades",
-   "flow": "progression",
-   "web": "hub-telescope-upgrades",
-   "native": "ground-telescope-upgrades-phone",
-   "tickets": [
-    "SSL-855",
-    "SSL-802"
-   ],
-   "objective": "Open Menu > Build. Upgrade the unplaced telescope with 1 U iron, then 2 U; level 3 disables further upgrades. Place it to observe."
-  },
-  {
-   "id": "hub",
-   "name": "Earth Base",
-   "flow": "core-loop",
-   "web": "m1-hub",
-   "native": "hub-phone",
-   "tickets": [
-    "SSL-345",
-    "SSL-451",
-    "SSL-873",
-    "SSL-875"
-   ]
-  },
-  {
-   "id": "constellation-hub",
-   "name": "Base with unlocked constellation",
-   "flow": "core-loop",
-   "web": "constellation-hub",
-   "native": "hub-constellations-landscape",
-   "tickets": [
-    "SSL-684"
-   ]
-  },
-  {
-   "id": "location-scan",
-   "name": "Satellite location survey",
-   "flow": "core-loop",
-   "web": "ui-location-scan",
-   "tickets": [
-    "SSL-870"
-   ],
-   "aliasOf": "missions",
-   "objective": "Capture three aligned orbital readings, then choose an unlocked mission at that location."
-  },
-  {
-   "id": "mission-board",
-   "name": "Contract board",
-   "flow": "core-loop",
-   "web": "ui-mission-board",
-   "native": "launchpad-ops-phone",
-   "tickets": [
-    "SSL-425"
-   ],
-   "aliasOf": "missions"
-  },
-  {
-   "id": "launch-review",
-   "name": "Launch review",
-   "flow": "core-loop",
-   "web": "ui-launch-review",
-   "native": "launch-review-phone",
-   "tickets": [
-    "SSL-426",
-    "SSL-450",
-    "SSL-411"
-   ]
-  },
-  {
-   "id": "mining",
-   "name": "Mining",
-   "flow": "core-loop",
-   "web": "m1-mining",
-   "native": "mining-laser-live",
-   "tickets": [
-    "SSL-411",
-    "SSL-709",
-    "SSL-430"
-   ]
-  },
-  {
-   "id": "mining-survey",
-   "name": "Mining mapped probe findings",
-   "flow": "core-loop",
-   "web": "ui-mining-survey",
-   "nativeDeferred": "Probe readings are not yet in the native companion model (SSL-773/851 scope); ordinary native mining remains supported.",
-   "tickets": [
-    "SSL-879"
-   ]
-  },
-  {
-   "id": "mining-actions",
-   "name": "Mining action row",
-   "flow": "core-loop",
-   "web": "m1-mining",
-   "native": "mining-actionrow-phone",
-   "tickets": [
-    "SSL-411"
-   ]
-  },
-  {
-   "id": "play-loop",
-   "name": "Core loop start",
-   "flow": "core-loop",
-   "web": "loop-base",
-   "nativeDeferred": "Web only.",
-   "tickets": [
-    "SSL-892"
-   ]
-  },
-  {
-   "id": "free-mining-silo-full",
-   "name": "Free mining run, silo full",
-   "flow": "core-loop",
-   "web": "ui-free-mining-silo-full",
-   "nativeDeferred": "Web only.",
-   "tickets": [
-    "SSL-845"
-   ]
-  },
-  {
-   "id": "free-mining",
-   "name": "Free mining run",
-   "flow": "core-loop",
-   "web": "ui-free-mining",
-   "native": "mining-laser-live",
-   "tickets": [
-    "SSL-711",
-    "SSL-863"
-   ]
-  },
-  {
-   "id": "focus-run",
-   "name": "Materials focus run",
-   "flow": "core-loop",
-   "web": "ui-focus-run",
-   "native": "mining-focus-run",
-   "tickets": [
-    "SSL-840"
-   ],
-   "note": "A construction goal bigger than the hold: return a partial haul, store it, and the next trip asks only for the rest. iOS board view: mission-focus-run-phone."
-  },
-  {
-   "id": "leonids-shower-mining",
-   "name": "Leonids shower run",
-   "flow": "core-loop",
-   "web": "ui-leonids-shower-mining-fresh",
-   "native": "mining-shower-live",
-   "tickets": [
-    "SSL-658",
-    "SSL-863"
-   ]
-  },
-  {
-   "id": "orionids-shower-mining",
-   "name": "Orionids shower run",
-   "flow": "core-loop",
-   "web": "ui-orionids-shower-mining-fresh",
-   "native": "mining-shower-live",
-   "tickets": []
-  },
-  {
-   "id": "flight",
-   "name": "Transit",
-   "flow": "core-loop",
-   "web": "telescope-transit",
-   "native": "flight-live",
-   "tickets": []
-  },
-  {
-   "id": "debrief",
-   "name": "Debrief",
-   "flow": "core-loop",
-   "web": "m1-debrief",
-   "native": "debrief-phone",
-   "tickets": [
-    "SSL-462",
-    "SSL-874"
-   ]
-  },
-  {
-   "id": "customiser",
-   "name": "Ship customiser",
-   "flow": "ship",
-   "web": "ship-customizer",
-   "native": "hangar-workshop-phone",
-   "tickets": [
-    "SSL-427",
-    "SSL-472"
-   ]
-  },
-  {
-   "id": "hangar-assembly",
-   "name": "Hangar assembly",
-   "flow": "ship",
-   "web": "ui-hangar-assembly",
-   "native": "hangar-workshop-phone",
-   "tickets": [
-    "SSL-427"
-   ],
-   "aliasOf": "hangar"
-  },
-  {
-   "id": "mission-log",
-   "name": "Mission log",
-   "flow": "records",
-   "web": "ui-mission-log",
-   "native": "mission-log-phone",
-   "tickets": [],
-   "aliasOf": "mission-history"
-  },
-  {
-   "id": "signal-dialogue",
-   "name": "Signals ready dismissal",
-   "flow": "records",
-   "web": "ui-signal-dialogue",
-   "native": "hub-phone",
-   "tickets": [
-    "SSL-868"
-   ],
-   "objective": "Dismiss the current signals, navigate away and back; the popup stays closed while the Data hub remains accessible."
-  },
-  {
-   "id": "sky-dialogue",
-   "name": "Sky dialogue",
-   "flow": "records",
-   "web": "ui-sky-dialogue",
-   "native": "community-research-phone",
-   "tickets": [
-    "SSL-790"
-   ]
-  },
-  {
-   "id": "mission-planner",
-   "name": "Mission planner",
-   "flow": "core-loop",
-   "web": "ui-mission-planner",
-   "nativeDeferred": "SSL-851 explicitly schedules iOS after web",
-   "tickets": [
-    "SSL-851"
-   ]
-  },
-  {
-   "id": "planner-survey",
-   "name": "Survey mission planner",
-   "flow": "core-loop",
-   "web": "ui-mission-planner-survey",
-   "nativeDeferred": "SSL-851 explicitly schedules iOS after web",
-   "tickets": [
-    "SSL-851"
-   ]
-  },
-  {
-   "id": "planner-delivery",
-   "name": "Delivery mission planner",
-   "flow": "core-loop",
-   "web": "ui-mission-planner-delivery",
-   "nativeDeferred": "SSL-851 explicitly schedules iOS after web",
-   "tickets": [
-    "SSL-851"
-   ]
-  },
-  {
-   "id": "rocket-workshop",
-   "name": "Rocket workshop",
-   "flow": "core-loop",
-   "web": "ui-rocket-workshop",
-   "nativeDeferred": "iOS comes in cycle 13 — Liam, SSL-850 comment, 19 Nov 2026",
-   "tickets": [
-    "SSL-850"
-   ]
-  },
-  {
-   "id": "first-fab",
-   "name": "Fab, first mission",
-   "flow": "core-loop",
-   "web": "m1-fab",
-   "native": "first-fab-live",
-   "tickets": []
-  },
-  {
-   "id": "first-return",
-   "name": "Return flight",
-   "flow": "core-loop",
-   "web": "m1-return",
-   "native": "return-live",
-   "tickets": []
-  },
-  {
-   "id": "first-home",
-   "name": "Home delivery sheet",
-   "flow": "core-loop",
-   "web": "m1-home",
-   "native": "home-live",
-   "tickets": []
-  },
-  {
-   "id": "transport-hub",
-   "name": "Transport hub",
-   "flow": "core-loop",
-   "web": "transport-hub",
-   "native": "transport-hub-live",
-   "tickets": []
-  },
-  {
-   "id": "transport-fab",
-   "name": "Transport fab",
-   "flow": "core-loop",
-   "web": "transport-fab",
-   "native": "transport-fab-live",
-   "tickets": []
-  },
-  {
-   "id": "transport-mining",
-   "name": "Transport mining",
-   "flow": "core-loop",
-   "web": "transport-mining",
-   "native": "transport-mining-live",
-   "tickets": []
-  },
-  {
-   "id": "solar-site-mining",
-   "name": "Solar site mining",
-   "flow": "core-loop",
-   "web": "solar-site-mining",
-   "tickets": [
-    "SSL-891"
-   ]
-  },
-  {
-   "id": "solar-field-mining",
-   "name": "Solar field mining preview",
-   "flow": "core-loop",
-   "web": "solar-field-mining",
-   "tickets": [
-    "SSL-891",
-    "SSL-897"
-   ]
-  },
-  {
-   "id": "solar-playtest",
-   "name": "Solar mission playtest",
-   "flow": "core-loop",
-   "web": "solar-playtest",
-   "tickets": [
-    "SSL-891",
-    "SSL-897"
-   ]
-  },
-  {
-   "id": "solar-site-delivery",
-   "name": "Solar site delivery",
-   "flow": "core-loop",
-   "web": "solar-site-delivery",
-   "tickets": [
-    "SSL-891"
-   ]
-  },
-  {
-   "id": "transport-delivery",
-   "name": "Transport delivery",
-   "flow": "core-loop",
-   "web": "transport-delivery",
-   "native": "transport-delivery-live",
-   "tickets": []
-  },
-  {
-   "id": "transport-debrief",
-   "name": "Transport debrief",
-   "flow": "core-loop",
-   "web": "transport-debrief",
-   "native": "transport-debrief-live",
-   "tickets": []
-  },
-  {
-   "id": "telescope-hub",
-   "name": "Telescope hub",
-   "flow": "instruments",
-   "web": "telescope-hub",
-   "native": "telescope-hub-live",
-   "tickets": []
-  },
-  {
-   "id": "telescope-fab",
-   "name": "Telescope fab",
-   "flow": "instruments",
-   "web": "telescope-fab",
-   "native": "telescope-fab-live",
-   "tickets": []
-  },
-  {
-   "id": "telescope-debrief",
-   "name": "Telescope debrief",
-   "flow": "instruments",
-   "web": "telescope-debrief",
-   "native": "telescope-debrief-live",
-   "tickets": []
-  },
-  {
-   "id": "landing",
-   "name": "Landing",
-   "flow": "core-loop",
-   "web": "ui-landing",
-   "native": "landing-live",
-   "tickets": []
-  },
-  {
-   "id": "landing-ascend",
-   "name": "Landing: ascent",
-   "flow": "core-loop",
-   "web": "ui-landing-ascend",
-   "native": "landing-live",
-   "tickets": []
-  },
-  {
-   "id": "rocket-buy",
-   "name": "Rocket buy",
-   "flow": "ship",
-   "web": "ui-rocket-buy",
-   "native": "rocket-buy-live",
-   "tickets": []
-  },
-  {
-   "id": "hangar-surveyor",
-   "name": "Hangar: Surveyor",
-   "flow": "ship",
-   "web": "ui-hangar-surveyor",
-   "native": "hangar-surveyor-phone",
-   "tickets": [
-    "SSL-611"
-   ]
-  },
-  {
-   "id": "cp-early",
-   "name": "Checkpoint early (~15 min)",
-   "flow": "core-loop",
-   "web": "cp-early",
-   "native": "cp-early",
-   "tickets": []
-  },
-  {
-   "id": "cp-mid",
-   "name": "Checkpoint mid (~35 min)",
-   "flow": "core-loop",
-   "web": "cp-mid",
-   "native": "cp-mid",
-   "tickets": []
-  },
-  {
-   "id": "cp-late",
-   "name": "Checkpoint late (~55 min)",
-   "flow": "core-loop",
-   "web": "cp-late",
-   "native": "cp-late",
-   "tickets": []
-  },
-  {
-   "id": "delivery",
-   "name": "Cargo Delivery",
-   "flow": "core-loop",
-   "web": "transport-delivery",
-   "native": "transport-delivery-live",
-   "tickets": []
-  },
-  {
-   "id": "fab",
-   "name": "Assembly",
-   "flow": "core-loop",
-   "web": "telescope-fab",
-   "native": "telescope-fab-live",
-   "tickets": []
-  },
-  {
-   "id": "hangar",
-   "name": "Hangar",
-   "flow": "ship",
-   "web": "ui-hangar-assembly",
-   "native": "hangar-workshop-phone",
-   "tickets": []
-  },
-  {
-   "id": "mission-history",
-   "name": "Mission Log",
-   "flow": "records",
-   "web": "ui-mission-log",
-   "native": "mission-log-phone",
-   "tickets": []
-  },
-  {
-   "id": "missions",
-   "name": "Mission Board",
-   "flow": "core-loop",
-   "web": "ui-mission-board",
-   "native": "mission-board-live",
-   "tickets": [
-    "SSL-876"
-   ]
-  },
-  {
-   "id": "targets",
-   "name": "Solar System Map",
-   "flow": "core-loop",
-   "web": "ui-target-picker",
-   "native": "mission-board-live",
-   "tickets": []
-  },
-  {
-   "id": "transit",
-   "name": "Transit",
-   "flow": "core-loop",
-   "web": "sandbox-transit",
-   "native": "transit-live",
-   "tickets": []
-  },
-  {
-   "id": "clients-surplus",
-   "name": "Clients: sell surplus",
-   "flow": "core-loop",
-   "web": "ui-clients-surplus",
-   "tickets": [
-    "SSL-734"
-   ],
-   "native": "mission-board-live"
-  },
-  {
-   "id": "events-specials-gold",
-   "name": "Events: special missions, gold",
-   "flow": "events",
-   "web": "ui-events-specials-gold",
-   "tickets": [
-    "SSL-657"
-   ],
-   "native": "mission-board-live"
-  },
-  {
-   "id": "events-specials-silver",
-   "name": "Events: special missions, silver",
-   "flow": "events",
-   "web": "ui-events-specials-silver",
-   "tickets": [
-    "SSL-657"
-   ],
-   "native": "mission-board-live"
-  },
-  {
-   "id": "leonids-events",
-   "name": "Leonids: events board",
-   "flow": "events",
-   "web": "ui-leonids-events",
-   "tickets": [
-    "SSL-831"
-   ],
-   "native": "mission-board-live"
-  },
-  {
-   "id": "leonids-shower-debrief",
-   "name": "Leonids run: debrief",
-   "flow": "events",
-   "web": "ui-leonids-shower-debrief",
-   "tickets": [
-    "SSL-831"
-   ],
-   "native": "debrief-phone"
-  },
-  {
-   "id": "leonids-events-leo1",
-   "name": "Leonids: LEO-1 step",
-   "flow": "events",
-   "web": "ui-leonids-events-leo1",
-   "tickets": [
-    "SSL-831"
-   ],
-   "native": "mission-board-live"
-  },
-  {
-   "id": "probe-launch",
-   "name": "Survey probe: launch",
-   "flow": "core-loop",
-   "web": "ui-probe-launch",
-   "tickets": [
-    "SSL-773"
-   ],
-   "native": "mission-board-live"
-  },
-  {
-   "id": "probe-debrief",
-   "name": "Survey probe: debrief",
-   "flow": "core-loop",
-   "web": "ui-probe-debrief",
-   "tickets": [
-    "SSL-773"
-   ],
-   "native": "telescope-debrief-live"
-  },
-  {
-   "id": "hub-first-run",
-   "name": "Base: first-run Agency landmark",
-   "flow": "core-loop",
-   "web": "hub-first-run",
-   "nativeDeferred": "iOS scene parity parked per Liam, 11 Nov; SSL-785 bundles the sprite only.",
-   "tickets": [
-    "SSL-785",
-    "SSL-873",
-    "SSL-875"
-   ]
-  },
-  {
-   "id": "surface-silo",
-   "name": "Surface Silo contents",
-   "flow": "core-loop",
-   "web": "ui-surface-silo",
-   "native": "surface-silo-live",
-   "tickets": [
-    "SSL-857"
-   ]
-  },
-  {
-   "id": "flight-return",
-   "name": "3D return flight, offline and livery",
-   "flow": "core-loop",
-   "web": "ui-flight-return",
-   "native": "return-live",
-   "nativeDeferred": "SSL-848 explicitly schedules the native 3D renderer after web; KES-529 supplies the later shared draw-list API.",
-   "tickets": [
-    "SSL-847",
-    "SSL-848",
-    "SSL-861"
-   ]
-  },
-  {
-   "id": "map-live-event",
-   "name": "Live shower at Earth",
-   "flow": "core-loop",
-   "web": "ui-map-live-event",
-   "tickets": [
-    "SSL-890"
-   ],
-   "objective": "At 2026-11-17T12:00:00Z, select the live Leonids marker at Earth, inspect the objective and start the existing shower run."
-  },
-  {
-   "id": "map-event-expired",
-   "name": "Expired shower keeps its reward",
-   "flow": "core-loop",
-   "web": "ui-map-event-expired",
-   "tickets": [
-    "SSL-890"
-   ],
-   "objective": "At 2026-12-01T12:00:00Z, no live Leonids marker remains; its completed chain and gold badge remain in Events."
-  },
-  {
-   "id": "rocket-pad",
-   "name": "Rocket pad structure",
-   "flow": "core-loop",
-   "web": "hub-first-run",
-   "tickets": [
-    "SSL-942"
-   ],
-   "objective": "Inspect the pad structure as part of the Base scene."
-  }
- ],
- "missions": [
-  {
-   "id": "client-contract",
-   "name": "Client contract",
-   "scene": "mission-board",
-   "web": "ui-mission-board",
-   "native": "launchpad-ops-phone",
-   "objective": "Choose one client job, a target, and a compatible vehicle.",
-   "complete": "The contract is accepted and its flight state exists."
-  },
-  {
-   "id": "belt-courier-run",
-   "name": "Belt courier run",
-   "scene": "transport-hub",
-   "web": "transport-hub",
-   "native": "transport-hub-live",
-   "objective": "Mine the requested Bennu cargo and unload it at Vesta.",
-   "complete": "Cargo is delivered and the return debrief settles."
-  },
-  {
-   "id": "self-directed-mining",
-   "name": "Self-directed mining",
-   "scene": "cp-mid",
-   "web": "cp-mid",
-   "native": "cp-mid",
-   "objective": "Pick a reachable target, mine, then sell or store the haul.",
-   "complete": "The return allocation is settled without a client contract."
-  },
-  {
-   "id": "launch-telescope",
-   "name": "Launch telescope",
-   "scene": "telescope-hub",
-   "web": "telescope-hub",
-   "native": "telescope-hub-live",
-   "objective": "Assemble and launch the telescope, then reach first light.",
-   "complete": "The telescope is in orbit and its first observation is open."
-  },
-  {
-   "id": "orionids-shower",
-   "name": "Orionids shower",
-   "scene": "orionids-shower-mining",
-   "web": "ui-orionids-shower-mining-fresh",
-   "native": "mining-shower-live",
-   "objective": "Fire the ship laser through the active shower and collect seams.",
-   "complete": "The mining run returns to the normal debrief path."
-  }
- ]
 }

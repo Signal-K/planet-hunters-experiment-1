@@ -555,6 +555,13 @@ London and kept it after a reload (latitude 52, timezone Europe/London).
 5. Split `docs/agents/product.md`: a rules page of at most one page, and the history in
    `notes/decisions/`. It is 5,937 words, 105 bullets and 41 ticket ids.
 
+**Started 14 Dec.** `shared/authoring/qa/scenes.json` is the one registry.
+`scripts/generate-scene-registry.mjs` writes the runtime copy, the DEV panel
+groups and the preview map; the hand-kept `DEV_GROUPS` array and the
+`preview-target` `SCREENS` table are gone. `sync:shared --check` reports drift.
+The 81 registered rows pass the scene check, and the focused registry tests
+pass. Items 2-5 remain.
+
 ---
 
 ## 9. What I could not check

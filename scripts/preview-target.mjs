@@ -12,41 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const out = join(root, 'web', '.dev-follow.json')
 const pending = `${out}.${process.pid}.tmp`
 
-// Filename stem (case-insensitive, prefix match) -> a disposable stage fixture.
-// These fixtures are a debugging tool for one screen, not the acceptance path.
-// They are deliberately representative rather than saved campaign state; use
-// `node scripts/scene.mjs <id>` for an authored scene.
-const SCREENS = [
-  ['agency-gradient', 'ui-agency-gradient'],
-  ['location-scan', 'ui-location-scan'],
-  ['takeonpocket', 'ui-timed-asteroid'],
-  ['timed-asteroid', 'ui-timed-asteroid'],
-  ['timed-comet', 'ui-timed-comet'],
-  ['flight-base', 'sandbox-transit-base'],
-  ['mining-survey', 'ui-mining-survey'],
-  ['mission-planner', 'ui-mission-planner'],
-  ['planner-survey', 'ui-mission-planner-survey'],
-  ['planner-delivery', 'ui-mission-planner-delivery'],
-  ['solarvisualfixture', 'solar-visual'], ['solar-visual', 'solar-visual'],
-  ['solar-site-delivery', 'solar-site-delivery'],
-  ['solar-site-mining', 'solar-site-mining'],
-  ['solar-field-mining', 'solar-field-mining'],
-  ['solar-playtest', 'solar-playtest'],
-  ['rocket-workshop', 'ui-rocket-workshop'],
-  ['ground-telescope-upgrades', 'hub-telescope-upgrades'],
-  ['signal-dialogue', 'ui-signal-dialogue'],
-  ['surfacesilo', 'ui-surface-silo'],
-  ['basemenu', 'cp-mid'],
-  ['agency', 'hub-first-run'], ['hub-first-run', 'hub-first-run'], ['hub', 'cp-mid'], ['basedock', 'cp-mid'], ['baselayer', 'cp-mid'],
-  ['mining', 'm1-mining'], ['loop', 'loop-base'], ['freemining', 'ui-free-mining'], ['focusrun', 'ui-focus-run'], ['silofull', 'ui-free-mining-silo-full'], ['hangar', 'ui-hangar-assembly'],
-  ['transit', 'sandbox-transit'], ['landing', 'ui-landing'], ['landing-ascend', 'ui-landing-ascend'], ['delivery', 'transport-delivery'], ['debrief', 'm1-debrief'],
-  ['map-live-event', 'ui-map-live-event'], ['map-event-expired', 'ui-map-event-expired'],
-  ['missionboard', 'ui-mission-board'], ['missions', 'ui-mission-board'],
-  ['targets', 'ui-target-picker'], ['launch-review', 'ui-launch-review'],
-  ['shower-run', 'ui-orionids-shower-debrief'], ['orionids', 'ui-orionids-ready'], ['skyevent', 'ui-orionids-ready'],
-  ['leonids-run', 'ui-leonids-shower-mining-fresh'], ['leonids-events', 'ui-leonids-events'], ['clients-surplus', 'ui-clients-surplus'], ['specials-gold', 'ui-events-specials-gold'], ['specials-silver', 'ui-events-specials-silver'], ['leonids-debrief', 'ui-leonids-shower-debrief'],
-  ['intro', 'm1-intro'], 
-]
+const targetMap = JSON.parse(readFileSync(join(root, 'scripts/preview-target.generated.json'), 'utf8'))
 
 const stage = (preset) => `/game/stage?preset=${encodeURIComponent(`sandbox:${preset}`)}`
 
@@ -83,8 +49,8 @@ function toRoute(input) {
     if (m && m[1] !== '[screen]' && !m[1].includes('.')) return stageRoute(`/game/${m[1]}`)
   }
   const stem = (input.split('/').pop() ?? '').replace(/\.(module\.css|test\.tsx?|tsx?|css)$/, '').toLowerCase()
-  const hit = SCREENS.find(([k]) => stem.startsWith(k))
-  if (hit) return stage(hit[1])
+  const hit = Object.keys(targetMap).sort((x, y) => y.length - x.length).find((k) => stem.startsWith(k))
+  if (hit) return stage(targetMap[hit])
   return null
 }
 

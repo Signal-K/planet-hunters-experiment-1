@@ -10,6 +10,8 @@ start fixture, one objective, and an observable completion state.
 - Edit `missions/<id>.toml` for the shared mission declaration. Its mandatory
   `[harness]` points to the independent web preset.
 - Register player-facing scene and mission fixtures in `qa/scenes.json`.
+  `npm run sync:shared` writes the runtime copy, the DEV groups and the
+  preview map from it.
 - Run `node scripts/authoring.mjs check` after source changes. Use `compile`
   only to regenerate the runtime manifests.
 - Use `/game/studio?scene=<id>` for the blueprint and build contract. Use
