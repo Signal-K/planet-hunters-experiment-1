@@ -536,6 +536,11 @@ The real `/game` route was played with a local account and stayed signed in
 after a reload. Three source-text test files and the one source-text case in
 `HubScreen.test.ts` are deleted; the suite is 213 files and 1,340 tests.
 
+The dev seed script runs again: `solarLandingPreview` loads
+`@takeon/solar-preview` with a dynamic import, so tsx can seed without the WASM
+runtime. The seeded `ui-agency-gradient` account changed the sky-event city to
+London and kept it after a reload (latitude 52, timezone Europe/London).
+
 ### Stage 4 — shrink the change surface (one to two weeks, one scene at a time)
 
 1. One registry: generate `qa/scenes.json`, `devPresets` keys and `preview-target` from

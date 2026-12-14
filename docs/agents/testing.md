@@ -197,10 +197,6 @@ feature (from `web/`):
 SHARED_PB_SEED_URL=http://localhost:8090 LANDNAM_PB_URL_OVERRIDE=http://localhost:8096 npx --yes tsx scripts/seed-dev-presets.ts ui-agency-gradient
 ```
 
-If the seed script stops on the `@takeon/solar-preview` export, use
-"LOCAL: CREATE TEST ACCOUNT" on `/game` instead; it creates a reusable local
-account without the seed runner.
-
 This account is `dev-preset-ui-agency-gradient@example.com` with local-only
 password `DevPreset123!`. Reuse it after setup; reseeding overwrites its saved
 fixture and is not a reload check. Use a different existing preset for other
