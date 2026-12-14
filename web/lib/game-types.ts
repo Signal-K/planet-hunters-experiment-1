@@ -87,7 +87,10 @@ export interface MissionRunSnapshot {
   returningToEarth?: boolean
   headingToDelivery?: boolean
   shipDestroyed?: boolean
+  /** The assembled vehicle this paused run launched with. */
+  activeVehicle?: import('@/lib/launchpad/vehicle').AssembledVehicle
 }
+
 
 export type Screen =
   | 'hub'
@@ -206,6 +209,8 @@ export interface Player {
   /** Prepared single-use vehicles. A vehicle stays assigned to its mission
    * until it is explicitly moved or consumed at launch. */
   stagedRockets?: StagedRocket[]
+  /** The one assembled vehicle the active run launched with, kept across flight, landing and debrief. */
+  activeVehicle?: import('@/lib/launchpad/vehicle').AssembledVehicle
   /** The prepared vehicle currently being inspected in mission setup. */
   selectedStagedRocketId?: string
   /** The ore and amount chosen for the free mining run (applied to the authored run in game-context). */
@@ -469,6 +474,10 @@ export interface StagedRocket {
   missionId: string
   targetId: string
   deliveryTargetId?: string | null
+  /** The fitted payload this hull was staged for, so the flight and landing carry it. */
+  payload?: import('@/lib/data').MissionPayload | null
+  /** Where the stack is in its flight; new vehicles start as a full stack. */
+  stage?: import('@/lib/launchpad/vehicle').VehicleStage
 }
 
 export interface GameState {

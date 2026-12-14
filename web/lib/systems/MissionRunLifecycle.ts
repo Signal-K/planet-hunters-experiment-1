@@ -58,6 +58,7 @@ export function clearActiveRunPlayer(player: Player): Player {
     returningToEarth: false,
     headingToDelivery: false,
     shipDestroyed: false,
+    activeVehicle: undefined,
   }
 }
 

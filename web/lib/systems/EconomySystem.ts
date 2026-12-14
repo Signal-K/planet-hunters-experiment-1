@@ -199,6 +199,8 @@ export function applyPurchaseRocket(s: GameState, rocket: RocketModel): GameStat
     missionId,
     targetId,
     deliveryTargetId: s.deliveryTargetId,
+    payload: MISSIONS.find(mission => mission.id === s.missionId)?.payload ?? null,
+    stage: 'stack' as const,
   }
   return {
     ...s,
@@ -292,6 +294,10 @@ export function applyAssembleFabricatedRocket(s: GameState, rocket: RocketModel)
     missionId,
     targetId,
     deliveryTargetId: s.deliveryTargetId,
+    payload: s.player.dailyClientPool?.missions.find(mission => mission.id === s.missionId)?.payload
+      ?? MISSIONS.find(mission => mission.id === s.missionId)?.payload
+      ?? null,
+    stage: 'stack' as const,
   }
   return {
     ...s,

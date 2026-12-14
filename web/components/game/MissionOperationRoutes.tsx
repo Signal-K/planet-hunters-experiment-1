@@ -4,6 +4,8 @@ import { accentColour } from '@/lib/launchpad/workshop'
 
 import { useEffect, useRef, useState } from 'react'
 import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
+import { activeVehicleFor, landerPartId } from '@/lib/launchpad/vehicle'
+import { customizerPartById } from '@/lib/data/shipCustomizer'
 import type { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
 import type { Target } from '@/lib/data'
@@ -180,6 +182,8 @@ export default function MissionOperationRoutes({
   rocketDisplay,
 }: MissionOperationRoutesProps) {
   const travelScene = travelSceneParametersForScreen(screen, game)
+  const vehicle = activeVehicleFor(game.player)
+  const landerName = vehicle?.landerFitted ? customizerPartById(landerPartId(vehicle.loadout) ?? '')?.name ?? 'Lander module' : undefined
   const debriefCargo = game.deliveredCargo ?? game.lastCargo ?? {}
   const debriefIsFreeHaul = game.mission ? isFreeHaulMission(game.mission, debriefCargo) && !game.player.cargoSettledOffworld : false
   // SSL-651: a filled shower run pays its francs and keeps the fragments, so the debrief shows both and leaves them out of the sale.
@@ -201,6 +205,7 @@ export default function MissionOperationRoutes({
           francs={game.player.francs}
           fragmentCount={Math.max(0, Math.floor(game.player.stash?.orionid_debris ?? 0))}
           parts={game.player.shipCustomizerParts}
+          vehicle={vehicle}
           livery={game.player.rocketLivery}
           agencyAccent={game.player.agencyAccent ? accentColour(game.player, game.catalog.targets) : undefined}
           onBack={() => game.go('hub')}
@@ -294,6 +299,8 @@ export default function MissionOperationRoutes({
           target={game.target}
           zone={game.mission.customPlan?.zone}
           mode={mode}
+          landerFitted={vehicle?.landerFitted ?? !!game.player.shipCustomizerParts?.lander}
+          landerName={landerName}
           startedAt={mode === 'ascend' ? game.player.landingReturnStartedAt : game.player.landingStartedAt}
           onBack={() => game.go('hub')}
           onContinue={() => {

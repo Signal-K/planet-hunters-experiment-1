@@ -24,6 +24,9 @@ interface LandingScreenProps {
   zone?: MissionZone
   mode: LandingSequenceMode
   startedAt?: number
+  /** The fitted lander on the assembled vehicle. A descent is only flown with one. */
+  landerFitted?: boolean
+  landerName?: string
   onBack: () => void
   onContinue: () => void
 }
@@ -54,7 +57,7 @@ const COPY: Record<LandingSequenceMode, {
   },
 }
 
-export default function LandingScreen({ scene, target, zone, mode, startedAt, onBack, onContinue }: LandingScreenProps) {
+export default function LandingScreen({ scene, target, zone, mode, startedAt,   landerFitted = false, landerName, onBack, onContinue }: LandingScreenProps) {
   // A saved run can reopen this screen with no descent clock (Belt Courier
   // stalled at 0% and a frozen 00:08). That run is already due: land it.
   const help = useHelp('landing')
@@ -106,7 +109,7 @@ export default function LandingScreen({ scene, target, zone, mode, startedAt, on
       <SceneFrame
         scene={scene}
         header={<SceneTop onBack={onBack}>
-        <ScenePill>{copy.eyebrow}</ScenePill>
+        <ScenePill>{copy.eyebrow}{landerFitted && landerName ? ` · ${landerName}` : ''}</ScenePill>
         <ScenePill align="end" tone="white"><i style={{ fontStyle: 'normal', color: '#9fd6e4' }}>TARGET</i> {target.name}</ScenePill>
         <span style={{ display: 'inline-flex' }}>{help.button}</span>
       </SceneTop>}
@@ -115,7 +118,7 @@ export default function LandingScreen({ scene, target, zone, mode, startedAt, on
       </SceneCard>}
         overlay={help.layer}
       >
-      <LandingScene target={target} zone={zone} progress={progress} mode={mode} />
+      <LandingScene target={target} zone={zone} progress={progress} mode={mode} landerFitted={landerFitted} />
       <SceneVignette />
       <div aria-hidden="true" data-testid="landing-fade" style={{ position: 'absolute', inset: 0, background: '#02040b', opacity: leaving || !arrived ? 1 : 0, transition: `opacity ${leaving ? 1400 : 700}ms ease`, pointerEvents: 'none', zIndex: 5 }} />
 

@@ -30,6 +30,9 @@ export function startReturnLeg(s: GameState, cargo: Record<string, number>, arri
       debriefPending: !hasDelivery,
       returningToEarth: !hasDelivery,
       shipDestroyed: false,
+      activeVehicle: s.player.activeVehicle
+        ? { ...s.player.activeVehicle, stage: 'upper' }
+        : s.player.activeVehicle,
     },
     screen: 'flight',
   }

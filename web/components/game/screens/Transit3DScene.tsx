@@ -84,9 +84,9 @@ const PLANET_COLORS: Record<string,Vec3> = { earth:[.1,.4,.74], moon:[.51,.53,.5
 function styleFor(target:Target){if(target.id==='earth')return 2;if(['jupiter','saturn','uranus','neptune'].includes(target.id))return 3;if(['europa','enceladus','titan'].includes(target.id))return 4;return 1}
 
 /** Full 3D transit landscape: lit body, orbit and ship are geometry, not sprites composited over a plane. */
-export default function Transit3DScene({target,progress,livery,boosting=false,flightState}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean;flightState:()=>FlightState|null}) {
+export default function Transit3DScene({target,progress,livery,boosting=false,separated=false,rocketId,flightState}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean;separated?:boolean;rocketId?:string;flightState:()=>FlightState|null}) {
   const canvasRef=useRef<HTMLCanvasElement>(null)
-  const latest=useRef({target,progress,livery,boosting,flightState}); latest.current={target,progress,livery,boosting,flightState}
+  const latest=useRef({target,progress,livery,boosting,separated,rocketId,flightState}); latest.current={target,progress,livery,boosting,separated,rocketId,flightState}
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas)return
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl){canvas.dataset.failed='true';return}
@@ -120,7 +120,8 @@ export default function Transit3DScene({target,progress,livery,boosting=false,fl
       const bob=Math.sin(rotation*2)*.06,rocket=multiply(translate(-.15+(flight?.x??0)*3.1,bob+(flight?.y??0)*1.75,2.7),multiply(rotateX(-Math.PI/2),scale(.68,.68,.68))),hull=hexColor(latest.current.livery.hull).map(channel=>Math.min(1,channel*1.2+.18)) as Vec3;drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(0,0,0),scale(.42,1.55,.42))),vp,hull,0,0,[0,.22,1])
       drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,.78,0),scale(.42,.72,.42))),vp,[.85,.88,.9],0,0,[0,.22,1])
       drawMesh(meshes.engine,multiply(rocket,multiply(translate(0,-.72,0),scale(.23,.38,.23))),vp,[.2,.26,.32],0,0,[0,.22,1])
-      for(const side of [-1,1]){drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(side*.48,-.18,0),scale(.17,1.0,.17))),vp,hull,0,0,[0,.22,1]);drawMesh(meshes.cone,multiply(rocket,multiply(translate(side*.48,.38,0),scale(.17,.3,.17))),vp,[...hexColor(latest.current.livery.trim)],0,0,[0,.22,1]);drawMesh(meshes.engine,multiply(rocket,multiply(translate(side*.48,-.75,0),scale(.12,.2,.12))),vp,[.2,.26,.32],0,0,[0,.22,1])}
+      // Spent boosters drop once, and never come back on this leg. The core keeps the upper stage and its nozzle.
+      if(!latest.current.separated)for(const side of [-1,1]){drawMesh(meshes.cylinder,multiply(rocket,multiply(translate(side*.48,-.18,0),scale(.17,1.0,.17))),vp,hull,0,0,[0,.22,1]);drawMesh(meshes.cone,multiply(rocket,multiply(translate(side*.48,.38,0),scale(.17,.3,.17))),vp,[...hexColor(latest.current.livery.trim)],0,0,[0,.22,1]);drawMesh(meshes.engine,multiply(rocket,multiply(translate(side*.48,-.75,0),scale(.12,.2,.12))),vp,[.2,.26,.32],0,0,[0,.22,1])}
       const plumeScale=latest.current.boosting?1.45:1;drawMesh(meshes.cone,multiply(rocket,multiply(translate(0,-1.22,0),scale(.2,.8*plumeScale,.2))),vp,latest.current.boosting?[.12,.75,1]:[1,.42,.08],0,rotation)
       raf=requestAnimationFrame(draw)
     }
@@ -128,7 +129,7 @@ export default function Transit3DScene({target,progress,livery,boosting=false,fl
     return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();gl.deleteProgram(p);for(const buffer of buffers.values())gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao)}
   },[])
   return <>
-    <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" aria-label={`${target.name} and the rocket in flight`} />
+    <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" data-vehicle={rocketId ?? 'unknown'} data-stage={separated ? 'upper' : 'stack'} aria-label={`${target.name} and the rocket in flight`} />
   </>
 }
 

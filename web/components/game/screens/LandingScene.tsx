@@ -18,6 +18,8 @@ interface Props {
   mode: LandingSequenceMode
   realism?: number
   zone?: MissionZone
+  /** Only the vehicle's fitted lander detaches. A run without one must not draw a substitute. */
+  landerFitted?: boolean
   onReady?: (ready: boolean) => void
 }
 
@@ -38,7 +40,7 @@ function rng(seed0: number) {
  * in space) to 0 (surface: the field fills the view). No rover is passed, so
  * Takeon draws none: a landing has no vehicle on the ground yet.
  */
-export default function LandingScene({ target, progress, mode, realism = 0, zone, onReady }: Props) {
+export default function LandingScene({ target, progress, mode, realism = 0, zone,   landerFitted = false, onReady }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 160, h: 100 })
   const [tick, setTick] = useState(0)
@@ -114,7 +116,7 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
   const glowRim = atmo === 'none' ? 0 : lerp(1, 0.25, t)
 
   return (
-    <div ref={ref} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#02040b' }}>
+    <div ref={ref} data-target={target.id} data-lander={landerFitted ? 'fitted' : 'missing'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#02040b' }}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
         {stars.map((s, i) => <circle key={i} cx={s.x * W} cy={s.y * H} r={s.s * starK} fill="#fff" opacity={s.o} />)}
       </svg>
@@ -205,7 +207,7 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
 
         <ellipse cx={padX + 2} cy={padY + 3} rx={lerp(1, 5, low)} ry={lerp(0.2, 0.9, low)} fill="#000" opacity={0.35 * low} />
 
-        <g transform={`translate(${padX} ${landerY}) scale(${scale})`}>
+        {landerFitted && <g transform={`translate(${padX} ${landerY}) scale(${scale})`}>
           {burning && <>
             <ellipse cx={0} cy={6} rx={4.5 * flick} ry={7 * flick} fill="url(#ls-glow)" />
             {/* Layered flame from the shared engine burn: sheath, body, hot core, each licking on its own phase. */}
@@ -249,7 +251,7 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
           <ellipse cx={-0.45} cy={-2.0} rx={0.28} ry={0.18} fill="#fff" opacity="0.75" transform="rotate(-35 -0.45 -2)" />
           {/* Front fin end-on, over the hull. */}
           <path d="M-0.5 1.7L0.5 1.7L0.5 3.6Q0 3.9 -0.5 3.6Z" fill="#e0644a" stroke="#7d2f20" strokeWidth="0.2" />
-        </g>
+        </g>}
 
         {[5, W - 5].map((gx, gi) => (
         <g key={gi} transform={`translate(${gx} ${topPad}) scale(${gi ? -1 : 1} 1)`}>

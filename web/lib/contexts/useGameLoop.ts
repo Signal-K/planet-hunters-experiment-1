@@ -5,13 +5,12 @@ import { loadPlannedCargo } from '@/lib/mission-planner'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { addStamp, isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
-import { communityBonusRate } from '@/lib/research/marketplace'
 import { padNeedsService } from '@/lib/data/building-levels'
-import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
+import { assembledVehicleFromStaged, launchVehicle, vehiclePurchaseBlock, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { useCallback, useRef } from 'react'
 import {
   ROCKET_MODELS, rocketModelForConfig, travelDurationMs, suggestBuild,
-  validateBuild, rocketConfigForModel,
+  rocketConfigForModel,
   isOwnProgramMission,
   isFreeHaulMission,
   isOrionidsEventMission,
@@ -22,7 +21,7 @@ import { applyMiningDone, applyReturnArrived } from '@/lib/systems/MiningSystem'
 import { applyDeliveryArrived, applyDeliveryUnloadComplete } from '@/lib/systems/DeliverySystem'
 import { applyLandingTouchdown, applyRedockComplete } from '@/lib/systems/LandingSystem'
 import { applyAssembleFabricatedRocket, applyFabricateRocketPart, applyFreeHaulStore, applyPurchaseRocket, applyRocketStageRecovery, rocketPurchaseRefusal } from '@/lib/systems/EconomySystem'
-import { agencyRocket, agencyTargets, pastRocketTraining, rocketCompatibleWithMission } from '@/lib/rockets'
+import { agencyRocket, agencyTargets, pastRocketTraining } from '@/lib/rockets'
 import { applyConstructionCompletion } from '@/lib/systems/ConstructionSystem'
 import { enqueueSurvey, isRepeatSurveyEligible, getMilestoneSurveyVariant } from '@/lib/surveys'
 import { captureExplorationUnlocked, captureGameEvent } from '@/lib/posthog'
@@ -102,18 +101,17 @@ function snapshotActiveMission(state: GameState): MissionRunSnapshot | null {
     returningToEarth: state.player.returningToEarth,
     headingToDelivery: state.player.headingToDelivery,
     shipDestroyed: state.player.shipDestroyed,
+    activeVehicle: state.player.activeVehicle ? { ...state.player.activeVehicle } : undefined,
   }
 }
 
 function stagedRocketSupportsMission(stagedRocket: StagedRocket, state: GameState, mission: Mission, target: Target, catalog: Catalog): boolean {
-  return validateBuild({
+  return vehicleReadiness({
     mission,
     target,
-    rocket: stagedRocket.rocket,
-    parts: catalog.parts,
-    loadoutBonus: loadoutBonuses(asLoadout(state.player.shipCustomizerParts)),
-    fuelFraction: communityBonusRate(state.player).fuel,
-    launchpadLevel: agencyTier(state.player, 'launch'),
+    vehicle: assembledVehicleFromStaged(stagedRocket, state.player),
+    player: state.player,
+    catalog,
   }).ok
 }
 
@@ -186,6 +184,7 @@ function assignAgencyRocket(s: GameState, catalog: Catalog): GameState {
     id: JSON.stringify(['agency', s.missionId, s.targetId]), rocketId: model.id, rocket,
     missionId: s.missionId, targetId: s.targetId, deliveryTargetId: s.deliveryTargetId,
     location: 'launchpad', source: 'company',
+    payload: mission.payload ?? null, stage: 'stack',
   }
   return selectStagedRocket({
     ...s, screen: 'fab', doneSteps: { ...s.doneSteps, 8: true },
@@ -277,6 +276,7 @@ function restoreMissionSnapshot(state: GameState, snapshot: MissionRunSnapshot):
       returningToEarth: snapshot.returningToEarth,
       headingToDelivery: snapshot.headingToDelivery,
       shipDestroyed: snapshot.shipDestroyed,
+      activeVehicle: snapshot.activeVehicle ? { ...snapshot.activeVehicle } : undefined,
     },
   }
 }
@@ -495,9 +495,13 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     const currentMission = currentMissionBase?.id === 'story-planet-scan-satellite-launch' && current.targetId
       ? { ...currentMissionBase, targetId: current.targetId, title: `Launch scanning satellite to ${catalog.targets.find(target => target.id === current.targetId)?.name ?? 'destination'}` }
       : currentMissionBase
-    if (currentMission && !rocketCompatibleWithMission(rocket, currentMission)) {
-      addToast('This rocket cannot carry the selected mission.', 'warn')
-      return
+    const currentTarget = current.targetId ? catalog.targets.find(target => target.id === current.targetId) ?? null : null
+    if (currentMission && currentTarget) {
+      const block = vehiclePurchaseBlock({ mission: currentMission, target: currentTarget, modelId: rocketId, player: current.player, catalog })
+      if (block) {
+        addToast(block, 'warn')
+        return
+      }
     }
     setState(s => {
       const guardedRefusal = rocketPurchaseRefusal(s, rocket)
@@ -505,18 +509,20 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       const mission = catalog.missions.find(m => m.id === s.missionId)
         ?? s.player.dailyClientPool?.missions.find(m => m.id === s.missionId)
         ?? null
-      if (mission && !rocketCompatibleWithMission(rocket, mission)) {
-        return s
+      const target = s.targetId ? catalog.targets.find(candidate => candidate.id === s.targetId) ?? null : null
+      if (mission && target) {
+        const block = vehiclePurchaseBlock({ mission, target, modelId: rocketId, player: s.player, catalog })
+        if (block) return s
       }
       const next = applyPurchaseRocket(s, rocket)
       // SSL-450: no separate Hangar-to-pad tap; the built vehicle rolls out on its own.
       return rollOutToPad(next) ?? { ...next, doneSteps: { ...next.doneSteps, 8: true } }
     })
-  }, [addToast, catalog.missions, setState, stateRef])
+  }, [addToast, catalog, setState, stateRef])
 
   const onMoveStagedRocket = useCallback((stagedRocketId: string) => {
     setState(s => {
-      if (!['rocket-buy', 'fab'].includes(s.screen) || !s.missionId || !s.targetId) return s
+      if (!['rocket-buy', 'fab', 'hangar'].includes(s.screen) || !s.missionId || !s.targetId) return s
       const mission = catalog.missions.find(candidate => candidate.id === s.missionId)
         ?? s.player.dailyClientPool?.missions.find(candidate => candidate.id === s.missionId)
       const target = catalog.targets.find(candidate => candidate.id === s.targetId)
@@ -584,14 +590,16 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       const mission = catalog.missions.find(m => m.id === s.missionId)
         ?? s.player.dailyClientPool?.missions.find(m => m.id === s.missionId)
         ?? null
-      if (mission && !rocketCompatibleWithMission(rocket, mission)) return s
+      const target = s.targetId ? catalog.targets.find(candidate => candidate.id === s.targetId) ?? null : null
+      // Assembly consumes fabricated cargo, so the launch guard runs first.
+      if (mission && target && vehiclePurchaseBlock({ mission, target, modelId: rocketId, player: s.player, catalog })) return s
       if (s.player.stagedRockets?.some(vehicle => vehicle.rocketId === rocket.id && vehicle.missionId === s.missionId && vehicle.targetId === s.targetId)) {
         return { ...s, screen: 'fab', doneSteps: { ...s.doneSteps, 8: true } }
       }
       const next = applyAssembleFabricatedRocket(s, rocket)
       return { ...next, doneSteps: { ...next.doneSteps, 8: true } }
     })
-  }, [catalog.missions, setState])
+  }, [catalog, setState])
 
   const onLaunch = useCallback(() => {
     const current = stateRef.current
@@ -659,6 +667,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
         ...loaded,
         player: {
           ...ascended,
+          activeVehicle: launchVehicle(vehicle, s.player, mission, target, s.deliveryTargetId),
           padLaunches: (s.player.padLaunches ?? 0) + 1,
           pendingLaunch: remainingStagedRockets.length > 0,
           pendingRocketId: nextStagedRocket?.rocketId,

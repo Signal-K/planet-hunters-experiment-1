@@ -8,10 +8,9 @@ import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
 import type { useGame } from '@/game-context'
 import { isOwnProgramMission, SELF_DIRECTED_MINING_MISSION_ID, ROCKET_MODELS } from '@/lib/data'
-import { validateBuild } from '@/lib/data/parts'
 import { agencyTier } from '@/lib/agency/construction-translation'
-import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
-import { communityBonusRate } from '@/lib/research/marketplace'
+import { asLoadout } from '@/lib/launchpad/rocketBuilder'
+import { landerPartId, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { rocketConfigForModel, rocketPadLevel } from '@/lib/data/rockets'
 import { rocketPrice } from '@/lib/rockets'
 import { formatCurrency } from '@/lib/format'
@@ -38,7 +37,14 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
     const availableVehicle = player.stagedRockets?.find(vehicle => vehicle.rocketId === model.id && vehicle.missionId === mission?.id && vehicle.targetId === target?.id)
     let rocket = alreadyBuilt?.rocket ?? availableVehicle?.rocket ?? rocketConfigForModel(model)
     if (mission?.payload?.type === 'rover') rocket = { ...rocket, drill: 'cargo-module-t1' }
-    const compatible = !!mission && !!target && validateBuild({ mission, target, rocket, parts: game.catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(player.shipCustomizerParts)), fuelFraction: communityBonusRate(player).fuel, launchpadLevel: agencyTier(player, 'launch') }).ok
+    const loadout = asLoadout(player.shipCustomizerParts)
+    const compatible = !!mission && !!target && vehicleReadiness({
+      mission,
+      target,
+      vehicle: { rocket, loadout, landerFitted: !!landerPartId(loadout) },
+      player,
+      catalog: game.catalog,
+    }).ok
     const price = rocketPrice(model, player, { payloadType: mission?.payload?.type })
     return { model, availableVehicle, compatible, price, selected: model.id === (player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId)?.rocketId) }
   })
@@ -70,6 +76,8 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
       if (staged && pad && rocket.complete && rocket.naturalWidth) {
         const width = pad.width * .30, height = pad.height * .91
         ctx.save()
+        // drawBaseScene works in CSS pixels; reset the DPR transform so the rocket lands on the pad at every scale.
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.translate(pad.x + pad.width * .5, pad.y + pad.height * .515)
         ctx.rotate(Math.PI / 2)
         ctx.drawImage(rocket, -height / 2, -width / 2, height, width)

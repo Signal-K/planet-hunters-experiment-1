@@ -57,6 +57,9 @@ export function applyLandingTouchdown(state: GameState): GameState {
       missionPhase: 'mining',
       landingStartedAt: undefined,
       hasLanded: true,
+      activeVehicle: state.player.activeVehicle
+        ? { ...state.player.activeVehicle, stage: 'lander' }
+        : state.player.activeVehicle,
     },
   }
 }

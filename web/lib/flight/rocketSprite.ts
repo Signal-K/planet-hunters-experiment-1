@@ -1,11 +1,13 @@
 import type { FlightCraftLook, FlightSceneHandle } from '@takeon/flight-engine'
 import { authoredScene, resolvePrefab } from '@/lib/engine/SceneGraph'
 import { drawFlame, FLAME_PALETTES } from '@/lib/fx/flame'
+import { EXPLORER_UPPER_STAGE_FRAME } from '@/lib/launchpad/vehicle'
 import { DEFAULT_LIVERY, } from './looks'
 
 // Use the launchpad's authored asset, including its panel lines and ink outline.
 // Coordinates isolate the surviving upper stage and exclude the drawing's callouts.
-const UPPER_STAGE = { x: 44, y: 0, width: 58, height: 166 }
+// The side boosters are spent at separation, so this frame never contains them.
+const UPPER_STAGE = EXPLORER_UPPER_STAGE_FRAME
 const OUTLINE = [[67, 1], [79, 1], [82, 36], [96, 77], [101, 82], [101, 123], [95, 132], [94, 166], [47, 166], [48, 132], [44, 123], [44, 82], [49, 77], [62, 36], [63, 4]]
 
 const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))

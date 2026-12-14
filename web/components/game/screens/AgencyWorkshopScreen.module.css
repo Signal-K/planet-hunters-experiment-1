@@ -34,6 +34,9 @@
 .hotspotLabel { position:absolute; top:calc(100% + 7px); padding:3px 6px; color:#f4f0df; background:#162f4c; border:1px solid #80bfce; border-radius:3px; font:800 14px/1.1 var(--ln-font-display); white-space:nowrap; box-shadow:0 2px 4px rgba(0,0,0,.35); }
 .rocketStats { position:absolute; left:50%; bottom:4px; display:flex; align-items:center; gap:10px; min-height:36px; padding:3px 14px; border:1px solid rgba(188,227,233,.5); border-radius:4px; color:#e9f2ef; background:rgba(14,31,52,.88); font-size:14px; white-space:nowrap; transform:translateX(-50%); }
 .rocketStats strong { color:#f4d274; font:900 15px var(--ln-font-display); }
+.hullNote { position:absolute; right:14px; bottom:50px; max-width:270px; margin:0; color:#d7e6e9; background:rgba(14,31,52,.82); border:1px solid rgba(188,227,233,.42); border-radius:3px; padding:5px 8px; font-size:14px; line-height:1.3; }
+.assembleButton { position:absolute; right:16px; top:8px; z-index:4; min-height:44px; padding:0 16px; border:2px solid #fff1bf; border-radius:5px; color:#17324e; background:#f3d36d; font:800 14px var(--ln-font-display); letter-spacing:.05em; cursor:pointer; }
+.assembleButton:disabled { opacity:.55; cursor:default; }
 .rocketStats i { width:4px; height:4px; border-radius:50%; background:#81dce9; }
 .workbench { position:relative; z-index:5; display:flex; flex:0 0 auto; flex-direction:column; min-height:198px; padding:8px max(16px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); border-top:3px solid #dbe9e6; background:linear-gradient(180deg,#1b3c5d,#102843 75%); box-shadow:0 -7px 0 rgba(17,35,55,.3); }
 .stationRail { display:flex; align-items:stretch; justify-content:center; gap:8px; max-width:1160px; width:100%; margin:0 auto 8px; overflow-x:auto; scrollbar-width:thin; scrollbar-color:#5588a0 transparent; }
@@ -42,7 +45,7 @@
 .stationButton img { width:44px; height:40px; object-fit:contain; image-rendering:pixelated; filter:drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 .stationButton span { white-space:nowrap; }
 .stationButton small { color:#91dce7; font:600 14px var(--ln-font-body); }
-.partReadout { display:grid; grid-template-columns:minmax(0,1fr) 92px minmax(250px,.52fr); align-items:center; gap:14px; width:min(1160px,100%); min-height:92px; margin:0 auto; padding-top:7px; border-top:1px solid rgba(173,224,232,.28); }
+.partReadout { display:grid; grid-template-columns:minmax(0,1fr) 250px minmax(250px,.52fr); align-items:center; gap:14px; width:min(1160px,100%); min-height:92px; margin:0 auto; padding-top:7px; border-top:1px solid rgba(173,224,232,.28); }
 .partFocus { display:flex; align-items:center; min-width:0; gap:12px; }
 .partGlyph { flex:0 0 64px; width:64px; height:64px; display:grid; place-items:center; border:2px solid #5ca0b4; background:#dae6df; box-shadow:3px 3px 0 rgba(0,0,0,.22); }
 .partGlyph img { display:block; width:90%; height:90%; object-fit:contain; image-rendering:pixelated; }
@@ -55,6 +58,7 @@
 .partControls button { width:38px; height:42px; padding:0; border:1px solid #79b7c6; border-radius:4px; color:#f4f0df; background:#1d4d6a; font:900 24px/1 var(--ln-font-display); cursor:pointer; }
 .partControls button:disabled { opacity:.35; cursor:default; }
 .partControls .fitButton { width:auto; min-width:88px; height:44px; padding:0 10px; color:#17324e; background:#9de7ef; border-color:#c8f5f4; font:800 14px var(--ln-font-display); }
+.partControls .removeButton { width:auto; min-width:64px; height:44px; padding:0 8px; color:#ffe9e4; background:#7b2f2a; border-color:#d98b7d; font:800 14px var(--ln-font-display); }
 .fitMessage { grid-column:1/-1; margin:0; color:#8df0bd; font-size:14px; }
 .researchStrip { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; column-gap:10px; row-gap:4px; padding:5px 0 5px 12px; border-left:1px solid #547a90; }
 .researchStrip > img { grid-row:span 2; width:40px; height:40px; object-fit:contain; image-rendering:pixelated; }

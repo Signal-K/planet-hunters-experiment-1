@@ -149,7 +149,7 @@ export function rocketJobRoles(rockets: readonly RocketModel[], mission: Mission
 }
 
 /** A rocket the player can build: announced, and either its mission count is met or it was researched. */
-function rocketUnlocked(rocket: Pick<RocketModel, 'id' | 'locked' | 'missionsRequired'>, player: Pick<Player, 'missionsDone' | 'unlockedBlueprints'>): boolean {
+export function rocketUnlocked(rocket: Pick<RocketModel, 'id' | 'locked' | 'missionsRequired'>, player: Pick<Player, 'missionsDone' | 'unlockedBlueprints'>): boolean {
   if (rocket.locked) return false
   return rocket.missionsRequired <= (player.missionsDone ?? 0) || !!player.unlockedBlueprints?.includes(rocketResearchId(rocket.id))
 }

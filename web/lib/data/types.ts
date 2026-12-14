@@ -118,6 +118,8 @@ export interface Mission {
     cargo_min: number
     drill_tier: number
     max_orbit: number
+    /** A surface job that must carry a fitted lander module. */
+    lander?: boolean
   }
   jointProject?: {
     playerCost: number
