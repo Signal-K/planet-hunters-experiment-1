@@ -5,8 +5,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 PORT="${LANDNAM_WEB_PORT:-4320}"
 healthy() { curl -fsS -m 3 "http://127.0.0.1:${PORT}/api/backend-health" >/dev/null 2>&1; }
-# Even an already-running stack must not silently omit the map runtime.
-bash web/scripts/ensure-takeon-go-wasm.sh
+# The map runtime is optional for local play. Build it when Go is present;
+# otherwise the app uses its fallback renderer.
+[ -x .tools/go/bin/go ] && export PATH="$PWD/.tools/go/bin:$PATH"
+if command -v go >/dev/null 2>&1; then
+  bash web/scripts/ensure-takeon-go-wasm.sh
+else
+  echo "No Go compiler: skipping the Takeon WASM build; the app uses its fallback renderer." >&2
+fi
 if healthy; then echo "Landnam stack already up on :${PORT}"; exit 0; fi
 # Kernel-managed locks are released even if a previous starter crashes. Keep
 # ports independent so a different preview cannot block this one.

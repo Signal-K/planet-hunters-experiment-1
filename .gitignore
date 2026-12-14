@@ -110,3 +110,6 @@ web/.studio/
 web/public/minimal/
 minimal/.vite/
 minimal/node_modules/
+
+# Local Go toolchain downloaded by scripts/ensure-pocketbase.sh
+.tools/

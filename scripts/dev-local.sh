@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs Landnam fully on this machine with no Docker and no sibling repo:
+# Runs Landnam fully on this machine with no Docker, no sibling repo and no
+# system Go (the first run downloads a pinned toolchain into .tools/):
 #   shared PocketBase stand-in (pocketbase/cmd/shared-dev)  :8090
 #   Landnam PocketBase (pocketbase/)                         :8096
 #   web (next dev)                                           :4320
@@ -44,8 +45,7 @@ for port in "$SHARED_PORT" "$LANDNAM_PORT" "$WEB_PORT"; do
   fi
 done
 
-mkdir -p "$BIN"
-(cd "$ROOT/pocketbase" && go build -o "$BIN/shared-dev" ./cmd/shared-dev && go build -o "$BIN/landnam-pb" .)
+bash "$ROOT/scripts/ensure-pocketbase.sh"
 
 "$BIN/shared-dev" serve --http="127.0.0.1:$SHARED_PORT" --dir="$SHARED_DATA" &
 pids+=($!)
@@ -78,10 +78,14 @@ echo "Signed in:   http://localhost:$WEB_PORT/game         (Local: create test a
 echo "Superuser:   $SUPERUSER_EMAIL / $SUPERUSER_PASSWORD (both)"
 
 cd "$ROOT/web"
+# Start Next directly: `npm run dev` runs predev, which needs Go to build the
+# Takeon WASM. Without it the app uses its fallback renderer, which is enough
+# to play the real route.
 PORT="$WEB_PORT" \
+NEXT_TELEMETRY_DISABLED=1 \
 NEXT_PUBLIC_LANDNAM_ENV=development \
 NEXT_PUBLIC_PB_ALLOW_LOOPBACK=1 \
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="" \
 NEXT_PUBLIC_SHARED_PB_URL="http://localhost:$SHARED_PORT" \
 NEXT_PUBLIC_LANDNAM_PB_URL="http://localhost:$LANDNAM_PORT" \
-  npm run dev
+  ./node_modules/.bin/next dev -p "$WEB_PORT"

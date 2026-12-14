@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { EARTH_BASE_STRUCTURE_SIZES } from './HubScreen'
 import { sceneXPercent } from '@/lib/scene/terrain-kit'
 
@@ -18,15 +16,6 @@ describe('Earth Base module composition', () => {
     expect(EARTH_BASE_STRUCTURE_SIZES.launchpad).toEqual({ width: 96, height: 108 })
     expect(EARTH_BASE_STRUCTURE_SIZES.hangar).toEqual({ width: 60, height: 44 })
     expect(EARTH_BASE_STRUCTURE_SIZES['surface-silo']).toEqual({ width: 40, height: 96 })
-  })
-
-  it('draws tiered pixel modules and keeps the silo off the surface', () => {
-    const source = readFileSync(join(process.cwd(), 'components/game/hub/EarthBaseModules.tsx'), 'utf8')
-    expect(source).toContain('PixelStructure')
-    expect(source).not.toContain('surface_silo_flat.png')
-    expect(source).not.toContain('earth-base-silo-sprite')
-    expect(source).not.toContain('hub-construct-reveal')
-    expect(source).toContain("building.kind === 'surface-silo'")
   })
 
   /** The launch complex stays the largest surface module. The silo footprint is the shaft, not a hall. */

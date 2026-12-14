@@ -171,7 +171,10 @@ those changes in the playable fixture. Keep architecture/contract checks when
 they protect a specific failure (for example, server/client import boundaries
 or authored fixture coverage).
 
-SSL-872 retired five such test files; Git history is their archive. Route
+SSL-872 retired five such test files. This Stage 3 pass removed three more
+(`loopScreenChrome`, `SurveySheet`, `ui-strings`) and the one source-text case
+in `HubScreen.test.ts`; the remaining `readFileSync` tests read data, TOML,
+schemas or architecture boundaries. Git history is their archive. Route
 behavior remains covered by game-route, game-screens and screen-layouts tests.
 The cycle-validation workflow runs the complete web suite once, including the
 mission subset, and runs the authoring check in that same job.
@@ -179,7 +182,10 @@ mission subset, and runs the authoring check in that same job.
 ## Verify a changed saved choice in the same slice
 
 Start or reuse the local stack before implementing a saved feature. In the
-cloud, keep `bash scripts/dev-local.sh` in a live execution session. Check
+cloud, keep `bash scripts/dev-local.sh` in a live execution session. The first
+run downloads a pinned Go toolchain into `.tools/` and builds
+`pocketbase/.bin`; no system Go is needed. Without Go the Takeon WASM build is
+skipped and the app uses its fallback renderer. Check
 `http://localhost:8090/api/health`, `http://localhost:8096/api/health` and
 `http://localhost:4320/api/backend-health`; the web endpoint must report both
 backends healthy. Do not launch duplicates over an existing healthy stack.
@@ -190,6 +196,10 @@ feature (from `web/`):
 ```sh
 SHARED_PB_SEED_URL=http://localhost:8090 LANDNAM_PB_URL_OVERRIDE=http://localhost:8096 npx --yes tsx scripts/seed-dev-presets.ts ui-agency-gradient
 ```
+
+If the seed script stops on the `@takeon/solar-preview` export, use
+"LOCAL: CREATE TEST ACCOUNT" on `/game` instead; it creates a reusable local
+account without the seed runner.
 
 This account is `dev-preset-ui-agency-gradient@example.com` with local-only
 password `DevPreset123!`. Reuse it after setup; reseeding overwrites its saved

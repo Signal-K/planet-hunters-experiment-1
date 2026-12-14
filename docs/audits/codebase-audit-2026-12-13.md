@@ -527,8 +527,14 @@ tool. `testing.md` lists the three checks: the screen renders, the changed value
 saves, and the value survives a reload. `preview-target.mjs` no longer rewrites
 `/game/<screen>` to a stage preset, so the follower opens the game the player
 uses. The 41-row file-to-fixture table stays for now; Stage 4 replaces it with
-the registry. The real route could not be played in this VM: the local
-PocketBase binaries are not built and Go is absent.
+the registry.
+
+The local stack now starts without system Go: `scripts/ensure-pocketbase.sh`
+downloads a pinned Go toolchain into `.tools/` for the one-time binary build,
+and `dev-local.sh` starts Next directly so the Go-only WASM predev is skipped.
+The real `/game` route was played with a local account and stayed signed in
+after a reload. Three source-text test files and the one source-text case in
+`HubScreen.test.ts` are deleted; the suite is 213 files and 1,340 tests.
 
 ### Stage 4 — shrink the change surface (one to two weeks, one scene at a time)
 
