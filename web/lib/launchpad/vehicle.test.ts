@@ -2,16 +2,20 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { MISSIONS, TARGETS } from '@/lib/data'
+import { STATIC_CATALOG } from '@/lib/catalog'
 import { PARTS } from '@/lib/data/parts'
 import { ROCKET_MODELS, rocketConfigForModel } from '@/lib/data/rockets'
-import { DEFAULT_STATE } from '@/lib/game-state'
+import { DEFAULT_STATE, normalizeAndRepair } from '@/lib/game-state'
 import { SHOWERS } from '@/lib/data/showers'
 import { resolvePreset } from '@/lib/devPresets'
+import { planQuote } from '@/lib/mission-planner'
+import { applyPurchaseRocket } from '@/lib/systems/EconomySystem'
 import { applyLandingTouchdown } from '@/lib/systems/LandingSystem'
 import { startReturnLeg } from '@/lib/systems/MiningSystem'
 import type { GameState } from '@/lib/game-types'
 import {
   BOOSTER_SEPARATION_PROGRESS,
+  assembledVehicleFromStaged,
   boostersSeparated,
   EARTH_TARGET,
   EXPLORER_SOCKETS,
@@ -116,6 +120,78 @@ describe('one assembled vehicle', () => {
     const homebound = startReturnLeg(landed, { iron: 3 }, null, 1)
     expect(homebound.player.activeVehicle?.stage).toBe('upper')
     expect(homebound.player.returningToEarth).toBe(true)
+  })
+
+  it('keeps a pad vehicle on the fit it rolled out with', () => {
+    const preset = resolvePreset('ui-workshop-chain')!
+    const mission = preset.player!.dailyClientPool!.missions[0]
+    const target = TARGETS.find(body => body.id === 'moon')!
+    const staged = preset.player!.stagedRockets![0]
+    const fittedLoadout = { engine: 'ion-thruster-t1', lander: 'lander-module-t1' }
+
+    // The bench now holds a different fit, but the pad vehicle keeps its own.
+    const pinned = assembledVehicleFromStaged(staged, { shipCustomizerParts: { engine: 'ion-thruster-t1' } })
+    expect(pinned.landerFitted).toBe(true)
+    expect(vehicleReadiness({ mission, target, vehicle: pinned, player: preset.player!, catalog }).ok).toBe(true)
+
+    // The reverse too: a pad vehicle without a lander stays blocked after the bench fits one.
+    const bare = assembledVehicleFromStaged({ ...staged, loadout: { engine: 'ion-thruster-t1' } }, { ...preset.player!, shipCustomizerParts: fittedLoadout })
+    expect(bare.landerFitted).toBe(false)
+    expect(vehicleReadiness({ mission, target, vehicle: bare, player: preset.player!, catalog }).problems.join(' ')).toMatch(/lander/i)
+  })
+
+  it('plans a surface job with the same launch rule as the pad', () => {
+    const preset = resolvePreset('ui-workshop-chain')!
+    const plan = { id: 'self-plan-moon-lander', work: 'mine' as const, targetId: 'moon', mineral: 'iron', amount: 3, createdAt: 0, zone: 'prime' as const }
+
+    const bare = planQuote(plan, { ...preset.player!, shipCustomizerParts: { engine: 'ion-thruster-t1' } }, STATIC_CATALOG)
+    expect(bare.issues.join(' ')).toMatch(/lander/i)
+    expect(bare.rocket).toBeUndefined()
+
+    const fitted = planQuote(plan, preset.player!, STATIC_CATALOG)
+    expect(fitted.issues).toEqual([])
+    expect(fitted.rocket?.id).toBe('prospector')
+  })
+
+  it('plans a surface job from the pinned pad vehicle, not the bench', () => {
+    const preset = resolvePreset('ui-workshop-chain')!
+    const plan = { id: 'self-plan-moon-pinned', work: 'mine' as const, targetId: 'moon', mineral: 'iron', amount: 3, createdAt: 0, zone: 'prime' as const }
+    const pad = { ...preset.player!.stagedRockets![0], missionId: plan.id, targetId: plan.targetId, location: 'launchpad' as const }
+
+    // The bench has no lander, but the pad vehicle does: this plan can fly.
+    const benchWithout = { ...preset.player!, stagedRockets: [pad], shipCustomizerParts: { engine: 'ion-thruster-t1' } }
+    const fittable = planQuote(plan, benchWithout, STATIC_CATALOG)
+    expect(fittable.issues).toEqual([])
+    expect(fittable.rocket?.id).toBe('explorer')
+
+    // The bench has one, but the pad vehicle does not: the pad will hold, so the plan holds.
+    const benchWith = { ...preset.player!, stagedRockets: [{ ...pad, loadout: { engine: 'ion-thruster-t1' } }], shipCustomizerParts: { engine: 'ion-thruster-t1', lander: 'lander-module-t1' } }
+    expect(planQuote(plan, benchWith, STATIC_CATALOG).issues.join(' ')).toMatch(/lander/i)
+  })
+
+  it('pins the bench fit when a new hull is bought and staged', () => {
+    const preset = resolvePreset('ui-workshop-chain')!
+    const state = { ...structuredClone(DEFAULT_STATE), ...preset, player: preset.player! } as GameState
+    const purchased = applyPurchaseRocket(state, ROCKET_MODELS.find(model => model.id === 'prospector')!)
+    const vehicle = purchased.player.stagedRockets?.find(candidate => candidate.id === purchased.player.selectedStagedRocketId)
+    expect(vehicle?.rocketId).toBe('prospector')
+    expect(vehicle?.loadout).toEqual(preset.player!.shipCustomizerParts)
+  })
+
+  it('pins a pre-change staged vehicle when the save is repaired', () => {
+    const preset = resolvePreset('ui-workshop-chain')!
+    const { loadout: _pinned, ...legacyVehicle } = preset.player!.stagedRockets![0]
+    const repaired = normalizeAndRepair({
+      ...structuredClone(DEFAULT_STATE),
+      screen: 'hangar',
+      missionId: legacyVehicle.missionId,
+      targetId: legacyVehicle.targetId,
+      player: { ...preset.player!, stagedRockets: [legacyVehicle], shipCustomizerParts: { lander: 'lander-module-t1' } },
+    })
+    expect(repaired.player.stagedRockets?.[0].loadout).toEqual({ lander: 'lander-module-t1' })
+    // A later bench edit does not strip the lander from the repaired pad vehicle.
+    const afterBenchEdit = { ...repaired.player, shipCustomizerParts: { engine: 'ion-thruster-t1' } }
+    expect(assembledVehicleFromStaged(repaired.player.stagedRockets![0], afterBenchEdit).landerFitted).toBe(true)
   })
 
   it('keeps spent boosters gone at the start of a return leg', () => {

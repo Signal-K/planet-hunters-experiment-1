@@ -2,6 +2,7 @@
 import { accentColour, accentGradient } from '@/lib/launchpad/workshop'
 
 import { rocketBuilderStats, asLoadout } from '@/lib/launchpad/rocketBuilder'
+import { activeVehicleFor } from '@/lib/launchpad/vehicle'
 
 import { stampLedger } from '@/lib/sync/ledger'
 import { deviceId } from '@/lib/sync/deviceId'
@@ -445,7 +446,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       sceneScope,
       toasts: ui.toasts,
       addToast: ui.addToast,
-      laserChargeCap: rocketBuilderStats(state.rocket, asLoadout(state.player.shipCustomizerParts)).laser,
+      // The active run's own pinned fit decides its laser charges, not later Workshop edits.
+      laserChargeCap: rocketBuilderStats(state.rocket, activeVehicleFor(state.player)?.loadout ?? asLoadout(state.player.shipCustomizerParts)).laser,
       // UI
       go: ui.go,
       goBack: ui.goBack,

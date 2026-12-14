@@ -8,7 +8,7 @@ import type { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { asLoadout } from '@/lib/launchpad/rocketBuilder'
-import { landerPartId, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { assembledVehicleFromStaged, landerPartId, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig } from '@/lib/data'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
 import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
@@ -109,13 +109,15 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
   const preparing = !selectedVehicle || selectedVehicle.location !== 'launchpad'
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own
   // parts, so the job is checked against it, not against the design the builder would make for this job.
-  const flyingRocket = selectedVehicle?.rocket ?? game.rocket
+  const flyingVehicle = selectedVehicle ? assembledVehicleFromStaged(selectedVehicle, game.player) : null
+  const flyingRocket = flyingVehicle?.rocket ?? game.rocket
   const flyingDisplay = rocketDisplayForConfig(flyingRocket)
   const loadout = asLoadout(game.player.shipCustomizerParts)
   const check = vehicleReadiness({
     mission: game.mission,
     target,
-    vehicle: { rocket: flyingRocket, loadout, landerFitted: !!landerPartId(loadout) },
+    // A pad vehicle keeps the fit it rolled out with; the bench is only a fallback.
+    vehicle: flyingVehicle ?? { rocket: flyingRocket, loadout, landerFitted: !!landerPartId(loadout) },
     player: game.player,
     catalog: game.catalog,
   })
@@ -124,7 +126,15 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
   const launchReady = check.ok && !padWorn && !customHold
   const vehicleName = selectedVehicle ? ROCKET_MODELS.find(model => model.id === selectedVehicle.rocketId)?.name : null
   const hold = check.holds?.[0]
-  const blockedReason = launchReady ? null : customHold ? customHold : padWorn ? 'The launchpad needs service. Tap it on the Base.' : hold ? buildHoldLine(hold, vehicleName) : (check.problems[0] ?? 'Mission requirements not met')
+  // The bench may already have a lander while the selected pad vehicle does not.
+  // Say the action that fixes it: roll that vehicle out again, do not refit the bench.
+  const stalePadLander = !!selectedVehicle && selectedVehicle.location === 'launchpad' && !flyingVehicle?.landerFitted && !!landerPartId(asLoadout(game.player.shipCustomizerParts)) && check.missingEquipment.includes('lander')
+  const blockedReason = launchReady ? null
+    : customHold ? customHold
+    : padWorn ? 'The launchpad needs service. Tap it on the Base.'
+    : stalePadLander ? 'This vehicle is on the pad without a lander. Roll it out again from the Workshop with the fitted lander.'
+    : hold ? buildHoldLine(hold, vehicleName)
+    : (check.problems[0] ?? 'Mission requirements not met')
   // Nothing is built or launched that cannot do the job (Liam, 02.11).
   // SSL-842: Launch stays on screen through the lift-off; a second tap must not launch again.
   const actionDisabled = launchPending || !selectedVehicle || selectedVehicle.location === 'hangar' || !launchReady

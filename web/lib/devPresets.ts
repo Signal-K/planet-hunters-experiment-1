@@ -1487,7 +1487,7 @@ function fixture(name: string): Partial<GameState> | null {
           completedMissions: [{ id: 'flyby-moon', title: 'Moon flyby', targetId: 'moon', completedAt: Date.now() }],
           shipCustomizerParts: { engine: 'ion-thruster-t1', lander: 'lander-module-t1' },
           dailyClientPool: { date: new Date().toISOString().slice(0, 10), missions: [CHAIN_MISSION], acceptedId: CHAIN_MISSION.id, completedIds: [] },
-          stagedRockets: [{ id: 'chain-explorer', rocketId: 'explorer', rocket, location: 'launchpad', source: 'company', missionId: CHAIN_MISSION.id, targetId: 'moon', payload: null, stage: 'stack' }],
+          stagedRockets: [{ id: 'chain-explorer', rocketId: 'explorer', rocket, location: 'launchpad', source: 'company', missionId: CHAIN_MISSION.id, targetId: 'moon', payload: null, loadout: { engine: 'ion-thruster-t1', lander: 'lander-module-t1' }, stage: 'stack' }],
           selectedStagedRocketId: 'chain-explorer',
         },
         tutorial: false, doneSteps: TRAINING_DONE,
@@ -1499,7 +1499,9 @@ function fixture(name: string): Partial<GameState> | null {
     case 'ui-landing-ascend':
       return {
         screen: 'landing',
-        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'landing', landingStartedAt: Date.now() - 60_000, landingReturnStartedAt: Date.now() },
+        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'landing', landingStartedAt: Date.now() - 60_000, landingReturnStartedAt: Date.now(),
+          shipCustomizerParts: { lander: 'lander-module-t1' },
+          activeVehicle: { id: 'landing-fixture-vehicle', rocketId: 'explorer', rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' }, loadout: { lander: 'lander-module-t1' }, payload: null, targetId: 'eros', deliveryTargetId: null, stage: 'lander', landerFitted: true } },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true },
         missionId: FIRST_MISSION.id, targetId: 'eros',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
@@ -1509,7 +1511,9 @@ function fixture(name: string): Partial<GameState> | null {
     case 'ui-landing':
       return {
         screen: 'landing',
-        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'landing', landingStartedAt: Date.now() },
+        player: { ...BASE_PLAYER, missionsDone: 0, activeMission: { id: FIRST_MISSION.id, label: `${FIRST_MISSION.title} → Eros` }, missionPhase: 'landing', landingStartedAt: Date.now(),
+          shipCustomizerParts: { lander: 'lander-module-t1' },
+          activeVehicle: { id: 'landing-fixture-vehicle', rocketId: 'explorer', rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' }, loadout: { lander: 'lander-module-t1' }, payload: null, targetId: 'eros', deliveryTargetId: null, stage: 'lander', landerFitted: true } },
         tutorial: true, doneSteps: { 0: true, 1: true, 2: true, 3: true, 4: true },
         missionId: FIRST_MISSION.id, targetId: 'eros',
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },

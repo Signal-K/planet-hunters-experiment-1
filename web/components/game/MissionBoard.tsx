@@ -10,6 +10,7 @@ import TakeOnPocket from '@/components/takeon/TakeOnPocket'
 import { stableSeed } from '@/lib/data/biomes'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { agencyTargets } from '@/lib/rockets'
+import { vehicleLanderFitted } from '@/lib/launchpad/vehicle'
 import { formatCurrency } from '@/lib/format'
 import type { Catalog } from '@/lib/catalog'
 import type { Player } from '@/lib/game-types'
@@ -944,7 +945,7 @@ export default function MissionBoard({
             <h3>Surface</h3>
             {/* Fly by it, then land (Liam, 12 Dec 2026). */}
             {flybyComplete(player, picked.id)
-              ? player.shipCustomizerParts?.lander
+              ? vehicleLanderFitted(player) || !!player.shipCustomizerParts?.lander
                 ? <><p>Choose a landing site, prepare a rover, then return with the ore.</p><button type="button" disabled={tutorialBlocked} onClick={() => setPlannerOpen(true)}>Plan rover landing</button></>
                 : <><p>Fit a lander in the Workshop before planning a rover landing here.</p><button type="button" disabled={tutorialBlocked} onClick={() => onOpenWorkshop?.()}>Fit a lander</button></>
               : <p>Fly by {locationName} first. Pick the flyby above: a close pass maps the ground for your lander and rover.</p>}

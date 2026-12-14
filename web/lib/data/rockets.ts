@@ -8,6 +8,7 @@
 // and asset filenames; they are not model ids or player-facing copy.
 
 import type { RocketConfig, RocketModel } from './types'
+import type { Player } from '../game-types'
 import { ROCKET_PRICES } from './economy'
 import { ROCKET_ASSETS } from '../rocket-assets'
 
@@ -151,3 +152,14 @@ const LEGACY_ROCKET_IDS = {
   sr4: ROCKET_IDS.unannounced4,
   sr5: ROCKET_IDS.unannounced5,
 } as const
+
+/** Blueprint id a rocket researched early is stored under (player.unlockedBlueprints). */
+export function rocketResearchId(rocketId: string): string {
+  return `rocket:${rocketId}`
+}
+
+/** A rocket the player can build: announced, and either its mission count is met or it was researched. */
+export function rocketUnlocked(rocket: Pick<RocketModel, 'id' | 'locked' | 'missionsRequired'>, player: Pick<Player, 'missionsDone' | 'unlockedBlueprints'>): boolean {
+  if (rocket.locked) return false
+  return rocket.missionsRequired <= (player.missionsDone ?? 0) || !!player.unlockedBlueprints?.includes(rocketResearchId(rocket.id))
+}

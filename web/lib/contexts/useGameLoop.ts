@@ -6,7 +6,8 @@ import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { addStamp, isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
 import { padNeedsService } from '@/lib/data/building-levels'
-import { assembledVehicleFromStaged, launchVehicle, vehiclePurchaseBlock, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { assembledVehicleFromStaged, launchVehicle, pinStagedLoadout, vehiclePurchaseBlock, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { useCallback, useRef } from 'react'
 import {
   ROCKET_MODELS, rocketModelForConfig, travelDurationMs, suggestBuild,
@@ -184,7 +185,7 @@ function assignAgencyRocket(s: GameState, catalog: Catalog): GameState {
     id: JSON.stringify(['agency', s.missionId, s.targetId]), rocketId: model.id, rocket,
     missionId: s.missionId, targetId: s.targetId, deliveryTargetId: s.deliveryTargetId,
     location: 'launchpad', source: 'company',
-    payload: mission.payload ?? null, stage: 'stack',
+    payload: mission.payload ?? null, loadout: asLoadout(s.player.shipCustomizerParts), stage: 'stack',
   }
   return selectStagedRocket({
     ...s, screen: 'fab', doneSteps: { ...s.doneSteps, 8: true },
@@ -205,11 +206,19 @@ function finishQuickSetup(s: GameState, catalog: Catalog): GameState {
   return assignAgencyRocket(next, catalog)
 }
 
-/** Moves the selected hangar vehicle to the launchpad; null when there is nothing to move. */
-function rollOutToPad(s: GameState): GameState | null {
+/**
+ * Moves the selected vehicle to the launchpad; null when there is nothing to move.
+ * A vehicle that rolls out takes the current Workshop fit with it, then keeps
+ * that fit while it sits on the pad. `pinLoadout` is for the assembly bay: it
+ * re-pins a vehicle that is already on the pad when the bay rolls it out again.
+ */
+function rollOutToPad(s: GameState, pinLoadout = false): GameState | null {
   const vehicle = s.player.stagedRockets?.find(candidate => candidate.id === s.player.selectedStagedRocketId)
   if (!vehicle) return null
-  const onPad = { ...vehicle, location: 'launchpad' as const }
+  const fitted = pinLoadout || vehicle.location === 'hangar'
+    ? pinStagedLoadout(vehicle, asLoadout(s.player.shipCustomizerParts))
+    : vehicle
+  const onPad = { ...fitted, location: 'launchpad' as const }
   return selectStagedRocket({
     ...s,
     doneSteps: { ...s.doneSteps, 8: true },
@@ -520,15 +529,18 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     })
   }, [addToast, catalog, setState, stateRef])
 
-  const onMoveStagedRocket = useCallback((stagedRocketId: string) => {
+  const onMoveStagedRocket = useCallback((stagedRocketId: string, options?: { pinLoadout?: boolean }) => {
     setState(s => {
       if (!['rocket-buy', 'fab', 'hangar'].includes(s.screen) || !s.missionId || !s.targetId) return s
       const mission = catalog.missions.find(candidate => candidate.id === s.missionId)
         ?? s.player.dailyClientPool?.missions.find(candidate => candidate.id === s.missionId)
       const target = catalog.targets.find(candidate => candidate.id === s.targetId)
       const vehicle = s.player.stagedRockets?.find(candidate => candidate.id === stagedRocketId)
-      if (!mission || !target || !vehicle || !stagedRocketSupportsMission(vehicle, s, mission, target, catalog)) return s
-      const reassigned = { ...vehicle, missionId: mission.id, targetId: target.id, deliveryTargetId: s.deliveryTargetId }
+      // The assembly bay re-pins the fit before the move, so a refit that adds
+      // the lander is judged on the vehicle it will fly, not the old fit.
+      const fitted = vehicle && options?.pinLoadout ? pinStagedLoadout(vehicle, asLoadout(s.player.shipCustomizerParts)) : vehicle
+      if (!mission || !target || !vehicle || !fitted || !stagedRocketSupportsMission(fitted, s, mission, target, catalog)) return s
+      const reassigned = { ...fitted, missionId: mission.id, targetId: target.id, deliveryTargetId: s.deliveryTargetId }
       const reassignedState = selectStagedRocket({
         ...s,
         screen: 'fab',
@@ -537,7 +549,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
       // A reassigned compatible vehicle is ready for launch immediately.
       // The previous extra Hangar-to-pad tap made the same contract diverge
       // based on which order the player explored setup controls.
-      return rollOutToPad(reassignedState) ?? reassignedState
+      return rollOutToPad(reassignedState, options?.pinLoadout) ?? reassignedState
     })
   }, [catalog.missions, catalog.parts, catalog.targets, setState])
 
@@ -545,7 +557,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
     setState(s => {
       const vehicle = s.player.stagedRockets?.find(candidate => candidate.id === s.player.selectedStagedRocketId)
       if (s.screen !== 'fab' || !vehicle || vehicle.location !== 'hangar') return s
-      const transferred = { ...vehicle, location: 'launchpad' as const }
+      const transferred = { ...pinStagedLoadout(vehicle, asLoadout(s.player.shipCustomizerParts)), location: 'launchpad' as const }
       return selectStagedRocket({ ...s, player: { ...s.player, stagedRockets: s.player.stagedRockets?.map(candidate => candidate.id === vehicle.id ? transferred : candidate) } }, transferred)
     })
   }, [catalog.missions, setState])

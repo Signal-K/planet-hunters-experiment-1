@@ -476,6 +476,8 @@ export interface StagedRocket {
   deliveryTargetId?: string | null
   /** The fitted payload this hull was staged for, so the flight and landing carry it. */
   payload?: import('@/lib/data').MissionPayload | null
+  /** The fitted loadout pinned when this vehicle rolled onto the pad. Later Workshop edits do not change it. */
+  loadout?: import('@/lib/launchpad/rocketBuilder').BuilderLoadout
   /** Where the stack is in its flight; new vehicles start as a full stack. */
   stage?: import('@/lib/launchpad/vehicle').VehicleStage
 }
@@ -563,7 +565,8 @@ export interface GameActions {
   onPickTarget: (id: string) => void
   prepareAgencyRocket: () => void
   onPurchaseRocket: (rocketId: string) => void
-  onMoveStagedRocket: (stagedRocketId: string) => void
+  /** `pinLoadout` re-pins the current Workshop fit when the bay rolls this vehicle out again. */
+  onMoveStagedRocket: (stagedRocketId: string, options?: { pinLoadout?: boolean }) => void
   onFabricateRocketPart: (rocketId: string, componentId: string) => void
   onAssembleFabricatedRocket: (rocketId: string) => void
   onTransferToLaunchpad: () => void

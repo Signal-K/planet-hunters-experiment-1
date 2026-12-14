@@ -183,6 +183,10 @@ export default function MissionOperationRoutes({
 }: MissionOperationRoutesProps) {
   const travelScene = travelSceneParametersForScreen(screen, game)
   const vehicle = activeVehicleFor(game.player)
+  // The run's vehicle owns its pinned fit. Every operation branch reads this one
+  // pair, so a later Workshop edit cannot change the haul, laser or landing leg.
+  const fittedLoadout = vehicle?.loadout ?? asLoadout(game.player.shipCustomizerParts)
+  const landerFitted = vehicle?.landerFitted ?? !!game.player.shipCustomizerParts?.lander
   const landerName = vehicle?.landerFitted ? customizerPartById(landerPartId(vehicle.loadout) ?? '')?.name ?? 'Lander module' : undefined
   const debriefCargo = game.deliveredCargo ?? game.lastCargo ?? {}
   const debriefIsFreeHaul = game.mission ? isFreeHaulMission(game.mission, debriefCargo) && !game.player.cargoSettledOffworld : false
@@ -204,7 +208,7 @@ export default function MissionOperationRoutes({
           isDelivery={!!game.player.headingToDelivery}
           francs={game.player.francs}
           fragmentCount={Math.max(0, Math.floor(game.player.stash?.orionid_debris ?? 0))}
-          parts={game.player.shipCustomizerParts}
+          parts={fittedLoadout}
           vehicle={vehicle}
           livery={game.player.rocketLivery}
           agencyAccent={game.player.agencyAccent ? accentColour(game.player, game.catalog.targets) : undefined}
@@ -228,7 +232,7 @@ export default function MissionOperationRoutes({
               game.onDeliveryArrived()
               return
             }
-            const hasLander = !!game.player.shipCustomizerParts?.lander
+            const hasLander = landerFitted
             if (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet') {
               if (game.mission?.payload?.instrumentId === 'planet-scan-satellite' && game.target) {
                 // The payload stays aboard until the destination orbit. The run completes only after its three
@@ -299,7 +303,7 @@ export default function MissionOperationRoutes({
           target={game.target}
           zone={game.mission.customPlan?.zone}
           mode={mode}
-          landerFitted={vehicle?.landerFitted ?? !!game.player.shipCustomizerParts?.lander}
+          landerFitted={landerFitted}
           landerName={landerName}
           startedAt={mode === 'ascend' ? game.player.landingReturnStartedAt : game.player.landingStartedAt}
           onBack={() => game.go('hub')}
@@ -319,18 +323,18 @@ export default function MissionOperationRoutes({
       const usesTakeOnField = usesTakeOnSurface(game.mission)
       if ((game.mission.id === 'freeops-self-directed-mining' || game.mission.customPlan?.work === 'mine' || game.mission.category === 'free-mining' || game.mission.id.startsWith('self-directed-')) && !showerForRunMission(game.mission.id) && !usesTakeOnField) {
         const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)
-        const capacity = (chassis?.cargo ?? 1) + loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).capacity
-        return <MiningTrip target={game.target} minerals={game.catalog.minerals} rocketImageSrc={rocketDisplay.img} capacity={capacity} laserTier={Math.max(game.catalog.parts.drill.find(part => part.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).laserTier ?? 0)} initialCargo={game.player.miningCargoInProgress} initialCharges={game.player.miningLaserCharges}
+        const capacity = (chassis?.cargo ?? 1) + loadoutBonuses(fittedLoadout).capacity
+        return <MiningTrip target={game.target} minerals={game.catalog.minerals} rocketImageSrc={rocketDisplay.img} capacity={capacity} laserTier={Math.max(game.catalog.parts.drill.find(part => part.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(fittedLoadout).laserTier ?? 0)} initialCargo={game.player.miningCargoInProgress} initialCharges={game.player.miningLaserCharges}
           onPersist={(cargo, charges) => game.setPlayer(player => ({ ...player, miningCargoInProgress: Object.keys(cargo).length ? cargo : undefined, miningLaserCharges: charges }))}
           onBack={(cargo, charges) => { game.setPlayer(player => ({ ...player, missionPhase: 'mining', miningCargoInProgress: Object.keys(cargo).length ? cargo : undefined, miningLaserCharges: charges })); game.go('hub') }}
-          onComplete={cargo => { game.completeStep(6); if (game.player.shipCustomizerParts?.lander) { game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo })); game.go('landing') } else game.onMiningDone(cargo) }} />
+          onComplete={cargo => { game.completeStep(6); if (landerFitted) { game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo })); game.go('landing') } else game.onMiningDone(cargo) }} />
       }
       if (game.mission.customPlan?.work === 'mine' && game.mission.customPlan.zone) {
         return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent={game.visualFixture !== 'solar-mining'} runId={game.visualFixture === 'solar-mining' ? undefined : game.player.missionRunId}
           onPause={() => { game.setPlayer(player => ({ ...player, missionPhase: 'mining' })); game.go('hub') }}
           onComplete={cargo => {
             game.completeStep(6)
-            if (game.player.shipCustomizerParts?.lander) {
+            if (landerFitted) {
               game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo }))
               game.go('landing')
             } else game.onMiningDone(cargo)
@@ -339,7 +343,7 @@ export default function MissionOperationRoutes({
       const miningTargetId = game.target.id
       const chassis = game.catalog.parts.chassis.find(part => part.id === game.rocket.chassis)
       const limitedHold = (showerForRunMission(game.mission.id) || game.mission.id === RESOURCE_FOCUS_MISSION_ID || isFreeHaulEligibleMission(game.mission)) && chassis
-        ? (chassis.cargo ?? 0) + loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).capacity
+        ? (chassis.cargo ?? 0) + loadoutBonuses(fittedLoadout).capacity
         : undefined
       return (
         <MiningScreen
@@ -379,7 +383,7 @@ export default function MissionOperationRoutes({
           }}
           onComplete={cargo => {
             game.completeStep(6)
-            if (game.player.shipCustomizerParts?.lander) {
+            if (landerFitted) {
               game.setPlayer(player => ({
                 ...player,
                 missionPhase: 'landing',
@@ -393,7 +397,7 @@ export default function MissionOperationRoutes({
           }}
           minerals={game.catalog.minerals}
           laserChargeCap={game.laserChargeCap}
-          laserTier={Math.max(game.catalog.parts.drill.find(p => p.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(asLoadout(game.player.shipCustomizerParts)).laserTier ?? 0)}
+          laserTier={Math.max(game.catalog.parts.drill.find(p => p.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(fittedLoadout).laserTier ?? 0)}
           trainingMiningTry={trainingMiningTry}
           deliveryTargetName={deliveryTargetName}
           onAbandon={game.abandonMission}

@@ -10,7 +10,8 @@ import { applyReturnArrived } from './systems/MiningSystem'
 import { placeProbe, startProbeScan, sectorsMapped, nextSector, probeSectorGoal } from './probes/survey-probe'
 const plan: MissionPlan = { id: 'self-plan-test', targetId: 'mercury', work: 'deliver', mineral: 'iron', amount: 3, createdAt: 100 }
 const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId)!
-const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 }, completedMissions: [{ id: 'flyby-mercury', title: 'Mercury flyby', targetId: 'mercury', completedAt: 1, runId: 'flyby-mercury:1' }] })
+// A surface plan needs the fitted lander, so this player has one on the bench.
+const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 }, shipCustomizerParts: { lander: 'lander-module-t1' }, completedMissions: [{ id: 'flyby-mercury', title: 'Mercury flyby', targetId: 'mercury', completedAt: 1, runId: 'flyby-mercury:1' }] })
 
 describe('self-planned missions', () => {
   it('does not turn a saved mining choice into a quota or rocket requirement', () => {

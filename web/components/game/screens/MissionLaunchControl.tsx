@@ -10,7 +10,7 @@ import type { useGame } from '@/game-context'
 import { isOwnProgramMission, SELF_DIRECTED_MINING_MISSION_ID, ROCKET_MODELS } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { asLoadout } from '@/lib/launchpad/rocketBuilder'
-import { landerPartId, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { landerPartId, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { rocketConfigForModel, rocketPadLevel } from '@/lib/data/rockets'
 import { rocketPrice } from '@/lib/rockets'
 import { formatCurrency } from '@/lib/format'
@@ -37,7 +37,10 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
     const availableVehicle = player.stagedRockets?.find(vehicle => vehicle.rocketId === model.id && vehicle.missionId === mission?.id && vehicle.targetId === target?.id)
     let rocket = alreadyBuilt?.rocket ?? availableVehicle?.rocket ?? rocketConfigForModel(model)
     if (mission?.payload?.type === 'rover') rocket = { ...rocket, drill: 'cargo-module-t1' }
-    const loadout = asLoadout(player.shipCustomizerParts)
+    // A vehicle already prepared for this job keeps its pinned fit; a new hull
+    // would take the current Workshop fit.
+    const fitted = alreadyBuilt ?? availableVehicle
+    const loadout = fitted ? stagedLoadout(fitted, player) : asLoadout(player.shipCustomizerParts)
     const compatible = !!mission && !!target && vehicleReadiness({
       mission,
       target,

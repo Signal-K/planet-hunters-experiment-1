@@ -2,11 +2,9 @@ import { agencyLevel } from '@/lib/agency/construction-translation'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import type { Catalog } from '@/lib/catalog'
 import { compatibleTargetsFor } from '@/lib/data/targets'
-import { rocketConfigForModel } from '@/lib/data/rockets'
-import { validateBuild } from '@/lib/data/parts'
-import { asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
-import { communityBonusRate } from '@/lib/research/marketplace'
-import { rocketPadLevel } from '@/lib/data/rockets'
+import { rocketConfigForModel, rocketPadLevel, rocketUnlocked } from '@/lib/data/rockets'
+import { asLoadout } from '@/lib/launchpad/rocketBuilder'
+import { landerPartId, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { hangarRocketDiscount } from '@/lib/data/building-levels'
 import { ROCKET_MODELS, type Mission, type RocketModel } from '@/lib/data'
 import { ROCKET_PRICES, } from '@/lib/data/economy'
@@ -33,16 +31,23 @@ export function agencyRocket(player: Player): RocketModel {
   )
 }
 
+/**
+ * Targets this mission can fly to with the vehicle it would actually launch.
+ * The check is the same `vehicleReadiness` rule as the pad, so a surface job is
+ * not offered when the fitted rocket has no lander, and a pad vehicle is judged
+ * on the loadout it rolled out with, not on later Workshop edits.
+ */
 export function agencyTargets(mission: Mission, catalog: Pick<Catalog, 'parts' | 'targets'>, player: Player) {
   const assigned = rocketConfigForModel(agencyRocket(player))
   if (mission.payload?.type === 'rover') assigned.drill = 'cargo-module-t1'
   return compatibleTargetsFor(mission, catalog.targets).filter(target => {
     if (target.type === 'exoplanet') return false
     const staged = player.stagedRockets?.find(vehicle => vehicle.missionId === mission.id && vehicle.targetId === target.id)
-    return validateBuild({
-      mission, target, rocket: staged?.rocket ?? assigned, parts: catalog.parts,
-      launchpadLevel: agencyTier(player, 'launch'),
-      loadoutBonus: loadoutBonuses(asLoadout(player.shipCustomizerParts)), fuelFraction: communityBonusRate(player).fuel,
+    const loadout = staged ? stagedLoadout(staged, player) : asLoadout(player.shipCustomizerParts)
+    return vehicleReadiness({
+      mission, target,
+      vehicle: { rocket: staged?.rocket ?? assigned, loadout, landerFitted: !!landerPartId(loadout) },
+      player, catalog,
     }).ok
   })
 }
@@ -148,11 +153,8 @@ export function rocketJobRoles(rockets: readonly RocketModel[], mission: Mission
   return roles
 }
 
-/** A rocket the player can build: announced, and either its mission count is met or it was researched. */
-export function rocketUnlocked(rocket: Pick<RocketModel, 'id' | 'locked' | 'missionsRequired'>, player: Pick<Player, 'missionsDone' | 'unlockedBlueprints'>): boolean {
-  if (rocket.locked) return false
-  return rocket.missionsRequired <= (player.missionsDone ?? 0) || !!player.unlockedBlueprints?.includes(rocketResearchId(rocket.id))
-}
+/** Kept here for existing callers; the rule lives beside the rocket catalogue. */
+export { rocketUnlocked } from '@/lib/data/rockets'
 
 /**
  * A factor applied to the list price. The list is open: the economy will grow more reasons for a rocket to cost
@@ -176,11 +178,6 @@ const ROCKET_PRICE_MODIFIERS: ReadonlyArray<{ id: string; factor: (player: Price
 /** Cargo the vehicle must carry: mineral pickup plus any launch payload. */
 function missionCargoNeed(mission: Mission): number {
   return mission.requires.cargo_min + (mission.payload?.cargoCost ?? 0)
-}
-
-/** Blueprint id a rocket researched early is stored under (player.unlockedBlueprints). */
-function rocketResearchId(rocketId: string): string {
-  return `rocket:${rocketId}`
 }
 
 /**

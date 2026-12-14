@@ -1,14 +1,14 @@
 import { flybyComplete, locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { communityWorlds } from '@/lib/agency/community'
 import type { GameState, Player } from '@/lib/game-types'
-import { agencyTier, hasAgencyUnlock } from '@/lib/agency/construction-translation'
-import type { Mission, MineralMeta, RocketModel, Target } from '@/lib/data/types'
+import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
+import type { Mission, MineralMeta, RocketConfig, RocketModel, Target } from '@/lib/data/types'
 import type { Catalog } from '@/lib/catalog'
-import { rocketConfigForModel } from '@/lib/data/rockets'
-import { validateBuild } from '@/lib/data/parts'
+import { ROCKET_MODELS, rocketConfigForModel } from '@/lib/data/rockets'
 import { isArtifactMineralId } from '@/lib/data/minerals'
 import { agencyRocket } from '@/lib/rockets'
-import { rocketBuilderStats, asLoadout, loadoutBonuses } from '@/lib/launchpad/rocketBuilder'
+import { rocketBuilderStats, asLoadout, type BuilderLoadout } from '@/lib/launchpad/rocketBuilder'
+import { equipmentProblem, landerPartId, requiredEquipmentFor, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { communityBonusRate } from '@/lib/research/marketplace'
 import { travelDurationMs, MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
@@ -56,13 +56,21 @@ export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Rec
   }
 }
 export function plannerTargets(player: Player, catalog: Catalog, work: PlannedWork): Target[] {
-  const range = Math.max(0, ...plannerRockets(player).map(model => rocketBuilderStats(rocketConfigForModel(model), asLoadout(player.shipCustomizerParts), catalog.parts, communityBonusRate(player).fuel).range))
+  const fitted = asLoadout(player.shipCustomizerParts)
+  const landerFitted = !!landerPartId(fitted)
+  const range = Math.max(0, ...plannerRockets(player).map(model => rocketBuilderStats(rocketConfigForModel(model), fitted, catalog.parts, communityBonusRate(player).fuel).range))
   const confirmed = work === 'survey' ? communityWorlds(player.agencyCommunity) : []
   const targets = [...catalog.targets.filter(target => target.type !== 'exoplanet'), ...confirmed]
   return targets.filter(target => target.minerals.length > 0 && ['asteroid', 'planet', 'exoplanet'].includes(target.type) && target.orbit <= range
     && supportsMissionAtTarget(missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target)
     && (work === 'survey' || target.id !== 'venus')
-    && plannerRockets(player).some(model => validateBuild({ mission: missionFromPlan({ id: 'self-plan-range', targetId: target.id, work: 'survey', mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target, rocket: rocketConfigForModel(model), parts: catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(player.shipCustomizerParts)), fuelFraction: communityBonusRate(player).fuel, launchpadLevel: agencyTier(player, 'launch') }).ok)).sort((a, b) => a.orbit - b.orbit || a.name.localeCompare(b.name))
+    // The pad's own launch rule: hull, fitted loadout and any required equipment.
+    && plannerRockets(player).some(model => vehicleReadiness({
+      mission: missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals),
+      target,
+      vehicle: { rocket: rocketConfigForModel(model), loadout: fitted, landerFitted },
+      player, catalog,
+    }).ok)).sort((a, b) => a.orbit - b.orbit || a.name.localeCompare(b.name))
 }
 export function plannerMinerals(player: Player, target: Target | undefined, catalog: Catalog, work: PlannedWork): string[] {
   if (work === 'survey') return []
@@ -86,8 +94,18 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   if (plan.work === 'survey' && !hasAgencyUnlock(player, 'data-hub')) issues.push('Build the control station to launch a survey probe.')
   if (plan.work === 'survey' && player.probes?.[plan.targetId]) issues.push('A probe already orbits this body. Open it at the Data hub.')
   const mission = target ? missionFromPlan(plan, target, catalog.minerals) : null
-  const models = mission && target ? plannerRockets(player).filter(model => validateBuild({ mission, target, rocket: rocketConfigForModel(model), parts: catalog.parts, loadoutBonus: loadoutBonuses(asLoadout(player.shipCustomizerParts)), fuelFraction: communityBonusRate(player).fuel, launchpadLevel: agencyTier(player, 'launch') }).ok) : []
-  if (mission && !models.length) issues.push(`No available rocket fits: ${mission.requires.cargo_min} U cargo, orbit ${target!.orbit}, laser T${mission.requires.drill_tier}.`)
+  const fit = planFit(player, plan)
+  const missingLander = !!mission && requiredEquipmentFor(mission).includes('lander') && !fit.landerFitted
+  if (missingLander) issues.push(equipmentProblem('lander'))
+  const candidates = fit.rocket ? (fit.model ? [fit.model] : []) : plannerRockets(player)
+  const models = mission && target ? candidates.filter(model => vehicleReadiness({
+    mission, target,
+    // A vehicle already on the pad is judged exactly as the pad will judge it.
+    vehicle: { rocket: fit.rocket ?? rocketConfigForModel(model), loadout: fit.loadout, landerFitted: fit.landerFitted },
+    player, catalog,
+  }).ok) : []
+  // Say the one thing that is missing: a lander is more actionable than the hull list.
+  if (mission && !models.length && !missingLander) issues.push(`No available rocket fits: ${mission.requires.cargo_min} U cargo, orbit ${target!.orbit}, laser T${mission.requires.drill_tier}.`)
   return { target, mission, issues, rocket: models[0],
     outboundMs: target ? travelDurationMs(target, MISSION_ORBIT_MS) : 0 }
 }
@@ -119,4 +137,29 @@ export function deliveryCache(player: Pick<Player, 'deliveryReceipts'>, targetId
 
 function plannerRockets(player: Player): RocketModel[] {
   return [agencyRocket(player)]
+}
+
+interface PlanFit {
+  loadout: BuilderLoadout
+  landerFitted: boolean
+  /** The pad vehicle's hull, when one is already prepared for this plan. */
+  rocket: RocketConfig | null
+  model: RocketModel | null
+}
+
+/**
+ * The fit the saved plan will launch with. When the plan's vehicle is already on
+ * the pad, its pinned hull and loadout win; a hangar or new vehicle will take the
+ * bench fit when it rolls out. This keeps the planner and the pad on one rule.
+ */
+function planFit(player: Player, plan: MissionPlan): PlanFit {
+  const padVehicle = player.stagedRockets?.find(vehicle => vehicle.location === 'launchpad'
+    && vehicle.missionId === plan.id && vehicle.targetId === plan.targetId)
+  const loadout = padVehicle ? stagedLoadout(padVehicle, player) : asLoadout(player.shipCustomizerParts)
+  return {
+    loadout,
+    landerFitted: !!landerPartId(loadout),
+    rocket: padVehicle?.rocket ?? null,
+    model: padVehicle ? ROCKET_MODELS.find(model => model.id === padVehicle.rocketId) ?? null : null,
+  }
 }

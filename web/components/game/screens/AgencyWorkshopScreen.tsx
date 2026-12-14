@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from 'react'
 import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { agencyRocket, rocketUnlocked } from '@/lib/rockets'
+import { rocketConfigForModel } from '@/lib/data/rockets'
 import { formatCurrency } from '@/lib/format'
 import { BUILDER_SLOTS, asLoadout, installSlot, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { weekKey } from '@/lib/research/paths'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
-import { activeVehicleFor, WORKSHOP_SOCKETS } from '@/lib/launchpad/vehicle'
+import { activeVehicleFor, vehicleReadiness, WORKSHOP_SOCKETS } from '@/lib/launchpad/vehicle'
 import type { RocketModel } from '@/lib/data'
 import type { BuilderSlot } from '@/lib/launchpad/rocketBuilder'
 import type { useGame } from '@/game-context'
@@ -83,11 +84,13 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
     })
     setFitMessage('Lander module removed. A surface mission will hold until one is fitted again.')
   }
-  // Workshop -> pad. An existing vehicle for this job rolls out; otherwise the
-  // hull is bought and staged. The launch guard checks the fitted loadout first,
-  // so a refused build never charges funds or cargo.
+  // Workshop -> pad. An existing vehicle for this job rolls out with the fit on
+  // the bench now; otherwise the hull is bought and staged. The same readiness
+  // rule as the pad is used here, so a refused fit never charges funds or cargo.
   const assembleAndRollOut = () => {
-    if (!game.missionId || !game.targetId) {
+    const mission = game.mission
+    const target = game.target
+    if (!mission || !target || !game.missionId || !game.targetId) {
       setFitMessage('Choose a mission on the board first.')
       return
     }
@@ -96,7 +99,18 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
       return
     }
     const staged = game.player.stagedRockets?.find(vehicle => vehicle.missionId === game.missionId && vehicle.targetId === game.targetId && vehicle.rocketId === selectedRocket.id)
-    if (staged) game.onMoveStagedRocket(staged.id)
+    const rocket = staged?.rocket ?? rocketConfigForModel(selectedRocket)
+    if (mission.payload?.type === 'rover') rocket.drill = 'cargo-module-t1'
+    const readiness = vehicleReadiness({
+      mission, target,
+      vehicle: { rocket, loadout: installed, landerFitted: !!installed.lander },
+      player: game.player, catalog: game.catalog,
+    })
+    if (!readiness.ok) {
+      setFitMessage(readiness.problems[0] ?? 'This fit cannot fly the selected mission.')
+      return
+    }
+    if (staged) game.onMoveStagedRocket(staged.id, { pinLoadout: true })
     else game.onPurchaseRocket(selectedRocket.id)
   }
 

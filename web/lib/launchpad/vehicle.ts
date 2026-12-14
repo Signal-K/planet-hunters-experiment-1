@@ -1,12 +1,11 @@
 import { agencyTier } from '@/lib/agency/construction-translation'
 import type { Catalog } from '@/lib/catalog'
-import { ROCKET_MODELS, rocketConfigForModel, rocketPadLevel } from '@/lib/data/rockets'
+import { ROCKET_MODELS, rocketConfigForModel, rocketPadLevel, rocketUnlocked } from '@/lib/data/rockets'
 import { validateBuild } from '@/lib/data/parts'
 import { ROCKET_ASSETS, LAUNCH_ROCKET_SPRITE } from '@/lib/rocket-assets'
 import type { BuildCheck, BuildHold, Mission, MissionPayload, RocketConfig, Target } from '@/lib/data'
 import type { MissionRunSnapshot, Player, StagedRocket } from '@/lib/game-types'
 import { communityBonusRate } from '@/lib/research/marketplace'
-import { rocketUnlocked } from '@/lib/rockets'
 import {
   BUILDER_SLOTS,
   allPartsForSlot,
@@ -154,13 +153,37 @@ export function assembledVehicle(input: {
   }
 }
 
-/** The vehicle a staged record stands for, with the player's authoritative fitted loadout. */
+/**
+ * The loadout a staged vehicle owns. A vehicle pins its fit when it rolls onto
+ * the pad, so later Workshop edits cannot change a rocket that is already
+ * fuelled and waiting. Older saves without a pin fall back to the current fit.
+ */
+export function stagedLoadout(staged: Pick<StagedRocket, 'loadout'>, player: Pick<Player, 'shipCustomizerParts'>): BuilderLoadout {
+  return asLoadout(staged.loadout ?? player.shipCustomizerParts)
+}
+
+/** Pin the current Workshop fit onto a staged vehicle. */
+export function pinStagedLoadout(staged: StagedRocket, loadout: BuilderLoadout): StagedRocket {
+  return { ...staged, loadout: asLoadout(loadout) }
+}
+
+/** The loadout of the vehicle in hand: the active run, then the selected staged rocket, then the Workshop fit. */
+export function vehicleLoadout(player: Player): BuilderLoadout {
+  return activeVehicleFor(player)?.loadout ?? asLoadout(player.shipCustomizerParts)
+}
+
+/** True when the vehicle in hand carries the fitted lander. */
+export function vehicleLanderFitted(player: Player): boolean {
+  return activeVehicleFor(player)?.landerFitted ?? !!landerPartId(asLoadout(player.shipCustomizerParts))
+}
+
+/** The vehicle a staged record stands for, with the loadout pinned to that vehicle. */
 export function assembledVehicleFromStaged(staged: StagedRocket, player: Pick<Player, 'shipCustomizerParts'>): AssembledVehicle {
   return assembledVehicle({
     id: staged.id,
     rocketId: staged.rocketId,
     rocket: staged.rocket,
-    loadout: asLoadout(player.shipCustomizerParts),
+    loadout: stagedLoadout(staged, player),
     payload: staged.payload ?? null,
     targetId: staged.targetId,
     deliveryTargetId: staged.deliveryTargetId ?? null,
@@ -187,7 +210,7 @@ export function launchVehicle(
     id: staged.id,
     rocketId: staged.rocketId,
     rocket: staged.rocket,
-    loadout: asLoadout(player.shipCustomizerParts),
+    loadout: stagedLoadout(staged, player),
     payload: staged.payload ?? mission.payload ?? null,
     targetId: target.id,
     deliveryTargetId: deliveryTargetId ?? staged.deliveryTargetId ?? null,
