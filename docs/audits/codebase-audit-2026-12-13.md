@@ -520,6 +520,16 @@ web suite 216 files and 1,353 tests pass.
 4. Keep unit tests for saves, migrations, the outbox, payments and mission transitions.
    Delete the 24 source-text tests.
 
+**Started 14 Dec.** Step 5, the cloud-session rule, `testing.md`, `workflow.md`,
+`web/AGENTS.md` and the root README now name the real `/game` route with the
+reusable local account as the acceptance path; the stage fixture is a debugging
+tool. `testing.md` lists the three checks: the screen renders, the changed value
+saves, and the value survives a reload. `preview-target.mjs` no longer rewrites
+`/game/<screen>` to a stage preset, so the follower opens the game the player
+uses. The 41-row file-to-fixture table stays for now; Stage 4 replaces it with
+the registry. The real route could not be played in this VM: the local
+PocketBase binaries are not built and Go is absent.
+
 ### Stage 4 — shrink the change surface (one to two weeks, one scene at a time)
 
 1. One registry: generate `qa/scenes.json`, `devPresets` keys and `preview-target` from

@@ -1,7 +1,8 @@
 # Scene registry
 
-`scenes.json` is the launch registry for authored web fixtures, so a scene can
-be reached without a playthrough or a test matrix. Every row must name a preset
+`scenes.json` is the launch registry for authored web fixtures, so one screen
+can be debugged without a playthrough. A row is a debugging fixture, not the
+acceptance path; play the real `/game` route to accept a change. Every row must name a preset
 whose screen is in `GAME_SCREENS`. A row with a retired screen shows the Base
 instead and fails `--check`, so do not register one. `scene-registry-parity`
 tests this rule.
@@ -18,4 +19,4 @@ and verifies that the requested screen rendered, not only that the stage wrapper
 mounted. Use `scripts/dev-check.mjs` for a small, declared interaction sequence.
 
 Add a registry row whenever adding a scene or mission fixture. Keep the web
-preset and `scripts/preview-target.mjs` route map aligned.
+preset aligned with the row.

@@ -13,10 +13,9 @@ const out = join(root, 'web', '.dev-follow.json')
 const pending = `${out}.${process.pid}.tmp`
 
 // Filename stem (case-insensitive, prefix match) -> a disposable stage fixture.
-// The follower belongs to the editor preview, so it must never open one of the
-// authenticated `/game/<screen>` routes just because an implementation file was
-// touched. These fixtures are deliberately representative rather than saved
-// campaign state; use `node scripts/scene.mjs <id>` for an authored scene.
+// These fixtures are a debugging tool for one screen, not the acceptance path.
+// They are deliberately representative rather than saved campaign state; use
+// `node scripts/scene.mjs <id>` for an authored scene.
 const SCREENS = [
   ['agency-gradient', 'ui-agency-gradient'],
   ['location-scan', 'ui-location-scan'],
@@ -49,14 +48,6 @@ const SCREENS = [
   ['intro', 'm1-intro'], 
 ]
 
-const ROUTE_PRESETS = {
-  'surface-silo': 'ui-surface-silo',
-  hub: 'cp-mid', mining: 'm1-mining', hangar: 'ui-hangar-assembly',
-  transit: 'sandbox-transit', 'flight-base': 'sandbox-transit-base', landing: 'ui-landing', delivery: 'transport-delivery', debrief: 'm1-debrief',
-  'flight-return': 'ui-flight-return', refinery: 'ui-refinery', missions: 'ui-mission-board',
-  targets: 'ui-target-picker', intro: 'm1-intro',
-}
-
 const stage = (preset) => `/game/stage?preset=${encodeURIComponent(`sandbox:${preset}`)}`
 
 function authoredStage(id) {
@@ -76,10 +67,8 @@ function stageRoute(route) {
   const url = new URL(route, 'http://landnam.local')
   if (url.pathname === '/game/stage') return route
   if (url.pathname === '/game/studio') return authoredStage(url.searchParams.get('scene') ?? 'hub')
-  const screen = url.pathname.match(/^\/game\/([^/]+)$/)?.[1]
-  if (!screen) return route
-  const preset = ROUTE_PRESETS[screen] ?? 'cp-mid'
-  return stage(preset)
+  // A real screen route stays real: the follower opens the game the player uses.
+  return route
 }
 
 function toRoute(input) {
