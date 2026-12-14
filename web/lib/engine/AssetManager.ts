@@ -21,23 +21,12 @@ export interface ResolvedTexture {
 }
 
 /**
- * Loads the asset manifest and resolves logical sprite names to PixiJS textures,
- * caching loaded textures and falling back to a visible placeholder on any miss.
+ * Resolves logical sprite names to PixiJS textures, caching loaded textures and
+ * falling back to a visible placeholder on any miss.
  */
 export class AssetManager {
   private manifest: AssetManifest = {}
   private cache = new Map<string, Texture>()
-
-  /** Fetch and store the manifest. Failure leaves the manifest empty (everything resolves
-   * to the placeholder) rather than throwing, so a missing manifest never blocks scene load. */
-  async loadManifest(url: string): Promise<void> {
-    try {
-      const res = await fetch(url)
-      if (res.ok) this.manifest = (await res.json()) as AssetManifest
-    } catch {
-      this.manifest = {}
-    }
-  }
 
   /** Look up the asset path for a logical sprite name, if the manifest defines one. */
   resolve(name: string): string | undefined {

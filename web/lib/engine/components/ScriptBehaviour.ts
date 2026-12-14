@@ -7,8 +7,8 @@ import type { RuntimeContext } from '../RuntimeContext'
  * then register with `gameObject.addComponent(new MyScript(context))` — no reflection
  * or decorators required.
  *
- * `context` is the mount-time RuntimeContext (auth/session) forwarded from the React
- * GameCanvas wrapper, available to subclasses via `this.context`.
+ * `context` is a RuntimeContext (auth/session), available to subclasses via
+ * `this.context`.
  */
 export abstract class ScriptBehaviour implements Component {
   readonly type: string = 'ScriptBehaviour'

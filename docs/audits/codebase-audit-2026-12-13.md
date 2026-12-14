@@ -468,6 +468,12 @@ Every screen logged zero image 404s and zero broken images (60 images on the
 debrief). The only 404 was `/takeon-go/wasm_exec.js`. No deleted art was
 requested, so nothing was restored.
 
+GameCanvas removal (14 Dec): the plays above confirmed that no page renders it.
+`web/lib/engine/GameCanvas.tsx`, its barrel export and `AssetManager.loadManifest`
+are deleted. The manifest file stays: `scripts/sync-native-assets.mjs` reads it
+for the native report and `manifest.test.ts` guards its entries. Typecheck
+passes.
+
 Still open: the retired `Screen` ids.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
