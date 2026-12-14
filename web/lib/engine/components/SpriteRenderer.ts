@@ -1,4 +1,4 @@
-import { Sprite, Container } from 'pixi.js'
+import { Sprite, Container, Texture } from 'pixi.js'
 import type { Application } from 'pixi.js'
 import type { Component, ComponentData } from '../types'
 import type { GameObject } from '../GameObject'
@@ -6,9 +6,9 @@ import { AssetManager, PLACEHOLDER_TINT } from '../AssetManager'
 
 export interface SpriteRendererData {
   type: 'SpriteRenderer'
-  /** Logical sprite name, resolved via the AssetManager manifest (preferred). */
+  /** Legacy logical sprite name. Kept for scene round-trip; the web build loads by `textureUrl`. */
   sprite?: string
-  /** Direct asset URL, used if `sprite` is not set (legacy/back-compat). */
+  /** Direct asset URL for the sprite texture. */
   textureUrl?: string
   anchorX?: number
   anchorY?: number
@@ -38,14 +38,11 @@ export class SpriteRenderer implements Component {
   }
 
   start(): void {
-    const resolve = this.spriteName
-      ? this.assets.loadTexture(this.spriteName)
-      : this.textureUrl
-        ? this.assets.loadTextureByUrl(this.textureUrl)
-        : Promise.resolve({ texture: undefined, isPlaceholder: true })
+    const pending = this.textureUrl
+      ? this.assets.loadTextureByUrl(this.textureUrl)
+      : Promise.resolve({ texture: Texture.WHITE, isPlaceholder: true })
 
-    resolve.then(result => {
-      if (!result.texture) return
+    pending.then(result => {
       this.sprite = new Sprite(result.texture)
       this.sprite.anchor.set(this.anchorX, this.anchorY)
       this.sprite.tint = result.isPlaceholder ? PLACEHOLDER_TINT : (this.tint ?? 0xffffff)

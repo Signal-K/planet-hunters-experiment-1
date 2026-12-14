@@ -6,7 +6,7 @@ export type { TransitionType, SceneLifecycle, SceneWirer, SceneManagerOptions } 
 export { InputManager, screenToWorld, pointInBounds } from './InputManager'
 export type { PointerEventType, PointerEvent2D, PointerListener, EntityBounds, ClientRect } from './InputManager'
 export { AssetManager, PLACEHOLDER_TINT } from './AssetManager'
-export type { AssetManifest, ResolvedTexture } from './AssetManager'
+export type { ResolvedTexture } from './AssetManager'
 export { RuntimeContext } from './RuntimeContext'
 export type { AuthContext } from './RuntimeContext'
 export { ScriptBehaviour } from './components/ScriptBehaviour'
