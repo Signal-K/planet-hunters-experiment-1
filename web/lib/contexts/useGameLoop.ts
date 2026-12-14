@@ -1153,7 +1153,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast }: GameLoopO
             ? 'missions'
             : debriefExitScreen(exitId, { probeDeployment: mission?.payload?.instrumentId === 'survey-probe', showerRun: !!completedShower, programOperation: isProgramOperation, hasInstrument: onlineTelescopes(s.player).length > 0 })
             ?? (mission?.payload?.type === 'satellite'
-              ? 'instrument-hub'
+              ? 'hub'
               : completedShower
                 ? 'missions'
                 : isProgramOperation

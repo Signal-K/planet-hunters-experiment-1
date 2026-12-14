@@ -14,7 +14,6 @@ describe('core loop analytics', () => {
   })
 
   it('does not treat screens outside the six-step loop as funnel steps', () => {
-    expect(coreLoopStepForScreen('tess-discovery')).toBeNull()
     expect(coreLoopStepForScreen('hangar')).toBeNull()
   })
 

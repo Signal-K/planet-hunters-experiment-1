@@ -239,7 +239,7 @@ function resolvePresetState(name: string): Partial<GameState> | null {
 
 function instrumentHubFixture(researchStamps?: Player['researchStamps']): Partial<GameState> {
   return {
-    screen: 'instrument-hub',
+    screen: 'hub',
     player: {
       ...ASTEROID_DISCOVERY_PLAYER,
       transitSatelliteLaunchedAt: Date.now() - 86_400_000,

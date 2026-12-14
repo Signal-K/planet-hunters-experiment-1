@@ -474,19 +474,22 @@ are deleted. The manifest file stays: `scripts/sync-native-assets.mjs` reads it
 for the native report and `manifest.test.ts` guards its entries. Typecheck
 passes.
 
-Still open: the retired `Screen` ids.
+Retired `Screen` ids (14 Dec): done. `launchpad` stays in the union because the
+launch flow sets it and `useGameLoop`, `loadPlannedCargo` and
+`MissionRunLifecycle` read it. The other nine (`tess-discovery`,
+`asteroid-discovery`, `saturn-storm-search`, `radio-meteors`, `probe-scan`,
+`probe-watch`, `instrument-hub`, `sky-pointing`, `community-research`) are out
+of the union, the location set, the back map, the route layouts and the
+program-phase labels. Code that pointed at them now points at `hub`, which is
+what the router drew for them anyway. `LEGACY_SCREEN_IDS` and `RETIRED_SCREENS`
+still map old saves and links. Typecheck passes, 39 focused tests pass, and a
+launch from `cp-mid` reached the Moon transit after ignition.
 
 A second full sweep of all 78 rows passed (`DONE pass=78 fail=0`), and a dwell pass
 (2.2 s on each of the 78 stage pages, with `page.on('response')` recording every
 404) found **no missing art**. The only 404 on 22 scenes is `/takeon-go/wasm_exec.js`:
 that folder is gitignored and `predev` generates it with Go, which a cloud VM does
 not have. The 58 deleted PNGs are therefore unused, not merely unreferenced.
-
-The `Screen` removal is not a deletion. Removing the 10 ids opens 34 type errors, and
-`launchpad` is the reason: the launch flow sets `screen: 'launchpad'` and the guards
-in `useGameLoop`, `loadPlannedCargo` and `MissionRunLifecycle` read it. The router
-draws the Base for it, but the state uses it as a launch mode. Dropping it changes
-launch behaviour, so it needs a product decision and a code pass, not a sweep.
 
 Expect the repository to drop from 2,691 to about 2,300 files and from 158 MB to about
 110 MB without changing what a player sees.

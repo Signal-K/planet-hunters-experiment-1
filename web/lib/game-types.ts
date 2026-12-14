@@ -90,7 +90,6 @@ export type Screen =
   | 'hub'
   | 'surface-silo'
   | 'missions'
-  | 'tess-discovery'
   | 'targets'
   | 'fab'
   | 'flight'
@@ -101,15 +100,7 @@ export type Screen =
   | 'hangar'
   | 'rocket-buy'
   | 'launchpad'
-  | 'asteroid-discovery'
-  | 'saturn-storm-search'
-  | 'radio-meteors'
-  | 'probe-scan'
-  | 'probe-watch'
-  | 'instrument-hub'
   | 'mission-history'
-  | 'community-research'
-  | 'sky-pointing'
 
 // Screens that render a physical place in the game world (or a step in a
 // mission run through one) get the full, edge-to-edge viewport on desktop —
@@ -130,12 +121,7 @@ export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   'landing',
   'mining',
   'delivery',
-  'probe-watch',
   'hangar',
-  'tess-discovery',
-  'asteroid-discovery',
-  'saturn-storm-search',
-  'instrument-hub',
   // Mission Log is a tray over the still-mounted Base (SSL-347), so the Base
   // must keep its full-viewport frame while the tray is open.
   'mission-history',
