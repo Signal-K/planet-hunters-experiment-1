@@ -137,4 +137,6 @@
 
 @media (max-width: 560px) {
   .ignition { bottom: calc(32px + env(safe-area-inset-bottom)); }
+  /* The route sits above the full-width hold button, never under it. */
+  .route { bottom: calc(124px + env(safe-area-inset-bottom)); }
 }

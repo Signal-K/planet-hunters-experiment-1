@@ -374,8 +374,10 @@ export function GalaxyMap({ targets, mode, view, onView, stops = [], candidates,
     <div className={styles.gxNebula} aria-hidden="true">{NEBULA_CLOUDS.map(cloud => <i key={cloud.id} style={{ left: `${cloud.x}%`, top: `${cloud.y}%`, width: `${cloud.size}%`, height: `${cloud.size * .7}%`, '--nebula-hue': cloud.hue } as CSSProperties} />)}</div>
     {pickable && !selectedId && <p className={styles.mapHint} data-testid="map-hint">Choose a planet to see what you can do there.</p>}
     {pickable && <nav className={styles.mapViews} aria-label="Solar system map views">
-      {views.map(({ id, unlocked }) => <button key={id} type="button" data-testid={`map-view-${id}`} aria-pressed={view === id} disabled={!unlocked} onClick={() => onView(id)}>
-        {id === 'inner' ? 'Inner system' : id === 'outer' ? 'Outer system' : 'Asteroid belt'}{!unlocked ? ' · Locked' : ''}
+      {views.map(({ id, unlocked }) => <button key={id} type="button" data-testid={`map-view-${id}`} aria-pressed={view === id} disabled={!unlocked} aria-label={`${id === 'inner' ? 'Inner system' : id === 'outer' ? 'Outer system' : 'Asteroid belt'}${unlocked ? '' : ', locked'}`} onClick={() => onView(id)}>
+        <span className={styles.mapViewLong}>{id === 'inner' ? 'Inner system' : id === 'outer' ? 'Outer system' : 'Asteroid belt'}</span>
+        <span className={styles.mapViewShort}>{id === 'inner' ? 'Inner system' : id === 'outer' ? 'Outer' : 'Belt'}</span>
+        {!unlocked ? <span className={styles.mapViewLock}> · Locked</span> : null}
       </button>)}
     </nav>}
     {STARS.map((s, i) => <i key={i} className={styles.gxStar} style={{ left: `${s.x}%`, top: `${s.y}%`, width: s.size, height: s.size, opacity: s.glow, background: s.tint, color: s.tint }} />)}

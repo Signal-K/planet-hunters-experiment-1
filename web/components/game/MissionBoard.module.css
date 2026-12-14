@@ -665,7 +665,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gxStaticNode { pointer-events: none; }
 .gxNode > i, .gxBelt > i { position: relative; flex: 0 0 auto; width: 12px; height: 12px; margin-left: 16px; border-radius: 50%; background: #d9f5ff; box-shadow: 0 0 9px 3px rgba(64, 198, 242, 0.7), 0 0 22px rgba(104, 117, 230, .5); }
 .gxNode > i.gxPlanet { width: 48px; height: 48px; margin-left: 3px; background: #25384a; box-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
-.mapViews { position: absolute; z-index: 10; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: nowrap; gap: 4px; padding: 4px; border: 1px solid rgba(126, 205, 242, .3); border-radius: 10px; background: rgba(4, 13, 28, .88); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.mapViews { position: absolute; z-index: 10; top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 16px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 4px; border: 1px solid rgba(126, 205, 242, .3); border-radius: 10px; background: rgba(4, 13, 28, .88); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
 .mapViews button { min-height: 44px; padding: 0 13px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ln-text-primary, #ecebe8); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .mapViews button[aria-pressed='true'] { border-color: rgba(105, 211, 238, .58); background: rgba(40, 119, 151, .4); color: #fff; }
 .mapViews button:disabled { color: rgba(236, 235, 232, .58); border-color: rgba(236, 235, 232, .16); background: rgba(236, 235, 232, .06); cursor: not-allowed; }
@@ -1595,7 +1595,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 
 @media (orientation: portrait) and (max-width: 360px) {
   .mapViews { left: 8px; right: 8px; width: auto; transform: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
-  .mapViews button { min-width: 0; padding: 3px 2px; font-size: 10px; line-height: 1.15; white-space: normal; text-align: center; }
+  .mapViews button { min-width: 0; padding: 4px 2px; font-size: 14px; line-height: 1.1; white-space: normal; text-align: center; }
   .locationPanel[data-exploration='uncharted'] .clearFilter { padding: 0 8px; font-size: 9px; white-space: nowrap; }
   .locationPanel[data-exploration='uncharted'] .locationScanGate p { font-size: 10px; line-height: 1.2; }
   .gx[data-view='inner'][data-mode='pick'] .gxNode { min-width: 60px; min-height: 64px; }
@@ -1643,7 +1643,23 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 }
 
 .mapHint { position: absolute; z-index: 5; left: 50%; top: 8%; transform: translateX(-50%); margin: 0; padding: 8px 12px; color: #ececea; background: rgba(25, 28, 33, .82); border: 1px solid rgba(215, 217, 220, .22); border-radius: 8px; font: 500 14px/1.4 var(--ln-font-body); pointer-events: none; }
-@media (max-width: 600px) { .mapHint { top: 11%; max-width: calc(100% - 32px); text-align: center; } }
+@media (max-width: 600px) { .mapHint { top: 140px; max-width: calc(100% - 32px); text-align: center; } }
+
+/* A charted location ends where its content ends; the map keeps the rest of the screen. Portrait only:
+   compact landscape keeps its own full-screen mission panel. */
+@media (orientation: portrait) and (max-width: 760px) {
+  .locationPanel[data-exploration='charted'] { height: auto; min-height: 0; max-height: min(66dvh, 580px); }
+}
+
+/* Phone tabs shorten the names so all three and their "Locked" labels stay on one row. */
+.mapViewShort { display: none; }
+@media (max-width: 600px) {
+  .mapViews { left: 8px; right: 8px; width: auto; transform: none; gap: 2px; }
+  .mapViews button { padding: 0 8px; }
+  .mapViewLong { display: none; }
+  .mapViewShort { display: inline; }
+  .gx[data-location-open] .mapViews { gap: 4px; }
+}
 
 /* Keep destination work legible on the selected map's neutral surface. */
 .locationPanel .locationMissions h3 { color: #e2e3e5; }

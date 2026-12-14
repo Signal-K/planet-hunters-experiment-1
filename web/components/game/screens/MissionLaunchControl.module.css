@@ -19,9 +19,11 @@
 .mission dd { margin: 3px 0 0; font-weight: 800; overflow-wrap: anywhere; }
 .rocketChoices { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; color:var(--ln-blueprint-paper); }
 .rocketChoices > strong { width:100%; color:var(--ln-cyan); font:800 14px var(--ln-font-display); letter-spacing:.08em; text-transform:uppercase; }
-.rocketChoices button { min-height:44px; padding:0 12px; border:1px solid rgba(255,255,255,.55); border-radius:4px; color:var(--ln-blueprint-paper); background:rgba(14,38,54,.86); font:700 14px var(--ln-font-body); cursor:pointer; }
+/* The launch scene names its readable text colour as ink; paper is the dark background here. */
+.rocketChoices button { min-height:44px; padding:0 12px; border:1px solid rgba(255,255,255,.55); border-radius:4px; color:var(--ln-blueprint-ink); background:rgba(14,38,54,.86); font:700 14px var(--ln-font-body); cursor:pointer; }
 .rocketChoices button[aria-pressed="true"] { border-color:var(--ln-cyan); box-shadow:inset 0 -3px var(--ln-cyan); }
 .rocketChoices button:disabled { opacity:.58; cursor:default; }
+.rocketChoices button[aria-pressed="true"]:disabled { opacity:1; }
 .hold { margin: 12px 0 0; color: var(--ln-blueprint-ink); line-height: 1.35; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .launch { flex: 1; min-height: 48px; padding: 8px 20px; border: 2px solid var(--ln-blueprint-ink); border-radius: 24px; background: var(--ln-cyan); color: var(--ln-blueprint-paper); font: 900 16px var(--ln-font-display); cursor: pointer; }
