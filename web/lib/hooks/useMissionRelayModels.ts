@@ -31,6 +31,16 @@ export interface UseMissionRelayModelsArgs {
   sceneScope?: SceneScope
 }
 
+/** Keep the first sourced copy of an offer ID while retaining distinct offers with similar titles. */
+export function uniqueMissionIdList<T extends { id: string }>(missions: T[]): T[] {
+  const seen = new Set<string>()
+  return missions.filter(mission => {
+    if (seen.has(mission.id)) return false
+    seen.add(mission.id)
+    return true
+  })
+}
+
 /** Shared business logic behind the client-relay contract picker — the pure
  * data half of what used to live only in MissionBoardScreen.tsx. Reused by
  * the standalone Mission Dispatch route and by Launchpad's embedded contract
@@ -85,7 +95,10 @@ export function useMissionRelayModels({
 
   // Never show locked/future missions during onboarding. Exploration stays a
   // straightforward catalog of client work rather than a per-player slot list.
-  const missionList = feasibleAvailable.filter(mission => isMissionBoardMission(mission, explorationUnlocked))
+  const missionCandidates = feasibleAvailable.filter(mission => isMissionBoardMission(mission, explorationUnlocked))
+  // A daily offer can also arrive through a warm remote catalog. Its stable id
+  // is the identity; keep the player's saved daily-pool copy and render it once.
+  const missionList = uniqueMissionIdList(missionCandidates)
   const cardModels: MissionRelayCardModel[] = missionList
     .map((m, idx) => {
       const client = m.client ? CLIENTS[m.client] : null

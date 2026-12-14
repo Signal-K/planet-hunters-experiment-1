@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import type { Mission } from '@/lib/data/types'
 import { hasFlybyMission, locationStage, missionLocationGate, missionPickGate } from './mission-order'
+import { flybyComplete } from './systems/SurveyScanSystem'
 
 const flyby: Mission = { id: 'flyby-mars', title: 'Mars flyby', brief: '', tag: '', difficulty: 'L1', locked: false, sequence: 1, targetId: 'mars', requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 }, payout: { francs: 0, affinity: 0 } }
 const mining: Mission = { ...flyby, id: 'self-directed-mining', payload: { type: 'rover', name: 'Rover', cargoCost: 0 }, category: 'free-mining' }
@@ -16,6 +17,13 @@ describe('mission location order', () => {
     expect(locationStage({ ...player(), chartedBodies: {} }, 'mars', true)).toBe('chart')
     expect(locationStage(player(), 'mars', true)).toBe('flyby')
     expect(locationStage(player({ completedMissions: [{ id: 'flyby-mars', targetId: 'mars' }] }), 'mars', true)).toBe('surface')
+  })
+
+  it('recognizes a legitimate older flyby receipt with no targetId, without matching another body', () => {
+    const oldSave = player({ chartedBodies: { venus: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-venus', title: 'Venus flyby', completedAt: 1 }] })
+    expect(flybyComplete(oldSave, 'venus')).toBe(true)
+    expect(locationStage(oldSave, 'venus', true)).toBe('surface')
+    expect(flybyComplete(oldSave, 'mars')).toBe(false)
   })
 
   it('locks an uncharted flyby and releases it after the chart', () => {

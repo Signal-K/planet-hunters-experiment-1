@@ -1378,3 +1378,11 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .locationPanel .locationMission button { color: #1d2025; border: 1px solid #d7d9dc; background: #ececea; box-shadow: none; }
 .locationPanel .locationMission button:hover:not(:disabled),
 .locationPanel .locationScanGate button:hover { color: #15171a; border-color: #fff; background: #fff; box-shadow: none; }
+.locationPanel .locationProgress { margin: 0; padding: 10px 12px; border-left: 2px solid var(--ln-cyan); background: rgba(102, 198, 222, .1); }
+.locationPanel .outpostPlan { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid rgba(175, 221, 240, .22); }
+.locationPanel .outpostPlan button { min-height: 44px; padding: 0 14px; border: 1px solid #d7d9dc; border-radius: 999px; color: #1d2025; background: #ececea; font: 700 14px/1 var(--ln-font-display); }
+.locationPanel .outpostPlan button:disabled { opacity: .58; }
+.locationPanel .locationHistory { padding: 8px 10px; border: 1px solid rgba(175, 221, 240, .2); color: #d0d4d8; }
+.locationPanel .locationHistory summary { min-height: 40px; display: flex; align-items: center; cursor: pointer; }
+.locationPanel .locationHistory ul { margin: 6px 0 0; padding-left: 20px; }
+.locationPanel .locationHistory li { padding: 3px 0; font: 500 14px/1.35 var(--ln-font-body); }

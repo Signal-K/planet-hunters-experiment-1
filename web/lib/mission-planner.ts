@@ -19,6 +19,11 @@ import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 export type PlannedWork = 'mine' | 'survey' | 'deliver'
 export interface MissionPlan { id: string; targetId: string; work: PlannedWork; mineral: string; amount: number; createdAt: number; zone?: MissionZone }
 export interface DeliveryReceipt { targetId: string; cargo: Record<string, number>; at: number }
+/** The plan opened by the Mission Board's explicit outpost action. */
+export function outpostMissionPlan(target: Target): MissionPlan | null {
+  if (target.id === 'venus' || !supportsSolarField(target.id)) return null
+  return { id: 'self-plan-outpost-draft', targetId: target.id, work: 'mine', mineral: target.minerals[0] ?? '', amount: 1, createdAt: 0, zone: 'prime' }
+}
 export function sanitizeMissionPlans(raw: unknown): Record<string, MissionPlan> {
   if (!raw || typeof raw !== 'object') return {}
   return Object.fromEntries(Object.entries(raw).filter(([id, value]) => {

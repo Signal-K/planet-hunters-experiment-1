@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
-import { plannerTargets, planQuote, missionFromPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, type MissionPlan } from './mission-planner'
+import { plannerTargets, planQuote, missionFromPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, type MissionPlan } from './mission-planner'
+import { requiredEquipmentFor } from './launchpad/vehicle'
+import { usesTakeOnSurface } from './mission-surface'
 import { applyDeliveryArrived, applyDeliveryUnloadComplete } from './systems/DeliverySystem'
 import { applyLandingTouchdown } from './systems/LandingSystem'
 import { applyReturnArrived } from './systems/MiningSystem'
@@ -127,6 +129,28 @@ describe('self-planned missions', () => {
     expect(planQuote({ ...site, work: 'survey' }, player(), STATIC_CATALOG).issues).toContain('This landing site is only available for supported surface destinations.')
     expect(missionFromPlan({ ...site, work: 'mine' }, target, STATIC_CATALOG.minerals).customPlan?.zone).toBe('east')
     expect(missionFromPlan({ ...site, work: 'mine' }, target, STATIC_CATALOG.minerals).payload).toEqual({ type: 'rover', name: 'TakeOn surface rover', cargoCost: 0 })
+  })
+  it('routes the Mission Board outpost plan through a rover landing and TakeOn site', () => {
+    const body = STATIC_CATALOG.targets.find(item => item.id === 'mercury')!
+    const outpost = outpostMissionPlan(body)!
+    expect(outpost).toMatchObject({ targetId: 'mercury', work: 'mine', zone: 'prime' })
+    expect(planQuote(outpost, player(), STATIC_CATALOG).issues).toEqual([])
+    const mission = missionFromPlan(outpost, body, STATIC_CATALOG.minerals)
+    expect(mission.payload?.type).toBe('rover')
+    expect(requiredEquipmentFor(mission)).toContain('lander')
+    expect(usesTakeOnSurface(mission)).toBe(true)
+    expect(outpostMissionPlan(STATIC_CATALOG.targets.find(item => item.id === 'jupiter')!)).toBeNull()
+    expect(outpostMissionPlan(STATIC_CATALOG.targets.find(item => item.id === 'venus')!)).toBeNull()
+  })
+  it('keeps the actual zoned rover mission on its landed TakeOn route after touchdown', () => {
+    const body = STATIC_CATALOG.targets.find(item => item.id === 'mercury')!
+    const outpost = outpostMissionPlan(body)!
+    const mission = missionFromPlan(outpost, body, STATIC_CATALOG.minerals)
+    const arriving = { ...structuredClone(DEFAULT_STATE), screen: 'landing' as const, missionId: mission.id, targetId: body.id, player: { ...player(), landingStartedAt: 1000, activeMission: { id: mission.id, label: mission.title, mission, target: body } } }
+    const landed = applyLandingTouchdown(arriving)
+    expect(landed.screen).toBe('mining')
+    expect(landed.player.hasLanded).toBe(true)
+    expect(usesTakeOnSurface(landed.player.activeMission!.mission!)).toBe(true)
   })
   it('retains a legacy gas-giant surface plan while flagging it for replanning', () => {
     const legacy = { ...plan, targetId: 'jupiter', work: 'mine' as const }

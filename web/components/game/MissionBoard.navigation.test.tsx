@@ -118,8 +118,53 @@ describe('location mission list', () => {
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars'); click('mars')
-    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Land at Mars')
-    expect(Array.from(element.querySelectorAll('[data-testid="location-surface-work"] button')).some(button => button.textContent?.trim() === 'Land and send rover')).toBe(true)
+    expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Start a ship mining trip')
+    expect(element.querySelector('[data-testid="start-mining-trip"]')?.textContent).toBe('Start mining trip')
+    expect(element.querySelector('[data-testid="plan-outpost-landing"]')).not.toBeNull()
+    expect(element.querySelector('[data-testid="outpost-plan-lock"]')?.textContent).toContain('lander module')
+    act(() => root.unmount())
+  })
+
+  it('keeps completed scan and flyby out of the active list and preserves history', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', completedAt: 1 }] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
+    click('mars'); click('mars')
+    expect(element.querySelector('[data-testid="location-survey-complete"]')?.textContent).toContain('survey complete')
+    expect(element.querySelector('[data-testid="location-step-flyby-mars"]')).toBeNull()
+    expect(element.querySelector('[data-testid="location-mission-history"]')?.textContent).toContain('Mars flyby')
+    expect(element.querySelector('[data-testid="location-progress-label"]')?.textContent?.toLowerCase()).toContain('flyby complete')
+    act(() => root.unmount())
+  })
+
+  it('shows the actual pressure-rated surface lock for Venus', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { venus: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-venus', title: 'Venus flyby', targetId: 'venus', completedAt: 1 }] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
+    click('venus'); click('venus')
+    expect(element.querySelector('[data-testid="surface-lock-venus"]')?.textContent).toContain('no pressure-rated landing kit is available')
+    expect(element.querySelector('[data-testid="start-mining-trip"]')).toBeNull()
+    act(() => root.unmount())
+  })
+
+  it('opens a separate outpost landing plan when the player has a lander fitted', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], shipCustomizerParts: { lander: 'lander-module-t1' }, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const click = (testId: string) => act(() => (element.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())
+    click('map-node-mars'); click('map-node-mars')
+    const action = element.querySelector('[data-testid="plan-outpost-landing"]') as HTMLButtonElement
+    expect(action.disabled).toBe(false)
+    click('plan-outpost-landing')
+    expect(element.querySelector('[data-testid="mission-planner-open"]')?.getAttribute('data-plan-target')).toBe('mars')
     act(() => root.unmount())
   })
 
