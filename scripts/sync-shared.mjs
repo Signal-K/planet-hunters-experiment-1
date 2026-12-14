@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import process from "node:process";
@@ -107,6 +108,7 @@ if (css.includes("SSL-520:")) {
   }
 }
 const cssStale = await sync(cssFile, nextCss);
-const swiftStale = await sync(swiftFile, swiftFileContents());
+// The native client is parked: only refresh its theme while that tree exists.
+const swiftStale = existsSync(swiftFile) ? await sync(swiftFile, swiftFileContents()) : false;
 const stale = cssStale || swiftStale;
 if (stale) process.exitCode = 1;

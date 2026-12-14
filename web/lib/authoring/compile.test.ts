@@ -43,17 +43,14 @@ describe('compileAll in a scratch repo', () => {
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('writes the mission declarations for web and native, then reports them current', () => {
+  it('writes the mission declarations for web, then reports them current', () => {
     const first = compileAll({ root, write: true })
     expect(first.ok).toBe(true)
-    expect(first.files.map(f => f.status)).toEqual(['written', 'written', 'written'])
+    expect(first.files.map(f => f.status)).toEqual(['written', 'written'])
     const declared = JSON.parse(readFileSync(join(root, 'shared/missions/authored-missions.json'), 'utf8'))
     expect(declared.missions.map((m: { id: string }) => m.id)).toEqual(['lnm_m3_relay_bennu_vesta', 'freeops-self-directed-mining'])
     expect(declared.missions[0].payout).toEqual({ floor_sequence: 3, affinity: 3 })
     expect(declared.missions[0].preview).toBeUndefined()
-    const swift = readFileSync(join(root, 'native/LandnamCore/Sources/LandnamCore/Data/AuthoredMissions.generated.swift'), 'utf8')
-    expect(swift).toContain('static let json = #"""')
-    expect(swift).toContain('"id": "lnm_m3_relay_bennu_vesta"')
     expect(compileAll({ root, write: false }).files.every(f => f.status === 'current')).toBe(true)
   })
 
@@ -65,7 +62,7 @@ describe('compileAll in a scratch repo', () => {
     writeFileSync(file, edited.text)
     const check = compileAll({ root, write: false })
     expect(check.ok).toBe(false)
-    expect(check.files.filter(f => f.status === 'stale')).toHaveLength(3)
+    expect(check.files.filter(f => f.status === 'stale')).toHaveLength(2)
     const fixed = compileAll({ root, write: true })
     expect(fixed.ok).toBe(true)
     expect(JSON.parse(readFileSync(join(root, 'shared/missions/authored-missions.json'), 'utf8')).missions[1].requires.cargo_min).toBe(2)

@@ -82,7 +82,7 @@ up: pb-up
 	$(FRONTEND_COMPOSE) up -d --remove-orphans web
 	@node scripts/host-opener.mjs start || true
 	@echo "Landnam:         http://localhost:$(LANDNAM_WEB_PORT)/game/hub?follow=1"
-	@echo "Scene Studio:    http://localhost:$(LANDNAM_WEB_PORT)/game/studio   (every scene, editable scripts, native beside web, no login)"
+	@echo "Scene Studio:    http://localhost:$(LANDNAM_WEB_PORT)/game/studio   (every scene, editable scripts, no login)"
 	@echo "Dev mode only. make up unregisters service workers, so it is not offline-PWA proof. Use a production build on a secure origin (see web/app/layout.tsx)."
 	@echo "Shared PB:       http://localhost:8090/_/"
 	@echo "Landnam PB:      http://localhost:$(LANDNAM_PB_PORT)/_/"

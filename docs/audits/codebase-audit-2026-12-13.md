@@ -494,19 +494,19 @@ not have. The 58 deleted PNGs are therefore unused, not merely unreferenced.
 Expect the repository to drop from 2,691 to about 2,300 files and from 158 MB to about
 110 MB without changing what a player sees.
 
-### Stage 2 — one decision you must make: `native/`
+### Stage 2 — `native/` is parked (14 Dec)
 
-`native/` is 713 files, 33,400 Swift LOC, 54.5 MB, has no CI, and is forbidden by the
-root rules and frozen by a 26 November note — while 21 commits landed after that note.
-It also keeps six features the notes say were deleted.
+Liam chose to park it. The 713 files (33,400 Swift LOC, 54.5 MB) are deleted from the
+tip, and every one stays in history at `3cb0b6ad2` on `cycle/12`.
 
-- **Keep it live:** delete the freeze rules, add a macOS CI job, and name it as a
-  supported target in one place.
-- **Park it:** delete `native/` from this repository, keep the history in a branch or a
-  separate repository, and delete `native/AGENTS.md`.
+The authoring pipeline is now web-only: the compiler no longer writes Swift outputs,
+validation skips native source paths, the engine map reports 0 native components, and
+the three Swift parity tests are gone. The native-only scripts, package scripts,
+container mount and Claude read rules are gone too. Old authoring `native` fields stay
+as metadata; nothing reads them.
 
-Either choice is cheaper than the current state. Leaving it as is costs every agent
-search noise and every clone 55 MB, and it keeps a rule that cannot be obeyed.
+Checks after the cut: authoring check 0 errors, engine map current, typecheck 0, full
+web suite 216 files and 1,353 tests pass.
 
 ### Stage 3 — put the game back in the loop (one to two days)
 

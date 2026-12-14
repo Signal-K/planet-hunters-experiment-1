@@ -1,14 +1,14 @@
 # Game scene and component map
 
-This is the bridge from the current Landnám application to a future scene-authored engine. It inventories what exists without pretending the current React, Pixi, SwiftUI and SceneKit implementations are already one engine.
+This is the bridge from the current Landnám application to a future scene-authored engine. It inventories what exists without pretending the current React and Pixi implementations are already one engine.
 
 ## The two files
 
-- `shared/engine/game-map.generated.json` is the exhaustive inventory. It lists every routed web screen, native screen enum case, QA scene, authored scene JSON, production game component file, native screen/scene component file and shared scene/layout file. Generate it with `node scripts/generate-game-map.mjs`; verify drift with `node scripts/generate-game-map.mjs --check`.
+- `shared/engine/game-map.generated.json` is the exhaustive inventory. It lists every routed web screen, QA scene, authored scene JSON, production game component file and shared scene/layout file. The native client is parked, so its screens and files are not listed. Generate it with `node scripts/generate-game-map.mjs`; verify drift with `node scripts/generate-game-map.mjs --check`.
 - `shared/engine/scene-types.json` is the approved type and slot contract. It groups every web route into six scene types and defines normalized, safe-area-relative slots.
 - `shared/authoring/` is the editable source layer: plain-language briefs and TOML scene/mission files live beside one another and are reviewable in any code editor.
 
-The generated file records gaps instead of hiding them. `routesWithoutSceneType` and `unknownSlots` are hard failures in check mode. A player-facing QA entry needs both a web fixture and an iOS fixture so it can be run independently.
+The generated file records gaps instead of hiding them. `routesWithoutSceneType` and `unknownSlots` are hard failures in check mode. A player-facing QA entry needs a web fixture so it can be run independently.
 
 ## Current scene systems
 

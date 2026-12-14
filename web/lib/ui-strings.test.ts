@@ -31,14 +31,10 @@ describe('scene names', () => {
     const table = JSON.parse(readFileSync(resolveTable(), 'utf8')) as Record<string, string>
     expect(table).toEqual({ ...SCENE_NAMES })
     expect(SCENE_NAMES.base).toBe('Base')
-    const native = readFileSync(join(process.cwd(), '../native/App/Strings.swift'), 'utf8')
-    for (const [key, name] of Object.entries(SCENE_NAMES)) {
-      expect(native, key).toContain(`"${name}"`)
-    }
   })
 
   it("rejects retired home titles 'Earth Base' and 'Earth HQ'", () => {
-    const roots = ['app', 'components', 'lib', '../native/App', '../shared/layout'].map(dir => join(process.cwd(), dir))
+    const roots = ['app', 'components', 'lib', '../shared/layout'].map(dir => join(process.cwd(), dir))
     const failures: string[] = []
     for (const root of roots) {
       for (const file of walk(root)) {
@@ -58,9 +54,7 @@ describe('scene names', () => {
 
   it('keeps the planet out of the base sky', () => {
     const web = readFileSync(join(process.cwd(), 'components/game/hub/HubWorldBackground.tsx'), 'utf8')
-    const native = readFileSync(join(process.cwd(), '../native/App/Terrain.swift'), 'utf8')
     expect(web).not.toMatch(/PlanetBackdrop|hub-planet/)
-    expect(native).not.toMatch(/showsPlanet|struct Planet/)
   })
 })
 

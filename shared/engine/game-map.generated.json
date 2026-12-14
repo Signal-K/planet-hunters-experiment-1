@@ -2,33 +2,33 @@
   "generatedBy": "scripts/generate-game-map.mjs",
   "sourceOfTruth": {
     "routes": "web/lib/game-screens.ts",
-    "nativeScreens": "native/LandnamCore/Sources/LandnamCore/Model/Screen.swift",
+    "nativeScreens": null,
     "qaScenes": "qa/scenes.json",
     "sceneTypes": "shared/engine/scene-types.json",
     "compiledScenes": "shared/engine/authored-scenes.json"
   },
   "counts": {
     "webRoutes": 13,
-    "nativeScreenCases": 25,
-    "qaScenes": 111,
+    "nativeScreenCases": 0,
+    "qaScenes": 73,
     "authoredSceneFiles": 6,
-    "authoredSceneScripts": 25,
-    "authoringSources": 65,
-    "authoredObjectNodes": 150,
-    "authoredGameObjects": 72,
-    "authoredUiElements": 78,
+    "authoredSceneScripts": 16,
+    "authoringSources": 47,
+    "authoredObjectNodes": 105,
+    "authoredGameObjects": 52,
+    "authoredUiElements": 53,
     "authoredPrefabInstances": 5,
-    "compiledScenes": 25,
-    "compiledObjectNodes": 150,
+    "compiledScenes": 16,
+    "compiledObjectNodes": 105,
     "webRuntimeSceneConsumers": 0,
-    "nativeRuntimeSceneConsumers": 1,
+    "nativeRuntimeSceneConsumers": 0,
     "webRuntimeScenes": 0,
-    "nativeRuntimeScenes": 1,
+    "nativeRuntimeScenes": 0,
     "mechanics": 19,
     "sharedLayoutObjects": 4,
-    "hostLayoutObjects": 146,
-    "webGameComponents": 93,
-    "nativeAppComponents": 58
+    "hostLayoutObjects": 101,
+    "webGameComponents": 77,
+    "nativeAppComponents": 0
   },
   "scenes": {
     "routed": [
@@ -85,135 +85,8 @@
         "type": "menu"
       }
     ],
-    "nativeCases": [
-      "asteroidDiscovery",
-      "build",
-      "communityResearch",
-      "debrief",
-      "delivery",
-      "fab",
-      "galaxy",
-      "hangar",
-      "hub",
-      "hubSubsurface",
-      "instrumentHub",
-      "intro",
-      "landing",
-      "launchpad",
-      "market",
-      "mining",
-      "missionHistory",
-      "missions",
-      "narrativeLedger",
-      "rocketBuy",
-      "roverSurvey",
-      "saturnStormSearch",
-      "surfaceSilo",
-      "targets",
-      "transit"
-    ],
-    "nativeScreens": [
-      {
-        "name": "asteroidDiscovery",
-        "route": "asteroid-discovery"
-      },
-      {
-        "name": "build",
-        "route": "build"
-      },
-      {
-        "name": "communityResearch",
-        "route": "community-research"
-      },
-      {
-        "name": "debrief",
-        "route": "debrief"
-      },
-      {
-        "name": "delivery",
-        "route": "delivery"
-      },
-      {
-        "name": "fab",
-        "route": "fab"
-      },
-      {
-        "name": "transit",
-        "route": "flight"
-      },
-      {
-        "name": "hangar",
-        "route": "hangar"
-      },
-      {
-        "name": "hub",
-        "route": "hub"
-      },
-      {
-        "name": "hubSubsurface",
-        "route": "hub-subsurface"
-      },
-      {
-        "name": "instrumentHub",
-        "route": "instrument-hub"
-      },
-      {
-        "name": "intro",
-        "route": "intro"
-      },
-      {
-        "name": "landing",
-        "route": "landing"
-      },
-      {
-        "name": "launchpad",
-        "route": "launchpad"
-      },
-      {
-        "name": "market",
-        "route": "market"
-      },
-      {
-        "name": "mining",
-        "route": "mining"
-      },
-      {
-        "name": "missionHistory",
-        "route": "mission-history"
-      },
-      {
-        "name": "missions",
-        "route": "missions"
-      },
-      {
-        "name": "narrativeLedger",
-        "route": "narrative-ledger"
-      },
-      {
-        "name": "rocketBuy",
-        "route": "rocket-buy"
-      },
-      {
-        "name": "roverSurvey",
-        "route": "rover-survey"
-      },
-      {
-        "name": "saturnStormSearch",
-        "route": "saturn-storm-search"
-      },
-      {
-        "name": "surfaceSilo",
-        "route": "surface-silo"
-      },
-      {
-        "name": "targets",
-        "route": "targets"
-      },
-      {
-        "name": "galaxy",
-        "route": "tess-discovery"
-      }
-    ],
+    "nativeCases": [],
+    "nativeScreens": [],
     "qa": [
       {
         "id": "agency-gradient",
@@ -401,17 +274,6 @@
         "note": "A construction goal bigger than the hold: return a partial haul, store it, and the next trip asks only for the rest. iOS board view: mission-focus-run-phone."
       },
       {
-        "id": "radio-meteors",
-        "name": "Meteor radio",
-        "flow": "events",
-        "web": "ui-radio-meteors",
-        "native": "radio-meteors",
-        "tickets": [
-          "SSL-714"
-        ],
-        "nativeDeferred": "The native catalog entry is a companion fixture; radio meteor gameplay and receipt confirmation have no supported iOS adapter."
-      },
-      {
         "id": "leonids-shower-mining",
         "name": "Leonids shower run",
         "flow": "core-loop",
@@ -472,71 +334,6 @@
         "aliasOf": "hangar"
       },
       {
-        "id": "control-station",
-        "name": "Data hub",
-        "flow": "instruments",
-        "web": "ui-instrument-hub",
-        "native": "control-station-phone",
-        "tickets": [
-          "SSL-496",
-          "SSL-730"
-        ],
-        "aliasOf": "instrument-hub"
-      },
-      {
-        "id": "tess-training",
-        "name": "Telescope training",
-        "flow": "instruments",
-        "web": "ui-tess-training",
-        "native": "tess-discovery-phone",
-        "tickets": [
-          "SSL-721"
-        ]
-      },
-      {
-        "id": "tess",
-        "name": "TESS classify",
-        "flow": "instruments",
-        "web": "ui-tess-discovery",
-        "native": "tess-discovery-phone",
-        "tickets": [
-          "SSL-497"
-        ],
-        "aliasOf": "galaxy"
-      },
-      {
-        "id": "tess-pointing",
-        "name": "TESS pointing",
-        "flow": "instruments",
-        "web": "ui-tess-discovery",
-        "native": "tess-pointing-phone",
-        "tickets": [
-          "SSL-497"
-        ]
-      },
-      {
-        "id": "asteroid",
-        "name": "Asteroid discovery",
-        "flow": "instruments",
-        "web": "ui-asteroid-discovery",
-        "native": "asteroid-discovery-phone",
-        "tickets": [
-          "SSL-497"
-        ],
-        "aliasOf": "asteroid-discovery"
-      },
-      {
-        "id": "saturn",
-        "name": "Saturn storm search",
-        "flow": "instruments",
-        "web": "ui-saturn-storm-search",
-        "native": "saturn-imager-phone",
-        "tickets": [
-          "SSL-492"
-        ],
-        "aliasOf": "saturn-storm-search"
-      },
-      {
         "id": "mission-log",
         "name": "Mission log",
         "flow": "records",
@@ -544,74 +341,6 @@
         "native": "mission-log-phone",
         "tickets": [],
         "aliasOf": "mission-history"
-      },
-      {
-        "id": "research-passport",
-        "name": "Research: This week tab",
-        "flow": "progression",
-        "web": "ui-research-passport",
-        "nativeDeferred": "SSL-849 explicitly schedules iOS after web",
-        "tickets": [
-          "SSL-849",
-          "SSL-886"
-        ]
-      },
-      {
-        "id": "passport-unconfirmed",
-        "name": "This week awaiting sync",
-        "flow": "progression",
-        "web": "ui-research-passport-unconfirmed",
-        "nativeDeferred": "SSL-849 explicitly schedules iOS after web",
-        "tickets": [
-          "SSL-849",
-          "SSL-886"
-        ]
-      },
-      {
-        "id": "passport-missed",
-        "name": "This week without contribution",
-        "flow": "progression",
-        "web": "ui-research-passport-missed",
-        "nativeDeferred": "SSL-849 explicitly schedules iOS after web",
-        "tickets": [
-          "SSL-849",
-          "SSL-886"
-        ]
-      },
-      {
-        "id": "passport-empty",
-        "name": "This week open page",
-        "flow": "progression",
-        "web": "ui-research-passport-empty",
-        "nativeDeferred": "SSL-849 explicitly schedules iOS after web",
-        "tickets": [
-          "SSL-849",
-          "SSL-886"
-        ]
-      },
-      {
-        "id": "community-research",
-        "name": "Community research",
-        "flow": "records",
-        "web": "ui-community-research",
-        "nativeDeferred": "SSL-849 passport: iOS follows after web",
-        "native": "community-research-phone",
-        "tickets": [
-          "SSL-691",
-          "SSL-694",
-          "SSL-746",
-          "SSL-757"
-        ]
-      },
-      {
-        "id": "sky-pointing",
-        "name": "Sky pointing",
-        "flow": "records",
-        "web": "ui-sky-pointing",
-        "native": "community-research-phone",
-        "tickets": [
-          "SSL-768"
-        ]
       },
       {
         "id": "signal-dialogue",
@@ -859,14 +588,6 @@
         "tickets": []
       },
       {
-        "id": "asteroid-discovery",
-        "name": "Asteroid Discovery",
-        "flow": "instruments",
-        "web": "ui-asteroid-discovery",
-        "native": "asteroid-discovery-phone",
-        "tickets": []
-      },
-      {
         "id": "delivery",
         "name": "Cargo Delivery",
         "flow": "core-loop",
@@ -883,27 +604,11 @@
         "tickets": []
       },
       {
-        "id": "galaxy",
-        "name": "Galaxy Map",
-        "flow": "instruments",
-        "web": "ui-tess-discovery",
-        "native": "tess-discovery-phone",
-        "tickets": []
-      },
-      {
         "id": "hangar",
         "name": "Hangar",
         "flow": "ship",
         "web": "ui-hangar-assembly",
         "native": "hangar-workshop-phone",
-        "tickets": []
-      },
-      {
-        "id": "instrument-hub",
-        "name": "Data hub",
-        "flow": "instruments",
-        "web": "ui-instrument-hub",
-        "native": "control-station-phone",
         "tickets": []
       },
       {
@@ -925,14 +630,6 @@
         ]
       },
       {
-        "id": "saturn-storm-search",
-        "name": "Saturn Storm Search",
-        "flow": "instruments",
-        "web": "ui-saturn-storm-search",
-        "native": "saturn-imager-phone",
-        "tickets": []
-      },
-      {
         "id": "targets",
         "name": "Solar System Map",
         "flow": "core-loop",
@@ -947,37 +644,6 @@
         "web": "sandbox-transit",
         "native": "transit-live",
         "tickets": []
-      },
-      {
-        "id": "community-research-event-before",
-        "name": "Community research: before a shower",
-        "flow": "events",
-        "web": "ui-community-research-event-before",
-        "tickets": [
-          "SSL-775"
-        ],
-        "native": "community-research-phone"
-      },
-      {
-        "id": "community-research-leonids",
-        "name": "Community research: Leonids",
-        "flow": "events",
-        "web": "ui-community-research-leonids",
-        "tickets": [
-          "SSL-774",
-          "SSL-775"
-        ],
-        "native": "community-research-phone"
-      },
-      {
-        "id": "community-research-event-after",
-        "name": "Community research: after a shower",
-        "flow": "events",
-        "web": "ui-community-research-event-after",
-        "tickets": [
-          "SSL-775"
-        ],
-        "native": "community-research-phone"
       },
       {
         "id": "clients-surplus",
@@ -1040,27 +706,6 @@
         "native": "mission-board-live"
       },
       {
-        "id": "radio-meteors-leo1",
-        "name": "Meteor radio: LEO-1",
-        "flow": "events",
-        "web": "ui-radio-meteors-leo1",
-        "tickets": [
-          "SSL-831"
-        ],
-        "native": "radio-meteors",
-        "nativeDeferred": "The native catalog entry is a companion fixture; radio meteor gameplay and receipt confirmation have no supported iOS adapter."
-      },
-      {
-        "id": "community-research-leonids-leo1",
-        "name": "Community research: Leonids LEO-1",
-        "flow": "events",
-        "web": "ui-community-research-leonids-leo1",
-        "tickets": [
-          "SSL-831"
-        ],
-        "native": "community-research-phone"
-      },
-      {
         "id": "probe-launch",
         "name": "Survey probe: launch",
         "flow": "core-loop",
@@ -1081,57 +726,6 @@
         "native": "telescope-debrief-live"
       },
       {
-        "id": "probe-scan",
-        "name": "Survey probe: survey",
-        "flow": "instruments",
-        "web": "ui-probe-scan",
-        "tickets": [
-          "SSL-773",
-          "SSL-832"
-        ],
-        "nativeDeferred": "Survey probes and radio meteor work have no supported native adapter; companion/planner scope remains deferred."
-      },
-      {
-        "id": "second-ground-telescope",
-        "name": "Control Station: second ground telescope",
-        "flow": "instruments",
-        "web": "ui-second-ground-telescope",
-        "tickets": [
-          "SSL-802"
-        ],
-        "native": "second-ground-telescope-phone"
-      },
-      {
-        "id": "craft-service",
-        "name": "Data hub: worn and failed craft",
-        "flow": "instruments",
-        "web": "ui-craft-service",
-        "tickets": [
-          "SSL-852"
-        ],
-        "nativeDeferred": "SSL-869: iOS companion fleet/service/shared snapshot follow-up under SSL-574; basic launch stamp and Agency path are included."
-      },
-      {
-        "id": "probe-hub",
-        "name": "Survey probe: data hub",
-        "flow": "instruments",
-        "web": "ui-probe-hub",
-        "tickets": [
-          "SSL-773"
-        ],
-        "native": "control-station-phone"
-      },
-      {
-        "id": "community-research-geminids",
-        "name": "Community research: Geminids",
-        "flow": "events",
-        "web": "ui-community-research-geminids",
-        "tickets": [
-          "SSL-774"
-        ],
-        "native": "community-research-phone"
-      },
-      {
         "id": "hub-first-run",
         "name": "Base: first-run Agency landmark",
         "flow": "core-loop",
@@ -1144,18 +738,6 @@
         ]
       },
       {
-        "id": "probe-watch",
-        "name": "Field probe: watch the shower",
-        "flow": "field",
-        "web": "ui-probe-watch",
-        "tickets": [
-          "SSL-772"
-        ],
-        "objective": "Aim the fixed lunar camera and confirm impacts in its field of view.",
-        "complete": "Finish the one-minute watch; results show count and best sighting. Reload keeps confirmed sightings in the isolated fixture save.",
-        "nativeDeferred": "iOS deferred until requested: notes/decisions/Sky events follow the real sky (2026-11-11).md"
-      },
-      {
         "id": "surface-silo",
         "name": "Surface Silo contents",
         "flow": "core-loop",
@@ -1164,26 +746,6 @@
         "tickets": [
           "SSL-857"
         ]
-      },
-      {
-        "id": "agency-programme",
-        "name": "Agency Programme",
-        "flow": "instruments",
-        "web": "ui-agency-programme",
-        "tickets": [
-          "SSL-852"
-        ],
-        "nativeDeferred": "SSL-869: iOS companion fleet/service/shared snapshot follow-up under SSL-574; basic launch stamp and Agency path are included."
-      },
-      {
-        "id": "agency-research",
-        "name": "Agency Research",
-        "flow": "instruments",
-        "web": "ui-agency-research",
-        "tickets": [
-          "SSL-852"
-        ],
-        "nativeDeferred": "SSL-869: iOS companion fleet/service/shared snapshot follow-up under SSL-574; basic launch stamp and Agency path are included."
       },
       {
         "id": "flight-return",
@@ -1197,72 +759,6 @@
           "SSL-848",
           "SSL-861"
         ]
-      },
-      {
-        "id": "probe-subsurface",
-        "name": "Survey probe: shallow and deep subsurface",
-        "flow": "instruments",
-        "web": "ui-probe-subsurface",
-        "tickets": [
-          "SSL-832"
-        ],
-        "aliasOf": "probe-scan",
-        "nativeDeferred": "Survey probes and radio meteor work have no supported native adapter; companion/planner scope remains deferred."
-      },
-      {
-        "id": "probe-science",
-        "name": "Survey probe: level 4 citizen science",
-        "flow": "instruments",
-        "web": "ui-probe-science",
-        "tickets": [
-          "SSL-832"
-        ],
-        "aliasOf": "probe-scan",
-        "nativeDeferred": "Survey probes and radio meteor work have no supported native adapter; companion/planner scope remains deferred."
-      },
-      {
-        "id": "probe-receipt",
-        "name": "Survey probe: confirmed contribution",
-        "flow": "instruments",
-        "web": "ui-probe-receipt",
-        "tickets": [
-          "SSL-883"
-        ],
-        "aliasOf": "probe-scan",
-        "nativeDeferred": "Survey probe gameplay remains outside the supported iOS companion scope."
-      },
-      {
-        "id": "tess-receipt",
-        "name": "TESS: contribution receipt",
-        "flow": "instruments",
-        "web": "ui-tess-receipt",
-        "tickets": [
-          "SSL-883"
-        ],
-        "aliasOf": "galaxy",
-        "native": "tess-discovery-phone"
-      },
-      {
-        "id": "radio-receipt",
-        "name": "LEO-1: event contribution receipt",
-        "flow": "events",
-        "web": "ui-radio-receipt",
-        "tickets": [
-          "SSL-883"
-        ],
-        "aliasOf": "radio-meteors",
-        "nativeDeferred": "Radio meteor gameplay has no supported iOS adapter; companion scope remains deferred."
-      },
-      {
-        "id": "radio-receipt-pending",
-        "name": "LEO-1: pending event contribution",
-        "flow": "events",
-        "web": "ui-radio-receipt-pending",
-        "tickets": [
-          "SSL-883"
-        ],
-        "aliasOf": "radio-meteors",
-        "nativeDeferred": "Radio meteor gameplay has no supported iOS adapter; companion scope remains deferred."
       },
       {
         "id": "map-live-event",
@@ -1283,26 +779,6 @@
           "SSL-890"
         ],
         "objective": "At 2026-12-01T12:00:00Z, no live Leonids marker remains; its completed chain and gold badge remain in Events."
-      },
-      {
-        "id": "discovery-follow-up",
-        "name": "Confirmed discovery follow-up",
-        "flow": "core-loop",
-        "web": "ui-discovery-follow-up",
-        "tickets": [
-          "SSL-880"
-        ],
-        "objective": "Select the community-verified world on the instrument sky; prepare a six-sector orbital survey through normal flight checks."
-      },
-      {
-        "id": "discovery-follow-up-readings",
-        "name": "Discovery follow-up readings",
-        "flow": "core-loop",
-        "web": "ui-discovery-follow-up-readings",
-        "tickets": [
-          "SSL-880"
-        ],
-        "objective": "Select the verified world again; open its existing probe readings without granting another reward."
       },
       {
         "id": "rocket-pad",
@@ -1367,44 +843,6 @@
       }
     ],
     "scripts": [
-      {
-        "id": "asteroid-discovery",
-        "path": "shared/authoring/scenes/asteroid-discovery.toml",
-        "objects": 5,
-        "gameObjects": 3,
-        "uiElements": 2,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 5,
-        "mechanics": [
-          "asteroid-review"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": [
-          "native/App/Screens/AsteroidDiscoveryScreen.swift"
-        ]
-      },
-      {
-        "id": "community-research",
-        "path": "shared/authoring/scenes/community-research.toml",
-        "objects": 7,
-        "gameObjects": 0,
-        "uiElements": 7,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 7,
-        "mechanics": [
-          "community-research",
-          "records",
-          "sky-events"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": []
-      },
       {
         "id": "debrief",
         "path": "shared/authoring/scenes/debrief.toml",
@@ -1471,25 +909,6 @@
         ]
       },
       {
-        "id": "galaxy",
-        "path": "shared/authoring/scenes/galaxy.toml",
-        "objects": 5,
-        "gameObjects": 2,
-        "uiElements": 3,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 5,
-        "mechanics": [
-          "tess"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": [
-          "native/App/Screens/TessDiscoveryScreen.swift"
-        ]
-      },
-      {
         "id": "hangar",
         "path": "shared/authoring/scenes/hangar.toml",
         "objects": 6,
@@ -1540,26 +959,6 @@
           "native/App/Screens/BaseDock.swift",
           "native/App/Screens/BaseCamera.swift",
           "native/App/Screens/SharedHud.swift"
-        ]
-      },
-      {
-        "id": "instrument-hub",
-        "path": "shared/authoring/scenes/instrument-hub.toml",
-        "objects": 10,
-        "gameObjects": 5,
-        "uiElements": 5,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 10,
-        "mechanics": [
-          "community-research",
-          "instruments"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": [
-          "native/App/Screens/ControlStationScreen.swift"
         ]
       },
       {
@@ -1652,59 +1051,6 @@
         ]
       },
       {
-        "id": "probe-scan",
-        "path": "shared/authoring/scenes/probe-scan.toml",
-        "objects": 2,
-        "gameObjects": 1,
-        "uiElements": 1,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 2,
-        "mechanics": [
-          "community-research",
-          "instruments",
-          "mission-planning"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": []
-      },
-      {
-        "id": "probe-watch",
-        "path": "shared/authoring/scenes/probe-watch.toml",
-        "objects": 3,
-        "gameObjects": 2,
-        "uiElements": 1,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 3,
-        "mechanics": [
-          "sky-events"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": []
-      },
-      {
-        "id": "radio-meteors",
-        "path": "shared/authoring/scenes/radio-meteors.toml",
-        "objects": 4,
-        "gameObjects": 3,
-        "uiElements": 1,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 4,
-        "mechanics": [
-          "sky-events"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": []
-      },
-      {
         "id": "rocket-buy",
         "path": "shared/authoring/scenes/rocket-buy.toml",
         "objects": 5,
@@ -1747,42 +1093,6 @@
           "native/App/Screens/LaunchReview.swift",
           "native/App/Screens/LaunchpadPrefab.swift"
         ]
-      },
-      {
-        "id": "saturn-storm-search",
-        "path": "shared/authoring/scenes/saturn-storm-search.toml",
-        "objects": 5,
-        "gameObjects": 3,
-        "uiElements": 2,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 5,
-        "mechanics": [
-          "saturn-review"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": [
-          "native/App/Screens/SaturnStormSearchScreen.swift"
-        ]
-      },
-      {
-        "id": "sky-pointing",
-        "path": "shared/authoring/scenes/sky-pointing.toml",
-        "objects": 4,
-        "gameObjects": 1,
-        "uiElements": 3,
-        "prefabs": 0,
-        "sharedLayoutObjects": 0,
-        "hostLayoutObjects": 4,
-        "mechanics": [
-          "records"
-        ],
-        "web": [
-          "web/components/game/GameScreenRouter.tsx"
-        ],
-        "native": []
       },
       {
         "id": "surface-silo",
@@ -1889,14 +1199,6 @@
     ],
     "compiled": [
       {
-        "id": "asteroid-discovery",
-        "objects": 5
-      },
-      {
-        "id": "community-research",
-        "objects": 7
-      },
-      {
         "id": "debrief",
         "objects": 7
       },
@@ -1909,20 +1211,12 @@
         "objects": 6
       },
       {
-        "id": "galaxy",
-        "objects": 5
-      },
-      {
         "id": "hangar",
         "objects": 6
       },
       {
         "id": "hub",
         "objects": 15
-      },
-      {
-        "id": "instrument-hub",
-        "objects": 10
       },
       {
         "id": "landing",
@@ -1941,32 +1235,12 @@
         "objects": 10
       },
       {
-        "id": "probe-scan",
-        "objects": 2
-      },
-      {
-        "id": "probe-watch",
-        "objects": 3
-      },
-      {
-        "id": "radio-meteors",
-        "objects": 4
-      },
-      {
         "id": "rocket-buy",
         "objects": 5
       },
       {
         "id": "rocket-pad",
         "objects": 13
-      },
-      {
-        "id": "saturn-storm-search",
-        "objects": 5
-      },
-      {
-        "id": "sky-pointing",
-        "objects": 4
       },
       {
         "id": "surface-silo",
@@ -2059,7 +1333,6 @@
         "landing",
         "mining",
         "missions",
-        "probe-scan",
         "rocket-buy",
         "rocket-pad",
         "targets",
@@ -2245,9 +1518,7 @@
       "components": [],
       "scenes": [
         "hub",
-        "instrument-hub",
         "missions",
-        "probe-scan",
         "timed-asteroid",
         "timed-comet"
       ]
@@ -2263,9 +1534,7 @@
       ],
       "note": "Real light curves and verdicts; independent of spacecraft Transit.",
       "components": [],
-      "scenes": [
-        "galaxy"
-      ]
+      "scenes": []
     },
     {
       "id": "asteroid-review",
@@ -2278,9 +1547,7 @@
       ],
       "note": "Observation frames and classifications.",
       "components": [],
-      "scenes": [
-        "asteroid-discovery"
-      ]
+      "scenes": []
     },
     {
       "id": "saturn-review",
@@ -2293,9 +1560,7 @@
       ],
       "note": "Storm annotations and classifications.",
       "components": [],
-      "scenes": [
-        "saturn-storm-search"
-      ]
+      "scenes": []
     },
     {
       "id": "records",
@@ -2311,9 +1576,7 @@
       "note": "Read canonical records; do not create a parallel editor save.",
       "components": [],
       "scenes": [
-        "community-research",
-        "mission-history",
-        "sky-pointing"
+        "mission-history"
       ]
     },
     {
@@ -2346,11 +1609,7 @@
       ],
       "components": [],
       "note": "Classifications, surveys, discovery-led missions and qualifying events are eligible per the 22 Oct Craft direction. Current bar is a local placeholder, not a server aggregate. Fragment conversion and the fragment-based weekly revenue bonus are not implemented by the calendar; retain contribution history when they are added.",
-      "scenes": [
-        "community-research",
-        "instrument-hub",
-        "probe-scan"
-      ]
+      "scenes": []
     },
     {
       "id": "sky-events",
@@ -2365,11 +1624,8 @@
       "components": [],
       "note": "Orionids launch catches and fragment ledger. General research fragments must not erase historical contributions when converted.",
       "scenes": [
-        "community-research",
         "hub",
         "mining",
-        "probe-watch",
-        "radio-meteors",
         "rocket-pad"
       ]
     }
@@ -2433,7 +1689,6 @@
       "web/components/game/AuthGateSheet.tsx",
       "web/components/game/BackendStatus.tsx",
       "web/components/game/ClerkGate.tsx",
-      "web/components/game/EnceladusSurveyChart.tsx",
       "web/components/game/FlightPlan.tsx",
       "web/components/game/FriendAvatar.tsx",
       "web/components/game/FriendsSheet.tsx",
@@ -2445,7 +1700,6 @@
       "web/components/game/MissionOperationRoutes.tsx",
       "web/components/game/MissionSetupRoutes.tsx",
       "web/components/game/NotificationBell.tsx",
-      "web/components/game/PanHint.tsx",
       "web/components/game/PushOptIn.tsx",
       "web/components/game/SceneErrorBoundary.tsx",
       "web/components/game/ScenePanel.tsx",
@@ -2453,27 +1707,17 @@
       "web/components/game/ScrapSequenceCanvas.tsx",
       "web/components/game/SequenceDesktopFrame.tsx",
       "web/components/game/SettingsSheet.tsx",
-      "web/components/game/SkyEventChip.tsx",
       "web/components/game/SolarFieldConflictRecovery.tsx",
       "web/components/game/SuiteHopRail.tsx",
       "web/components/game/SyncTray.tsx",
       "web/components/game/UnlockPopup.tsx",
-      "web/components/game/WorldSpaceWeek.tsx",
-      "web/components/game/control-station/ResearchCalendar.tsx",
-      "web/components/game/hub/BaseConstellations.tsx",
-      "web/components/game/hub/BaseDock.tsx",
-      "web/components/game/hub/BaseLayerScene.tsx",
       "web/components/game/hub/BaseMenuSheet.tsx",
-      "web/components/game/hub/BaseNextFlight.tsx",
       "web/components/game/hub/BaseWorldCanvas.tsx",
-      "web/components/game/hub/Building.tsx",
       "web/components/game/hub/EarthBaseModules.tsx",
       "web/components/game/hub/HubClockWidget.tsx",
       "web/components/game/hub/HubWorldBackground.tsx",
       "web/components/game/hub/KitRocket.tsx",
       "web/components/game/hub/PixelStructure.tsx",
-      "web/components/game/hub/RoadRover.tsx",
-      "web/components/game/hub/RocketRollout.tsx",
       "web/components/game/hub/SurfaceSiloPanel.tsx",
       "web/components/game/hub/TerrainScene.tsx",
       "web/components/game/hub/WorldBackdrop.tsx",
@@ -2497,7 +1741,6 @@
       "web/components/game/screens/AgencyColourPicker.tsx",
       "web/components/game/screens/AgencyWorkshopScreen.tsx",
       "web/components/game/screens/AnomalyFlight.tsx",
-      "web/components/game/screens/CommunityBallots.tsx",
       "web/components/game/screens/DebriefScreen.tsx",
       "web/components/game/screens/DeliveryScreen.tsx",
       "web/components/game/screens/DestinationLandscape.tsx",
@@ -2513,114 +1756,39 @@
       "web/components/game/screens/MissionHistoryScreen.tsx",
       "web/components/game/screens/MissionLaunchControl.tsx",
       "web/components/game/screens/MissionPlannerScreen.tsx",
-      "web/components/game/screens/SkyBadgeRow.tsx",
-      "web/components/game/screens/SkyPixels.tsx",
       "web/components/game/screens/SolarMiningPreview.tsx",
       "web/components/game/screens/SolarOrbitGlobe.tsx",
       "web/components/game/screens/SolarSurface.tsx",
       "web/components/game/screens/TakeonBodyPlaceholder.tsx",
       "web/components/game/screens/Transit3DScene.tsx",
-      "web/components/game/screens/TransitScreen.tsx",
-      "web/components/game/sky/SkyMapBase.tsx"
+      "web/components/game/screens/TransitScreen.tsx"
     ],
-    "native": [
-      "native/App/Mining/Landscape.swift",
-      "native/App/Mining/LaserPalette.swift",
-      "native/App/Mining/MiningControls.swift",
-      "native/App/Scenes/DeliveryWorldScene.swift",
-      "native/App/Scenes/FlightWorldScene.swift",
-      "native/App/Scenes/LandingWorldScene.swift",
-      "native/App/Scenes/LaunchAtlas.swift",
-      "native/App/Scenes/LaunchScene.swift",
-      "native/App/Scenes/MiningScene.swift",
-      "native/App/Scenes/SceneKit+Landnam.swift",
-      "native/App/Screens/ArchiveScreen.swift",
-      "native/App/Screens/AsteroidDiscoveryScreen.swift",
-      "native/App/Screens/BaseAnnex.swift",
-      "native/App/Screens/BaseCamera.swift",
-      "native/App/Screens/BaseDock.swift",
-      "native/App/Screens/BaseMenu.swift",
-      "native/App/Screens/BaseRecordScreens.swift",
-      "native/App/Screens/BaseUnderground.swift",
-      "native/App/Screens/BaseWorldCanvas.swift",
-      "native/App/Screens/BaseWorldScene.swift",
-      "native/App/Screens/BuildScreen.swift",
-      "native/App/Screens/CoachStrip.swift",
-      "native/App/Screens/ControlStationScreen.swift",
-      "native/App/Screens/CoreLoop.swift",
-      "native/App/Screens/DeliveryScreen.swift",
-      "native/App/Screens/DestinationVista.swift",
-      "native/App/Screens/EventsBoard.swift",
-      "native/App/Screens/FlightScreens.swift",
-      "native/App/Screens/FriendsSheet.swift",
-      "native/App/Screens/HangarBayArt.swift",
-      "native/App/Screens/HangarScreen.swift",
-      "native/App/Screens/HomecomingScreen.swift",
-      "native/App/Screens/HubScreen.swift",
-      "native/App/Screens/InstrumentGate.swift",
-      "native/App/Screens/InstrumentViewport.swift",
-      "native/App/Screens/LandingScreen.swift",
-      "native/App/Screens/LaunchReview.swift",
-      "native/App/Screens/LaunchpadPrefab.swift",
-      "native/App/Screens/MarketScene.swift",
-      "native/App/Screens/MeteorShowerWeather.swift",
-      "native/App/Screens/MissionPlanStrip.swift",
-      "native/App/Screens/NotificationTray.swift",
-      "native/App/Screens/ProgramRoadmap.swift",
-      "native/App/Screens/ResearchCalendarPanel.swift",
-      "native/App/Screens/RocketBuilderScreen.swift",
-      "native/App/Screens/RouteMap.swift",
-      "native/App/Screens/RoverFieldScreen.swift",
-      "native/App/Screens/SaturnStormSearchScreen.swift",
-      "native/App/Screens/SetStyle.swift",
-      "native/App/Screens/SettingsStyle.swift",
-      "native/App/Screens/SharedHud.swift",
-      "native/App/Screens/SignInScreen.swift",
-      "native/App/Screens/SkyEventChip.swift",
-      "native/App/Screens/SkyMapBase.swift",
-      "native/App/Screens/TakeonIsoRenderer.swift",
-      "native/App/Screens/TakeonSceneScreen.swift",
-      "native/App/Screens/TessDiscoveryScreen.swift",
-      "native/App/Screens/WelcomeScreen.swift"
-    ],
+    "native": [],
     "webSceneConsumers": [],
-    "nativeSceneConsumers": [
-      "native/App/Screens/LaunchpadPrefab.swift"
-    ],
+    "nativeSceneConsumers": [],
     "webRuntimeScenes": [],
-    "nativeRuntimeScenes": [
-      "launchpad"
-    ],
+    "nativeRuntimeScenes": [],
     "sharedData": [
       "shared/authoring/README.md",
       "shared/authoring/constellations.toml",
       "shared/authoring/fixtures/agency-programme.toml",
-      "shared/authoring/fixtures/asteroid-discovery.toml",
       "shared/authoring/fixtures/build.toml",
-      "shared/authoring/fixtures/community-research.toml",
       "shared/authoring/fixtures/debrief.toml",
       "shared/authoring/fixtures/delivery.toml",
       "shared/authoring/fixtures/fab.toml",
-      "shared/authoring/fixtures/galaxy.toml",
       "shared/authoring/fixtures/hangar.toml",
       "shared/authoring/fixtures/hub-subsurface.toml",
       "shared/authoring/fixtures/hub.toml",
-      "shared/authoring/fixtures/instrument-hub.toml",
       "shared/authoring/fixtures/landing.toml",
       "shared/authoring/fixtures/market.toml",
       "shared/authoring/fixtures/mining.toml",
       "shared/authoring/fixtures/mission-history.toml",
       "shared/authoring/fixtures/mission-planner.toml",
       "shared/authoring/fixtures/missions.toml",
-      "shared/authoring/fixtures/probe-scan.toml",
-      "shared/authoring/fixtures/probe-watch.toml",
-      "shared/authoring/fixtures/radio-meteors.toml",
       "shared/authoring/fixtures/refinery.toml",
       "shared/authoring/fixtures/rocket-buy.toml",
       "shared/authoring/fixtures/rocket-pad.toml",
       "shared/authoring/fixtures/rocket-workshop.toml",
-      "shared/authoring/fixtures/saturn-storm-search.toml",
-      "shared/authoring/fixtures/sky-pointing.toml",
       "shared/authoring/fixtures/surface-silo.toml",
       "shared/authoring/fixtures/targets.toml",
       "shared/authoring/fixtures/timed-asteroid.toml",
@@ -2631,26 +1799,17 @@
       "shared/authoring/instructions/persistent.md",
       "shared/authoring/missions/client-contract.toml",
       "shared/authoring/missions/free-mining.toml",
-      "shared/authoring/scenes/asteroid-discovery.toml",
-      "shared/authoring/scenes/community-research.toml",
       "shared/authoring/scenes/debrief.toml",
       "shared/authoring/scenes/delivery.toml",
       "shared/authoring/scenes/fab.toml",
-      "shared/authoring/scenes/galaxy.toml",
       "shared/authoring/scenes/hangar.toml",
       "shared/authoring/scenes/hub.toml",
-      "shared/authoring/scenes/instrument-hub.toml",
       "shared/authoring/scenes/landing.toml",
       "shared/authoring/scenes/mining.toml",
       "shared/authoring/scenes/mission-history.toml",
       "shared/authoring/scenes/missions.toml",
-      "shared/authoring/scenes/probe-scan.toml",
-      "shared/authoring/scenes/probe-watch.toml",
-      "shared/authoring/scenes/radio-meteors.toml",
       "shared/authoring/scenes/rocket-buy.toml",
       "shared/authoring/scenes/rocket-pad.toml",
-      "shared/authoring/scenes/saturn-storm-search.toml",
-      "shared/authoring/scenes/sky-pointing.toml",
       "shared/authoring/scenes/surface-silo.toml",
       "shared/authoring/scenes/targets.toml",
       "shared/authoring/scenes/timed-asteroid.toml",
@@ -2670,48 +1829,24 @@
     "routesWithoutSceneType": [],
     "unknownSlots": [],
     "qaWithoutWebPreset": [],
-    "qaWithoutNativeScene": [
-      "agency-gradient",
-      "timed-asteroid",
-      "timed-comet",
-      "flight-base",
-      "location-scan",
-      "solar-site-mining",
-      "solar-field-mining",
-      "solar-playtest",
-      "solar-site-delivery",
-      "map-live-event",
-      "map-event-expired",
-      "discovery-follow-up",
-      "discovery-follow-up-readings",
-      "rocket-pad"
-    ],
+    "qaWithoutNativeScene": [],
     "scenesWithoutObjects": [],
     "routesWithoutNativeCase": [],
     "scenesWithoutMechanics": [],
     "mechanicsWithoutNativeSources": [],
     "unownedDomainFiles": [],
     "compiledScenesWithoutRuntimeConsumer": [
-      "asteroid-discovery",
-      "community-research",
       "debrief",
       "delivery",
       "fab",
-      "galaxy",
       "hangar",
       "hub",
-      "instrument-hub",
       "landing",
       "mining",
       "mission-history",
       "missions",
-      "probe-scan",
-      "probe-watch",
-      "radio-meteors",
       "rocket-buy",
       "rocket-pad",
-      "saturn-storm-search",
-      "sky-pointing",
       "surface-silo",
       "targets",
       "timed-asteroid",

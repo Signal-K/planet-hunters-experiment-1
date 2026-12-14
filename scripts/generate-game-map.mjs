@@ -1,17 +1,20 @@
 #!/usr/bin/env node
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const output = join(root, 'shared/engine/game-map.generated.json')
 const check = process.argv.includes('--check')
+// The native client is parked: its source tree is optional and reported as empty.
+const hasNative = existsSync(join(root, 'native'))
 
 const posix = value => value.replaceAll('\\', '/')
 const read = path => readFileSync(join(root, path), 'utf8')
 const json = path => JSON.parse(read(path))
 const walk = (path, extensions) => {
   const absolute = join(root, path)
+  if (!existsSync(absolute)) return []
   return readdirSync(absolute).flatMap(name => {
     const child = join(absolute, name)
     return statSync(child).isDirectory()
@@ -46,7 +49,7 @@ const screenSource = read('web/lib/game-screens.ts')
 const screenBlock = screenSource.match(/const SCREEN_LIST(?:\s*:\s*[^=]+)?\s*=\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
 const webRoutes = [...screenBlock.matchAll(/^\s*(?:'([^']+)'|([a-z][\w-]*)):\s*true,/gm)]
   .map(match => match[1] ?? match[2]).sort()
-const nativeScreenSource = read('native/LandnamCore/Sources/LandnamCore/Model/Screen.swift')
+const nativeScreenSource = hasNative ? read('native/LandnamCore/Sources/LandnamCore/Model/Screen.swift') : ''
 // Swift permits several cases per line. Preserve raw values for save/route parity, not only the first name.
 const nativeScreens = [...nativeScreenSource.matchAll(/^\s*case\s+([a-z][^\n]*)/gm)]
   .flatMap(match => match[1].split(',').map(value => {
@@ -95,7 +98,7 @@ const map = {
   generatedBy: 'scripts/generate-game-map.mjs',
   sourceOfTruth: {
     routes: 'web/lib/game-screens.ts',
-    nativeScreens: 'native/LandnamCore/Sources/LandnamCore/Model/Screen.swift',
+    nativeScreens: hasNative ? 'native/LandnamCore/Sources/LandnamCore/Model/Screen.swift' : null,
     qaScenes: 'qa/scenes.json',
     sceneTypes: 'shared/engine/scene-types.json',
     compiledScenes: 'shared/engine/authored-scenes.json'
@@ -160,14 +163,14 @@ const map = {
     routesWithoutSceneType: webRoutes.filter(route => !mappedRoutes.has(route)),
     unknownSlots: Object.values(sceneTypes.sceneTypes).flatMap(value => value.slots).filter(slot => !allSlots.has(slot)),
     qaWithoutWebPreset: qa.scenes.filter(scene => !scene.web).map(scene => scene.id),
-    qaWithoutNativeScene: qa.scenes.filter(scene => !scene.native && !scene.nativeDeferred).map(scene => scene.id),
+    qaWithoutNativeScene: hasNative ? qa.scenes.filter(scene => !scene.native && !scene.nativeDeferred).map(scene => scene.id) : [],
     scenesWithoutObjects: authoredSceneScripts.filter(scene => scene.objects === 0).map(scene => scene.id),
-    routesWithoutNativeCase: webRoutes.filter(route => !nativeScreens.some(screen => screen.route === route)),
+    routesWithoutNativeCase: hasNative ? webRoutes.filter(route => !nativeScreens.some(screen => screen.route === route)) : [],
     scenesWithoutMechanics: authoredSceneScripts.filter(scene => scene.mechanics.length === 0).map(scene => scene.id),
-    mechanicsWithoutNativeSources: mechanics.filter(mechanic => mechanic.native.length === 0).map(mechanic => mechanic.id),
+    mechanicsWithoutNativeSources: hasNative ? mechanics.filter(mechanic => mechanic.native.length === 0).map(mechanic => mechanic.id) : [],
     unownedDomainFiles: [...webDomainFiles, ...nativeDomainFiles].filter(path => !ownedSources.has(path)).sort(),
     compiledScenesWithoutRuntimeConsumer: compiledSceneGraph.scenes.filter(scene =>
-      scene.objects.length > 0 && (!webRuntimeScenes.includes(scene.id) || !nativeRuntimeScenes.includes(scene.id))
+      scene.objects.length > 0 && (!webRuntimeScenes.includes(scene.id) || (hasNative && !nativeRuntimeScenes.includes(scene.id)))
     ).map(scene => scene.id)
   }
 }
