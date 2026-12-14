@@ -76,13 +76,25 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
-if [[ ${LANDNAM_LOCAL_RUNTIME:-auto} != binary ]] && "${docker_local[@]}" info >/dev/null 2>&1 && "${docker_local[@]}" compose version >/dev/null 2>&1; then
-  mode=compose
-else
-  mode=binary
+mode=${LANDNAM_LOCAL_RUNTIME:-auto}
+case "$mode" in auto|binary|compose) ;; *) fail "LANDNAM_LOCAL_RUNTIME must be auto, binary or compose." ;; esac
+if [[ -s $state/mode ]]; then
+  saved=$(cat "$state/mode")
+  [[ $saved == binary || $saved == compose ]] || fail "Invalid saved runtime in $state/mode."
+  [[ $mode == auto || $mode == "$saved" ]] || fail "This checkout uses $saved. Restore that runtime to reuse its saved game."
+  mode=$saved
 fi
-if [[ -e $state/mode && $(cat "$state/mode") != "$mode" ]]; then
-  fail "This checkout has $state/mode set to $(cat "$state/mode"). Restore that runtime to reuse its saved game."
+if [[ $mode == auto ]]; then
+  # Check after the builds: Go, npm and WASM can consume several GiB.
+  free_kib=$(df -Pk . | awk 'END {print $4}')
+  if ((free_kib < 1048576)); then
+    echo "Less than 1 GiB free after the build. Starting private local binaries."
+    mode=binary
+  elif "${docker_local[@]}" info >/dev/null 2>&1 && "${docker_local[@]}" compose version >/dev/null 2>&1; then
+    mode=compose
+  else
+    mode=binary
+  fi
 fi
 echo "$mode" > "$state/mode"
 if [[ $mode == compose ]]; then
