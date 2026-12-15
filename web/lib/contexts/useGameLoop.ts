@@ -361,7 +361,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     })
   }, [setState])
 
-  const onPickMission = useCallback((id: string, destinationId?: string) => {
+  const onPickMission = useCallback((id: string, destinationId?: string, nextScreen?: 'workshop') => {
     // A launched run keeps its cargo and charges in pausedMissionRuns. Picking
     // another mission parks that run instead of replacing it. A collected run
     // is dropped, never parked, so it cannot be flown again.
@@ -378,6 +378,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     // surface plan on a charted body needs the flyby before it can be
     // prepared, so name that step here instead of failing later at cargo load.
     const pickTargetId = id === 'freeops-self-directed-mining' && destinationId ? destinationId : pickedMission?.targetId
+    // Workshop entry is only a shortcut into preparing this exact surface job,
+    // not a generic hangar jump or an automatic rocket purchase.
+    if (nextScreen === 'workshop' && (!id.startsWith('lander-') || !pickTargetId || pickTargetId !== destinationId)) return
     const pickGate = missionPickGate(stateRef.current.player, catalog, pickedMission, pickTargetId)
     if (pickGate) {
       addToast(pickGate.line, 'warn')
@@ -458,6 +461,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
           screen: stagedVehicle ? ('fab' as const) : ('rocket-buy' as const),
           doneSteps: { ...prepared.doneSteps, 2: true, 3: true },
           destinationChosen: true,
+        }
+        if (nextScreen === 'workshop') {
+          const workshop = { ...setup, screen: 'hangar' as const }
+          return stagedVehicle ? selectStagedRocket(workshop, stagedVehicle) : workshop
         }
         return stagedVehicle ? selectStagedRocket(setup, stagedVehicle) : finishQuickSetup(setup, catalog)
       }

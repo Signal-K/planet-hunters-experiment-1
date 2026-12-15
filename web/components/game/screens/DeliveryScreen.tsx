@@ -9,6 +9,8 @@ import type { MineralMeta, Mission, Target } from '@/lib/data'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
+import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
+import PlayerOutpostField from './PlayerOutpostField'
 import { formatCurrency, formatCountdown } from '@/lib/format'
 import { SceneActions, SceneCard, SceneGhost, SceneMeter, SceneMeterHead, SceneNote, ScenePill, ScenePrimary, SceneRow, SceneRows, SceneTop, SceneVignette } from '@/components/game/hud/SceneChrome'
 import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnMount'
@@ -29,6 +31,9 @@ interface DeliveryScreenProps {
   /** Render an interactive Takeon dropoff scene instead of the animated
    * timer — used for the M3 tutorial delivery leg only. */
   useTakeonDropoff?: boolean
+  solarSiteId?: string
+  solarPartsComplete?: boolean
+  onSolarPartsDelivered?: () => Promise<void>
   rocketImageSrc?: string
 }
 
@@ -43,6 +48,9 @@ export default function DeliveryScreen({
   onComplete,
   clientName,
   useTakeonDropoff,
+  solarSiteId,
+  solarPartsComplete = false,
+  onSolarPartsDelivered,
   rocketImageSrc,
 }: DeliveryScreenProps) {
   const help = useHelp('delivery')
@@ -66,12 +74,14 @@ export default function DeliveryScreen({
   }, [])
 
   const rover = useMemo(() => defaultSpec(), [])
+  const solarFieldAdapter = useMemo(() => new SolarFieldSync(), [])
   const takeonRef = useRef<TakeOnMountHandle>(null)
   const [takeonReady, setTakeonReady] = useState(!useTakeonDropoff)
   const takeonStarted = useRef(false)
   const [takeonError, setTakeonError] = useState(false)
   const [takeonAttempt, setTakeonAttempt] = useState(0)
   const [dumpError, setDumpError] = useState<string | null>(null)
+  const [outpostOpen, setOutpostOpen] = useState(false)
   const seedCargo = useMemo(() => {
     const seeded: Partial<Record<ResourceKey, number>> = {}
     for (const [id, amount] of Object.entries(cargo)) {
@@ -106,6 +116,24 @@ export default function DeliveryScreen({
 
   const handleDump = useCallback(() => {
     if (!takeonReady) return
+    if (solarSiteId && onSolarPartsDelivered) {
+      void (async () => {
+        try {
+          const saved = await takeonRef.current?.saveNow()
+          if (!saved) throw new Error('The saved landing site is not ready')
+          await takeonRef.current?.stopSaving()
+          await solarFieldAdapter.flushSite()
+          await onSolarPartsDelivered()
+          setDumpError(null)
+          setDumped(true)
+        } catch (error) {
+          setDumpError(error instanceof Error ? error.message : 'Could not save construction parts at this site. Retry.')
+          setTakeonReady(false)
+          setTakeonAttempt(attempt => attempt + 1)
+        }
+      })()
+      return
+    }
     const moved = takeonRef.current?.deposit() ?? 0
     // eslint-disable-next-line no-console
     console.log('[DeliveryScreen] DUMP CARGO clicked, units moved:', moved)
@@ -117,7 +145,7 @@ export default function DeliveryScreen({
       captureGameEvent('delivery_cargo_dump_failed', { cargo_units: cargoUnits })
       setDumpError(cargoUnits > 0 ? 'PARK BESIDE THE DEPOT CACHE' : 'NO CARGO IN ROVER HOLD')
     }
-  }, [cargoUnits, takeonReady])
+  }, [cargoUnits, onSolarPartsDelivered, solarFieldAdapter, solarSiteId, takeonReady])
 
   // The interactive Takeon dropoff (useTakeonDropoff) doesn't use `now` at
   // all — `progress`/`remainingMs` are dead in that branch — but this timer
@@ -170,6 +198,7 @@ export default function DeliveryScreen({
   )
 
   if (useTakeonDropoff) {
+    if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={() => setOutpostOpen(false)} />
     return (
       <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
       <SceneFrame
@@ -182,13 +211,13 @@ export default function DeliveryScreen({
         status={<SceneCard label="Cargo unload status">
           <div className={styles.cardHead}>
             {rocketImageSrc && <img className={styles.landedShip} src={rocketImageSrc} alt="" />}
-            <SceneMeterHead kicker={roverReturned ? 'ROVER REDOCKED' : dumped ? 'MINERALS UNLOADED' : 'DRIVE TO THE BUILDING SITE'} value={roverReturned ? 'LAUNCH READY' : dumped ? 'UNLOADED' : 'MANUAL'} />
+            <SceneMeterHead kicker={roverReturned ? 'ROVER REDOCKED' : dumped ? solarSiteId ? 'PARTS STORED AT SITE' : 'MINERALS UNLOADED' : 'DRIVE TO THE BUILDING SITE'} value={roverReturned ? 'LAUNCH READY' : dumped ? 'UNLOADED' : 'MANUAL'} />
           </div>
           {manifest}
           {!ownDelivery && fee}
           {dumpError && <SceneNote>{dumpError}</SceneNote>}
           {takeonError && <SceneNote>The surface could not be opened. Your cargo remains on the mission; retry or pause at the hub.</SceneNote>}
-          {dumped && !roverReturned && <SceneNote>Cargo unloaded. Return the empty rover to the ship before launch.</SceneNote>}
+          {dumped && !roverReturned && <SceneNote>{solarSiteId && solarPartsComplete ? 'All construction parts reached this landing site. Place the habitat foundation here, or return the empty rover to the ship.' : 'Cargo unloaded. Return the empty rover to the ship before launch.'}</SceneNote>}
           {roverReturned && <SceneNote>Rover secured. The ship is ready to launch for Earth.</SceneNote>}
         </SceneCard>}
         actions={<SceneActions>
@@ -201,6 +230,7 @@ export default function DeliveryScreen({
               {roverReturned ? 'Rover redocked · launch ready' : 'Return rover to ship'}
             </ScenePrimary>
           )}
+          {solarSiteId && solarPartsComplete && dumped && !roverReturned && <ScenePrimary testId="delivery-open-outpost" onClick={() => setOutpostOpen(true)}>Open this landing site · place foundation</ScenePrimary>}
           <SceneGhost onClick={onBack}>PAUSE AT HUB</SceneGhost>
         </SceneActions>}
         overlay={help.layer}
@@ -209,15 +239,18 @@ export default function DeliveryScreen({
           <TakeOnMount
             key={takeonAttempt}
             ref={takeonRef}
-            missionId={`tutorial-delivery-${mission.id}`}
+            missionId={solarSiteId ?? `tutorial-delivery-${mission.id}`}
             bodyId={takeonBodyForTarget(target)}
             target={target}
-            zone={mission.targetId === target.id ? mission.customPlan?.zone : undefined}
-            requireSolarTerrain={mission.targetId === target.id && mission.customPlan?.zone !== undefined}
+            adapter={solarSiteId ? solarFieldAdapter : undefined}
+            zone={solarSiteId ? mission.customPlan?.zone : mission.targetId === target.id ? mission.customPlan?.zone : undefined}
+            requireSolarTerrain={!!solarSiteId || (mission.targetId === target.id && mission.customPlan?.zone !== undefined)}
+            allowSolarFieldCreation={!!solarSiteId}
+            solarMining={!!solarSiteId}
             rover={rover}
             roverName="Mule Field Rover"
-            seedCargo={seedCargo}
-            seedCache
+            seedCargo={solarSiteId ? undefined : seedCargo}
+            seedCache={!solarSiteId}
             startView="iso"
             onReady={handleTakeonReady}
             onError={handleTakeonError}

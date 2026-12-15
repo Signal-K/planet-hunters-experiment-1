@@ -79,7 +79,12 @@ export function missionNeedsScan(player: Pick<Player, 'explorationUnlocked' | 'c
  */
 export function flybyComplete(player: Pick<Player, 'completedMissions'>, targetId: string | undefined): boolean {
   if (!targetId) return false
-  return (player.completedMissions ?? []).some(record => record.targetId === targetId && record.id.startsWith('flyby-'))
+  return (player.completedMissions ?? []).some(record => !record.failed && record.id.startsWith('flyby-') && (
+    record.targetId === targetId
+    // Older completion rows stored the stable generated mission id but no
+    // targetId. Accept only the exact per-target id when recovering them.
+    || (!record.targetId && record.id === `flyby-${targetId}`)
+  ))
 }
 
 export function scanProgress(player: Pick<Player, 'activeScan'>, _now: number): number {

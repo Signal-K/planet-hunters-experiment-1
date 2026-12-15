@@ -26,11 +26,13 @@ describe('base next step', () => {
     expect(nextStep(player({ planetScanSatelliteLaunchedAt: 0 }))).toMatchObject({ id: 'launch-scanner', targetId: 'moon' })
   })
 
-  it('moves to the landing once the charted body has a flyby', () => {
+  it('requires an orbiter after flyby before offering a standalone landing', () => {
     const flown = player({
       chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } },
       completedMissions: [{ id: 'flyby-mars', targetId: 'mars' }],
     })
-    expect(nextStep(flown)).toMatchObject({ id: 'land', title: 'Land on Mars', targetId: 'mars' })
+    expect(nextStep(flown)).toMatchObject({ id: 'orbiter', targetId: 'mars' })
+    const orbited = { ...flown, completedMissions: [...(flown.completedMissions ?? []), { id: 'orbiter-mars', title: 'Mars orbital insertion', targetId: 'mars', completedAt: 2 }] }
+    expect(nextStep(orbited)).toMatchObject({ id: 'land', title: 'Land on Mars', targetId: 'mars' })
   })
 })

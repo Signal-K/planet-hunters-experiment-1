@@ -16,6 +16,11 @@ export async function commitFirstOutpostGate(
 
 export type HabitatConstructionStep = 'foundation' | 'choose-habitat' | 'power-habitat' | 'completing-habitat' | 'complete'
 
+/** Legacy landings keep their existing interaction; standalone landings wait for the site shipment and its foundation stock. */
+export function foundationBuildEnabled(input: { shipmentGate: boolean; shipmentRecorded: boolean; materialsReady: boolean }): boolean {
+  return !input.shipmentGate || (input.shipmentRecorded && input.materialsReady)
+}
+
 /** The player chooses the habitat after the TakeOn foundation exists; power then drives the engine's completion timer. */
 export function habitatConstructionStep(input: { hasFrame: boolean; selected: boolean; hasPower: boolean; complete: boolean }): HabitatConstructionStep {
   if (input.complete) return 'complete'

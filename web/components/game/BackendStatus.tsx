@@ -9,12 +9,13 @@ type Health = 'checking' | 'warming' | 'online' | 'offline'
 // player understands the backend is cold-starting rather than broken.
 const WARMING_THRESHOLD_MS = 3000
 
-export default function BackendStatus() {
+export default function BackendStatus({ localOnly = false }: { localOnly?: boolean }) {
   const [health, setHealth] = useState<Health>('checking')
   const startedAt = useRef(Date.now())
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
+    if (localOnly) return
     let cancelled = false
 
     async function check() {
@@ -39,7 +40,9 @@ export default function BackendStatus() {
       cancelled = true
       if (retryTimer.current) clearTimeout(retryTimer.current)
     }
-  }, [])
+  }, [localOnly])
+
+  if (localOnly) return null
 
   if (health === 'online') return null
 

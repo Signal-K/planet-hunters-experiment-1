@@ -9,7 +9,6 @@ import { pbShared } from '@/lib/pb'
 import { deleteCaptureBlobs, readCaptureBlob } from '@/lib/capture/blobStore'
 import { casUpdateGameState } from '@/lib/sync/casSave'
 import { isIsolatedFixtureRoute } from '@/lib/devAccess'
-import { stagingSaveWritesBlocked } from '@/lib/staging-account'
 import type { GameState } from '@/lib/game-types'
 import { createOutbox, createCoordinatedOutbox, browserStore, memoryStore, newRecordId, type Outbox, type OutboxFailure, type OutboxOp } from './outbox'
 
@@ -50,6 +49,11 @@ export function classifyHttpStatus(status: number): OutboxFailure | null {
 }
 
 type FieldSave = Extract<OutboxOp, { type: 'field-save' }>
+export function gameStateUpsertOwnerMatches(op: OutboxOp, ownerId: string | null | undefined): boolean {
+  if (op.type !== 'upsert' || op.collection !== 'game_states') return true
+  return typeof op.data.user === 'string' && op.data.user === ownerId && op.filter === `user = "${op.data.user}"`
+}
+
 interface FieldCollection {
   getFirstListItem(filter: string): Promise<{ id: string }>
   getFullList(options: { filter: string }): Promise<Array<{ id: string; structure_id: unknown }>>
@@ -95,6 +99,8 @@ async function executePocketBaseOp(op: OutboxOp): Promise<OutboxFailure | null> 
     return null
   }
   if (op.type === 'upsert') {
+    // A queued account save may only replay under the same authenticated owner.
+    if (!gameStateUpsertOwnerMatches(op, pbLandnam.authStore.record?.id)) return { kind: 'signed-out' }
     const collection = pbLandnam.collection(op.collection)
     const existing = await collection.getFirstListItem(op.filter).catch((error: unknown) => {
       if (error instanceof ClientResponseError && error.status === 404) return null
@@ -134,28 +140,8 @@ async function executeSharedCreate(op: Extract<OutboxOp, { type: 'shared-create'
   return null
 }
 
-/** Email of the signed-in player, from either backend. */
-function saveAccountEmail(): string | null {
-  return pbShared.authStore.record?.email ?? pbLandnam.authStore.record?.email ?? null
-}
-
-/**
- * Staging shares the production PocketBase, so a real account must not write
- * the server save from there (stagingSaveWritesBlocked). The device copy still
- * saves, so play continues; only the server write is skipped.
- */
-function serverWritesBlocked(): boolean {
-  if (isIsolatedFixtureRoute()) return true
-  return stagingSaveWritesBlocked(saveAccountEmail())
-}
-
 export async function executeOnPocketBase(op: OutboxOp): Promise<OutboxFailure | null> {
   if (isIsolatedFixtureRoute()) return { kind: 'signed-out' }
-  // An item queued before this guard shipped is dropped, not replayed later.
-  if (stagingSaveWritesBlocked(saveAccountEmail())) {
-    console.warn('[outbox] staging does not write the real save, dropping', op.type)
-    return { kind: 'invalid', message: 'staging is read-only for real accounts' }
-  }
   if (op.type === 'shared-create') return executeSharedCreate(op)
   // No Landnam session yet (shared-to-Landnam exchange pending). PocketBase
   // answers an unauthenticated create with 400 "create rule failure", which
@@ -214,7 +200,7 @@ export function getSolarFieldOutbox(): Outbox {
 }
 
 export function queueCreate(collection: string, data: Record<string, unknown>, id: string = newRecordId()): string {
-  if (!serverWritesBlocked()) void getOutbox().enqueue({ type: 'create', collection, id, data })
+  if (!isIsolatedFixtureRoute()) void getOutbox().enqueue({ type: 'create', collection, id, data })
   return id
 }
 
@@ -223,7 +209,7 @@ export function queueCreate(collection: string, data: Record<string, unknown>, i
  * only if the record has to be created. Resolves once the write is stored.
  */
 export function queueUpsert(collection: string, filter: string, data: Record<string, unknown>, id: string = newRecordId()): Promise<void> {
-  if (serverWritesBlocked()) return Promise.resolve()
+  if (isIsolatedFixtureRoute()) return Promise.resolve()
   return getOutbox().enqueue({ type: 'upsert', collection, id, filter, data })
 }
 
@@ -234,12 +220,12 @@ export function isQueuedUpsert(op: OutboxOp, collection: string, filter: string)
 /** Queue a community API POST. Returns the client id sent as `body.id` so the server can dedupe replays. */
 export function queueCommunityPost(path: string, body: Record<string, unknown>): string {
   const id = newRecordId()
-  if (!serverWritesBlocked()) void getOutbox().enqueue({ type: 'http', path: `/api/community${path}`, method: 'POST', body: { ...body, id } })
+  if (!isIsolatedFixtureRoute()) void getOutbox().enqueue({ type: 'http', path: `/api/community${path}`, method: 'POST', body: { ...body, id } })
   return id
 }
 
 export function queueUpdate(collection: string, id: string, data: Record<string, unknown>): void {
-  if (!serverWritesBlocked()) void getOutbox().enqueue({ type: 'update', collection, id, data })
+  if (!isIsolatedFixtureRoute()) void getOutbox().enqueue({ type: 'update', collection, id, data })
 }
 
 /** Turn a PocketBase error into the outbox's retry vocabulary. */

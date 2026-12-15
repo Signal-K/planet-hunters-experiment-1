@@ -3,12 +3,15 @@ import { missionResumeScreen } from '@/lib/mission-resume'
 import { TARGETS } from '@/lib/data'
 import { rocketResearchId } from '@/lib/data/rockets'
 import { ROCKET_RESEARCH_XP } from '@/lib/research/rocket-research'
+import { orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
+import { flybyComplete } from '@/lib/systems/SurveyScanSystem'
+import { supportsSolarField } from '@/lib/takeon/solarField'
 
 /**
  * The one thing the player should do next. The Base shows this line so a
  * returning player never has to work out where the last mission left them.
  *
- * Order follows the location rule (chart -> flyby -> surface) for every body
+ * Order follows the location rule (chart -> flyby -> orbit -> surface) for every body
  * the player has charted, Moon first, then client work and research.
  */
 export type NextStepId =
@@ -17,7 +20,9 @@ export type NextStepId =
   | 'launch-scanner'
   | 'chart'
   | 'flyby'
+  | 'orbiter'
   | 'land'
+  | 'outpost'
   | 'research'
   | 'client-job'
   | 'next-body'
@@ -36,7 +41,7 @@ export interface NextStep {
 type NextStepPlayer = Pick<Player,
   'activeMission' | 'missionPhase' | 'activeScan' | 'planetScanSatelliteLaunchedAt'
   | 'chartedBodies' | 'probes' | 'completedMissions' | 'missionsDone'
-  | 'explorationUnlocked' | 'researchXP' | 'unlockedBlueprints'>
+  | 'explorationUnlocked' | 'researchXP' | 'unlockedBlueprints' | 'landedSites' | 'firstOutpostPlacedAt'>
 
 export const OPENING_BODY_ID = 'moon'
 export const OPENING_BODY_NAME = 'the Moon'
@@ -51,19 +56,6 @@ function placeName(id: string): string {
 function charted(player: NextStepPlayer, id: string): boolean {
   return !!player.chartedBodies?.[id]
     || Object.keys(player.probes?.[id]?.readings ?? {}).length > 0
-}
-
-function completedAt(player: NextStepPlayer, id: string, match: (missionId: string) => boolean): boolean {
-  return (player.completedMissions ?? []).some(record => record.targetId === id && match(record.id))
-}
-
-/** Any mission at the body that is not the chart or the flyby. */
-function surfaceDone(player: NextStepPlayer, id: string): boolean {
-  return completedAt(player, id, missionId => !missionId.startsWith('flyby-') && missionId !== 'story-planet-scan-satellite-launch')
-}
-
-function flybyDone(player: NextStepPlayer, id: string): boolean {
-  return completedAt(player, id, missionId => missionId.startsWith('flyby-'))
 }
 
 /** Bodies the player has charted, with the opening destination first. */
@@ -93,7 +85,7 @@ export function nextStep(player: NextStepPlayer): NextStep {
       id: 'finish-scan',
       eyebrow: 'SCAN IN PROGRESS',
       title: `Finish charting ${placeName(player.activeScan.targetId)}`,
-      detail: `${readings} of 3 orbital readings sent to Earth. Charting opens the flyby, then the surface.`,
+      detail: `${readings} of 3 orbital readings sent to Earth. Charting opens the flyby. An orbiter comes before surface work.`,
       cta: 'Open the scan',
       screen: 'missions',
       targetId: player.activeScan.targetId,
@@ -102,26 +94,37 @@ export function nextStep(player: NextStepPlayer): NextStep {
 
   const bodies = chartedBodies(player)
 
-  const openFlyby = bodies.find(id => !flybyDone(player, id))
+  const openFlyby = bodies.find(id => !flybyComplete(player, id))
   if (openFlyby) {
     return {
       id: 'flyby',
       eyebrow: 'STEP 2 · FLYBY',
       title: `Fly by ${placeName(openFlyby)}`,
-      detail: 'The close pass maps the ground. It opens landing and rover work at the body.',
+      detail: 'The close pass maps the body and opens an orbital insertion.',
       cta: 'Plan the flyby',
       screen: 'missions',
       targetId: openFlyby,
     }
   }
 
-  const openLanding = bodies.find(id => !surfaceDone(player, id))
+  const openOrbiter = bodies.find(id => !orbiterComplete(player, id) && !surfaceLandingComplete(player, id))
+  if (openOrbiter) return {
+    id: 'orbiter',
+    eyebrow: 'STEP 3 · ORBIT',
+    title: `Put a probe in orbit around ${placeName(openOrbiter)}`,
+    detail: 'Establish a stable orbit before planning a standalone landing.',
+    cta: 'Plan orbital insertion',
+    screen: 'missions',
+    targetId: openOrbiter,
+  }
+
+  const openLanding = bodies.find(id => id !== 'venus' && supportsSolarField(id) && !surfaceLandingComplete(player, id))
   if (openLanding) {
     return {
       id: 'land',
-      eyebrow: 'STEP 3 · LAND',
+      eyebrow: 'STEP 4 · LAND',
       title: `Land on ${placeName(openLanding)}`,
-      detail: 'Send the rover, collect ore and bring the haul home. A haul pays when a client asks for it.',
+      detail: 'Fit a lander and send it down to the surface. Plan construction deliveries after touchdown.',
       cta: 'Plan the landing',
       screen: 'missions',
       targetId: openLanding,
@@ -163,7 +166,18 @@ export function nextStep(player: NextStepPlayer): NextStep {
     }
   }
 
-  if (!player.explorationUnlocked || player.missionsDone < 1) {
+  const landed = bodies.find(id => surfaceLandingComplete(player, id))
+  if (landed && !player.firstOutpostPlacedAt) return {
+    id: 'outpost',
+    eyebrow: 'STEP 5 · OUTPOST',
+    title: `Start an outpost at ${placeName(landed)}`,
+    detail: 'Open the destination to see available construction deliveries and site actions.',
+    cta: 'View landing site',
+    screen: 'missions',
+    targetId: landed,
+  }
+
+  if (player.firstOutpostPlacedAt) {
     return {
       id: 'client-job',
       eyebrow: 'CLIENT WORK',
@@ -178,7 +192,7 @@ export function nextStep(player: NextStepPlayer): NextStep {
     id: 'next-body',
     eyebrow: 'NEXT',
     title: 'Choose the next body',
-    detail: 'Chart a new location, take a client job, or spend research XP in the Workshop.',
+    detail: 'Chart a new location or spend research XP in the Workshop.',
     cta: 'Open the map',
     screen: 'missions',
   }

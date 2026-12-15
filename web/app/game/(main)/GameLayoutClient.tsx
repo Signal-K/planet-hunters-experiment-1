@@ -342,6 +342,11 @@ function GameChrome({ children }: { children: ReactNode }) {
             nav — a bottom row in portrait, a left rail on landscape phones. */}
         <div className="game-stage-main">
           <OrionidsShowerChrome />
+          {game.hydrated && game.stageGuestMode && (
+            <div role="status" data-testid="stage-guest-status" style={{ position: 'relative', zIndex: 40, padding: '6px 12px', background: '#132c3b', color: '#d5f1fa', textAlign: 'center', fontSize: 13 }}>
+              Guest play · progress is saved only in this browser
+            </div>
+          )}
           <LandnamSyncStatus />
           {devShortcuts && <DevShortcuts />}
           {/* Suite return rail (SSL-296): hop back to the SSC garden / Spectra. */}
@@ -354,7 +359,7 @@ function GameChrome({ children }: { children: ReactNode }) {
               </SceneErrorBoundary>
             )}
           </div>
-          <BackendStatus />
+          <BackendStatus localOnly={game.stageGuestMode} />
         <div className="flight-plan-slot" data-testid="flight-plan-slot">
         </div>
           {children}
@@ -378,6 +383,8 @@ function GameChrome({ children }: { children: ReactNode }) {
         {game.authGateOpen && (
           <AuthGateSheet
             error={game.authGateError}
+            allowStageGuest={game.canPlayAsStageGuest}
+            onPlayAsGuest={game.startStageGuest}
             entry={orionidsEntryActive ? 'orionids' : null}
             onSignIn={game.signInFromGate}
             onRequestPasswordReset={game.requestPasswordResetFromGate}

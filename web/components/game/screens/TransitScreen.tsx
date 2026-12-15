@@ -10,7 +10,7 @@ import { DEFAULT_LIVERY, flightCraftLook, flightDestinationLook, seedFromText, t
 import { LIVERY_COLORS, sanitizeLivery, type RocketLivery } from '@/lib/launchpad/workshop'
 import { boostersSeparated, type AssembledVehicle } from '@/lib/launchpad/vehicle'
 import styles from './FlightScene.module.css'
-import Transit3DScene from './Transit3DScene'
+import TransitScene2D from './TransitScene2D'
 
 const FAKE_PROGRESS_START = 12
 // An un-timed hop is still a flight the player steers: long enough to nudge, collect a ring and fire the boost.
@@ -18,6 +18,7 @@ const FAKE_PROGRESS_DURATION_MS = 18_000
 const DELIVERY_FAKE_PROGRESS_DURATION_MS = 18_000
 /** How long the rocket is shown settling into orbit before the trip hands over. Arrive skips it. */
 const ORBIT_HOLD_MS = 2400
+const INSERTION_WINDOW_MS = 8000
 /** How long the flight states its goal before clearing (the mining rule: once, in the middle, then gone). */
 const GOAL_MS = 5000
 
@@ -27,6 +28,7 @@ interface Props {
   transitStartedAt?: number | null
   returnNote?: string
   returning?: boolean
+  requiresOrbitInsertion?: boolean
   onArrive: () => void
   onBack: () => void
   onPrev?: () => void
@@ -56,6 +58,7 @@ export default function TransitScreen({
   arrivalAt,
   transitStartedAt,
   returning = false,
+  requiresOrbitInsertion = false,
   returnNote,
   onBoost,
   onArrive,
@@ -84,6 +87,9 @@ export default function TransitScreen({
   const [boostExtra, setBoostExtra] = useState(0)
   const [snapshot, setSnapshot] = useState<FlightSnapshot | null>(null)
   const [goalShown, setGoalShown] = useState(true)
+  const [insertionWindowOpen, setInsertionWindowOpen] = useState(false)
+  const [insertionMissed, setInsertionMissed] = useState(false)
+  const [insertionAttempt, setInsertionAttempt] = useState(0)
   const flightRef = useRef<TakeOnFlightHandle | null>(null)
   const onArriveRef = useRef(onArrive)
   onArriveRef.current = onArrive
@@ -102,6 +108,20 @@ export default function TransitScreen({
     arrivalHandledRef.current = true
     onArriveRef.current()
   }, [])
+
+  const onArrivalAction = useCallback(() => {
+    if (!requiresOrbitInsertion) {
+      arriveOnce()
+      return
+    }
+    if (!insertionWindowOpen) {
+      setInsertionWindowOpen(true)
+      setInsertionMissed(false)
+      setInsertionAttempt(attempt => attempt + 1)
+      return
+    }
+    arriveOnce()
+  }, [arriveOnce, insertionWindowOpen, requiresOrbitInsertion])
 
   useEffect(() => {
     if (!isTimed) return
@@ -147,10 +167,20 @@ export default function TransitScreen({
   const progress = Math.round(exact)
 
   useEffect(() => {
-    if (!arrived) return
+    if (!arrived || requiresOrbitInsertion) return
     const timer = window.setTimeout(arriveOnce, ORBIT_HOLD_MS)
     return () => window.clearTimeout(timer)
-  }, [arrived, arriveOnce])
+  }, [arrived, arriveOnce, requiresOrbitInsertion])
+
+  useEffect(() => {
+    if (!arrived || !requiresOrbitInsertion || !insertionWindowOpen) return
+    const timer = window.setTimeout(() => {
+      if (arrivalHandledRef.current) return
+      setInsertionWindowOpen(false)
+      setInsertionMissed(true)
+    }, INSERTION_WINDOW_MS)
+    return () => window.clearTimeout(timer)
+  }, [arrived, requiresOrbitInsertion, insertionWindowOpen, insertionAttempt])
 
   // A boost charge spent in the scene (button, Space) is worth the same trip time a Boost press always was.
   const onFlightEvent = useCallback((event: FlightEvent) => {
@@ -203,9 +233,9 @@ export default function TransitScreen({
 
   return (
     <div ref={rootRef} className={styles.screen} data-screen="transit" data-testid="transit-screen" data-phase={snapshot?.phase ?? 'departure'} data-stage={separated ? 'upper' : 'stack'} aria-label="Flight">
-      <Transit3DScene target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} separated={separated} rocketId={vehicle?.rocketId} flightState={() => flightRef.current?.state() ?? null} />
+      <TransitScene2D target={target} progress={exact / 100} livery={paint} boosting={!!snapshot?.boosting} separated={separated} rocketId={vehicle?.rocketId} flightState={() => flightRef.current?.state() ?? null} />
       {/* Takeon's flight engine still owns steering and travel timing. Its legacy canvas is kept offscreen as the
-          simulation host; the destination and hazards are rendered by Transit3DScene. */}
+          simulation host; the destination and hazards are rendered by TransitScene2D. */}
       <div className={styles.simulationHost} aria-hidden="true">
         <TakeOnFlight
           ref={flightRef}
@@ -236,7 +266,7 @@ export default function TransitScreen({
           >
             <span style={{ width: `${progress}%` }} />
           </div>
-          <span className={styles.routeEta}>{arrived ? target.type === 'event-field' && !returning ? 'Meteor stream reached' : 'In orbit' : remainingLabel ?? `${progress}%`}</span>
+          <span className={styles.routeEta}>{arrived ? requiresOrbitInsertion ? insertionWindowOpen ? 'Insertion window open' : insertionMissed ? 'Insertion window missed' : 'Insertion ready' : target.type === 'event-field' && !returning ? 'Meteor stream reached' : 'In orbit' : remainingLabel ?? `${progress}%`}</span>
         </div>
       </div>
 
@@ -255,7 +285,10 @@ export default function TransitScreen({
       )}
 
       {arrived ? (
-        <button type="button" className={styles.arrive} data-testid="transit-boost-btn" data-arrived="true" onClick={arriveOnce}>Arrive</button>
+        <>
+          {requiresOrbitInsertion && <p className={styles.goal} role="status" data-testid="orbit-insertion-status">{insertionMissed ? 'Insertion window missed. Reacquire the window to try again.' : insertionWindowOpen ? 'Insertion window open · confirm orbital insertion now.' : 'Insertion ready · align the probe before the window closes.'}</p>}
+          <button type="button" className={styles.arrive} data-testid="transit-boost-btn" data-arrived="true" onClick={onArrivalAction}>{requiresOrbitInsertion ? insertionWindowOpen ? 'Insert into orbit' : insertionMissed ? 'Retry insertion' : 'Open insertion window' : 'Arrive'}</button>
+        </>
       ) : (
         <MiningFireButton
           testId="transit-boost-btn"

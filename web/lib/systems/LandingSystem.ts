@@ -46,6 +46,24 @@ export function applyResearchLanding(state: GameState): GameState {
 export function applyLandingTouchdown(state: GameState): GameState {
   if (state.screen !== 'landing' || state.player.landingStartedAt == null) return state
   const plan = state.player.activeMission?.mission?.customPlan
+  const landerMission = state.missionId?.startsWith('lander-')
+    ? state.player.activeMission?.mission
+    : null
+  if (landerMission && state.targetId) {
+    const landedAt = Date.now()
+    return {
+      ...state,
+      screen: 'debrief',
+      lastCargo: {},
+      player: {
+        ...state.player,
+        missionPhase: 'debrief',
+        landingStartedAt: undefined,
+        hasLanded: true,
+        landedSites: { ...(state.player.landedSites ?? {}), [state.targetId]: { landedAt, zone: 'prime' } },
+      },
+    }
+  }
   if (state.player.headingToDelivery && state.deliveryTargetId && state.lastCargo && plan?.work === 'deliver' && plan.zone !== undefined && plan.targetId === state.deliveryTargetId) {
     return { ...state, screen: 'delivery', player: { ...state.player, missionPhase: 'delivery', landingStartedAt: undefined, deliveryUnloadStartedAt: Date.now(), hasLanded: true } }
   }

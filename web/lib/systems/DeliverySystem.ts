@@ -66,7 +66,7 @@ export function applyDeliveryUnloadComplete(
   const plan = state.player.activeMission?.mission?.customPlan
   const key = state.player.missionRunId ?? `${state.missionId}:${state.player.missionStartedAt ?? state.player.transitStartedAt ?? 'current'}`
   const receipt = plan?.work === 'deliver' && !state.player.deliveryReceipts?.[key]
-    ? { [key]: { targetId: state.deliveryTargetId, cargo: { ...state.lastCargo }, at: transitStartedAt } } : {}
+    ? { [key]: { targetId: state.deliveryTargetId, cargo: { ...state.lastCargo }, at: transitStartedAt, ...(plan.zone ? { zone: plan.zone } : {}) } } : {}
   return {
     ...state,
     lastCargo: {},

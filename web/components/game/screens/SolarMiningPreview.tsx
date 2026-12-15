@@ -24,8 +24,8 @@ function fixtureStorage(): Storage {
 }
 
 /** Field operations for both the isolated fixture and account-backed missions. */
-export default function SolarMiningPreview({ target, zone, persistent = false, runId, onPause, onComplete }: {
-  target: Target; zone: MissionZone; persistent?: boolean; runId?: string; onPause?: () => void; onComplete?: (cargo: Record<string, number>) => void
+export default function SolarMiningPreview({ target, zone, persistent = false, stageGuestMode = false, runId, requireDeliveredParts = false, partsDelivered = false, onPause, onComplete }: {
+  target: Target; zone: MissionZone; persistent?: boolean; stageGuestMode?: boolean; runId?: string; requireDeliveredParts?: boolean; partsDelivered?: boolean; onPause?: () => void; onComplete?: (cargo: Record<string, number>) => void
 }) {
   const rover = useMemo(() => defaultSpec(), [])
   const adapter = useMemo(() => persistent
@@ -115,7 +115,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, r
     finally { setSaving(false) }
   }
   const openOutpost = async () => {
-    if (!persistent || busy || (!state && !error)) return
+    if ((!persistent && !stageGuestMode) || busy || (!state && !error)) return
     setSaving(true)
     try {
       if (state) {
@@ -134,7 +134,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, r
     setMountKey(key => key + 1)
     setMounted(true)
   }
-  if (outpostOpen) return <PlayerOutpostField target={target} onBack={() => void closeOutpost()} />
+  if (outpostOpen) return <PlayerOutpostField target={target} siteId={solarFieldId(target.id, zone)} adapter={adapter} localOnly={stageGuestMode} requireDeliveredParts={requireDeliveredParts} partsDelivered={partsDelivered} onBack={() => void closeOutpost()} />
   return <div className={styles.screen} data-testid="solar-mining-preview">
     {mounted && <div className={styles.field} inert={busy}><TakeOnMount key={mountKey} ref={ref} adapter={adapter} missionId={solarFieldId(target.id, zone)} bodyId={takeonBodyForTarget(target)}
       target={target} zone={zone} rover={rover} startView="iso" requireSolarTerrain allowSolarFieldCreation solarMining
@@ -174,7 +174,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, r
         <button type="button" disabled={busy || !state} onClick={() => {
           if (!ref.current?.mine()) setDrillStatus('Cannot drill here. Move the rover and try another spot.')
         }}>DRILL</button>
-        {persistent && <button type="button" disabled={busy || (!state && !error)} onClick={() => void openOutpost()}>ESTABLISH OUTPOST</button>}
+      {(persistent || stageGuestMode) && <button type="button" disabled={busy || (!state && !error)} onClick={() => void openOutpost()}>ESTABLISH OUTPOST</button>}
 
       </> : <button type="button" onClick={() => { setState(null); setMounted(true) }}>RETURN TO FIELD</button>}
     </div>}

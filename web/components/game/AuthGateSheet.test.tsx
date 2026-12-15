@@ -13,6 +13,31 @@ function setValue(input: HTMLInputElement, value: string) {
 }
 
 describe('AuthGateSheet', () => {
+  it('shows the local guest entry only when staging explicitly enables it', async () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    const onPlayAsGuest = vi.fn(() => true)
+    ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+    await act(async () => {
+      root.render(<AuthGateSheet error={null} allowStageGuest onPlayAsGuest={onPlayAsGuest} onSignIn={vi.fn(async () => {})} onCreateAccount={vi.fn(async () => {})} onRequestPasswordReset={vi.fn(async () => {})} onConfirmPasswordReset={vi.fn(async () => {})} />)
+    })
+    const guest = host.querySelector('[data-testid="auth-gate-play-as-guest"]') as HTMLButtonElement
+    expect(guest.textContent).toContain('save on this browser')
+    await act(async () => guest.click())
+    expect(onPlayAsGuest).toHaveBeenCalledOnce()
+    expect(host.querySelector('[data-testid="auth-gate-email"]')).not.toBeNull()
+    await act(async () => root.unmount())
+
+    const productionHost = document.createElement('div')
+    const productionRoot = createRoot(productionHost)
+    await act(async () => {
+      productionRoot.render(<AuthGateSheet error={null} onPlayAsGuest={onPlayAsGuest} onSignIn={vi.fn(async () => {})} onCreateAccount={vi.fn(async () => {})} onRequestPasswordReset={vi.fn(async () => {})} onConfirmPasswordReset={vi.fn(async () => {})} />)
+    })
+    expect(productionHost.querySelector('[data-testid="auth-gate-play-as-guest"]')).toBeNull()
+    await act(async () => productionRoot.unmount())
+  })
+
   it('uses the blueprint surface for account access', async () => {
     const host = document.createElement('div')
     const root = createRoot(host)

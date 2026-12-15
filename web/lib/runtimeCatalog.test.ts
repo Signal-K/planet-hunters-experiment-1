@@ -17,6 +17,18 @@ import { validateBuild } from './data/parts'
 import { applyHomeSplit } from './systems/HomeDeliverySystem'
 
 describe('buildRuntimeCatalog', () => {
+  it('generates a dedicated supported lander mission separate from the body orbiter', () => {
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 2 }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 2, player })
+    expect(catalog.missions.find(mission => mission.id === 'orbiter-moon')?.payload?.instrumentId).toBe('body-orbiter')
+    expect(catalog.missions.find(mission => mission.id === 'lander-moon')).toMatchObject({
+      title: 'Moon lander touchdown',
+      payload: { name: 'Standalone lander' },
+      requires: { lander: true },
+    })
+    expect(catalog.missions.some(mission => mission.id === 'lander-venus')).toBe(false)
+  })
+
   it('offers the planetary scanning satellite before Free Operations until it is deployed', () => {
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: false, planetScanSatelliteLaunchedAt: null }
     const available = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 0, player })

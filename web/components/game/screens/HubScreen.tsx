@@ -198,7 +198,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       ? () => onOpenScene(missionResumeScreen(player))
       : () => onOpenScene('missions')
   const launchLabel = player.pendingLaunch ? 'Prepare rocket' : player.activeMission ? 'Resume flight' : 'Launch'
-  // One next step, always. It follows chart -> flyby -> surface, then client work.
+  // One next step, always. It follows chart -> flyby -> orbit -> land -> outpost.
   const guide = nextStep(player)
   const openGuide = () => {
     if (guide.screen !== 'missions' || !guide.targetId) { onOpenScene(guide.screen); return }

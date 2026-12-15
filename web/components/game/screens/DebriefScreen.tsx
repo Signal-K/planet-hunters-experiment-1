@@ -161,6 +161,9 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
             <p className="debrief-result-panel__note">{mission.payload?.instrumentId === 'survey-probe'
               ? `Your probe reached ${target.name}. Its survey is paused; your progress has been preserved.`
               : `${mission.payload?.name ?? 'Instrument'} is now in orbit around ${target.name}.`}</p>
+            {mission.payload?.instrumentId === 'body-orbiter' && (
+              <p className="debrief-result-panel__note" data-testid="debrief-research-xp">Research XP · +{shipDestroyed ? 0 : missionResearchXPReward(mission)} XP</p>
+            )}
           </section>
         ) : (
           <section className={styles.card} aria-label="Mission result" data-surface="cream">

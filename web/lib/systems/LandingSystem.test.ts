@@ -3,6 +3,7 @@ import { LANDING_RESEARCH_XP_COST } from '@/lib/data'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import { getBuildSequence } from '@/lib/data/shipCustomizer'
 import type { GameState, Player } from '@/lib/game-types'
+import type { Mission, Target } from '@/lib/data'
 import {
   applyLandingTouchdown,
   applyRedockComplete,
@@ -82,6 +83,18 @@ describe('applyLandingTouchdown', () => {
 
   it('accepts a descent clock starting at zero', () => {
     expect(applyLandingTouchdown(game({ landingStartedAt: 0 }, { screen: 'landing' })).screen).toBe('mining')
+  })
+
+  it('records standalone touchdown at the selected body and ends at debrief', () => {
+    const lander = { id: 'lander-mars', title: 'Mars lander touchdown', brief: '', tag: 'PROGRAM', difficulty: 'L2', locked: false, sequence: 1, targetId: 'mars', requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 4, lander: true }, payout: { francs: 0, affinity: 0 } } as Mission
+    const target = { id: 'mars', name: 'Mars', type: 'planet', orbit: 4, difficulty: 'L2', brief: '', minerals: [] } as Target
+    const state = game({ landingStartedAt: 100, missionPhase: 'landing', activeMission: { id: 'lander-mars', label: 'Standalone lander → Mars', mission: lander, target } }, { screen: 'landing', missionId: 'lander-mars', targetId: 'mars' })
+    const result = applyLandingTouchdown(state)
+    expect(result.screen).toBe('debrief')
+    expect(result.lastCargo).toEqual({})
+    expect(result.player.missionPhase).toBe('debrief')
+    expect(result.player.landedSites?.mars).toMatchObject({ zone: 'prime' })
+    expect(result.player.landedSites?.moon).toBeUndefined()
   })
 })
 

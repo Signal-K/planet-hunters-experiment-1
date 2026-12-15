@@ -33,6 +33,21 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 Deployed to a Cloudflare Worker via OpenNext (`npm run build:cf`, `wrangler deploy`). See `.github/workflows/deploy.yml`.
 
+For a manual staging deploy without GitHub Actions, run `npm run deploy:cf:staging`
+from `web/`. It builds with staging PocketBase URLs and staging-only feature
+flags, explicitly enables local guest play, verifies the built PocketBase URLs,
+then deploys only Wrangler's `staging` environment (`landnam-web-staging`,
+`staging.playlandnam.space`). The command needs Wrangler Cloudflare
+authentication and account access. It uses any optional Clerk, PostHog, and
+VAPID build values already present in the environment.
+
+In Cloudflare Workers Builds, set the repository root directory to `web` and
+use `npm run deploy:cf:staging` as the build command for the staging Worker.
+That script runs `wrangler deploy --env staging` itself; do not configure a
+second default-environment deploy command. The ordinary `npm run deploy:cf`
+command compiles guest play as disabled and deploys the default production
+Worker.
+
 GitHub Actions selects checks by changed area: web code runs Vitest's related
 source tests plus typecheck and build; shared, configuration and ambiguous web
 changes run the full web suite. Shared authoring and Go modules have separate

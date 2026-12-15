@@ -1,8 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
-import { BASE_SCENE_ASSET_MANIFEST, drawBaseScene } from '@takeon/base-scene'
-import { ASSET_ROOT } from '@/lib/scene/base-site'
+import { LaunchPadView } from '@/components/game/LaunchPadView'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
@@ -20,7 +18,7 @@ import styles from './MissionLaunchControl.module.css'
 type Game = ReturnType<typeof useGame>
 
 /** Mission briefing set at the player's launch site. */
-export default function MissionLaunchControl({ game, blockedReason, launched, primaryAction, primaryLabel, primaryDisabled = false, rocketName, rocketImage }: {
+export default function MissionLaunchControl({ game, blockedReason, launched, primaryAction, primaryLabel, primaryDisabled = false, rocketName, rocketImage, modelId }: {
   game: Game
   blockedReason: string | null
   launched: boolean
@@ -29,6 +27,7 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
   primaryDisabled?: boolean
   rocketImage: string
   rocketName: string
+  modelId?: string
 }) {
   const { mission, target, player } = game
   const staged = player.stagedRockets?.some(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false
@@ -51,47 +50,6 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
     const price = rocketPrice(model, player, { payloadType: mission?.payload?.type })
     return { model, availableVehicle, compatible, price, selected: model.id === (player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId)?.rocketId) }
   })
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    let cancelled = false
-    const assets = Object.fromEntries(Object.entries(BASE_SCENE_ASSET_MANIFEST).map(([key, path]) => {
-      const image = new Image()
-      image.src = `${ASSET_ROOT}${path}`
-      return [key, image]
-    })) as Record<string, HTMLImageElement>
-    const rocket = new Image()
-    rocket.src = rocketImage
-    const draw = () => {
-      const rect = canvas.getBoundingClientRect()
-      if (!rect.width || !rect.height) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      const kinds: Record<string, string> = { launchpad: 'launchpad', hangar: 'workshop', 'control-station': 'control', 'surface-silo': 'storage' }
-      const owned = new Set(player.placed ?? [])
-      if (owned.has('launchpad')) owned.add('control-station')
-      const facilities = Object.entries(kinds).filter(([id]) => owned.has(id)).map(([id, type]) => ({ id, type }))
-      const layout = drawBaseScene(ctx, rect.width, rect.height, { facilities, seed: 12612, dpr, assets, rocketOnPad: false })
-      const pad = layout.find(item => item.id === 'launchpad')
-      if (staged && pad && rocket.complete && rocket.naturalWidth) {
-        const width = pad.width * .30, height = pad.height * .91
-        ctx.save()
-        // drawBaseScene works in CSS pixels; reset the DPR transform so the rocket lands on the pad at every scale.
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-        ctx.translate(pad.x + pad.width * .5, pad.y + pad.height * .515)
-        ctx.rotate(Math.PI / 2)
-        ctx.drawImage(rocket, -height / 2, -width / 2, height, width)
-        ctx.restore()
-      }
-    }
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(draw)
-    observer?.observe(canvas)
-    void Promise.all([...Object.values(assets), rocket].map(image => image.decode?.().catch(() => undefined))).then(() => { if (!cancelled) draw() })
-    return () => { cancelled = true; observer?.disconnect() }
-  }, [player.placed, staged, rocketImage])
   if (!mission || !target) return null
   const reviewRows = missionReviewRows(mission, { targetId: target.id, deliveryTargetId: game.deliveryTargetId, rocket: game.rocket }, game.catalog)
   // Older saved/catalog missions can still carry the former internal name.
@@ -101,14 +59,15 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
 
   return (
     <main className={styles.scene} data-testid="mission-launch-control" data-kind={isOwnProgramMission(mission) ? 'agency' : 'client'}>
-      <canvas ref={canvasRef} className={styles.landscape} aria-hidden="true" />
-      <div className={styles.shade} aria-hidden="true" />
       <header className={styles.header}>
         <button type="button" onClick={() => game.go('missions')}>← Map</button>
         <p>{blockedReason ? 'Not ready yet' : 'Ready to launch'}</p>
       </header>
       <div className={styles.layout}>
-        <div className={styles.siteLabel}><span>Launch site</span><strong>{rocketName}</strong><span>{staged ? 'On the pad' : 'Preparing vehicle'}</span></div>
+        <div className={styles.preview}>
+          <LaunchPadView modelId={modelId} rocketImage={staged ? rocketImage : undefined} />
+          <div className={styles.siteLabel}><span>Launch site</span><strong>{rocketName}</strong><span>{staged ? 'On the pad' : 'Preparing vehicle'}</span></div>
+        </div>
         <section className={styles.mission} aria-label="Mission briefing">
           <p className={styles.kicker}>Your trip</p>
           <h1>{title}</h1>

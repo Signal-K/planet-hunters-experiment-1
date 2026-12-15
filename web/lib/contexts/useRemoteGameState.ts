@@ -14,7 +14,7 @@ import {
   resolveGameStateLoad,
 } from '@/lib/game-state-sync'
 import { hasRealAccountSave } from '@/lib/account-save-slot'
-import { stagingSaveWritesBlocked } from '@/lib/staging-account'
+import { isStagingDeployment } from '@/lib/devAccess'
 import type { PartialSave } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
 
@@ -66,23 +66,13 @@ export function useRemoteGameState({
   const skipNextRemotePersist = useRef(false)
   const lastPersistedMissionsDone = useRef<number | null>(null)
   const lastPersistedTutorial = useRef<boolean | null>(null)
-  // Staging shares the production PocketBase. Tell the player once per session
-  // that a play there does not reach their account.
-  const stagingBlockedNotice = useRef(false)
   const addToastRef = useRef(addToast)
   addToastRef.current = addToast
 
   const saveRemoteState = useCallback(async (userId: string, nextState: GameState): Promise<{ wrote: boolean, existing?: PartialSave }> => {
-    // Staging has no database of its own: never write the production save from
-    // there unless this is a throwaway @landnam.test account. The device copy
-    // still saves.
-    if (stagingSaveWritesBlocked(pbShared.authStore.record?.email)) {
-      if (!stagingBlockedNotice.current) {
-        stagingBlockedNotice.current = true
-        addToastRef.current('Staging does not save to your account. Progress stays on this device.', 'warn')
-      }
-      return { wrote: false }
-    }
+    // Never write a snapshot unless the exchanged Landnam session still belongs
+    // to the account that initiated this save.
+    if (pbLandnam.authStore.record?.id !== userId) return { wrote: false }
     // A known non-empty record (native or web) is never replaced by the
     // sign-in placeholder. Later real progress still writes.
     if (remoteSaveProtected.current && isSignInPlaceholder(nextState)) {
@@ -370,7 +360,7 @@ export function useRemoteGameState({
     // A queued save replaying after the delete would resurrect the old game.
     await getOutbox().discard(op => isQueuedUpsert(op, 'game_states', gameStateFilter(userId)))
 
-    if (stagingSaveWritesBlocked(pbShared.authStore.record?.email)) {
+    if (isStagingDeployment()) {
       // Deleting here would erase the real account's save from the shared
       // production record. The device is already clear.
       addToastRef.current('Staging cleared this device, but your real save was not touched', 'warn')

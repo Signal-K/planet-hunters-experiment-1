@@ -108,8 +108,8 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
   const free = !!player.explorationUnlocked
   const steps: Array<Omit<ProgramStep, 'progress'> & { progress?: ProgramStep['progress'] }> = []
 
-  for (const mission of catalog.missions.filter(item => item.id.startsWith('flyby-'))) {
-    const completed = player.completedMissions?.some(record => record.id === mission.id) ?? false
+  for (const mission of catalog.missions.filter(item => item.id.startsWith('flyby-') || item.id.startsWith('orbiter-') || item.id.startsWith('lander-'))) {
+    const completed = player.completedMissions?.some(record => record.id === mission.id && !record.failed) ?? false
     const reachable = agencyTargets(mission, catalog, player).length > 0
     const target = catalog.targets.find(item => item.id === mission.targetId)
     const locationGate = missionLocationGate(player, mission, mission.targetId, hasFlybyMission(catalog, mission.targetId), target?.name)

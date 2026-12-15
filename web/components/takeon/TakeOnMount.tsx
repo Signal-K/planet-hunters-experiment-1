@@ -529,7 +529,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           return
         }
 
-        const restoreOutpostCosts = missionId === 'player-outpost-moon' ? applyMoonOutpostCosts(engine) : () => {}
+        const restoreOutpostCosts = missionId === 'player-outpost-moon' || missionId.startsWith('solar:moon:') ? applyMoonOutpostCosts(engine) : () => {}
         try { mounted = mountRoverGame({
           pixi: PIXI as unknown as import('@takeon/pixi').PixiNamespaceLike,
           stage: app.stage as unknown as import('@takeon/pixi').PixiContainerLike,

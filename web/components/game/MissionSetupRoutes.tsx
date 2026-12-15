@@ -66,6 +66,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
     return <MissionBoard
       catalog={game.catalog}
       player={game.player}
+      localOnly={game.stageGuestMode}
       initialPlan={game.mission?.customPlan}
       cards={relay.cardModels}
       selectedIndex={relay.selectedIndex}
@@ -80,6 +81,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       onSurveyMissionComplete={() => game.go('debrief')}
       onResumeCurrentMission={() => game.go(missionResumeScreen(game.player))}
       onClose={() => game.go('hub')}
+      onOpenWorkshop={(missionId, targetId) => game.onPickMission(missionId, targetId, 'workshop')}
       onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
       onOpenEvent={eventId => { requestMissionBoardEvent(eventId); game.goToMissions() }}
       onPickTarget={game.onPickTarget}
@@ -151,10 +153,11 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
         primaryLabel={actionLabel}
         primaryDisabled={actionDisabled}
         primaryAction={onLaunch}
+        modelId={selectedVehicle?.rocketId}
         rocketImage={flyingDisplay.img}
         rocketName={flyingDisplay.name}
       />}
-      {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} modelId={selectedVehicle?.rocketId} vehicleStage={selectedVehicle?.stage ?? 'stack'} targetName={target.name} placed={game.player.placed} onComplete={onLaunchComplete} />}
+      {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} modelId={selectedVehicle?.rocketId} vehicleStage={selectedVehicle?.stage ?? 'stack'} targetName={target.name} onComplete={onLaunchComplete} />}
     </div>
   )
 }

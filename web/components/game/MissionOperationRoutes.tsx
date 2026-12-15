@@ -27,6 +27,9 @@ import { DEBRIS_PRESETS, applyDebrisMined, getSkyEvent } from '@/lib/data/sky-ev
 import { debrisNow } from '@/lib/hooks/useDebrisEvent'
 import { FIREBALL_2026_BADGE, FIREBALL_SUBJECT_ID, grantFireballCatch } from '@/lib/orionids/fireball'
 import { stampPlayer } from '@/lib/game-state-write'
+import { pbLandnam } from '@/lib/pb-landnam'
+import { solarFieldId } from '@/lib/takeon/SolarFieldSync'
+import { constructionPartsDelivered } from '@/lib/mission-planner'
 import { showerForRunMission, showerForResource } from '@/lib/data/showers'
 import { debriefExits } from '@/lib/debrief-exits'
 import { onlineTelescopes } from '@/lib/research/paths'
@@ -204,6 +207,7 @@ export default function MissionOperationRoutes({
           arrivalAt={game.player.arrivalAt}
           transitStartedAt={game.player.transitStartedAt}
           returning={!!game.player.returningToEarth}
+          requiresOrbitInsertion={game.mission?.payload?.instrumentId === 'body-orbiter'}
           returnNote={game.mission?.customPlan?.work === 'deliver' ? 'Cargo is in your forward cache. Next: return to Earth for the receipt.' : undefined}
           isDelivery={!!game.player.headingToDelivery}
           francs={game.player.francs}
@@ -232,8 +236,14 @@ export default function MissionOperationRoutes({
               game.onDeliveryArrived()
               return
             }
+            if (game.mission?.payload?.instrumentId === 'body-orbiter') {
+              game.setPlayer(player => ({ ...player, missionPhase: 'debrief' }))
+              game.setLastCargo({})
+              game.go('debrief')
+              return
+            }
             const hasLander = landerFitted
-            if (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet') {
+            if (!game.mission?.id.startsWith('lander-') && (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet')) {
               if (game.mission?.payload?.instrumentId === 'planet-scan-satellite' && game.target) {
                 // The payload stays aboard until the destination orbit. The run completes only after its three
                 // orbital readings have charted this body; arrival itself is not a debrief.
@@ -330,7 +340,9 @@ export default function MissionOperationRoutes({
           onComplete={cargo => { game.completeStep(6); if (landerFitted) { game.setPlayer(player => ({ ...player, missionPhase: 'landing', landingReturnStartedAt: Date.now(), miningCargoInProgress: cargo })); game.go('landing') } else game.onMiningDone(cargo) }} />
       }
       if (game.mission.customPlan?.work === 'mine' && game.mission.customPlan.zone) {
-        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent={game.visualFixture !== 'solar-mining'} runId={game.visualFixture === 'solar-mining' ? undefined : game.player.missionRunId}
+        const standaloneSite = game.player.landedSites?.[game.target.id]
+        const partsDelivered = !!standaloneSite && constructionPartsDelivered(game.player, game.target.id, game.mission.customPlan.zone)
+        return <SolarMiningPreview target={game.target} zone={game.mission.customPlan.zone} persistent={game.visualFixture !== 'solar-mining' && !game.stageGuestMode} stageGuestMode={game.stageGuestMode} runId={game.visualFixture === 'solar-mining' || game.stageGuestMode ? undefined : game.player.missionRunId} requireDeliveredParts={!!standaloneSite} partsDelivered={partsDelivered}
           onPause={() => { game.setPlayer(player => ({ ...player, missionPhase: 'mining' })); game.go('hub') }}
           onComplete={cargo => {
             game.completeStep(6)
@@ -471,6 +483,13 @@ export default function MissionOperationRoutes({
     case 'delivery': {
       const berth = game.catalog.targets.find(body => body.id === game.deliveryTargetId)
       if (!game.mission || !berth) return <MissionRunUnavailable game={game} />
+      const constructionPartsPlan = game.mission.customPlan?.work === 'deliver'
+        && game.mission.customPlan.zone !== undefined
+        && game.mission.customPlan.targetId === berth.id
+        && game.player.landedSites?.[berth.id]?.zone === game.mission.customPlan.zone
+      const constructionSiteId = constructionPartsPlan ? solarFieldId(berth.id, game.mission.customPlan?.zone) : undefined
+      const pendingPartsReceipts = constructionPartsPlan ? { ...game.player.deliveryReceipts, [`pending:${game.player.missionRunId ?? game.mission.id}`]: { targetId: berth.id, zone: game.mission.customPlan!.zone!, cargo: game.lastCargo ?? {}, at: Date.now() } } : game.player.deliveryReceipts
+      const solarPartsComplete = constructionPartsPlan && constructionPartsDelivered({ deliveryReceipts: pendingPartsReceipts }, berth.id, game.mission.customPlan!.zone!)
       return (
         <DeliveryScreen
           scene={travelScene}
@@ -483,6 +502,13 @@ export default function MissionOperationRoutes({
           onComplete={game.onDeliveryUnloadComplete}
           clientName={game.mission.client ? game.catalog.clients[game.mission.client]?.name : undefined}
           useTakeonDropoff={game.player.missionsDone === TRANSPORT_LESSON_MISSIONS_DONE || (game.mission.customPlan?.work === 'deliver' && game.mission.customPlan.zone !== undefined && game.mission.customPlan.targetId === berth.id)}
+          solarSiteId={constructionSiteId}
+          solarPartsComplete={solarPartsComplete}
+          onSolarPartsDelivered={constructionSiteId ? async () => {
+            const runId = game.player.missionRunId
+            if (!runId) throw new Error('Delivery run is not saved yet. Pause and retry.')
+            await pbLandnam.send('/api/solar-fields/parts-delivery', { method: 'POST', body: { site: constructionSiteId, runId }, requestKey: null })
+          } : undefined}
           rocketImageSrc={rocketDisplay.img}
         />
       )

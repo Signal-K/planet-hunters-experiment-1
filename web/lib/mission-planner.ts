@@ -18,7 +18,13 @@ import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 
 export type PlannedWork = 'mine' | 'survey' | 'deliver'
 export interface MissionPlan { id: string; targetId: string; work: PlannedWork; mineral: string; amount: number; createdAt: number; zone?: MissionZone }
-export interface DeliveryReceipt { targetId: string; cargo: Record<string, number>; at: number }
+export interface DeliveryReceipt { targetId: string; cargo: Record<string, number>; at: number; zone?: MissionZone }
+export const CONSTRUCTION_PARTS_REQUIREMENTS: Readonly<Record<string, number>> = { aluminium: 4, silicon: 4, nickel: 2 }
+/** The plan opened by the Mission Board's explicit outpost action. */
+export function outpostMissionPlan(target: Target): MissionPlan | null {
+  if (target.id === 'venus' || !supportsSolarField(target.id)) return null
+  return { id: 'self-plan-outpost-draft', targetId: target.id, work: 'mine', mineral: target.minerals[0] ?? '', amount: 1, createdAt: 0, zone: 'prime' }
+}
 export function sanitizeMissionPlans(raw: unknown): Record<string, MissionPlan> {
   if (!raw || typeof raw !== 'object') return {}
   return Object.fromEntries(Object.entries(raw).filter(([id, value]) => {
@@ -41,9 +47,9 @@ export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Rec
   const verb = plan.work === 'mine' ? 'Mine' : plan.work === 'survey' ? 'Survey' : 'Deliver to'
   const cargo = plan.work === 'deliver' ? { [plan.mineral]: plan.amount } : {}
   return {
-    id: plan.id, customPlan: plan, title: `${verb} ${target.name}`, brief: plan.work === 'survey'
+    id: plan.id, customPlan: plan, title: plan.work === 'deliver' && plan.zone ? `Ship ${meta?.name ?? plan.mineral} to ${target.name} · ${plan.zone} site` : `${verb} ${target.name}`, brief: plan.work === 'survey'
       ? `Leave a probe in orbit to map ${plan.amount} sectors. Press SCAN at the Data hub to start, then download its readings as they arrive.`
-      : plan.work === 'deliver' ? `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from your Earth stash to your forward cache at ${target.name}. Cargo loads at launch.`
+      : plan.work === 'deliver' ? plan.zone ? `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from Earth to the saved ${plan.zone} landing site at ${target.name}. Site storage will hold the parts for construction.` : `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from your Earth stash to your forward cache at ${target.name}. Cargo loads at launch.`
         : `Mine what you find at ${target.name} and bring your haul home.`,
     tag: 'PROGRAM', category: plan.work === 'mine' ? 'free-mining' : 'explore', difficulty: target.difficulty,
     locked: false, sequence: 99, targetId: target.id,
@@ -88,6 +94,8 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
 
   if (plan.zone !== undefined && (plan.work === 'survey' || !supportsSolarField(plan.targetId))) issues.push('This landing site is only available for supported surface destinations.')
   if (plan.zone !== undefined && plan.work === 'deliver' && !LANDNAM_TO_TAKEON_MINERAL[plan.mineral]) issues.push('Choose cargo supported by the surface rover.')
+  if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId] && player.landedSites[plan.targetId].zone !== plan.zone) issues.push('Choose the same site where the lander touched down.')
+  if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId] && !['aluminium', 'silicon', 'nickel'].includes(plan.mineral)) issues.push('Choose aluminium, silicon or nickel for the habitat foundation shipment.')
   if (plan.work !== 'mine' && (!Number.isInteger(plan.amount) || plan.amount < 1 || plan.amount > (plan.work === 'survey' ? 24 : 999))) issues.push(plan.work === 'survey' ? 'Choose 1–24 sectors.' : 'Choose a whole amount from 1 to 999.')
   if (plan.work === 'deliver' && !plannerMinerals(player, target, catalog, plan.work).includes(plan.mineral)) issues.push('Choose available ore for this work.')
   if (plan.work === 'deliver' && (player.stash?.[plan.mineral] ?? 0) < plan.amount) issues.push(`Earth stash has ${player.stash?.[plan.mineral] ?? 0}; delivery needs ${plan.amount}.`)
@@ -126,12 +134,21 @@ export function loadPlannedCargo(state: GameState, mission: Mission, hasFlyby = 
     player: { ...state.player, stash, headingToDelivery: plan.work === 'deliver', returningToEarth: false, debriefPending: false, cargoSettledOffworld: false, homeDeliveryPending: false } }
 }
 export function sanitizeDeliveryReceipts(raw: Player['deliveryReceipts']): NonNullable<Player['deliveryReceipts']> {
-  return Object.fromEntries(Object.entries(raw ?? {}).filter(([, receipt]) => receipt && typeof receipt.targetId === 'string' && Number.isFinite(receipt.at) && receipt.cargo && Object.values(receipt.cargo).every(n => Number.isFinite(n) && Number.isInteger(n) && n > 0)))
+  return Object.fromEntries(Object.entries(raw ?? {}).filter(([, receipt]) => receipt && typeof receipt.targetId === 'string' && Number.isFinite(receipt.at) && receipt.cargo && Object.values(receipt.cargo).every(n => Number.isFinite(n) && Number.isInteger(n) && n > 0) && (receipt.zone === undefined || MISSION_ZONES.includes(receipt.zone))))
 }
 export function deliveryCache(player: Pick<Player, 'deliveryReceipts'>, targetId: string): Record<string, number> {
   const cargo: Record<string, number> = {}
   for (const receipt of Object.values(player.deliveryReceipts ?? {})) if (receipt.targetId === targetId) for (const [id, n] of Object.entries(receipt.cargo)) cargo[id] = (cargo[id] ?? 0) + n
   return cargo
+}
+
+export function constructionPartsDelivered(player: Pick<Player, 'deliveryReceipts'>, targetId: string, zone: MissionZone): boolean {
+  const delivered: Record<string, number> = {}
+  for (const receipt of Object.values(player.deliveryReceipts ?? {})) {
+    if (receipt.targetId !== targetId || receipt.zone !== zone) continue
+    for (const [mineral, amount] of Object.entries(receipt.cargo)) delivered[mineral] = (delivered[mineral] ?? 0) + amount
+  }
+  return Object.entries(CONSTRUCTION_PARTS_REQUIREMENTS).every(([mineral, amount]) => (delivered[mineral] ?? 0) >= amount)
 }
 
 function plannerRockets(player: Player): RocketModel[] {

@@ -4,6 +4,7 @@ let pending: MissionBoardTab | null = null
 let pendingEvent: string | null = null
 let pendingMineral: string | null = null
 let pendingSite: { targetId: string; runId: string | null } | null = null
+let pendingWorkshopStation: 'lander' | null = null
 let pendingScan: string | null = null
 let lastTab: MissionBoardTab | null = null
 
@@ -31,6 +32,17 @@ export function requestMissionBoardSite(tab: 'free' | 'contracts', targetId: str
 
 export function pendingMissionBoardSite(): { targetId: string; runId: string | null } | null {
   return pendingSite
+}
+
+/** Return from the board's lander gate to the exact Workshop station. */
+export function requestWorkshopStation(station: 'lander'): void {
+  pendingWorkshopStation = station
+}
+
+export function consumeWorkshopStation(): 'lander' | null {
+  const station = pendingWorkshopStation
+  pendingWorkshopStation = null
+  return station
 }
 
 /** Open the board directly on the orbital scan for one body. */
