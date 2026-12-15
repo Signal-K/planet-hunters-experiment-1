@@ -1,3 +1,4 @@
+import { isInnerSystemBody } from '@/lib/inner-system'
 import type { Player, Screen } from '@/lib/game-types'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { TARGETS } from '@/lib/data'
@@ -60,8 +61,8 @@ function charted(player: NextStepPlayer, id: string): boolean {
 
 /** Bodies the player has charted, with the opening destination first. */
 function chartedBodies(player: NextStepPlayer): string[] {
-  const ids = Object.keys(player.chartedBodies ?? {}).filter(id => id !== 'earth' && charted(player, id))
-  for (const id of Object.keys(player.probes ?? {})) if (id !== 'earth' && charted(player, id) && !ids.includes(id)) ids.push(id)
+  const ids = Object.keys(player.chartedBodies ?? {}).filter(id => isInnerSystemBody(id) && charted(player, id))
+  for (const id of Object.keys(player.probes ?? {})) if (isInnerSystemBody(id) && charted(player, id) && !ids.includes(id)) ids.push(id)
   return ids.sort((a, b) => (a === OPENING_BODY_ID ? -1 : b === OPENING_BODY_ID ? 1 : 0))
 }
 
@@ -79,7 +80,7 @@ export function nextStep(player: NextStepPlayer): NextStep {
     }
   }
 
-  if (player.activeScan) {
+  if (player.activeScan && isInnerSystemBody(player.activeScan.targetId)) {
     const readings = Math.min(3, player.activeScan.readings ?? 0)
     return {
       id: 'finish-scan',
@@ -94,20 +95,31 @@ export function nextStep(player: NextStepPlayer): NextStep {
 
   const bodies = chartedBodies(player)
 
-  const openFlyby = bodies.find(id => !flybyComplete(player, id))
-  if (openFlyby) {
+  const landed = bodies.find(id => surfaceLandingComplete(player, id))
+  if (landed && !player.firstOutpostPlacedAt) return {
+    id: 'outpost',
+    eyebrow: 'STEP 5 · OUTPOST',
+    title: `Start an outpost at ${placeName(landed)}`,
+    detail: 'Open the destination to see available construction deliveries and site actions.',
+    cta: 'View landing site',
+    screen: 'missions',
+    targetId: landed,
+  }
+
+  const openLanding = bodies.find(id => id !== 'venus' && orbiterComplete(player, id) && supportsSolarField(id) && !surfaceLandingComplete(player, id))
+  if (openLanding) {
     return {
-      id: 'flyby',
-      eyebrow: 'STEP 2 · FLYBY',
-      title: `Fly by ${placeName(openFlyby)}`,
-      detail: 'The close pass maps the body and opens an orbital insertion.',
-      cta: 'Plan the flyby',
+      id: 'land',
+      eyebrow: 'STEP 4 · LAND',
+      title: `Land on ${placeName(openLanding)}`,
+      detail: 'Fit a lander and send it down to the surface. Plan construction deliveries after touchdown.',
+      cta: 'Plan the landing',
       screen: 'missions',
-      targetId: openFlyby,
+      targetId: openLanding,
     }
   }
 
-  const openOrbiter = bodies.find(id => !orbiterComplete(player, id) && !surfaceLandingComplete(player, id))
+  const openOrbiter = bodies.find(id => flybyComplete(player, id) && !orbiterComplete(player, id) && !surfaceLandingComplete(player, id))
   if (openOrbiter) return {
     id: 'orbiter',
     eyebrow: 'STEP 3 · ORBIT',
@@ -118,16 +130,16 @@ export function nextStep(player: NextStepPlayer): NextStep {
     targetId: openOrbiter,
   }
 
-  const openLanding = bodies.find(id => id !== 'venus' && supportsSolarField(id) && !surfaceLandingComplete(player, id))
-  if (openLanding) {
+  const openFlyby = bodies.find(id => !flybyComplete(player, id))
+  if (openFlyby) {
     return {
-      id: 'land',
-      eyebrow: 'STEP 4 · LAND',
-      title: `Land on ${placeName(openLanding)}`,
-      detail: 'Fit a lander and send it down to the surface. Plan construction deliveries after touchdown.',
-      cta: 'Plan the landing',
+      id: 'flyby',
+      eyebrow: 'STEP 2 · FLYBY',
+      title: `Fly by ${placeName(openFlyby)}`,
+      detail: 'The close pass maps the body and opens an orbital insertion.',
+      cta: 'Plan the flyby',
       screen: 'missions',
-      targetId: openLanding,
+      targetId: openFlyby,
     }
   }
 
@@ -166,16 +178,6 @@ export function nextStep(player: NextStepPlayer): NextStep {
     }
   }
 
-  const landed = bodies.find(id => surfaceLandingComplete(player, id))
-  if (landed && !player.firstOutpostPlacedAt) return {
-    id: 'outpost',
-    eyebrow: 'STEP 5 · OUTPOST',
-    title: `Start an outpost at ${placeName(landed)}`,
-    detail: 'Open the destination to see available construction deliveries and site actions.',
-    cta: 'View landing site',
-    screen: 'missions',
-    targetId: landed,
-  }
 
   if (player.firstOutpostPlacedAt) {
     return {

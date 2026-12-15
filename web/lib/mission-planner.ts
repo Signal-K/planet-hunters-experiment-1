@@ -1,3 +1,4 @@
+import { isInnerSystemBody } from '@/lib/inner-system'
 import { missionLocationGate, hasFlybyMission } from '@/lib/mission-order'
 import { communityWorlds } from '@/lib/agency/community'
 import type { GameState, Player } from '@/lib/game-types'
@@ -66,7 +67,7 @@ export function plannerTargets(player: Player, catalog: Catalog, work: PlannedWo
   const landerFitted = !!landerPartId(fitted)
   const range = Math.max(0, ...plannerRockets(player).map(model => rocketBuilderStats(rocketConfigForModel(model), fitted, catalog.parts, communityBonusRate(player).fuel).range))
   const confirmed = work === 'survey' ? communityWorlds(player.agencyCommunity) : []
-  const targets = [...catalog.targets.filter(target => target.type !== 'exoplanet'), ...confirmed]
+  const targets = [...catalog.targets.filter(target => isInnerSystemBody(target.id)), ...confirmed]
   return targets.filter(target => target.minerals.length > 0 && ['asteroid', 'planet', 'exoplanet'].includes(target.type) && target.orbit <= range
     && supportsMissionAtTarget(missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target)
     && (work === 'survey' || target.id !== 'venus')

@@ -19,7 +19,7 @@ describe('solar system navigation', () => {
   const pick = vi.fn()
   const openMoons = vi.fn()
   beforeEach(() => { element = document.createElement('div'); root = createRoot(element); pick.mockClear(); openMoons.mockClear() })
-  const render = (view: 'system' | 'moons', moonParentId?: string, candidates?: string[]) => act(() => root.render(
+  const render = (view: 'system' | 'moons' | 'outer', moonParentId?: string, candidates?: string[]) => act(() => root.render(
     <GalaxyMap targets={TARGETS} mode="pick" view={view} candidates={candidates} onView={() => {}} onPick={pick} onOpenMoons={openMoons} moonParentId={moonParentId} />,
   ))
   const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
@@ -46,6 +46,13 @@ describe('solar system navigation', () => {
     expect(pick).toHaveBeenCalledWith('venus')
   })
 
+  it('does not draw Earth in an outer-system preview', () => {
+    render('outer')
+    expect(element.querySelector('[data-testid="map-node-earth"]')).toBeNull()
+    expect(element.querySelector('[data-testid="map-node-uranus"]')).not.toBeNull()
+    expect((element.querySelector('[data-testid="map-view-inner"]') as HTMLButtonElement).disabled).toBe(false)
+  })
+
   it('only draws the reachable candidates supplied for the current rocket', () => {
     render('system', undefined, ['mars'])
     const mars = element.querySelector('[data-testid="map-node-mars"]')
@@ -70,6 +77,22 @@ describe('location mission list', () => {
       expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Moon')
       expect(element.querySelector('[data-testid="location-next-action"]')?.textContent).toContain('Scan · flyby · orbiter · lander · outpost')
       expect(element.querySelector('[data-testid="location-next-scan-launch"]')?.textContent).toBe('Launch scanning satellite')
+    } finally { act(() => root.unmount()) }
+  })
+
+  it('opens Inner system even when an old save links to Uranus', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, chartedBodies: { uranus: { chartedAt: 1, researchXpAwarded: 12 } } }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 0, player })
+    try {
+      requestMissionBoardSite('free', 'uranus')
+      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('inner')
+      expect(element.querySelector('[data-testid="map-node-uranus"]')).toBeNull()
+      expect((element.querySelector('[data-testid="map-view-outer"]') as HTMLButtonElement).disabled).toBe(true)
+      act(() => (element.querySelector('[data-testid="map-view-inner"]') as HTMLButtonElement).click())
+      expect(element.querySelector('[data-testid="location-next-action"]')).toBeNull()
     } finally { act(() => root.unmount()) }
   })
 

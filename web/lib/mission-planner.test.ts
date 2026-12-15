@@ -113,7 +113,8 @@ describe('self-planned missions', () => {
     const far = { ...target, id: 'too-far', orbit: 100 }
     const catalog = { ...STATIC_CATALOG, targets: [...STATIC_CATALOG.targets, far] }
     expect(plannerTargets(p, catalog, 'mine').some(target => ['jupiter', 'venus', 'too-far'].includes(target.id))).toBe(false)
-    expect(plannerTargets(p, catalog, 'survey').some(target => target.id === 'jupiter')).toBe(true)
+    expect(plannerTargets(p, catalog, 'survey').some(target => ['jupiter', 'uranus', 'eros'].includes(target.id))).toBe(false)
+    expect(plannerTargets(p, catalog, 'survey').some(target => target.id === 'mercury')).toBe(true)
     const delivery = planQuote(plan, p, catalog)
     expect(delivery.issues).toEqual([])
     expect(delivery.mission?.requires).toMatchObject({ cargo_min: 3, drill_tier: 1, max_orbit: 1 })
