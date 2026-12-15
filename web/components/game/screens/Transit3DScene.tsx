@@ -93,6 +93,8 @@ export default function Transit3DScene({target,progress,livery,boosting=false,se
     const canvas=canvasRef.current;if(!canvas)return
     const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});if(!gl){canvas.dataset.failed='true';return}
     let p:WebGLProgram, vao:WebGLVertexArrayObject|null=null, raf=0,disposed=false,rotation=0
+    const revealFallback=()=>{canvas.dataset.failed='true'}
+    canvas.addEventListener('webglcontextlost', revealFallback)
     try{p=program(gl)}catch{canvas.dataset.failed='true';return}
     const meshes={sphere:sphere(),cylinder:cylinder(),engine:cylinder(24,.26,.36),cone:cone(),ring:torus()}
     const buffers=new Map<Mesh,WebGLBuffer>()
@@ -130,12 +132,12 @@ export default function Transit3DScene({target,progress,livery,boosting=false,se
       raf=requestAnimationFrame(draw)
     }
     canvas.dataset.ready='true';raf=requestAnimationFrame(draw)
-    return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();gl.deleteProgram(p);for(const buffer of buffers.values())gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao)}
+    return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();canvas.removeEventListener('webglcontextlost', revealFallback);gl.deleteProgram(p);for(const buffer of buffers.values())gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao)}
   },[])
   return <div className="transit-scene" data-testid="transit-3d-scene" data-vehicle={rocketId ?? 'unknown'} data-stage={separated ? 'upper' : 'stack'}>
     <div className="transit-scene-fallback" aria-hidden="true">
       <span className="transit-scene-stars" />
-      <span className={`transit-scene-moon transit-scene-body-${target.id}`} />
+      <span className="transit-scene-body-label">Destination: {target.name}</span>
       <img className="transit-scene-rocket" src={fallbackRocket} alt="" />
     </div>
     <canvas ref={canvasRef} className="transit-3d-canvas" aria-label={`${target.name} and the rocket in flight`} />
