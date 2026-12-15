@@ -1,0 +1,55 @@
+diff --git a/go/config.go b/go/config.go
+index da4e14f..dade71f 100644
+--- a/go/config.go
++++ b/go/config.go
+@@ -37,6 +37,16 @@ func NewConfiguredGame(seed int64, data HostData) (*Game, error) {
+ 	if b.CoreDEM != nil && (b.CoreDEM.Size < 2 || len(b.CoreDEM.Heights) != b.CoreDEM.Size*b.CoreDEM.Size) {
+ 		return nil, fmt.Errorf("takeon: invalid DEM grid")
+ 	}
++	if grid := b.CoreDEM; grid != nil && grid.SurfaceMaterials != nil {
++		if len(grid.SurfaceMaterials) != len(grid.Heights) {
++			return nil, fmt.Errorf("takeon: invalid DEM material grid dimensions")
++		}
++		for _, id := range grid.SurfaceMaterials {
++			if id < 1 || id > 255 {
++				return nil, fmt.Errorf("takeon: invalid DEM surface material")
++			}
++		}
++	}
+ 	if data.Rules != nil {
+ 		resolved := *data.Rules
+ 		if resolved.Structures == nil {
+diff --git a/go/terrain.go b/go/terrain.go
+index 68c88ea..3cf3234 100644
+--- a/go/terrain.go
++++ b/go/terrain.go
+@@ -94,6 +94,13 @@ func GenerateTerrain(body *Body, seed int64) (*VoxelWorld, error) {
+ 
+ func pickMaterial(body *Body, x, y, z, surface int, icy, sulfurous bool, seed int64) int {
+ 	depth := surface - z
++	if grid := body.CoreDEM; depth == 0 && grid != nil && len(grid.SurfaceMaterials) > 0 {
++		// Categorical material IDs use the nearest DEM sample.
++		scale := float64(grid.Size-1) / float64(body.Size-1)
++		col := int(math.Round(float64(x) * scale))
++		row := int(math.Round(float64(y) * scale))
++		return grid.SurfaceMaterials[row*grid.Size+col]
++	}
+ 	t := body.Terrain
+ 	fx, fy, fz := float64(x), float64(y), float64(z)
+ 
+diff --git a/go/terrain_extensions.go b/go/terrain_extensions.go
+index 62ac9e3..7532b12 100644
+--- a/go/terrain_extensions.go
++++ b/go/terrain_extensions.go
+@@ -12,8 +12,9 @@ type OreBand struct {
+ 	Minerals map[string]float64 `json:"minerals"`
+ }
+ type DEM struct {
+-	Size    int       `json:"size"`
+-	Heights []float64 `json:"heights"`
++	Size             int       `json:"size"`
++	Heights          []float64 `json:"heights"`
++	SurfaceMaterials []int     `json:"surfaceMaterials,omitempty"`
+ }
+ 
+ func sampleDEM(p *DEM, u, v float64) float64 {

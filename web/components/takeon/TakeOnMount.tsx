@@ -443,7 +443,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         const PIXI = await import('pixi.js')
         const { mountRoverGame } = await import('@takeon/pixi')
         const engine = await import('@takeon/engine')
-        await engine.preloadCore({ wasmUrl: new URL('/takeon-engine/takeon-0.3.0.wasm', window.location.origin) })
+        await engine.preloadCore({ wasmUrl: new URL('/takeon-engine/takeon-0.3.0-solar.1.wasm', window.location.origin) })
         // Landnam's structures (roads, factories, silos…) and its biome
         // palette must exist before a saved mission referencing them resumes.
         registerLandnamSandbox(engine)

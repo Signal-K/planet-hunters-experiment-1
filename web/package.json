@@ -34,7 +34,7 @@
   "dependencies": {
     "@clerk/react": "6.17.8",
     "@takeon/base-scene": "file:vendor/takeon/takeon-base-scene-0.1.19.tgz",
-    "@takeon/engine": "file:vendor/takeon/takeon-engine-0.3.0.tgz",
+    "@takeon/engine": "file:vendor/takeon/takeon-engine-0.3.0-solar.1.tgz",
     "@takeon/flight-engine": "file:vendor/takeon/takeon-engine-0.2.5.tgz",
     "@takeon/pixi": "file:vendor/takeon/takeon-pixi-0.3.0.tgz",
     "@takeon/solar-preview": "file:vendor/takeon/takeon-solar-preview-0.1.0.tgz",

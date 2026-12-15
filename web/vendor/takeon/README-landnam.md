@@ -44,3 +44,11 @@ isometric start and user view toggle. The new renderer modules are consumed by
 the 0.3.0 engine bundle; the player surface field currently places habitat
 foundations and solar arrays, so it does not yet render a player lander object.
 The legacy laser-mining flight remains its existing separate scene.
+
+## 0.3.0+solar.1 Moon cargo transfer (SSL-959)
+
+Apply `solar-dem-0.3.0.patch` to the 0.3.0 upstream commit above and run
+`bash go/scripts/build.sh wasm` with Go 1.26.0. The public solar.1 WASM and
+the vendored engine's `dist/go/takeon.wasm` are the same build. The package
+also declares the optional numeric surfaceMaterials array on DemPatch.
+Existing height-only DEMs still use the upstream material generator.
