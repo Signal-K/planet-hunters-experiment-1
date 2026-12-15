@@ -10,7 +10,7 @@ import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
-import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
+import { guestDeliveryRunId, GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
 import PlayerOutpostField from './PlayerOutpostField'
 import { formatCurrency, formatCountdown } from '@/lib/format'
 import { SceneActions, SceneCard, SceneGhost, SceneMeter, SceneMeterHead, SceneNote, ScenePill, ScenePrimary, SceneRow, SceneRows, SceneTop, SceneVignette } from '@/components/game/hud/SceneChrome'
@@ -128,8 +128,8 @@ export default function DeliveryScreen({
           if (!saved) throw new Error('The saved landing site is not ready')
           await takeonRef.current?.stopSaving()
           if (solarFieldAdapter instanceof GuestSolarFieldSync) {
-            if (!runId) throw new Error('Delivery run is not saved yet. Pause and retry.')
-            await solarFieldAdapter.receiveParts(solarSiteId, runId, cargo)
+            const receiptId = guestDeliveryRunId(runId, mission.id, startedAt)
+            await solarFieldAdapter.receiveParts(solarSiteId, receiptId, cargo)
           } else {
             await solarFieldAdapter.flushSite()
             await onSolarPartsDelivered?.()
@@ -155,7 +155,7 @@ export default function DeliveryScreen({
       captureGameEvent('delivery_cargo_dump_failed', { cargo_units: cargoUnits })
       setDumpError(cargoUnits > 0 ? 'PARK BESIDE THE DEPOT CACHE' : 'NO CARGO IN ROVER HOLD')
     }
-  }, [cargo, cargoUnits, onSolarPartsDelivered, runId, solarFieldAdapter, solarSiteId, takeonReady])
+  }, [cargo, cargoUnits, mission.id, onSolarPartsDelivered, runId, solarFieldAdapter, solarSiteId, startedAt, takeonReady])
 
   // The interactive Takeon dropoff (useTakeonDropoff) doesn't use `now` at
   // all — `progress`/`remainingMs` are dead in that branch — but this timer

@@ -1,6 +1,6 @@
 import type { MissionState } from '@takeon/engine'
 import { describe, expect, it } from 'vitest'
-import { applyGuestParts, GuestSolarFieldSync } from './GuestSolarFieldSync'
+import { applyGuestParts, guestDeliveryRunId, GuestSolarFieldSync } from './GuestSolarFieldSync'
 
 const state = {
   id: 'solar:moon:east',
@@ -35,6 +35,12 @@ describe('guest solar construction deliveries', () => {
     await reopened.receiveParts(state.id, 'run-1', { silicon: 4 })
     expect((await first.loadMission(state.id))?.rover.cargoUsed).toBe(4)
     expect([...data.keys()]).toEqual([expect.stringMatching(/^landnam-stage-guest-solar-v1:/)])
+  })
+
+  it('preserves existing run receipts and distinguishes repeat flights of the same plan', () => {
+    expect(guestDeliveryRunId('run-1', 'self-plan-test', 1000)).toBe('run-1')
+    expect(guestDeliveryRunId(undefined, 'self-plan-test', 2000)).not.toBe(guestDeliveryRunId(undefined, 'self-plan-test', 1000))
+    expect(() => guestDeliveryRunId(undefined, 'self-plan-test')).toThrow('not saved yet')
   })
 
   it('does not change a mismatched site or a full hold', () => {

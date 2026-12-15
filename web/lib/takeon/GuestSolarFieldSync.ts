@@ -8,6 +8,16 @@ const resources: Readonly<Partial<Record<string, ResourceKey>>> = {
   aluminium: 'iron-plate', silicon: 'silica', nickel: 'titanium',
 }
 
+/** Guest launches have no server run. Touchdown persists one unload epoch per
+ * flight, including in paused missions, so retrying uses the same field receipt. */
+export function guestDeliveryRunId(runId: string | undefined, missionId: string, unloadStartedAt?: number): string {
+  if (runId) return runId
+  if (!Number.isSafeInteger(unloadStartedAt) || !unloadStartedAt || unloadStartedAt < 0) {
+    throw new Error('Delivery run is not saved yet. Pause and retry.')
+  }
+  return `guest:${missionId}:${unloadStartedAt}`
+}
+
 export function applyGuestParts(state: GuestField, runId: string, cargo: Record<string, number>): GuestField {
   if (!/^[a-zA-Z0-9:_-]{1,100}$/.test(runId)) throw new Error('Delivery run is not saved yet')
   const receipt = 'run:' + runId

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { EventBus, Simulation, cloneBody, getBody, preloadCore, registerDem } from '@takeon/engine'
 import { expect, it } from 'vitest'
-import { GuestSolarFieldSync } from './GuestSolarFieldSync'
+import { guestDeliveryRunId, GuestSolarFieldSync } from './GuestSolarFieldSync'
 import { assertSolarFieldRestored, writeSolarFieldIdentity } from './solarFieldIdentity'
 
 it('restores Moon prime surface voxels, a mined column and one four-silicon guest receipt', async () => {
@@ -34,7 +34,8 @@ it('restores Moon prime surface voxels, a mined column and one four-silicon gues
     const marked = writeSolarFieldIdentity(saved.coreSnapshot!, identity)
     expect(JSON.parse(marked).config.body.coreDEM.surfaceMaterials).toEqual(grid.surfaceMaterials)
     await guest.saveMission({ ...saved, id: fieldId, coreSnapshot: marked }, 'Mule')
-    await guest.receiveParts(fieldId, 'flight-1', { silicon: 4 })
+    const flight = { missionId: 'self-plan-moon-parts', deliveryUnloadStartedAt: 1893456000000 }
+    await guest.receiveParts(fieldId, guestDeliveryRunId(undefined, flight.missionId, flight.deliveryUnloadStartedAt), { silicon: 4 })
     const reopened = new GuestSolarFieldSync(storage)
     const delivered = (await reopened.loadMission(fieldId))!
     const restored = new Simulation({ body: cloneBody(getBody('moon')!), events: new EventBus(), resume: delivered })
@@ -46,7 +47,8 @@ it('restores Moon prime surface voxels, a mined column and one four-silicon gues
       expect(restored.rover.pos).toEqual(sim.rover.pos)
       expect(restored.rover.cargo).toEqual({ silica: 4 })
       await reopened.saveMission({ ...state, coreSnapshot: writeSolarFieldIdentity(state.coreSnapshot!, identity) }, 'Mule')
-      await reopened.receiveParts(fieldId, 'flight-1', { silicon: 4 })
+      const resumed = JSON.parse(JSON.stringify(flight)) as typeof flight
+      await reopened.receiveParts(fieldId, guestDeliveryRunId(undefined, resumed.missionId, resumed.deliveryUnloadStartedAt), { silicon: 4 })
       expect((await reopened.loadMission(fieldId))!.rover.cargoUsed).toBe(4)
     } finally { restored.dispose() }
   } finally { sim.dispose() }
