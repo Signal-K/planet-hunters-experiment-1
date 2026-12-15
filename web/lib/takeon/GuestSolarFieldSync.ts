@@ -1,0 +1,66 @@
+import { LocalSync, type MissionState, type ResourceKey } from '@takeon/engine'
+import { isStageGuestAllowedOnCurrentHost } from '@/lib/stage-guest'
+import { solarFieldId } from './SolarFieldSync'
+import { readSolarFieldIdentity } from './solarFieldIdentity'
+
+type GuestField = MissionState & { landnamPartsRuns?: Record<string, true> }
+const resources: Readonly<Partial<Record<string, ResourceKey>>> = {
+  aluminium: 'iron-plate', silicon: 'silica', nickel: 'titanium',
+}
+
+export function applyGuestParts(state: GuestField, runId: string, cargo: Record<string, number>): GuestField {
+  if (!/^[a-zA-Z0-9:_-]{1,100}$/.test(runId)) throw new Error('Delivery run is not saved yet')
+  const receipt = 'run:' + runId
+  if (state.landnamPartsRuns?.[receipt]) return state
+  const identity = readSolarFieldIdentity(state.coreSnapshot)
+  if (!identity || solarFieldId(identity.bodyId, identity.zone) !== state.id || !state.coreSnapshot) {
+    throw new Error('The saved landing site is not ready')
+  }
+  const snapshot = JSON.parse(state.coreSnapshot)
+  const entries = Object.entries(cargo)
+  if (entries.length !== 1) throw new Error('Select one construction material')
+  const [mineral, amount] = entries[0]
+  const resource = Object.hasOwn(resources, mineral) ? resources[mineral] : undefined
+  if (!resource || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1000) throw new Error('Invalid construction cargo')
+  const used = Object.values(state.rover.cargo).reduce<number>((sum, n) => sum + (n ?? 0), 0)
+  const capacity = state.rover.stats.cargoCapacity
+  if (!snapshot.rover || !Number.isSafeInteger(used) || used !== state.rover.cargoUsed ||
+      !Number.isSafeInteger(capacity) || used + amount > capacity) throw new Error('The landing-site rover does not have enough room for these parts')
+  const roverCargo = { ...state.rover.cargo, [resource]: (state.rover.cargo[resource] ?? 0) + amount }
+  const cargoUsed = used + amount
+  return {
+    ...state,
+    landnamPartsRuns: { ...state.landnamPartsRuns, [receipt]: true },
+    rover: { ...state.rover, cargo: roverCargo, cargoUsed },
+    coreSnapshot: JSON.stringify({ ...snapshot, rover: { ...snapshot.rover, cargo: roverCargo, cargoUsed } }),
+  }
+}
+
+/** Same saved guest field for mining, delivery and building; no account client. */
+export class GuestSolarFieldSync extends LocalSync {
+  constructor(storage?: Storage) {
+    if (!storage && !isStageGuestAllowedOnCurrentHost()) throw new Error('Guest solar fields are available on staging only')
+    const local = storage ?? window.localStorage
+    const prefix = 'landnam-stage-guest-solar-v1:'
+    super({
+      get length() { return 0 }, clear() {}, key() { return null },
+      getItem(key) { return local.getItem(prefix + key) },
+      setItem(key, value) { local.setItem(prefix + key, value) },
+      removeItem(key) { local.removeItem(prefix + key) },
+    })
+  }
+
+  override async saveMission(state: GuestField, roverName: string): Promise<void> {
+    const old = await this.loadMission(state.id) as GuestField | null
+    await super.saveMission({ ...state, landnamPartsRuns: { ...old?.landnamPartsRuns, ...state.landnamPartsRuns } } as GuestField, roverName)
+  }
+
+  async receiveParts(site: string, runId: string, cargo: Record<string, number>): Promise<void> {
+    const field = await this.loadMission(site) as GuestField | null
+    if (!field) throw new Error('The saved landing site is not ready')
+    const updated = applyGuestParts(field, runId, cargo)
+    if (updated !== field) await this.saveMission(updated, field.rover.spec.name)
+    const saved = await this.loadMission(site) as GuestField | null
+    if (!saved?.landnamPartsRuns?.['run:' + runId]) throw new Error('Could not save the parts in this browser. Retry before leaving.')
+  }
+}

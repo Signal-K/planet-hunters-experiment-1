@@ -10,6 +10,7 @@ import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
+import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
 import PlayerOutpostField from './PlayerOutpostField'
 import { formatCurrency, formatCountdown } from '@/lib/format'
 import { SceneActions, SceneCard, SceneGhost, SceneMeter, SceneMeterHead, SceneNote, ScenePill, ScenePrimary, SceneRow, SceneRows, SceneTop, SceneVignette } from '@/components/game/hud/SceneChrome'
@@ -32,6 +33,8 @@ interface DeliveryScreenProps {
    * timer — used for the M3 tutorial delivery leg only. */
   useTakeonDropoff?: boolean
   solarSiteId?: string
+  stageGuestMode?: boolean
+  runId?: string
   solarPartsComplete?: boolean
   onSolarPartsDelivered?: () => Promise<void>
   rocketImageSrc?: string
@@ -49,6 +52,8 @@ export default function DeliveryScreen({
   clientName,
   useTakeonDropoff,
   solarSiteId,
+  stageGuestMode = false,
+  runId,
   solarPartsComplete = false,
   onSolarPartsDelivered,
   rocketImageSrc,
@@ -74,7 +79,7 @@ export default function DeliveryScreen({
   }, [])
 
   const rover = useMemo(() => defaultSpec(), [])
-  const solarFieldAdapter = useMemo(() => new SolarFieldSync(), [])
+  const solarFieldAdapter = useMemo(() => stageGuestMode && solarSiteId ? new GuestSolarFieldSync() : new SolarFieldSync(), [stageGuestMode, solarSiteId])
   const takeonRef = useRef<TakeOnMountHandle>(null)
   const [takeonReady, setTakeonReady] = useState(!useTakeonDropoff)
   const takeonStarted = useRef(false)
@@ -116,14 +121,19 @@ export default function DeliveryScreen({
 
   const handleDump = useCallback(() => {
     if (!takeonReady) return
-    if (solarSiteId && onSolarPartsDelivered) {
+    if (solarSiteId && (onSolarPartsDelivered || solarFieldAdapter instanceof GuestSolarFieldSync)) {
       void (async () => {
         try {
           const saved = await takeonRef.current?.saveNow()
           if (!saved) throw new Error('The saved landing site is not ready')
           await takeonRef.current?.stopSaving()
-          await solarFieldAdapter.flushSite()
-          await onSolarPartsDelivered()
+          if (solarFieldAdapter instanceof GuestSolarFieldSync) {
+            if (!runId) throw new Error('Delivery run is not saved yet. Pause and retry.')
+            await solarFieldAdapter.receiveParts(solarSiteId, runId, cargo)
+          } else {
+            await solarFieldAdapter.flushSite()
+            await onSolarPartsDelivered?.()
+          }
           setDumpError(null)
           setDumped(true)
         } catch (error) {
@@ -145,7 +155,7 @@ export default function DeliveryScreen({
       captureGameEvent('delivery_cargo_dump_failed', { cargo_units: cargoUnits })
       setDumpError(cargoUnits > 0 ? 'PARK BESIDE THE DEPOT CACHE' : 'NO CARGO IN ROVER HOLD')
     }
-  }, [cargoUnits, onSolarPartsDelivered, solarFieldAdapter, solarSiteId, takeonReady])
+  }, [cargo, cargoUnits, onSolarPartsDelivered, runId, solarFieldAdapter, solarSiteId, takeonReady])
 
   // The interactive Takeon dropoff (useTakeonDropoff) doesn't use `now` at
   // all — `progress`/`remainingMs` are dead in that branch — but this timer
@@ -198,7 +208,7 @@ export default function DeliveryScreen({
   )
 
   if (useTakeonDropoff) {
-    if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={() => setOutpostOpen(false)} />
+    if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} localOnly={stageGuestMode} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={() => setOutpostOpen(false)} />
     return (
       <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
       <SceneFrame

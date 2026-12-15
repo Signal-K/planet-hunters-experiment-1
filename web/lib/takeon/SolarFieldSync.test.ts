@@ -10,7 +10,7 @@ import { stampLedger } from '@/lib/sync/ledger'
 import { applyHomeSplit } from '@/lib/systems/HomeDeliverySystem'
 
 const mocks = vi.hoisted(() => ({ send: vi.fn(), legacyHas: vi.fn(), outbox: { current: null as unknown } }))
-vi.mock('@/lib/pb-landnam', () => ({ pbLandnam: { authStore: { record: { id: 'player' }, token: 'token' }, send: mocks.send } }))
+vi.mock('@/lib/pb-landnam', () => ({ refreshLandnamAuthOnce: async () => false, pbLandnam: { authStore: { record: { id: 'player' }, token: 'token' }, send: mocks.send } }))
 vi.mock('@/lib/offline/pbOutbox', () => ({ getSolarFieldOutbox: () => mocks.outbox.current, getOutbox: () => ({ has: mocks.legacyHas, flush: async () => {} }), isQueuedUpsert: () => false }))
 
 import { SolarFieldSync, solarFieldId } from './SolarFieldSync'

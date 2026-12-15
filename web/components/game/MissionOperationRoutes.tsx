@@ -503,8 +503,10 @@ export default function MissionOperationRoutes({
           clientName={game.mission.client ? game.catalog.clients[game.mission.client]?.name : undefined}
           useTakeonDropoff={game.player.missionsDone === TRANSPORT_LESSON_MISSIONS_DONE || (game.mission.customPlan?.work === 'deliver' && game.mission.customPlan.zone !== undefined && game.mission.customPlan.targetId === berth.id)}
           solarSiteId={constructionSiteId}
+          stageGuestMode={game.stageGuestMode}
+          runId={game.player.missionRunId}
           solarPartsComplete={solarPartsComplete}
-          onSolarPartsDelivered={constructionSiteId ? async () => {
+          onSolarPartsDelivered={constructionSiteId && !game.stageGuestMode ? async () => {
             const runId = game.player.missionRunId
             if (!runId) throw new Error('Delivery run is not saved yet. Pause and retry.')
             await pbLandnam.send('/api/solar-fields/parts-delivery', { method: 'POST', body: { site: constructionSiteId, runId }, requestKey: null })

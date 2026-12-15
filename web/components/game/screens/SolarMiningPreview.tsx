@@ -9,6 +9,7 @@ import { takeonBodyForTarget } from '@/lib/takeon/bodies'
 import { mineralFromSolarResource } from '@/lib/takeon/solarMining'
 import { SolarFieldSync, solarFieldId } from '@/lib/takeon/SolarFieldSync'
 import SolarFieldConflictRecovery from '@/components/game/SolarFieldConflictRecovery'
+import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
 import PlayerOutpostField from './PlayerOutpostField'
 import styles from './SolarMiningPreview.module.css'
 
@@ -30,7 +31,8 @@ export default function SolarMiningPreview({ target, zone, persistent = false, s
   const rover = useMemo(() => defaultSpec(), [])
   const adapter = useMemo(() => persistent
     ? new SolarFieldSync()
-    : new LocalSync(typeof window === 'undefined' ? undefined : fixtureStorage()), [persistent])
+    : stageGuestMode ? new GuestSolarFieldSync()
+    : new LocalSync(typeof window === 'undefined' ? undefined : fixtureStorage()), [persistent, stageGuestMode])
   const ref = useRef<TakeOnMountHandle>(null)
   const [state, setState] = useState<MissionState | null>(null)
   const [mounted, setMounted] = useState(true)
