@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
-import { plannerTargets, planQuote, missionFromPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, type MissionPlan } from './mission-planner'
+import { plannerTargets, planQuote, missionFromPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, constructionPartsDelivered, type MissionPlan } from './mission-planner'
 import { requiredEquipmentFor } from './launchpad/vehicle'
 import { usesTakeOnSurface } from './mission-surface'
 import { applyDeliveryArrived, applyDeliveryUnloadComplete } from './systems/DeliverySystem'
@@ -95,6 +95,18 @@ describe('self-planned missions', () => {
     expect(deliveryCache(returning.player, target.id)).toEqual({ iron: 3 })
     expect(applyDeliveryUnloadComplete(returning, 4000, 3000)).toBe(returning)
     expect(returning.player.stash?.iron).toBe(9)
+  })
+  it('binds construction deliveries and their completion to the landed site', () => {
+    const sitePlan = { ...plan, zone: 'east' as const, mineral: 'aluminium', amount: 4 }
+    const landed = { ...player(), landedSites: { mercury: { landedAt: 1, zone: 'prime' as const } } }
+    expect(planQuote(sitePlan, landed, STATIC_CATALOG).issues).toContain('Choose the same site where the lander touched down.')
+    const receipts = {
+      first: { targetId: 'mercury', zone: 'east' as const, cargo: { aluminium: 4 }, at: 1 },
+      second: { targetId: 'mercury', zone: 'east' as const, cargo: { silicon: 4, nickel: 2 }, at: 2 },
+      wrongSite: { targetId: 'mars', zone: 'east' as const, cargo: { silicon: 20, nickel: 20 }, at: 3 },
+    }
+    expect(constructionPartsDelivered({ deliveryReceipts: receipts }, 'mercury', 'east')).toBe(true)
+    expect(constructionPartsDelivered({ deliveryReceipts: receipts }, 'mercury', 'west')).toBe(false)
   })
   it('offers reachable bodies and honest work-specific requirements and returns', () => {
     const p = player()

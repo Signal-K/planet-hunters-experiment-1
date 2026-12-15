@@ -59,6 +59,18 @@ func ensureSolarFields(app core.App) error {
 			return err
 		}
 	}
+	if _, err := app.FindCollectionByNameOrId("solar_field_deliveries"); err != nil {
+		col := core.NewBaseCollection("solar_field_deliveries")
+		col.Fields.Add(&core.TextField{Name: "user", Required: true, Max: 64})
+		col.Fields.Add(&core.TextField{Name: "site", Required: true, Max: 100})
+		col.Fields.Add(&core.TextField{Name: "run_id", Required: true, Max: 100})
+		col.Fields.Add(&core.NumberField{Name: "revision", Required: true})
+		col.Fields.Add(&core.JSONField{Name: "cargo", Required: true, MaxSize: 8192})
+		col.AddIndex("idx_solar_delivery_owner_run", true, "user, run_id", "")
+		if err := app.Save(col); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -362,6 +374,185 @@ func attachSolarCargoToMission(tx core.App, user string, in solarFieldTransfer, 
 	return tx.Save(record)
 }
 
+type solarPartsDelivery struct {
+	Site  string `json:"site"`
+	RunID string `json:"runId"`
+}
+type solarPartsReceipt struct {
+	Site     string           `json:"site"`
+	RunID    string           `json:"runId"`
+	Revision int              `json:"revision"`
+	Cargo    map[string]int64 `json:"cargo"`
+}
+
+// Deliver construction supplies into the exact saved landed site. The run,
+// field revision and immutable receipt commit together so a lost response can
+// be retried without duplicating parts.
+func deliverSolarParts(app core.App, user string, in solarPartsDelivery) (solarPartsReceipt, error) {
+	var result solarPartsReceipt
+	if user == "" || !validSolarSite(in.Site) || len(in.RunID) < 8 || len(in.RunID) > 100 {
+		return result, errSolarInvalid
+	}
+	err := app.RunInTransaction(func(tx core.App) error {
+		old, err := tx.FindFirstRecordByFilter("solar_field_deliveries", "user = {:user} && run_id = {:run}", dbx.Params{"user": user, "run": in.RunID})
+		if err == nil {
+			result = solarPartsReceipt{Site: old.GetString("site"), RunID: old.GetString("run_id"), Revision: old.GetInt("revision")}
+			if json.Unmarshal(mustJSON(old.GetRaw("cargo")), &result.Cargo) != nil || result.Site != in.Site {
+				return errSolarConflict
+			}
+			return nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		game, err := tx.FindFirstRecordByFilter("game_states", "user = {:user}", dbx.Params{"user": user})
+		if err != nil {
+			return errSolarConflict
+		}
+		stateRaw, _ := json.Marshal(game.GetRaw("state"))
+		var state map[string]json.RawMessage
+		var player map[string]json.RawMessage
+		var target, deliveryTarget, screen, phase, run string
+		if json.Unmarshal(stateRaw, &state) != nil || json.Unmarshal(state["player"], &player) != nil || player == nil ||
+			json.Unmarshal(state["targetId"], &target) != nil || json.Unmarshal(state["deliveryTargetId"], &deliveryTarget) != nil || json.Unmarshal(state["screen"], &screen) != nil ||
+			json.Unmarshal(player["missionPhase"], &phase) != nil || json.Unmarshal(player["missionRunId"], &run) != nil || run != in.RunID || screen != "delivery" || phase != "delivery" || target != deliveryTarget {
+			return errSolarConflict
+		}
+		var active struct {
+			Mission struct {
+				CustomPlan struct {
+					Work     string `json:"work"`
+					TargetID string `json:"targetId"`
+					Zone     string `json:"zone"`
+					Mineral  string `json:"mineral"`
+					Amount   int64  `json:"amount"`
+				} `json:"customPlan"`
+			} `json:"mission"`
+		}
+		var landed map[string]struct {
+			Zone string `json:"zone"`
+		}
+		var cargo map[string]int64
+		if json.Unmarshal(player["activeMission"], &active) != nil || json.Unmarshal(player["landedSites"], &landed) != nil || json.Unmarshal(state["lastCargo"], &cargo) != nil ||
+			active.Mission.CustomPlan.Work != "deliver" || active.Mission.CustomPlan.TargetID != target || active.Mission.CustomPlan.Zone == "" ||
+			in.Site != "solar:"+target+":"+active.Mission.CustomPlan.Zone || landed[target].Zone != active.Mission.CustomPlan.Zone || len(cargo) != 1 || cargo[active.Mission.CustomPlan.Mineral] != active.Mission.CustomPlan.Amount || active.Mission.CustomPlan.Amount <= 0 {
+			return errSolarConflict
+		}
+		field, err := solarFieldRecord(tx, user, in.Site)
+		if errors.Is(err, sql.ErrNoRows) {
+			return errSolarConflict
+		}
+		if err != nil {
+			return err
+		}
+		if field.GetInt("revision") < 1 {
+			return errSolarConflict
+		}
+		raw, _ := json.Marshal(field.GetRaw("state"))
+		var doc map[string]json.RawMessage
+		var siteID string
+		var rover map[string]json.RawMessage
+		var snapshotText string
+		if json.Unmarshal(raw, &doc) != nil || json.Unmarshal(doc["id"], &siteID) != nil || siteID != in.Site || json.Unmarshal(doc["coreSnapshot"], &snapshotText) != nil || json.Unmarshal(doc["rover"], &rover) != nil {
+			return errSolarInvalid
+		}
+		var snapshot map[string]json.RawMessage
+		var coreRover map[string]json.RawMessage
+		if json.Unmarshal([]byte(snapshotText), &snapshot) != nil || json.Unmarshal(snapshot["rover"], &coreRover) != nil || coreRover == nil {
+			return errSolarInvalid
+		}
+		var terrain struct {
+			BodyID string `json:"bodyId"`
+			Zone   string `json:"zone"`
+		}
+		if json.Unmarshal(snapshot["landnamTerrain"], &terrain) != nil || terrain.BodyID != target || terrain.Zone != active.Mission.CustomPlan.Zone {
+			return errSolarConflict
+		}
+		mapping := map[string]string{"aluminium": "iron-plate", "silicon": "silica", "nickel": "titanium"}
+		var topCargo, coreCargo map[string]int64
+		if json.Unmarshal(rover["cargo"], &topCargo) != nil || topCargo == nil || json.Unmarshal(coreRover["cargo"], &coreCargo) != nil || coreCargo == nil {
+			return errSolarInvalid
+		}
+		var used, coreUsed int64
+		if json.Unmarshal(rover["cargoUsed"], &used) != nil || json.Unmarshal(coreRover["cargoUsed"], &coreUsed) != nil || used != coreUsed {
+			return errSolarInvalid
+		}
+		if len(topCargo) != len(coreCargo) {
+			return errSolarInvalid
+		}
+		var measured int64
+		for resource, amount := range topCargo {
+			if amount < 0 || amount != coreCargo[resource] {
+				return errSolarInvalid
+			}
+			measured += amount
+		}
+		if measured != used {
+			return errSolarInvalid
+		}
+		var capacity int64
+		var stats map[string]json.RawMessage
+		if json.Unmarshal(rover["stats"], &stats) != nil || json.Unmarshal(stats["cargoCapacity"], &capacity) != nil || capacity < 1 {
+			return errSolarInvalid
+		}
+		incoming := map[string]int64{}
+		for mineral, amount := range cargo {
+			resource := mapping[mineral]
+			if resource == "" || amount <= 0 || amount > 1000 {
+				return errSolarInvalid
+			}
+			incoming[resource] += amount
+		}
+		for resource, amount := range incoming {
+			if topCargo[resource] != coreCargo[resource] {
+				return errSolarInvalid
+			}
+			topCargo[resource] += amount
+			coreCargo[resource] += amount
+			used += amount
+		}
+		if used > capacity {
+			return errSolarConflict
+		}
+		rover["cargo"], _ = json.Marshal(topCargo)
+		rover["cargoUsed"], _ = json.Marshal(used)
+		coreRover["cargo"], _ = json.Marshal(coreCargo)
+		coreRover["cargoUsed"], _ = json.Marshal(used)
+		doc["rover"], _ = json.Marshal(rover)
+		snapshot["rover"], _ = json.Marshal(coreRover)
+		encodedSnapshot, _ := json.Marshal(snapshot)
+		doc["coreSnapshot"], _ = json.Marshal(string(encodedSnapshot))
+		newState, _ := json.Marshal(doc)
+		revision := field.GetInt("revision") + 1
+		col, err := tx.FindCollectionByNameOrId("solar_field_deliveries")
+		if err != nil {
+			return err
+		}
+		receipt := core.NewRecord(col)
+		receipt.Set("user", user)
+		receipt.Set("site", in.Site)
+		receipt.Set("run_id", in.RunID)
+		receipt.Set("revision", revision)
+		receipt.Set("cargo", cargo)
+		if err := tx.Save(receipt); err != nil {
+			return err
+		}
+		hash := sha256.Sum256(newState)
+		field.Set("revision", revision)
+		field.Set("operation_id", "delivery:"+receipt.Id)
+		field.Set("operation_hash", hex.EncodeToString(hash[:]))
+		field.Set("state", newState)
+		if err := tx.Save(field); err != nil {
+			return err
+		}
+		result = solarPartsReceipt{Site: in.Site, RunID: in.RunID, Revision: revision, Cargo: cargo}
+		return nil
+	})
+	return result, err
+}
+
+func mustJSON(value any) []byte { encoded, _ := json.Marshal(value); return encoded }
+
 func registerSolarFieldRoutes(app core.App) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		if err := ensureSolarFields(app); err != nil {
@@ -415,6 +606,23 @@ func registerSolarFieldRoutes(app core.App) {
 			}
 			if err != nil {
 				return apis.NewApiError(http.StatusInternalServerError, "could not transfer field cargo", err)
+			}
+			return e.JSON(http.StatusOK, receipt)
+		})
+		group.POST("/parts-delivery", func(e *core.RequestEvent) error {
+			var body solarPartsDelivery
+			if err := e.BindBody(&body); err != nil {
+				return apis.NewBadRequestError("invalid parts delivery", err)
+			}
+			receipt, err := deliverSolarParts(app, e.Auth.Id, body)
+			if errors.Is(err, errSolarConflict) {
+				return apis.NewApiError(http.StatusConflict, errSolarConflict.Error(), nil)
+			}
+			if errors.Is(err, errSolarInvalid) {
+				return apis.NewBadRequestError("invalid parts delivery or saved site", nil)
+			}
+			if err != nil {
+				return apis.NewApiError(http.StatusInternalServerError, "could not deliver construction parts", err)
 			}
 			return e.JSON(http.StatusOK, receipt)
 		})

@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clientContractsUnlocked, commitFirstOutpostGate, habitatConstructionStep, outpostMiningFailureHint } from './playerOutpost'
+import { clientContractsUnlocked, commitFirstOutpostGate, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint } from './playerOutpost'
 
 describe('first outpost client gate', () => {
+  it('keeps legacy construction available and gates standalone foundations on delivered stock', () => {
+    expect(foundationBuildEnabled({ shipmentGate: false, shipmentRecorded: false, materialsReady: false })).toBe(true)
+    expect(foundationBuildEnabled({ shipmentGate: true, shipmentRecorded: false, materialsReady: true })).toBe(false)
+    expect(foundationBuildEnabled({ shipmentGate: true, shipmentRecorded: true, materialsReady: false })).toBe(false)
+    expect(foundationBuildEnabled({ shipmentGate: true, shipmentRecorded: true, materialsReady: true })).toBe(true)
+  })
   it('keeps clients locked without a persisted habitat timestamp', () => {
     expect(clientContractsUnlocked({})).toBe(false)
     expect(clientContractsUnlocked({ firstOutpostPlacedAt: 0 })).toBe(false)

@@ -162,6 +162,70 @@ func TestSolarTransferRejectsInconsistentCargoWithoutMutation(t *testing.T) {
 	}
 }
 
+func TestSolarPartsDeliveryIsSiteBoundAndIdempotent(t *testing.T) {
+	app := newLedgerTestApp(t)
+	var err error
+	if err := ensureSolarFields(app); err != nil {
+		t.Fatal(err)
+	}
+	state, err := os.ReadFile("testdata/solar-field-engine.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saveSolarField(app, "player-a", solarFieldWrite{Site: "solar:mars:east", OperationID: "initial-field", State: state}); err != nil {
+		t.Fatal(err)
+	}
+	collection, err := app.FindCollectionByNameOrId("game_states")
+	if err != nil {
+		t.Fatal(err)
+	}
+	game := core.NewRecord(collection)
+	game.Set("user", "player-a")
+	game.Set("state", map[string]any{"screen": "delivery", "targetId": "mars", "deliveryTargetId": "mars", "lastCargo": map[string]int{"aluminium": 2}, "player": map[string]any{"missionRunId": "delivery-run-1", "missionPhase": "delivery", "landedSites": map[string]any{"mars": map[string]any{"landedAt": 1, "zone": "east"}}, "activeMission": map[string]any{"mission": map[string]any{"customPlan": map[string]any{"work": "deliver", "targetId": "mars", "zone": "east", "mineral": "aluminium", "amount": 2}}}}})
+	if err := app.Save(game); err != nil {
+		t.Fatal(err)
+	}
+	request := solarPartsDelivery{Site: "solar:mars:east", RunID: "delivery-run-1"}
+	if _, err := deliverSolarParts(app, "player-a", solarPartsDelivery{Site: "solar:mars:west", RunID: request.RunID}); !errors.Is(err, errSolarConflict) {
+		t.Fatalf("wrong site accepted: %v", err)
+	}
+	first, err := deliverSolarParts(app, "player-a", request)
+	if err != nil || first.Revision != 2 || first.Cargo["aluminium"] != 2 {
+		t.Fatalf("delivery: %#v %v", first, err)
+	}
+	retry, err := deliverSolarParts(app, "player-a", request)
+	if err != nil || retry.Revision != first.Revision {
+		t.Fatalf("retry: %#v %v", retry, err)
+	}
+	field, err := solarFieldRecord(app, "player-a", request.Site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Rover struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+		CoreSnapshot string `json:"coreSnapshot"`
+	}
+	raw, _ := json.Marshal(field.GetRaw("state"))
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		Rover struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+	}
+	if err := json.Unmarshal([]byte(doc.CoreSnapshot), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Rover.Cargo["iron-plate"] != 2 || snapshot.Rover.Cargo["iron-plate"] != 2 || doc.Rover.CargoUsed != snapshot.Rover.CargoUsed || doc.Rover.CargoUsed != 4 {
+		t.Fatalf("cargo duplicated or diverged: %#v %#v", doc.Rover, snapshot.Rover)
+	}
+}
+
 func TestSolarTransferHTTPAuthenticationAndRecovery(t *testing.T) {
 	app, err := tests.NewTestApp()
 	if err != nil {

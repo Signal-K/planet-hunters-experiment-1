@@ -86,6 +86,21 @@ export class SolarFieldSync extends LandnamSync {
     return result.state
   }
 
+  /** Persist the latest complete field revision before an authoritative site delivery mutates it. */
+  async flushSite(): Promise<void> {
+    await this.tail
+    const owner = this.owner
+    const site = this.site
+    if (!owner || !site || pbLandnam.authStore.record?.id !== owner || !pbLandnam.authStore.token) throw new Error('Reconnect to save this landing site')
+    await getOutbox().flush()
+    await getSolarFieldOutbox().flush()
+    if (await getOutbox().has(op => op.type === 'solar-field' && op.user === owner && op.site === site) || getSolarFieldOutbox().pending().some(item => item.op.type === 'solar-field' && item.op.user === owner && item.op.site === site)) throw new Error('The landing site is still syncing. Retry after it finishes.')
+    const result = await pbLandnam.send<{ revision: number; state: MissionState | null }>('/api/solar-fields', { query: { site }, requestKey: null })
+    const identity = result.state?.coreSnapshot ? readSolarFieldIdentity(result.state.coreSnapshot) : undefined
+    if (!result.state || result.state.id !== site || !identity || solarFieldId(identity.bodyId, identity.zone) !== site || !Number.isSafeInteger(result.revision) || result.revision < 1) throw new Error('The saved landing site is not available yet')
+    this.revision = result.revision
+  }
+
   /** Wait for all field revisions before moving the hold into this mission. */
   async transferToMission(runId: string): Promise<Record<string, number>> {
     await this.tail

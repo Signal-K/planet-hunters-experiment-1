@@ -80,6 +80,16 @@ describe('DeliverySystem', () => {
     expect(next.player.transitStartedAt).toBe(3_000)
   })
 
+  it('records the delivered site zone so construction receipts cannot unlock another site', () => {
+    const zoned = state({
+      screen: 'delivery', targetId: 'vesta', deliveryTargetId: 'vesta',
+      player: { ...state().player, missionRunId: 'zoned-run', missionPhase: 'delivery', activeMission: { id: 'parts', label: 'Parts', mission: { customPlan: { work: 'deliver', targetId: 'vesta', zone: 'east' } } } } as GameState['player'],
+    })
+    const next = applyDeliveryUnloadComplete(zoned, 9_000, 3_000)
+    expect(next.player.deliveryReceipts?.['zoned-run']).toMatchObject({ targetId: 'vesta', zone: 'east', cargo: { iron: 3, carbon: 2 } })
+    expect(applyDeliveryUnloadComplete(next, 9_000, 4_000)).toBe(next)
+  })
+
   it('does not start or complete outside the valid delivery phases', () => {
     const hub = state({ screen: 'hub' })
     const transit = state()
