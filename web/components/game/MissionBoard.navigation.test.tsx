@@ -165,18 +165,19 @@ describe('location mission list', () => {
     act(() => root.unmount())
   })
 
-  it('opens a separate outpost landing plan when the player has a lander fitted', () => {
+  it('routes the next location action to its standalone lander mission', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], shipCustomizerParts: { lander: 'lander-module-t1' }, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }, { id: 'orbiter-mars', title: 'Mars orbital insertion', targetId: 'mars', completedAt: 2 }] }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
-    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const accept = vi.fn()
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={accept} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     const click = (testId: string) => act(() => (element.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())
     click('map-node-mars'); click('map-node-mars')
-    const action = element.querySelector('[data-testid="location-next-outpost"]') as HTMLButtonElement
+    const action = element.querySelector('[data-testid="location-next-lander"]') as HTMLButtonElement
     expect(action.disabled).toBe(false)
-    click('location-next-outpost')
-    expect(element.querySelector('[data-testid="mission-planner-open"]')?.getAttribute('data-plan-target')).toBe('mars')
+    click('location-next-lander')
+    expect(accept).toHaveBeenCalledWith('lander-mars', 'mars')
     act(() => root.unmount())
   })
 

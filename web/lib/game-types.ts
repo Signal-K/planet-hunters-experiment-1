@@ -260,6 +260,8 @@ export interface Player {
   clientBuildEvents?: ClientBuildCompletionEvent[]
   clientMissions: Record<string, number>
   completedMissions?: CompletedMissionRecord[]
+  /** Confirmed standalone lander touchdowns, keyed by destination body. */
+  landedSites?: Record<string, { landedAt: number; zone: import('@/lib/data/mission-zone').MissionZone }>
   clientStreaks?: Record<string, number>
   clientCooldowns: Record<string, number>
   researchAnnotations: number

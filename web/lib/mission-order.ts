@@ -12,7 +12,7 @@ export interface LocationGate {
   line: string
 }
 
-type OrderPlayer = Pick<Player, 'chartedBodies' | 'probes' | 'completedMissions' | 'explorationUnlocked'>
+type OrderPlayer = Pick<Player, 'chartedBodies' | 'probes' | 'completedMissions' | 'explorationUnlocked' | 'landedSites' | 'missionsDone' | 'landingResearched'>
 type OrderMission = Pick<Mission, 'id' | 'payload' | 'customPlan' | 'deliveryTargetId' | 'targetId' | 'category'>
 type FlybyCatalog = Pick<Catalog, 'missions'> & { targets?: Array<Pick<Catalog['targets'][number], 'id' | 'name' | 'type'>> }
 
@@ -43,7 +43,8 @@ export function orbiterComplete(player: Pick<Player, 'completedMissions'>, targe
     && !record.failed && (record.targetId === targetId || !record.targetId))
 }
 
-export function surfaceLandingComplete(player: Pick<Player, 'completedMissions'>, targetId: string): boolean {
+export function surfaceLandingComplete(player: Pick<Player, 'completedMissions' | 'landedSites'>, targetId: string): boolean {
+  if (Number.isFinite(player.landedSites?.[targetId]?.landedAt) && (player.landedSites?.[targetId]?.landedAt ?? 0) > 0) return true
   return (player.completedMissions ?? []).some(record => !record.failed
     && /lander|landing|rover|outpost/i.test(record.id)
     && (record.targetId === targetId || (!record.targetId && record.id.endsWith(`-${targetId}`))))
@@ -51,7 +52,8 @@ export function surfaceLandingComplete(player: Pick<Player, 'completedMissions'>
 
 /** Only a lander or rover uses the ground. Orbital instruments stop at the chart. */
 export function isSurfaceMission(mission: OrderMission): boolean {
-  return mission.payload?.type === 'rover'
+  return mission.id?.startsWith('lander-')
+    || mission.payload?.type === 'rover'
     || mission.category === 'free-mining'
     || mission.customPlan?.work === 'mine'
     || mission.customPlan?.work === 'deliver'
@@ -98,6 +100,10 @@ export function missionLocationGate(
   if (isOrbiterMission(mission)) {
     if (targetId && hasFlyby && !flybyComplete(player, targetId)) return { blockedAt: 'flyby', line: `Fly by ${targetName} first.` }
     return null
+  }
+
+  if (mission.id?.startsWith('lander-') && !player.landingResearched && player.missionsDone < 2) {
+    return { blockedAt: 'orbiter', line: 'Complete the flyby and orbital insertion before launching a lander.' }
   }
 
   if (targetId && hasFlyby && isSurfaceMission(mission) && !flybyComplete(player, targetId)) {

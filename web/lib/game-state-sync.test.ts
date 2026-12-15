@@ -103,4 +103,13 @@ describe('resolveGameStateLoad', () => {
 
     expect(mergeRemoteState(current, remote).screen).toBe('missions')
   })
+
+  it('keeps confirmed landing sites through a stale remote merge', () => {
+    const current = { ...DEFAULT_STATE, player: { ...DEFAULT_STATE.player, landedSites: { mars: { landedAt: 20, zone: 'prime' as const } } } }
+    const remote: PartialSave = { player: { landedSites: { moon: { landedAt: 10, zone: 'east' } } } }
+    expect(mergeRemoteState(current, remote).player.landedSites).toEqual({
+      moon: { landedAt: 10, zone: 'east' },
+      mars: { landedAt: 20, zone: 'prime' },
+    })
+  })
 })

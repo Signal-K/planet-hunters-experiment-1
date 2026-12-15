@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import type { Mission } from '@/lib/data/types'
-import { hasFlybyMission, locationStage, missionLocationGate, missionPickGate, orbiterComplete } from './mission-order'
+import { hasFlybyMission, locationStage, missionLocationGate, missionPickGate, orbiterComplete, surfaceLandingComplete } from './mission-order'
 import { flybyComplete } from './systems/SurveyScanSystem'
 
 const flyby: Mission = { id: 'flyby-mars', title: 'Mars flyby', brief: '', tag: '', difficulty: 'L1', locked: false, sequence: 1, targetId: 'mars', requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 }, payout: { francs: 0, affinity: 0 } }
@@ -56,6 +56,17 @@ describe('mission location order', () => {
     const legacy = player({ completedMissions: [{ id: 'flyby-mars', targetId: 'mars' }, { id: 'rover-landing-mars', targetId: 'mars' }] })
     expect(locationStage(legacy, 'mars', true)).toBe('surface')
     expect(orbiterComplete(legacy, 'mars')).toBe(false)
+  })
+
+  it('opens standalone lander only after orbital progression and records a body-specific touchdown', () => {
+    const lander: Mission = { ...flyby, id: 'lander-mars', requires: { ...flyby.requires, lander: true } }
+    const flownBy = player({ completedMissions: [{ id: 'flyby-mars', targetId: 'mars' }] })
+    expect(missionLocationGate(flownBy, lander, 'mars', true, 'Mars')?.line).toContain('flyby and orbital insertion')
+    const orbited = player({ missionsDone: 2, completedMissions: [{ id: 'flyby-mars', targetId: 'mars' }, { id: 'orbiter-mars', targetId: 'mars' }] })
+    expect(missionLocationGate(orbited, lander, 'mars', true, 'Mars')).toBeNull()
+    expect(missionLocationGate(orbited, lander, 'moon', true, 'Moon')?.blockedAt).toBe('chart')
+    expect(surfaceLandingComplete({ landedSites: { mars: { landedAt: 1, zone: 'prime' } }, completedMissions: [] }, 'mars')).toBe(true)
+    expect(surfaceLandingComplete({ landedSites: { mars: { landedAt: 1, zone: 'prime' } }, completedMissions: [] }, 'moon')).toBe(false)
   })
 
   it('does not gate a scan or a delivery chart behind a flyby', () => {

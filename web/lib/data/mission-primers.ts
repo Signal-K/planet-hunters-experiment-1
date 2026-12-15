@@ -113,6 +113,10 @@ export function partitionByOwner<T>(items: T[], missionOf: (item: T) => Mission)
 export function missionTypePrimer(mission: Mission): MissionTypePrimer {
   const owner: MissionTypePrimer['owner'] = isOwnProgramMission(mission) ? 'self' : 'client'
 
+  if (mission.id.startsWith('lander-')) {
+    return { label: 'Standalone lander', summary: 'Fly to the body and make a controlled landing. Touchdown records this site; no rover or mining run is involved.', steps: ['Launch', 'Timed flight', 'Lander descent', 'Touchdown debrief'], owner }
+  }
+
   if (mission.id.startsWith('flyby-')) {
     return { label: 'Flyby', summary: 'Fly to the destination for a close pass without landing or collecting ore.', steps: ['Launch', 'Flyby', 'Debrief'], owner }
   }

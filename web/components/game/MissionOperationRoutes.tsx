@@ -204,6 +204,7 @@ export default function MissionOperationRoutes({
           arrivalAt={game.player.arrivalAt}
           transitStartedAt={game.player.transitStartedAt}
           returning={!!game.player.returningToEarth}
+          requiresOrbitInsertion={game.mission?.payload?.instrumentId === 'body-orbiter'}
           returnNote={game.mission?.customPlan?.work === 'deliver' ? 'Cargo is in your forward cache. Next: return to Earth for the receipt.' : undefined}
           isDelivery={!!game.player.headingToDelivery}
           francs={game.player.francs}
@@ -232,8 +233,14 @@ export default function MissionOperationRoutes({
               game.onDeliveryArrived()
               return
             }
+            if (game.mission?.payload?.instrumentId === 'body-orbiter') {
+              game.setPlayer(player => ({ ...player, missionPhase: 'debrief' }))
+              game.setLastCargo({})
+              game.go('debrief')
+              return
+            }
             const hasLander = landerFitted
-            if (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet') {
+            if (!game.mission?.id.startsWith('lander-') && (game.mission?.payload?.type === 'satellite' || game.mission?.payload?.type === 'deep-space-survey' || game.target?.type === 'exoplanet')) {
               if (game.mission?.payload?.instrumentId === 'planet-scan-satellite' && game.target) {
                 // The payload stays aboard until the destination orbit. The run completes only after its three
                 // orbital readings have charted this body; arrival itself is not a debrief.

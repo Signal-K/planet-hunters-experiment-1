@@ -690,6 +690,14 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
     merged.doneSteps = remoteState.doneSteps ?? {}
   }
 
+  // Site landings are durable milestones; an older remote save must not
+  // erase a confirmed touchdown on this device (or vice versa).
+  merged.player.landedSites = { ...(remoteState.player?.landedSites ?? {}), ...(current.player.landedSites ?? {}) }
+  for (const [targetId, remoteSite] of Object.entries(remoteState.player?.landedSites ?? {})) {
+    const localSite = current.player.landedSites?.[targetId]
+    if (localSite && remoteSite.landedAt > localSite.landedAt) merged.player.landedSites[targetId] = remoteSite
+  }
+
   merged.player.agencyUnlocks = mergeAgencyUnlocks(current.player.agencyUnlocks, remoteState.player?.agencyUnlocks)
   merged.player.agencyLevels = mergeAgencyLevels(current.player.agencyLevels, remoteState.player?.agencyLevels)
   merged.player.legacyProgressImported = !!(current.player.legacyProgressImported || remoteState.player?.legacyProgressImported)
