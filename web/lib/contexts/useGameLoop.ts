@@ -21,7 +21,7 @@ import {
   missionTypePrimer,
 } from '@/lib/data'
 import { applyMiningDone, applyReturnArrived } from '@/lib/systems/MiningSystem'
-import { applyDeliveryArrived, applyDeliveryUnloadComplete } from '@/lib/systems/DeliverySystem'
+import { applyPartsStored, applyDeliveryArrived, applyDeliveryUnloadComplete } from '@/lib/systems/DeliverySystem'
 import { applyLandingTouchdown, applyRedockComplete } from '@/lib/systems/LandingSystem'
 import { applyAssembleFabricatedRocket, applyFabricateRocketPart, applyFreeHaulStore, applyPurchaseRocket, applyRocketStageRecovery, rocketPurchaseRefusal } from '@/lib/systems/EconomySystem'
 import { agencyRocket, agencyTargets, pastRocketTraining } from '@/lib/rockets'
@@ -790,6 +790,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     // change makes the compact layout look like a stack of modal surfaces.
   }, [persistence, setState, stateRef])
 
+  const onPartsStored = useCallback((id: string, cargo: Record<string, number>) => {
+    setState(s => applyPartsStored(s, id, cargo))
+  }, [setState])
+
   const onDeliveryUnloadComplete = useCallback(() => {
     const transitStartedAt = Date.now()
     setState(s => {
@@ -1341,7 +1345,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   return {
     setPlayer, setMissionId, setTargetId, setRocket, setLastCargo,
     onPickMission, onPickTarget, prepareAgencyRocket, onPurchaseRocket, onMoveStagedRocket, onFabricateRocketPart, onAssembleFabricatedRocket, onTransferToLaunchpad, onDismantleStagedRocket, onLaunch, onRedeemFragments, onCombineFragments, resumeMissionRun,
-    onMiningDone, onDeliveryArrived, onDeliveryUnloadComplete, onReturnArrived, onDebriefDone, onHomeDelivery, onSellToClient,
+    onMiningDone, onDeliveryArrived, onPartsStored, onDeliveryUnloadComplete, onReturnArrived, onDebriefDone, onHomeDelivery, onSellToClient,
     onLandingTouchdown, onRedockComplete,
     gainResearchXP, startSurveyScan, aimSurveyScan, captureSurveyScan, cancelSurveyScan, resolveSurveyScan, unlockBlueprint,
   }

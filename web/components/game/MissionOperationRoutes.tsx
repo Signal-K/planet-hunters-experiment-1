@@ -27,7 +27,7 @@ import { DEBRIS_PRESETS, applyDebrisMined, getSkyEvent } from '@/lib/data/sky-ev
 import { debrisNow } from '@/lib/hooks/useDebrisEvent'
 import { FIREBALL_2026_BADGE, FIREBALL_SUBJECT_ID, grantFireballCatch } from '@/lib/orionids/fireball'
 import { stampPlayer } from '@/lib/game-state-write'
-import { pbLandnam } from '@/lib/pb-landnam'
+import { guestDeliveryRunId } from '@/lib/takeon/GuestSolarFieldSync'
 import { solarFieldId } from '@/lib/takeon/SolarFieldSync'
 import { constructionPartsDelivered } from '@/lib/mission-planner'
 import { showerForRunMission, showerForResource } from '@/lib/data/showers'
@@ -488,7 +488,11 @@ export default function MissionOperationRoutes({
         && game.mission.customPlan.targetId === berth.id
         && game.player.landedSites?.[berth.id]?.zone === game.mission.customPlan.zone
       const constructionSiteId = constructionPartsPlan ? solarFieldId(berth.id, game.mission.customPlan?.zone) : undefined
-      const pendingPartsReceipts = constructionPartsPlan ? { ...game.player.deliveryReceipts, [`pending:${game.player.missionRunId ?? game.mission.id}`]: { targetId: berth.id, zone: game.mission.customPlan!.zone!, cargo: game.lastCargo ?? {}, at: Date.now() } } : game.player.deliveryReceipts
+      const receiptId = game.stageGuestMode && constructionSiteId && game.player.deliveryUnloadStartedAt
+        ? guestDeliveryRunId(game.player.missionRunId, game.mission.id, game.player.deliveryUnloadStartedAt)
+        : game.player.missionRunId
+      const storedReceipt = receiptId ? game.player.deliveryReceipts?.[receiptId] : undefined
+      const pendingPartsReceipts = constructionPartsPlan && !storedReceipt ? { ...game.player.deliveryReceipts, [receiptId ?? 'pending']: { targetId: berth.id, zone: game.mission.customPlan!.zone!, cargo: game.lastCargo ?? {}, at: Date.now() } } : game.player.deliveryReceipts
       const solarPartsComplete = constructionPartsPlan && constructionPartsDelivered({ deliveryReceipts: pendingPartsReceipts }, berth.id, game.mission.customPlan!.zone!)
       return (
         <DeliveryScreen
@@ -504,13 +508,12 @@ export default function MissionOperationRoutes({
           useTakeonDropoff={game.player.missionsDone === TRANSPORT_LESSON_MISSIONS_DONE || (game.mission.customPlan?.work === 'deliver' && game.mission.customPlan.zone !== undefined && game.mission.customPlan.targetId === berth.id)}
           solarSiteId={constructionSiteId}
           stageGuestMode={game.stageGuestMode}
-          runId={game.player.missionRunId}
+          key={JSON.stringify([game.stageGuestMode, game.authUserId, constructionSiteId, receiptId])}
+          runId={receiptId}
+          ownerId={game.authUserId ?? undefined}
+          storedCargo={storedReceipt?.targetId === berth.id && storedReceipt.zone === game.mission.customPlan?.zone ? storedReceipt.cargo : undefined}
+          onPartsStored={game.onPartsStored}
           solarPartsComplete={solarPartsComplete}
-          onSolarPartsDelivered={constructionSiteId && !game.stageGuestMode ? async () => {
-            const runId = game.player.missionRunId
-            if (!runId) throw new Error('Delivery run is not saved yet. Pause and retry.')
-            await pbLandnam.send('/api/solar-fields/parts-delivery', { method: 'POST', body: { site: constructionSiteId, runId }, requestKey: null })
-          } : undefined}
           rocketImageSrc={rocketDisplay.img}
         />
       )

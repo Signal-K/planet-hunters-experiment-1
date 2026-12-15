@@ -565,6 +565,7 @@ export interface GameActions {
   resumeMissionRun: (key: string) => void
   onMiningDone: (cargo: Record<string, number>) => void
   onDeliveryArrived: () => void
+  onPartsStored: (id: string, cargo: Record<string, number>) => void
   onDeliveryUnloadComplete: () => void
   onReturnArrived: () => void
   /** Spend hauled ore on the next Laser Capacitor level; no-ops unless the player is still at `expectedLevel` and has the ore spare beyond `reservedUnits`. */

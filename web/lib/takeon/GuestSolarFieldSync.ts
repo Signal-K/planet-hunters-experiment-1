@@ -3,7 +3,7 @@ import { isStageGuestAllowedOnCurrentHost } from '@/lib/stage-guest'
 import { solarFieldId } from './SolarFieldSync'
 import { readSolarFieldIdentity } from './solarFieldIdentity'
 
-type GuestField = MissionState & { landnamPartsRuns?: Record<string, true> }
+type GuestField = MissionState & { landnamPartsRuns?: Record<string, true | Record<string, number>> }
 const resources: Readonly<Partial<Record<string, ResourceKey>>> = {
   aluminium: 'iron-plate', silicon: 'silica', nickel: 'titanium',
 }
@@ -40,7 +40,7 @@ export function applyGuestParts(state: GuestField, runId: string, cargo: Record<
   const cargoUsed = used + amount
   return {
     ...state,
-    landnamPartsRuns: { ...state.landnamPartsRuns, [receipt]: true },
+    landnamPartsRuns: { ...state.landnamPartsRuns, [receipt]: { ...cargo } },
     rover: { ...state.rover, cargo: roverCargo, cargoUsed },
     coreSnapshot: JSON.stringify({ ...snapshot, rover: { ...snapshot.rover, cargo: roverCargo, cargoUsed } }),
   }
@@ -63,6 +63,17 @@ export class GuestSolarFieldSync extends LocalSync {
   override async saveMission(state: GuestField, roverName: string): Promise<void> {
     const old = await this.loadMission(state.id) as GuestField | null
     await super.saveMission({ ...state, landnamPartsRuns: { ...old?.landnamPartsRuns, ...state.landnamPartsRuns } } as GuestField, roverName)
+  }
+
+  async recoverParts(site: string, runId: string, planned: Record<string, number>): Promise<Record<string, number> | null> {
+    const field = await this.loadMission(site) as GuestField | null
+    if (!field) return null
+    const identity = readSolarFieldIdentity(field.coreSnapshot)
+    if (field.id !== site || !identity || solarFieldId(identity.bodyId, identity.zone) !== site) throw new Error('Saved field belongs to another location')
+    const receipt = field.landnamPartsRuns?.['run:' + runId]
+    // Earlier receipts recorded only success. The original flight plan fixes
+    // the one mineral and amount even if the rover has since spent the parts.
+    return receipt === true ? { ...planned } : receipt ?? null
   }
 
   async receiveParts(site: string, runId: string, cargo: Record<string, number>): Promise<void> {

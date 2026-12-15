@@ -101,6 +101,20 @@ export class SolarFieldSync extends LandnamSync {
     this.revision = result.revision
   }
 
+  /** The server commits the field and immutable owner/run receipt atomically.
+   * Journal a requested dump before POST so a lost response can replay that
+   * exact request before a reopened rover can save a stale field. */
+  async partsReceipt(site: string, runId: string, owner: string, recoverOnly: boolean): Promise<Record<string, number> | null> {
+    if (!owner || pbLandnam.authStore.record?.id !== owner || !pbLandnam.authStore.token) throw new Error('Reconnect to check the delivery receipt')
+    const key = `landnam-parts-request:${owner}:${site}:${runId}`
+    if (recoverOnly && !localStorage.getItem(key)) return null
+    localStorage.setItem(key, '1')
+    const receipt = await pbLandnam.send<SolarReceipt>('/api/solar-fields/parts-delivery', { method: 'POST', body: { site, runId }, requestKey: null })
+    if (pbLandnam.authStore.record?.id !== owner || receipt.site !== site || receipt.runId !== runId ||
+        !receipt.cargo || Object.keys(receipt.cargo).length !== 1 || !Object.values(receipt.cargo).every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Invalid construction delivery receipt')
+    return receipt.cargo
+  }
+
   /** Wait for all field revisions before moving the hold into this mission. */
   async transferToMission(runId: string): Promise<Record<string, number>> {
     await this.tail

@@ -537,6 +537,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       resumeMissionRun: loop.resumeMissionRun,
       onMiningDone: loop.onMiningDone,
       onDeliveryArrived: loop.onDeliveryArrived,
+      onPartsStored: loop.onPartsStored,
       onDeliveryUnloadComplete: loop.onDeliveryUnloadComplete,
       onReturnArrived: loop.onReturnArrived,
       onLandingTouchdown: loop.onLandingTouchdown,

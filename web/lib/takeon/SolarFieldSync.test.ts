@@ -27,6 +27,23 @@ beforeEach(() => {
 })
 
 describe('versioned solar fields', () => {
+  it('replays only an account’s requested parts dump after a lost response', async () => {
+    const journal = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => journal.get(k), setItem: (k: string, v: string) => journal.set(k, v) })
+    try {
+      const run = 'delivery-run-1'
+      expect(await new SolarFieldSync().partsReceipt(id, run, 'player', true)).toBeNull()
+      expect(mocks.send).not.toHaveBeenCalled()
+      mocks.send.mockRejectedValueOnce(new Error('connection lost'))
+      await expect(new SolarFieldSync().partsReceipt(id, run, 'player', false)).rejects.toThrow('connection lost')
+      await expect(new SolarFieldSync().partsReceipt(id, run, 'other-player', true)).rejects.toThrow('Reconnect')
+      expect(mocks.send).toHaveBeenCalledTimes(1)
+      mocks.send.mockResolvedValueOnce({ site: id, runId: run, cargo: { silicon: 4 } })
+      expect(await new SolarFieldSync().partsReceipt(id, run, 'player', true)).toEqual({ silicon: 4 })
+      expect(mocks.send.mock.calls[0]).toEqual(mocks.send.mock.calls[1])
+      expect(await new SolarFieldSync().partsReceipt(id, 'another-run', 'player', true)).toBeNull()
+    } finally { vi.unstubAllGlobals() }
+  })
   it('does not open a second revision chain while an older save is queued', async () => {
     mocks.legacyHas.mockResolvedValue(true)
     await expect(new SolarFieldSync().loadMission(id)).rejects.toThrow('earlier field save')

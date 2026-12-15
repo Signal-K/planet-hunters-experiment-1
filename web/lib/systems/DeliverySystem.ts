@@ -45,6 +45,20 @@ export function applyDeliveryArrived(
   }
 }
 
+/** Commit the ship manifest at dump time while the rover is still on site. */
+export function applyPartsStored(state: GameState, key: string, cargo: Record<string, number>): GameState {
+  const player = state.player
+  const plan = player.activeMission?.mission?.customPlan
+  const expected = player.missionRunId ?? `guest:${state.missionId}:${player.deliveryUnloadStartedAt}`
+  if (state.screen !== 'delivery' || player.missionPhase !== 'delivery' || !player.headingToDelivery ||
+      key !== expected || plan?.work !== 'deliver' || !plan.zone || plan.targetId !== state.deliveryTargetId ||
+      Object.keys(cargo).length !== 1 || cargo[plan.mineral] !== plan.amount || !(plan.amount > 0)) return state
+  if (player.deliveryReceipts?.[key] && !Object.keys(state.lastCargo ?? {}).length && state.deliveredCargo?.[plan.mineral] === plan.amount) return state
+  return { ...state, lastCargo: {}, deliveredCargo: { ...cargo }, player: { ...player, deliveryReceipts: {
+    ...player.deliveryReceipts, [key]: { targetId: plan.targetId, zone: plan.zone, at: player.deliveryUnloadStartedAt ?? Date.now(), cargo: { ...cargo } },
+  } } }
+}
+
 /**
  * Empty the ship into the delivery-target depot, retain a contract receipt,
  * and begin the Earth-return transit leg.
@@ -65,12 +79,14 @@ export function applyDeliveryUnloadComplete(
 
   const plan = state.player.activeMission?.mission?.customPlan
   const key = state.player.missionRunId ?? `${state.missionId}:${state.player.missionStartedAt ?? state.player.transitStartedAt ?? 'current'}`
-  const receipt = plan?.work === 'deliver' && !state.player.deliveryReceipts?.[key]
+  const partsKey = state.player.missionRunId ?? `guest:${state.missionId}:${state.player.deliveryUnloadStartedAt}`
+  const previouslyStored = plan?.work === 'deliver' && !!plan.zone && !!state.player.deliveryReceipts?.[partsKey] && !Object.keys(state.lastCargo).length && !!state.deliveredCargo
+  const receipt = !previouslyStored && plan?.work === 'deliver' && !state.player.deliveryReceipts?.[key]
     ? { [key]: { targetId: state.deliveryTargetId, cargo: { ...state.lastCargo }, at: transitStartedAt, ...(plan.zone ? { zone: plan.zone } : {}) } } : {}
   return {
     ...state,
     lastCargo: {},
-    deliveredCargo: { ...state.lastCargo },
+    deliveredCargo: previouslyStored ? state.deliveredCargo : { ...state.lastCargo },
     screen: 'flight',
     player: {
       ...state.player,

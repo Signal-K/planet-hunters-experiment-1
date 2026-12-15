@@ -10,7 +10,7 @@ import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
-import { guestDeliveryRunId, GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
+import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
 import PlayerOutpostField from './PlayerOutpostField'
 import { formatCurrency, formatCountdown } from '@/lib/format'
 import { SceneActions, SceneCard, SceneGhost, SceneMeter, SceneMeterHead, SceneNote, ScenePill, ScenePrimary, SceneRow, SceneRows, SceneTop, SceneVignette } from '@/components/game/hud/SceneChrome'
@@ -36,7 +36,9 @@ interface DeliveryScreenProps {
   stageGuestMode?: boolean
   runId?: string
   solarPartsComplete?: boolean
-  onSolarPartsDelivered?: () => Promise<void>
+  ownerId?: string
+  storedCargo?: Record<string, number>
+  onPartsStored: (id: string, cargo: Record<string, number>) => void
   rocketImageSrc?: string
 }
 
@@ -55,7 +57,7 @@ export default function DeliveryScreen({
   stageGuestMode = false,
   runId,
   solarPartsComplete = false,
-  onSolarPartsDelivered,
+  ownerId, storedCargo, onPartsStored,
   rocketImageSrc,
 }: DeliveryScreenProps) {
   const help = useHelp('delivery')
@@ -119,28 +121,65 @@ export default function DeliveryScreen({
   const handleTakeonReady = useCallback(() => { takeonStarted.current = true; setTakeonError(false); setTakeonReady(true) }, [])
   const handleTakeonError = useCallback(() => { if (!takeonStarted.current) setTakeonError(true) }, [])
 
+  const [checkedReceipt, setCheckedReceipt] = useState(!solarSiteId)
+  const [receiptAttempt, setReceiptAttempt] = useState(0)
+  const inFlight = useRef(false)
+  const plan = mission.customPlan
+  const confirmReceipt = useCallback((id: string, manifest: Record<string, number>) => {
+    if (plan?.work !== 'deliver' || Object.keys(manifest).length !== 1 || manifest[plan.mineral] !== plan.amount) throw new Error('Delivery receipt does not match the flight manifest')
+    onPartsStored(id, manifest)
+    setDumped(true)
+  }, [plan, onPartsStored])
+
+  useEffect(() => {
+    if (!solarSiteId) return
+    let active = true
+    async function reconcile() {
+      if (!runId || !solarSiteId || !plan) throw new Error('Delivery run is not saved yet. Pause and retry.')
+      let manifest
+      if (solarFieldAdapter instanceof GuestSolarFieldSync) {
+        manifest = await solarFieldAdapter.recoverParts(solarSiteId, runId, { [plan.mineral]: plan.amount })
+        if (!manifest && storedCargo) throw new Error('The stored delivery has no matching site receipt.')
+      } else {
+        manifest = storedCargo ?? await solarFieldAdapter.partsReceipt(solarSiteId, runId, ownerId ?? '', true)
+      }
+      if (!active) return
+      if (manifest) { confirmReceipt(runId, manifest); setDumpError(null) }
+      setCheckedReceipt(true)
+    }
+    void reconcile().catch(error => {
+      if (active) { setCheckedReceipt(false); setDumpError(error instanceof Error ? error.message : 'Could not check delivery receipt') }
+    })
+    return () => { active = false }
+  }, [solarSiteId, runId, ownerId, plan, storedCargo, solarFieldAdapter, confirmReceipt, receiptAttempt])
+
   const handleDump = useCallback(() => {
-    if (!takeonReady) return
-    if (solarSiteId && (onSolarPartsDelivered || solarFieldAdapter instanceof GuestSolarFieldSync)) {
+    if (!takeonReady || !checkedReceipt || dumped || inFlight.current) return
+    if (solarSiteId) {
+      inFlight.current = true
       void (async () => {
         try {
           const saved = await takeonRef.current?.saveNow()
           if (!saved) throw new Error('The saved landing site is not ready')
           await takeonRef.current?.stopSaving()
+          if (!runId) throw new Error('Delivery run is not saved yet. Pause and retry.')
           if (solarFieldAdapter instanceof GuestSolarFieldSync) {
-            const receiptId = guestDeliveryRunId(runId, mission.id, startedAt)
-            await solarFieldAdapter.receiveParts(solarSiteId, receiptId, cargo)
+            await solarFieldAdapter.receiveParts(solarSiteId, runId, cargo)
+            confirmReceipt(runId, cargo)
           } else {
             await solarFieldAdapter.flushSite()
-            await onSolarPartsDelivered?.()
+            const receipt = await solarFieldAdapter.partsReceipt(solarSiteId, runId, ownerId ?? '', false)
+            if (!receipt) throw new Error('Missing delivery receipt')
+            confirmReceipt(runId, receipt)
           }
           setDumpError(null)
-          setDumped(true)
         } catch (error) {
           setDumpError(error instanceof Error ? error.message : 'Could not save construction parts at this site. Retry.')
           setTakeonReady(false)
+          setCheckedReceipt(false)
+          setReceiptAttempt(attempt => attempt + 1)
           setTakeonAttempt(attempt => attempt + 1)
-        }
+        } finally { inFlight.current = false }
       })()
       return
     }
@@ -155,7 +194,7 @@ export default function DeliveryScreen({
       captureGameEvent('delivery_cargo_dump_failed', { cargo_units: cargoUnits })
       setDumpError(cargoUnits > 0 ? 'PARK BESIDE THE DEPOT CACHE' : 'NO CARGO IN ROVER HOLD')
     }
-  }, [cargo, cargoUnits, mission.id, onSolarPartsDelivered, runId, solarFieldAdapter, solarSiteId, startedAt, takeonReady])
+  }, [cargo, cargoUnits, checkedReceipt, confirmReceipt, dumped, ownerId, runId, solarFieldAdapter, solarSiteId, takeonReady])
 
   // The interactive Takeon dropoff (useTakeonDropoff) doesn't use `now` at
   // all — `progress`/`remainingMs` are dead in that branch — but this timer
@@ -223,7 +262,7 @@ export default function DeliveryScreen({
             {rocketImageSrc && <img className={styles.landedShip} src={rocketImageSrc} alt="" />}
             <SceneMeterHead kicker={roverReturned ? 'ROVER REDOCKED' : dumped ? solarSiteId ? 'PARTS STORED AT SITE' : 'MINERALS UNLOADED' : 'DRIVE TO THE BUILDING SITE'} value={roverReturned ? 'LAUNCH READY' : dumped ? 'UNLOADED' : 'MANUAL'} />
           </div>
-          {manifest}
+          {dumped && solarSiteId ? <SceneNote>Ship hold empty.</SceneNote> : manifest}
           {!ownDelivery && fee}
           {dumpError && <SceneNote>{dumpError}</SceneNote>}
           {takeonError && <SceneNote>The surface could not be opened. Your cargo remains on the mission; retry or pause at the hub.</SceneNote>}
@@ -231,7 +270,9 @@ export default function DeliveryScreen({
           {roverReturned && <SceneNote>Rover secured. The ship is ready to launch for Earth.</SceneNote>}
         </SceneCard>}
         actions={<SceneActions>
-          {!dumped ? (
+          {!checkedReceipt ? (
+            <ScenePrimary disabled={!dumpError} onClick={() => setReceiptAttempt(n => n + 1)}>{dumpError ? 'Retry delivery check' : 'Checking delivery receipt'}</ScenePrimary>
+          ) : !dumped ? (
             <ScenePrimary testId="delivery-dump-cargo" disabled={!takeonReady && !takeonError} onClick={takeonError ? () => { setTakeonError(false); setTakeonAttempt(attempt => attempt + 1) } : handleDump}>
               {takeonError ? 'Retry surface' : takeonReady ? 'Dump cargo at building site' : 'Preparing rover'}
             </ScenePrimary>
@@ -246,7 +287,8 @@ export default function DeliveryScreen({
         overlay={help.layer}
       >
         <div className={styles.stage}>
-          <TakeOnMount
+          {checkedReceipt && <TakeOnMount
+            readOnly={!!solarSiteId && dumped}
             key={takeonAttempt}
             ref={takeonRef}
             missionId={solarSiteId ?? `tutorial-delivery-${mission.id}`}
@@ -265,7 +307,7 @@ export default function DeliveryScreen({
             onReady={handleTakeonReady}
             onError={handleTakeonError}
             className={styles.takeonMount}
-          />
+          />}
           {!dumped && <div className={`${styles.siteLock} lock-on`} data-testid="delivery-site-lock" aria-hidden="true" />}
         </div>
         <SceneVignette />

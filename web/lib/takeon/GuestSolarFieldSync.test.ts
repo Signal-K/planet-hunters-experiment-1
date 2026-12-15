@@ -30,6 +30,11 @@ describe('guest solar construction deliveries', () => {
     const saved = await reopened.loadMission(state.id)
     expect(saved?.rover.cargo).toEqual({ silica: 4 })
     expect(JSON.parse(saved!.coreSnapshot!).rover).toMatchObject({ cargo: { silica: 4 }, cargoUsed: 4 })
+    expect(await reopened.recoverParts(state.id, 'run-1', { silicon: 4 })).toEqual({ silicon: 4 })
+    // The parked staging build stored a boolean receipt. Its flight plan
+    // still fixes the manifest, even after the pilot has used the rover.
+    await reopened.saveMission({ ...saved!, landnamPartsRuns: { 'run:run-1': true } }, 'Mule')
+    expect(await reopened.recoverParts(state.id, 'run-1', { silicon: 4 })).toEqual({ silicon: 4 })
     // The engine does not know about the host receipt when saving a new snapshot.
     await reopened.saveMission({ ...state, rover: saved!.rover, coreSnapshot: saved!.coreSnapshot }, 'Mule')
     await reopened.receiveParts(state.id, 'run-1', { silicon: 4 })
