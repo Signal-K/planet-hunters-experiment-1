@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { Target } from '@/lib/data'
 import type { RocketLivery } from '@/lib/flight/looks'
+import { ROCKET_MODELS } from '@/lib/data/rockets'
 import type { FlightState } from '@takeon/flight-engine'
 
 type Vec3 = [number, number, number]
@@ -86,6 +87,7 @@ function styleFor(target:Target){if(target.id==='earth')return 2;if(['jupiter','
 /** Full 3D transit landscape: lit body, orbit and ship are geometry, not sprites composited over a plane. */
 export default function Transit3DScene({target,progress,livery,boosting=false,separated=false,rocketId,flightState}: {target:Target;progress:number;livery:RocketLivery;boosting?:boolean;separated?:boolean;rocketId?:string;flightState:()=>FlightState|null}) {
   const canvasRef=useRef<HTMLCanvasElement>(null)
+  const fallbackRocket = ROCKET_MODELS.find(model => model.id === rocketId)?.img ?? ROCKET_MODELS[0].img
   const latest=useRef({target,progress,livery,boosting,separated,rocketId,flightState}); latest.current={target,progress,livery,boosting,separated,rocketId,flightState}
   useEffect(()=>{
     const canvas=canvasRef.current;if(!canvas)return
@@ -130,9 +132,14 @@ export default function Transit3DScene({target,progress,livery,boosting=false,se
     canvas.dataset.ready='true';raf=requestAnimationFrame(draw)
     return()=>{disposed=true;cancelAnimationFrame(raf);observer.disconnect();gl.deleteProgram(p);for(const buffer of buffers.values())gl.deleteBuffer(buffer);if(vao)gl.deleteVertexArray(vao)}
   },[])
-  return <>
-    <canvas ref={canvasRef} className="transit-3d-canvas" data-testid="transit-3d-scene" data-vehicle={rocketId ?? 'unknown'} data-stage={separated ? 'upper' : 'stack'} aria-label={`${target.name} and the rocket in flight`} />
-  </>
+  return <div className="transit-scene" data-testid="transit-3d-scene" data-vehicle={rocketId ?? 'unknown'} data-stage={separated ? 'upper' : 'stack'}>
+    <div className="transit-scene-fallback" aria-hidden="true">
+      <span className="transit-scene-stars" />
+      <span className={`transit-scene-moon transit-scene-body-${target.id}`} />
+      <img className="transit-scene-rocket" src={fallbackRocket} alt="" />
+    </div>
+    <canvas ref={canvasRef} className="transit-3d-canvas" aria-label={`${target.name} and the rocket in flight`} />
+  </div>
 }
 
 function hexColor(value:string):[number,number,number]{const clean=value.replace('#','');return[0,2,4].map(start=>parseInt(clean.slice(start,start+2),16)/255) as [number,number,number]}
