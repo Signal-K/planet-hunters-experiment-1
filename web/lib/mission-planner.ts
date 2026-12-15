@@ -143,12 +143,16 @@ export function deliveryCache(player: Pick<Player, 'deliveryReceipts'>, targetId
   return cargo
 }
 
-export function constructionPartsDelivered(player: Pick<Player, 'deliveryReceipts'>, targetId: string, zone: MissionZone): boolean {
+export function constructionShipments(player: Pick<Player, 'deliveryReceipts'>, targetId: string, zone: MissionZone): Record<string, number> {
   const delivered: Record<string, number> = {}
   for (const receipt of Object.values(player.deliveryReceipts ?? {})) {
     if (receipt.targetId !== targetId || receipt.zone !== zone) continue
     for (const [mineral, amount] of Object.entries(receipt.cargo)) delivered[mineral] = (delivered[mineral] ?? 0) + amount
   }
+  return delivered
+}
+export function constructionPartsDelivered(player: Pick<Player, 'deliveryReceipts'>, targetId: string, zone: MissionZone): boolean {
+  const delivered = constructionShipments(player, targetId, zone)
   return Object.entries(CONSTRUCTION_PARTS_REQUIREMENTS).every(([mineral, amount]) => (delivered[mineral] ?? 0) >= amount)
 }
 

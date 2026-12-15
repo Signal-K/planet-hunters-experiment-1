@@ -4,7 +4,7 @@
 import { isInnerSystemBody } from '@/lib/inner-system'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import dynamic from 'next/dynamic'
-import { outpostMissionPlan, plannerTargets, plannerMinerals, planQuote, constructionPartsDelivered, CONSTRUCTION_PARTS_REQUIREMENTS, type MissionPlan } from '@/lib/mission-planner'
+import { outpostMissionPlan, plannerTargets, plannerMinerals, planQuote, constructionShipments, constructionPartsDelivered, CONSTRUCTION_PARTS_REQUIREMENTS, type MissionPlan } from '@/lib/mission-planner'
 import { BUILDER_SLOTS, asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
 import { supportsSolarField } from '@/lib/takeon/solarField'
@@ -43,6 +43,7 @@ import { clearMissionBoardTab, rememberMissionBoardTab, pendingMissionBoardEvent
 import { contractGroup, type ContractGroup } from '@/lib/contract-groups'
 import { orionidsArchiveUnlocked, orionidsRunAvailable } from '@/lib/orionids/access'
 import ScreenFrame from '@/components/layout/frame/ScreenFrame'
+import { MoonConstructionPanel } from './MoonConstructionPanel'
 import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
@@ -63,6 +64,7 @@ const MissionPlannerScreen = dynamic(() => import('@/components/game/screens/Mis
 interface MissionBoardProps {
   catalog: Catalog
   player: Player
+  ownerId?: string | null
   localOnly?: boolean
   initialPlan?: MissionPlan
   cards: MissionRelayCardModel[]
@@ -582,7 +584,7 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
 }
 
 export default function MissionBoard({
-  catalog, player, localOnly = false, initialPlan, cards, onAccept, onClose, onOpenWorkshop, onOpenEvent, onPickTarget, onStartScan, onAimScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
+  catalog, player, localOnly = false, ownerId, initialPlan, cards, onAccept, onClose, onOpenWorkshop, onOpenEvent, onPickTarget, onStartScan, onAimScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
   onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
   const [scanTarget, setScanTarget] = useState<string | null>(() => {
@@ -764,7 +766,8 @@ export default function MissionBoard({
   const rememberedOutpostPlan = picked ? Object.values(player.missionPlans ?? {}).filter(plan => plan.targetId === picked.id && plan.work === 'mine' && !!plan.zone).sort((a, b) => b.createdAt - a.createdAt)[0] : undefined
   const outpostPlan = picked ? rememberedOutpostPlan ?? outpostMissionPlan(picked) ?? undefined : undefined
   const outpostQuote = outpostPlan ? planQuote(outpostPlan, player, catalog) : null
-  const deliveredParts = picked ? Object.values(player.deliveryReceipts ?? {}).filter(receipt => receipt.targetId === picked.id && receipt.zone === player.landedSites?.[picked.id]?.zone).reduce((sum, receipt) => { for (const [mineral, amount] of Object.entries(receipt.cargo)) sum[mineral] = (sum[mineral] ?? 0) + amount; return sum }, {} as Record<string, number>) : {}
+  const landing = picked && player.landedSites?.[picked.id]
+  const deliveredParts = picked && landing ? constructionShipments(player, picked.id, landing.zone) : {}
   const partsMinerals = picked ? plannerMinerals(player, picked, catalog, 'deliver').filter(mineral => Object.prototype.hasOwnProperty.call(CONSTRUCTION_PARTS_REQUIREMENTS, mineral)) : []
   const partsMineral = partsMinerals.find(mineral => (deliveredParts[mineral] ?? 0) < (CONSTRUCTION_PARTS_REQUIREMENTS[mineral] ?? 1)) ?? partsMinerals[0] ?? ''
   const partsAmount = Math.min(Math.max(1, (CONSTRUCTION_PARTS_REQUIREMENTS[partsMineral] ?? 1) - (deliveredParts[partsMineral] ?? 0)), player.stash?.[partsMineral] ?? 1)
@@ -781,6 +784,7 @@ export default function MissionBoard({
   const landedAtLocation = !!picked && !!player.hasLanded && (player.activeMission?.target?.id === picked.id || player.activeMission?.mission?.targetId === picked.id)
   const landingRecorded = !!picked && surfaceLandingComplete(player, picked.id)
   const standaloneLandingRecorded = !!picked && Number.isFinite(player.landedSites?.[picked.id]?.landedAt) && (player.landedSites?.[picked.id]?.landedAt ?? 0) > 0
+  const moonSite = picked?.id === 'moon' && standaloneLandingRecorded ? player.landedSites?.moon : undefined
   const legacyLandingRecorded = landingRecorded && !standaloneLandingRecorded
   const outpostBuilt = typeof player.firstOutpostPlacedAt === 'number' && Number.isFinite(player.firstOutpostPlacedAt) && player.firstOutpostPlacedAt > 0
   const alternateLandingTarget = picked ? plannerTargets(player, catalog, 'mine')
@@ -929,6 +933,7 @@ export default function MissionBoard({
   const scanningTarget = catalog.targets.find(target => target.id === scanTarget) ?? (scanAnomaly ? { ...catalog.targets.find(target => target.type === 'asteroid')!, id: scanAnomaly.id, name: scanAnomaly.type === 'comet' ? 'Comet' : 'Near-Earth asteroid' } : null)
   if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onAimScan={onAimScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
 
+  const moonConstructionPanel = moonSite && picked && <MoonConstructionPanel key={JSON.stringify([moonSite.zone, localOnly, ownerId])} target={picked} zone={moonSite.zone} guest={localOnly} owner={ownerId} receipts={player.deliveryReceipts} canAct={!player.activeMission} onPlan={!plannerOpen ? openPartsPlan : undefined} />
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor, '--location-width': locationPanelWidth } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
       <ScreenFrame surface="solar-system-map" scene={{ kind: 'solar-system-map', view: 'inner', selectedLocationId: pickedId }} chrome="floating">
@@ -947,7 +952,9 @@ export default function MissionBoard({
           <span className={styles.explorationLabel} data-testid="location-progress-label">EXPLORATION · {explorationStatus}</span><h2>{locationName ?? 'Choose a location'}</h2>
         </div>{locationName && <button type="button" className={styles.clearFilter} aria-label="Back to map" onClick={() => { setPlannerOpen(false); setPickedId(null); setRunId(null) }}>Back to map</button>}</header>
         {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={() => setSourceMineral(null)}>Show all locations</button></p>}
-        {plannerOpen && pickedId ? <div className={styles.locationPlanner} data-testid="mission-planner-open" data-plan-target={plannerForOutpost ? outpostPlan?.targetId : pickedId}><MissionPlannerScreen embedded construction={plannerForParts} player={player} catalog={catalog} initialPlan={plannerForParts ? partsPlan : plannerForOutpost ? outpostPlan : initialPlan} initialTargetId={pickedId} onBack={() => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false) }} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false); setScanTarget(id) }} /></div> : locationName && picked && <div className={styles.locationMissions}>
+
+        {plannerOpen && pickedId ? <div className={styles.locationPlanner} data-testid="mission-planner-open" data-plan-target={plannerForOutpost ? outpostPlan?.targetId : pickedId}>{plannerForParts && moonConstructionPanel}<MissionPlannerScreen embedded construction={plannerForParts} player={player} catalog={catalog} initialPlan={plannerForParts ? partsPlan : plannerForOutpost ? outpostPlan : initialPlan} initialTargetId={pickedId} onBack={() => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false) }} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false); setScanTarget(id) }} /></div> : locationName && picked && <div className={styles.locationMissions}>
+          {moonConstructionPanel}
           <section className={styles.locationProgression} aria-label={`${locationName} progress`} data-testid="location-next-action">
             <h3>Scan · flyby · orbiter · lander · outpost</h3>
             <ol className={styles.locationProgressSteps} aria-label="Outpost progression">
@@ -955,11 +962,12 @@ export default function MissionBoard({
               <li data-state={flybyComplete(player, picked.id) ? 'done' : selectedLocationScanned ? 'current' : 'locked'}>Flyby <small>{flybyComplete(player, picked.id) ? 'Complete' : selectedLocationScanned ? 'Next' : 'After scan'}</small></li>
               <li data-state={orbiterComplete(player, picked.id) ? 'done' : flybyComplete(player, picked.id) ? 'current' : 'locked'}>Orbiter <small>{orbiterComplete(player, picked.id) ? 'Stable orbit' : flybyComplete(player, picked.id) ? 'Next' : 'After flyby'}</small></li>
               <li data-state={surfaceUnsupported ? 'unsupported' : landedAtLocation || landingRecorded ? 'done' : surfaceReady ? 'current' : 'locked'}>Lander <small>{surfaceUnsupported ? 'Unsupported' : landedAtLocation || landingRecorded ? 'Landed' : !surfaceReady ? 'After orbit' : !landerUnlocked ? `Locked · ${Math.min(2, player.missionsDone)}/2 missions` : !landerFitted ? 'Unlocked · not fitted' : 'Lander fitted'}</small></li>
-              <li data-state={surfaceUnsupported ? 'unsupported' : outpostBuilt ? 'done' : standaloneLandingRecorded ? 'current' : landedAtLocation ? 'current' : 'locked'}>Parts & outpost <small>{surfaceUnsupported ? 'Unsupported' : outpostBuilt ? 'Built' : standaloneLandingRecorded ? partsDelivered ? 'Parts delivered' : 'Send parts' : landedAtLocation ? 'Build at site' : 'After touchdown'}</small></li>
+              <li data-state={surfaceUnsupported ? 'unsupported' : outpostBuilt ? 'done' : standaloneLandingRecorded ? 'current' : landedAtLocation ? 'current' : 'locked'}>Parts & outpost <small>{surfaceUnsupported ? 'Unsupported' : moonSite ? 'See site stock' : outpostBuilt ? 'Built' : standaloneLandingRecorded ? partsDelivered ? 'Parts delivered' : 'Send parts' : landedAtLocation ? 'Build at site' : 'After touchdown'}</small></li>
             </ol>
             <p role="status" data-testid="location-next-summary">
               {resumeOtherMission ? 'Finish or resume your current flight first.'
                 : landedAtLocation ? 'Touchdown complete. Resume the rover field, tap ESTABLISH OUTPOST, place a habitat foundation, then choose and power the habitat.'
+                : moonSite ? 'Review stock and construction at the saved Moon site.'
                 : outpostBuilt ? 'Your first outpost is built. Client missions are now available.'
                 : standaloneLandingRecorded ? partsDelivered ? `Construction parts reached the ${picked.name} prime site. Return with a rover to place the habitat foundation from the saved site cargo.` : `Touchdown recorded at ${picked.name} · prime site. Send construction parts here before assembling an outpost.`
                 : !selectedLocationScanned ? player.activeScan && (isInnerSystemBody(player.activeScan.targetId) || anomalies.some(item => item.id === player.activeScan?.targetId)) && player.activeScan.targetId !== picked.id
@@ -987,6 +995,7 @@ export default function MissionBoard({
               : surfaceUnsupported ? alternateLandingTarget
                 ? <button type="button" data-testid="location-next-alternate" onClick={() => chooseLocationTarget(alternateLandingTarget)}>Next supported landing site · {alternateLandingTarget.name}</button>
                 : <span role="status">No reachable supported landing site is available with the current rocket.</span>
+              : moonSite ? null
               : outpostBuilt ? <button type="button" data-testid="location-next-clients" onClick={() => chooseTab('contracts')}>View client missions</button>
               : standaloneLandingRecorded ? partsDelivered ? <button type="button" data-testid="location-next-outpost" onClick={openOutpostPlan}>Return to site · assemble outpost</button> : partsMineral ? <button type="button" data-testid="location-next-parts" onClick={openPartsPlan}>Plan construction-parts delivery</button> : <span role="status">Touchdown saved · add supported cargo to your Earth stash to send construction parts.</span>
               : !landerUnlocked ? <button type="button" data-testid="location-next-unlock" disabled>{`Complete flyby and orbital insertion · ${Math.min(2, player.missionsDone)}/2`}</button>

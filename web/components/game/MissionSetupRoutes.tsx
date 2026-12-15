@@ -66,6 +66,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
     return <MissionBoard
       catalog={game.catalog}
       player={game.player}
+      ownerId={game.authUserId}
       localOnly={game.stageGuestMode}
       initialPlan={game.mission?.customPlan}
       cards={relay.cardModels}

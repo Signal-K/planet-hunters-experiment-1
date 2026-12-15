@@ -6,17 +6,19 @@ import type { Target } from '@/lib/data'
 import { useGame } from '@/game-context'
 import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnMount'
 import { takeonBodyForTarget } from '@/lib/takeon/bodies'
+import { moonConstruction } from '@/lib/takeon/moonConstruction'
+import { readSolarFieldIdentity } from '@/lib/takeon/solarFieldIdentity'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { commitFirstOutpostGate, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint } from '@/lib/progression/playerOutpost'
 
 /** Authenticated, durable outpost construction in the ordinary post-lander field. */
-export default function PlayerOutpostField({ target, siteId, adapter, localOnly = false, requireDeliveredParts = false, partsDelivered = false, onBack }: { target: Target; siteId: string; adapter: SyncAdapter; localOnly?: boolean; requireDeliveredParts?: boolean; partsDelivered?: boolean; onBack: () => void }) {
+export default function PlayerOutpostField({ target, siteId, adapter, localOnly = false, requireDeliveredParts = false, partsDelivered = false, fromDestination = false, onBack }: { target: Target; siteId: string; adapter: SyncAdapter; localOnly?: boolean; requireDeliveredParts?: boolean; partsDelivered?: boolean; fromDestination?: boolean; onBack: () => void }) {
   const game = useGame()
   const ref = useRef<TakeOnMountHandle>(null)
   const rover = useMemo(() => defaultSpec(), [])
   const [state, setState] = useState<MissionState | null>(null)
-  const [status, setStatus] = useState('Move the rover with the arrows. Drill nearby ground to collect TakeOn materials.')
+  const [status, setStatus] = useState(requireDeliveredParts ? 'Fuse delivered silica into glass, then place the foundation on a clear adjacent tile.' : 'Move the rover with the arrows. Drill nearby ground to collect TakeOn materials.')
   const [saving, setSaving] = useState(false)
   const [habitatSelected, setHabitatSelected] = useState(false)
   const verification = useRef(false)
@@ -26,7 +28,8 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const hasFrame = !!state?.structures.some(structure => structure.type === 'habitat-frame')
   const hasPower = !!state?.structures.some(structure => structure.type === 'solar-array' || structure.type === 'generator')
   const hasCache = !!state?.structures.some(structure => structure.type === 'cache')
-  const deliveredFrameMaterialsReady = (state?.rover.cargo['iron-plate'] ?? 0) >= 4 && (state?.rover.cargo.glass ?? 0) >= 2 && (state?.rover.cargo.titanium ?? 0) >= 2
+  const moonZone = state && siteId.startsWith('solar:moon:') ? readSolarFieldIdentity(state.coreSnapshot)?.zone : undefined
+  const deliveredFrameMaterialsReady = state && moonZone ? moonConstruction(state, moonZone).prepared : (state?.rover.cargo['iron-plate'] ?? 0) >= 4 && (state?.rover.cargo.glass ?? 0) >= 2 && (state?.rover.cargo.titanium ?? 0) >= 2
   const foundationEnabled = foundationBuildEnabled({ shipmentGate: requireDeliveredParts, shipmentRecorded: partsDelivered, materialsReady: deliveredFrameMaterialsReady })
   const habitatStep = habitatConstructionStep({ hasFrame, selected: habitatSelected, hasPower, complete: habitatReady })
   const authenticatedField = localOnly || (!!game.authUserId && pbLandnam.authStore.record?.id === game.authUserId)
@@ -112,9 +115,9 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   return <section className="game-screen" data-testid="player-outpost-field" aria-label={`${target.name} outpost construction`} style={{ position: 'absolute', inset: 0, zIndex: 30, background: '#090e18', color: '#eef4fb', display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr) auto', padding: 12, gap: 10 }}>
     <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <div><small style={{ color: '#9fc8dc', letterSpacing: '.12em' }}>SURFACE · {target.name.toUpperCase()}</small><h2 style={{ margin: '4px 0' }}>Establish your first outpost</h2></div>
-      <button type="button" onClick={() => void leave()} style={{ minHeight: 44 }}>Back to mining</button>
+      <button type="button" onClick={() => void leave()} style={{ minHeight: 44 }}>{fromDestination ? 'Back to Moon site' : 'Back to mining'}</button>
     </header>
-    {!authenticatedField ? <div role="status" style={{ display: 'grid', placeContent: 'center', textAlign: 'center', padding: 24, border: '1px solid #34475b', borderRadius: 8 }}><h3>Connect your account to build an outpost</h3><p>This field must be saved to your signed-in Landnam account before it can unlock client contracts.</p><button type="button" onClick={onBack}>Back to mining</button></div> : <>
+    {!authenticatedField ? <div role="status" style={{ display: 'grid', placeContent: 'center', textAlign: 'center', padding: 24, border: '1px solid #34475b', borderRadius: 8 }}><h3>Connect your account to build an outpost</h3><p>This field must be saved to your signed-in Landnam account before it can unlock client contracts.</p><button type="button" onClick={onBack}>{fromDestination ? 'Back to Moon site' : 'Back to mining'}</button></div> : <>
     <div style={{ position: 'relative', minHeight: 0, overflow: 'hidden', border: '1px solid #34475b', borderRadius: 8 }}>
       <TakeOnMount ref={ref} adapter={adapter} missionId={fieldId} bodyId={takeonBodyForTarget(target)} target={target} rover={rover} startView="iso" requireSolarTerrain solarMining
         onReady={mission => { setState(mission); void verifyAndPersistGate(mission) }}
@@ -144,9 +147,9 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
           <button type="button" aria-label="Move rover left" onClick={() => ref.current?.move(2)}>←</button>
           <button type="button" aria-label="Move rover up" onClick={() => ref.current?.move(3)}>↑</button>
         </div>
-        <button type="button" data-testid="outpost-drill" onClick={() => { if (!ref.current?.mine()) { const rover = ref.current?.rover(); const cargo = ref.current?.currentState()?.rover.cargo; setStatus(outpostMiningFailureHint(rover && { used: rover.cargoUsed, capacity: rover.cargoCapacity, silica: cargo?.silica ?? 0 })) } }}>Drill</button>
-        {!hasCache && <button type="button" data-testid="outpost-build-cache" disabled={saving} onClick={() => build('cache', 'cargo cache')}>Build cargo cache · 2 stone</button>}
-        {hasCache && <button type="button" data-testid="outpost-deposit-cargo" disabled={saving || (ref.current?.rover()?.cargoUsed ?? 0) === 0} onClick={() => void depositCargo()}>Store cargo in cache</button>}
+        {!fromDestination && <button type="button" data-testid="outpost-drill" onClick={() => { if (!ref.current?.mine()) { const rover = ref.current?.rover(); const cargo = ref.current?.currentState()?.rover.cargo; setStatus(outpostMiningFailureHint(rover && { used: rover.cargoUsed, capacity: rover.cargoCapacity, silica: cargo?.silica ?? 0 })) } }}>Drill</button>}
+        {!fromDestination && !hasCache && <button type="button" data-testid="outpost-build-cache" disabled={saving} onClick={() => build('cache', 'cargo cache')}>Build cargo cache · 2 stone</button>}
+        {!fromDestination && hasCache && <button type="button" data-testid="outpost-deposit-cargo" disabled={saving || (ref.current?.rover()?.cargoUsed ?? 0) === 0} onClick={() => void depositCargo()}>Store cargo in cache</button>}
         <button type="button" onClick={() => ref.current?.toggleView()}>Change view</button>
         <button type="button" data-testid="outpost-refine-plate" disabled={saving} onClick={() => craft('iron-plate', 'iron plate')}>Refine iron plate</button>
         <button type="button" data-testid="outpost-refine-glass" disabled={saving} onClick={() => craft('glass', 'glass')}>Fuse glass</button>
