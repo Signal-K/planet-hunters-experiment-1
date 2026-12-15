@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { agencyRocket, rocketUnlocked } from '@/lib/rockets'
@@ -44,6 +44,9 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const [selectedSlotId, setSelectedSlotId] = useState(() => consumeWorkshopStation() ?? 'cargo-hold')
   const [partIndex, setPartIndex] = useState(0)
   const [fitMessage, setFitMessage] = useState('')
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
+  const dragStart = useRef<{ x: number; y: number; pointerId: number } | null>(null)
+  const bayRef = useRef<HTMLElement>(null)
   useEffect(() => setNow(Date.now()), [])
 
   const padLevel = agencyTier(player, 'launch')
@@ -58,11 +61,13 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const fittedIndex = selectedStation.parts.findIndex(part => part.id === installedId)
   const activePartIndex = Math.min(partIndex, Math.max(0, selectedStation.parts.length - 1))
   const selectedPart = selectedStation.parts[activePartIndex]
+  const canFit = !!selectedPart && selectedPart.id !== installedId
   const week = now ? weekKey(now) : ''
   const passport = week ? player.researchPassportWeeks?.[week] : undefined
   const weeklyPart = week ? weeklyRocketPart(week) : undefined
 
   const selectStation = (id: string) => {
+    setFitMessage('')
     setSelectedSlotId(id)
     setPartIndex(0)
   }
@@ -70,11 +75,11 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
     const count = selectedStation.parts.length
     if (count > 1) setPartIndex(index => (index + direction + count) % count)
   }
-  const fitSelectedLander = () => {
-    if (selectedStation.slot.id !== 'lander' || !selectedPart) return
+  const fitSelectedPart = () => {
+    if (!selectedPart || !canFit) return
     const next = installSlot(installed, selectedStation.slot, selectedPart.id)
     const ok = game.confirmShipCustomizerBuild(next, installed)
-    setFitMessage(ok ? `${selectedPart.name} fitted to your rocket.` : 'Not enough funds or this lander is locked.')
+    setFitMessage(ok ? `${selectedPart.name} fitted to your rocket.` : 'Not enough funds or this part is locked.')
   }
   const removeLander = () => {
     if (selectedStation.slot.id !== 'lander' || !installed.lander) return
@@ -143,16 +148,15 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
       })}
     </nav>
 
-    <section className={styles.bay} aria-label={`${selectedRocket.name} under assembly`}>
-      <div className={styles.blueprintGrid} aria-hidden="true" />
+    <section ref={bayRef} className={styles.bay} aria-label={`${selectedRocket.name} under assembly`}>
       <div className={styles.bayTag}><span className={styles.liveLight} /> AIRFRAME CUTAWAY <span>·</span> LEVEL {selectedRocket.tier}</div>
-      <div className={styles.shipFrame}>
+      <div className={styles.shipFrame} data-hull={selectedRocket.id}>
         <img className={styles.ship} src={HULL_ART[selectedRocket.id] ?? ROCKET_ASSETS.explorer.blueprint} alt={`${selectedRocket.name} rocket cutaway`} />
         {sockets && slots.map(({ slot, parts }) => {
           const socket = sockets[slot.id]
           const fitted = partIdForSlot(installed, slot)
           const selected = slot.id === selectedStation.slot.id
-          return <button key={slot.id} type="button" className={styles.hotspot} style={{ left: `${socket.x}%`, top: `${socket.y}%` }} data-active={selected} data-fitted={!!fitted} onClick={() => selectStation(slot.id)} aria-pressed={selected} aria-label={`${slot.label}: ${fitted ? 'fitted' : 'not fitted'}, ${parts.length} unlocked parts`}>
+          return <button key={slot.id} type="button" className={styles.hotspot} data-workshop-slot={slot.id} data-drop-target={!!drag && selected} style={{ left: `${100 - socket.y}%`, top: `${socket.x}%` }} data-active={selected} data-fitted={!!fitted} onClick={() => selectStation(slot.id)} aria-pressed={selected} aria-label={`${slot.label}: ${fitted ? 'fitted' : 'not fitted'}, ${parts.length} unlocked parts`}>
             <img src={STATION_ART[slot.id]} alt="" />
             <span className={styles.hotspotLabel}>{slot.label}</span>
           </button>
@@ -167,6 +171,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
       </button>
     </section>
 
+    {drag && selectedPart && <img className={styles.dragGhost} style={{ left: drag.x, top: drag.y }} src={selectedPart.img} alt="" draggable={false} />}
     <footer className={styles.workbench}>
       <nav className={styles.stationRail} aria-label="Part stations">
         {slots.map(({ slot, parts }) => {
@@ -185,8 +190,31 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
 
       <div className={styles.partReadout} aria-live="polite">
         <div className={styles.partFocus}>
-          <div className={styles.partGlyph}>
-            <img src={selectedPart?.img ?? STATION_ART[selectedStation.slot.id]} alt="" />
+          <div className={styles.partGlyph} data-draggable={!!sockets && canFit}
+            onPointerDown={event => {
+              if (!sockets || !canFit || event.button !== 0) return
+              event.currentTarget.setPointerCapture(event.pointerId)
+              dragStart.current = { x: event.clientX, y: event.clientY, pointerId: event.pointerId }
+            }}
+            onPointerMove={event => {
+              const start = dragStart.current
+              if (!start || start.pointerId !== event.pointerId) return
+              if (drag || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 8) {
+                setDrag({ x: event.clientX, y: event.clientY })
+              }
+            }}
+            onPointerUp={event => {
+              const start = dragStart.current
+              dragStart.current = null
+              setDrag(null)
+              if (!start || start.pointerId !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) < 8) return
+              const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-workshop-slot]')
+              if (hit && bayRef.current?.contains(hit) && hit.getAttribute('data-workshop-slot') === selectedStation.slot.id) fitSelectedPart()
+            }}
+            onLostPointerCapture={() => { dragStart.current = null; setDrag(null) }}
+            onPointerCancel={() => { dragStart.current = null; setDrag(null) }}
+          >
+            <img src={selectedPart?.img ?? STATION_ART[selectedStation.slot.id]} alt="" draggable={false} />
           </div>
           <div className={styles.partCopy}>
             <span className={styles.partEyebrow}>{SHORT_STATION_NAME[selectedStation.slot.id].toUpperCase()}</span>
@@ -199,10 +227,10 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
           <button type="button" onClick={() => cyclePart(-1)} disabled={selectedStation.parts.length < 2} aria-label="Previous unlocked part">‹</button>
           <span>{selectedStation.parts.length ? `${activePartIndex + 1} / ${selectedStation.parts.length}` : '—'}</span>
           <button type="button" onClick={() => cyclePart(1)} disabled={selectedStation.parts.length < 2} aria-label="Next unlocked part">›</button>
-          {selectedStation.slot.id === 'lander' && selectedPart && <button type="button" className={styles.fitButton} disabled={selectedPart.id === installed.lander} onClick={fitSelectedLander}>{selectedPart.id === installed.lander ? 'Fitted' : `Fit · ${formatCurrency(workshopPartPrice(selectedPart.id, player), { compact: true })}`}</button>}
+          {canFit && <button type="button" className={styles.fitButton} onClick={fitSelectedPart}>Fit part</button>}
           {selectedStation.slot.id === 'lander' && installed.lander && <button type="button" className={styles.removeButton} onClick={removeLander}>Remove</button>}
         </div>
-        {fitMessage && selectedStation.slot.id === 'lander' && <p role="status" className={styles.fitMessage}>{fitMessage}</p>}
+        <p role="status" className={styles.fitMessage}>{fitMessage || (sockets && canFit ? 'Drag the part to its highlighted socket, or choose Fit part.' : '')}</p>
         <div className={styles.researchStrip}>
           <img src={weeklyPart?.img ?? STATION_ART.engine} alt="" />
           <div><span>COMMUNITY PART</span><strong>{weeklyPart?.name.split(' · ')[0] ?? 'Weekly research part'}</strong></div>
