@@ -507,6 +507,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       onSellToClient: loop.onSellToClient,
       gainResearchXP: loop.gainResearchXP,
       startSurveyScan: loop.startSurveyScan,
+      aimSurveyScan: loop.aimSurveyScan,
       captureSurveyScan: loop.captureSurveyScan,
       cancelSurveyScan: loop.cancelSurveyScan,
       resolveSurveyScan: loop.resolveSurveyScan,

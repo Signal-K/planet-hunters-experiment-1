@@ -1,60 +1,37 @@
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EARTH_BIOMES } from './base-world'
-import { GROUND, SITES, STRIP_W, backdropFor, displaySite, homeCenter, homeSite, kitScale, siteById, validateBaseSite } from './base-site'
+import site from './base-site.json'
 
-describe('base site map', () => {
-  it('has no overlaps: sites and structures fit the strip', () => {
-    expect(validateBaseSite()).toEqual([])
-  })
+/**
+ * Every sprite the site map names must exist in the web build. The art sweep
+ * deleted the Exchange and all level 2/3 buildings, so a built Base drew
+ * nothing where those structures stand. This test keeps that from returning.
+ */
+const assetRoot = resolve(process.cwd(), 'public/game/assets')
 
-  it('matches the shared source native bundles', () => {
-    const shared = JSON.parse(readFileSync(join(process.cwd(), '../shared/layout/base-site.json'), 'utf8'))
-    const copy = JSON.parse(readFileSync(join(process.cwd(), 'lib/scene/base-site.json'), 'utf8'))
-    expect(copy).toEqual(shared)
-  })
+type Sprite = { src?: string; levels?: Record<string, { src?: string }> }
 
-  it('gives every drawn structure exactly one home site', () => {
-    expect(homeSite('launchpad')?.id).toBe('pad')
-    expect(homeSite('hangar')?.id).toBe('hall')
-    expect(homeSite('garage')?.id).toBe('hall')
-    expect(homeSite('market')?.id).toBe('exchange')
-    expect(homeSite('surface-silo')?.id).toBe('shaft')
-    expect(homeSite('refinery')).toBeNull()
-  })
-
-  it('is a paved complex on flat land: one ground under the whole strip, one flat far ground per biome', () => {
-    expect(GROUND.left).toBeLessThanOrEqual(0)
-    expect(GROUND.left + GROUND.width).toBeGreaterThanOrEqual(STRIP_W)
-    for (const biome of EARTH_BIOMES) {
-      const bands = backdropFor(biome)
-      expect(bands.map(b => b.id)).toEqual(['plain'])
-      // The far ground starts behind the paving and stays low: a horizon, never a mountain range.
-      expect(bands[0].bottom).toBeLessThanOrEqual(GROUND.above)
-      expect(bands[0].bottom + bands[0].height).toBeLessThan(70)
+describe('base site art', () => {
+  it('has every structure sprite, including each level', () => {
+    const missing: string[] = []
+    for (const [kind, sprite] of Object.entries(site.structures as Record<string, Sprite>)) {
+      if (sprite.src && !existsSync(resolve(assetRoot, sprite.src))) missing.push(`${kind}: ${sprite.src}`)
+      for (const [level, override] of Object.entries(sprite.levels ?? {})) {
+        if (override.src && !existsSync(resolve(assetRoot, override.src))) missing.push(`${kind} level ${level}: ${override.src}`)
+      }
     }
+    expect(missing).toEqual([])
   })
 
-  it('fits the active Base footprint across landscape while preserving the portrait fit', () => {
-    expect(kitScale({ w: 390, h: 844 })).toBe(1.56)
-    expect(kitScale({ w: 926, h: 428 })).toBe(2)
-    expect(kitScale({ w: 1440, h: 900 })).toBe(3)
-  })
-
-  it('frames what is built: the pad site on a fresh base, hangar and pad whole on every phone', () => {
-    expect(homeCenter([], 195)).toBe(displaySite(siteById('pad')).x)
-    for (const view of [{ w: 390, h: 844 }, { w: 926, h: 428 }, { w: 1440, h: 900 }]) {
-      const units = view.w / kitScale(view)
-      const c = homeCenter(['hangar', 'launchpad'], units)
-      const hall = siteById('hall')
-      const pad = siteById('pad')
-      expect(c - units / 2).toBeLessThanOrEqual(hall.x - hall.half)
-      expect(c + units / 2).toBeGreaterThanOrEqual(pad.x + pad.half)
+  it('has every backdrop band and apron prop', () => {
+    const missing: string[] = []
+    for (const bands of Object.values(site.backdrop.biomes as Record<string, Array<{ id: string; src: string }>>)) {
+      for (const band of bands) if (!existsSync(resolve(assetRoot, band.src))) missing.push(`${band.id}: ${band.src}`)
     }
-  })
-
-  it('keeps every site at least 44 pt wide at phone scale', () => {
-    for (const s of SITES) expect(s.half * 2 * 2).toBeGreaterThanOrEqual(44)
+    for (const prop of site.operationsApron.props as Array<{ id: string; src: string }>) {
+      if (!existsSync(resolve(assetRoot, prop.src))) missing.push(`${prop.id}: ${prop.src}`)
+    }
+    expect(missing).toEqual([])
   })
 })

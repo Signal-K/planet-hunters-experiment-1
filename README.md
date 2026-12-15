@@ -9,6 +9,8 @@ From the repository root in a Codex session, run **`make dev`** on Linux with No
 
 Open `http://localhost:4320/game` to register a pilot. The two local backends use ports 8090 and 8096. Each checkout gets private Compose volumes or, without Docker, its own directories in `.landnam-local/`. Ctrl+C stops the services. Reuse the same checkout to retain progress.
 
+Run **`make doctor`** first when a start fails. It checks Node 24, the three ports, disk space, stray `web/.env` files and the PocketBase binaries, then prints one fix for each miss. In a cloud session, run **`make dev-cloud`**: the same stack, bound to `0.0.0.0:4320` so the preview proxy can reach it. `/game` then sends both PocketBase clients through `/_dev/pb/*` on the preview origin.
+
 For concurrent checkouts, set three distinct ports before running `make dev`:
 `LANDNAM_WEB_PORT`, `SHARED_PB_PORT`, and `LANDNAM_PB_DEV_PORT`.
 To run without Docker on a new checkout, set `LANDNAM_LOCAL_RUNTIME=binary`.

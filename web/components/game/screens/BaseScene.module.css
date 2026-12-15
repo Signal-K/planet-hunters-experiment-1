@@ -165,3 +165,18 @@
 @keyframes returningStage { 0% { transform: translate(-50%, calc(-50% - 60vh)); } 82%,100% { transform: translate(-50%, -50%); } }
 @keyframes landingFlame { 0%, 8% { opacity: 0; } 15%, 72% { opacity: 1; } 85%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .returningStage[data-landing='true'] { animation: none; } .returnFlame { display: none; } }
+
+/* One next step, at the place a returning player lands. */
+.nextStep { position:absolute; z-index:25; left:max(16px,env(safe-area-inset-left)); bottom:max(16px,env(safe-area-inset-bottom)); width:min(340px,calc(100% - 32px)); box-sizing:border-box; display:grid; gap:4px; padding:10px 12px; border:1px solid rgba(226,240,225,.55); border-radius:8px; background:rgba(18,43,54,.94); color:#f1f1df; box-shadow:0 4px 12px rgba(20,41,42,.28); }
+.nextStepEyebrow { color:#9de7ef; font:800 14px var(--ln-font-display); letter-spacing:.1em; }
+.nextStep strong { font:800 16px/1.2 var(--ln-font-display); }
+.nextStep p { margin:0; color:#c8d6d0; font:600 14px/1.35 var(--ln-font-body); }
+.nextStep button { justify-self:start; min-height:44px; margin-top:4px; padding:0 16px; border:1px solid #9de7ef; border-radius:6px; background:#9de7ef; color:#102842; font:800 14px var(--ln-font-display); cursor:pointer; }
+.nextStep button:focus-visible { outline:3px solid #f5d154; outline-offset:3px; }
+@media (max-width:700px) {
+  .nextStep { bottom:calc(max(16px,env(safe-area-inset-bottom)) + 64px); width:calc(100% - 24px); left:max(12px,env(safe-area-inset-left)); }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  .nextStep { width:min(300px,calc(100% - 32px)); }
+  .nextStep p { display:none; }
+}

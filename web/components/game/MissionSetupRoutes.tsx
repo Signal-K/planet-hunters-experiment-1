@@ -73,6 +73,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       onSelectMission={relay.selectSignal}
       onAccept={(id, destinationId) => game.onPickMission(id, destinationId)}
       onStartScan={game.startSurveyScan}
+      onAimScan={game.aimSurveyScan}
       onCaptureScan={game.captureSurveyScan}
       onCancelScan={game.cancelSurveyScan}
       onResolveScan={game.resolveSurveyScan}

@@ -1,4 +1,4 @@
-.PHONY: help dev shared-dev up ensure check scene follow opener warm-studio up-ecosystem pb-up pb-stop down build web-deps logs web-dev pb-dev web-build web-check pb-reset reset-dev-data test-reset-dev-data docker-disk docker-prune migrate seed
+.PHONY: help dev dev-cloud doctor shared-dev up ensure check scene follow opener warm-studio up-ecosystem pb-up pb-stop down build web-deps logs web-dev pb-dev web-build web-check pb-reset reset-dev-data test-reset-dev-data docker-disk docker-prune migrate seed
 
 FRONTEND_COMPOSE := docker compose -f docker-compose.frontend.yml
 export LANDNAM_HOST_ROOT := $(CURDIR)
@@ -13,6 +13,8 @@ help:
 	@echo "  Dev"
 	@echo "    dev            Run the isolated local game with Compose or private binaries"
 	@echo "                   Web localhost:4320, local PocketBase ports 8090 and 8096"
+	@echo "    dev-cloud      Same stack on 0.0.0.0:4320 for a cloud preview proxy"
+	@echo "    doctor         Check Node, ports, disk and PocketBase before a start"
 	@echo "    shared-dev     Run only the shared PB stand-in (pocketbase/cmd/shared-dev) on :8090"
 	@echo "    up             Start frontend + parent-owned PocketBase (:$(LANDNAM_WEB_PORT) / shared :8090 / landnam :$(LANDNAM_PB_PORT))"
 	@echo "                   Also starts the Cursor helper (lets the Studio open scripts in Cursor). The web"
@@ -74,6 +76,14 @@ dev-mining:
 
 dev:
 	./scripts/isolated-local.sh
+
+# Same stack, bound to every interface so a cloud preview proxy can reach it.
+dev-cloud:
+	LANDNAM_WEB_HOST=0.0.0.0 ./scripts/isolated-local.sh
+
+# Check the local stack's prerequisites and print the one fix for each miss.
+doctor:
+	@node scripts/doctor.mjs
 
 shared-dev:
 	cd pocketbase && go run ./cmd/shared-dev serve --http=127.0.0.1:8090 --dir=pb_data_shared

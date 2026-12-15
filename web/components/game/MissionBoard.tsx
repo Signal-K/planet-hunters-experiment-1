@@ -35,21 +35,21 @@ import {
   type ProgramStep,
   type SkyBoardCard,
 } from '@/lib/mission-board-view'
-import { clearMissionBoardTab, rememberMissionBoardTab, pendingMissionBoardEvent, pendingMissionBoardMineral, pendingMissionBoardSite, pendingMissionBoardTab, type MissionBoardTab } from '@/lib/mission-board-nav'
+import { clearMissionBoardTab, rememberMissionBoardTab, pendingMissionBoardEvent, pendingMissionBoardMineral, pendingMissionBoardScan, pendingMissionBoardSite, pendingMissionBoardTab, type MissionBoardTab } from '@/lib/mission-board-nav'
 import { contractGroup, type ContractGroup } from '@/lib/contract-groups'
 import { orionidsArchiveUnlocked, orionidsRunAvailable } from '@/lib/orionids/access'
 import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
-import SolarOrbitGlobe from './screens/SolarOrbitGlobe'
 import MapPlanet3D from './screens/MapPlanet3D'
 import TakeonBodyPlaceholder from './screens/TakeonBodyPlaceholder'
+import LocationScan from './screens/LocationScan'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
 import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
-import { locationScanned, surveyScanned, scanSignal, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
+import { flybyComplete, locationScanned, surveyScanned, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
 import { hasFlybyMission, locationStage, missionLocationGate } from '@/lib/mission-order'
 import { moonParent } from '@/lib/solar-moons'
 
@@ -67,7 +67,8 @@ interface MissionBoardProps {
   onSelectMission: (id: string) => void
   onAccept: (id: string, destinationId?: string) => void
   onStartScan?: (id: string) => void
-  onCaptureScan?: (id: string) => void
+  onAimScan?: (id: string, aim: number) => void
+  onCaptureScan?: (id: string, aim?: number) => void
   onCancelScan?: () => void
   onResolveScan?: () => void
   onSurveyMissionComplete?: () => void
@@ -566,86 +567,17 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
   )
 }
 
-/** Orbital game uses the same Takeon terrain generator as map, landing and surface. */
-function LocationScan({ target, player, onStart, onCapture, onResolve, onSurveyMissionComplete, onClose, onLaunchSatellite, kind }: {
-  kind?: 'asteroid' | 'comet'; target: Target; player: Player; onStart?: (id: string) => void; onCapture?: (id: string) => void; onResolve?: () => void; onSurveyMissionComplete?: () => void; onClose: () => void; onLaunchSatellite?: (targetId: string) => void
-}) {
-  const [now, setNow] = useState(Date.now())
-  const [ready, setReady] = useState(false)
-  const [feedback, setFeedback] = useState('')
-  const [renderError, setRenderError] = useState('')
-  const resolvedRef = useRef(false)
-  const active = player.activeScan?.targetId === target.id
-  const signal = scanSignal(active ? player : {}, now)
-  // A chart without scan XP is not a scan: the three-reading scan stays open.
-  const done = surveyScanned(player, target.id)
-  const other = player.activeScan && !active
-  const onTerrainError = useCallback(() => {
-    setRenderError('Terrain preview unavailable. The orbital scan controls are still available.')
-    setReady(true)
-  }, [])
-  useEffect(() => {
-    const clock = setInterval(() => setNow(Date.now()), 50)
-    return () => clearInterval(clock)
-  }, [])
-  useEffect(() => {
-    if (!active || signal.readings < 3 || resolvedRef.current) return
-    resolvedRef.current = true
-    onResolve?.()
-    if (player.activeMission?.id === 'story-planet-scan-satellite-launch' && player.activeMission.target?.id === target.id) onSurveyMissionComplete?.()
-  }, [active, signal.readings, onResolve, onSurveyMissionComplete, player.activeMission, target.id])
-  useEffect(() => {
-    // A refresh after the third reading can leave the location charted while the
-    // scan mission is still active. Finish that mission from the persisted state.
-    if (!done || resolvedRef.current || player.activeMission?.id !== 'story-planet-scan-satellite-launch' || player.activeMission.target?.id !== target.id) return
-    resolvedRef.current = true
-    onSurveyMissionComplete?.()
-  }, [done, onSurveyMissionComplete, player.activeMission, target.id])
-  const capture = () => {
-    const current = scanSignal(player, Date.now())
-    if (!current.ready) { setFeedback('Wait for the satellite to enter the lit arc.'); return }
-    onCapture?.(target.id)
-    setFeedback('Reading captured')
-  }
-  const point = (degrees: number, radius = 38) => ({ x: 50 + Math.cos(degrees * Math.PI / 180) * radius, y: 50 + Math.sin(degrees * Math.PI / 180) * radius })
-  const craft = point(signal.bearing)
-  const zone = point(signal.target)
-  const arcStart = point(signal.target - 55), arcEnd = point(signal.target + 55)
-  const colours = terrainLookForTarget(target).ground
-  return <section className={styles.locationScan} data-screen="location-scan" data-testid="location-scan">
-    <header><button type="button" onClick={onClose}>← Map</button><div><span>Location scan</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : `${signal.readings} / 3`}</strong></header>
-    <div className={styles.scanStage} data-ready={signal.ready} data-complete={done}>
-      {kind ? <TakeOnPocket kind={kind} seed={stableSeed(target.id)} start={0} hits={0} active={false} survey onReady={() => setReady(true)} onError={onTerrainError} /> : <div className={styles.scanWorld}>
-        {renderError && <div className={styles.scanFallback} aria-hidden="true"><TakeonBodyPlaceholder target={target} /></div>}
-        <SolarOrbitGlobe targetId={target.id} colours={colours} scale={1} opacity={1} mapIcon onReady={setReady} onError={onTerrainError} />
-      </div>}
-      <svg className={styles.scanOrbit} viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r="38" fill="none" stroke="currentColor" strokeWidth=".2" strokeDasharray="1 2" />
-        {!done && <path d={`M ${arcStart.x} ${arcStart.y} A 38 38 0 0 1 ${arcEnd.x} ${arcEnd.y}`} fill="none" stroke="var(--ln-cyan)" strokeWidth="1.4" />}
-        {active && <path d={`M ${craft.x} ${craft.y} L 50 50 L ${zone.x} ${zone.y}`} fill="var(--ln-cyan)" opacity={signal.ready ? '.2' : '.04'} />}
-        {[0, 1, 2].map(i => { const p = point(60 + i * 120); return <circle key={i} cx={p.x} cy={p.y} r={i === signal.readings && !done ? 1.6 : .8} fill={i < signal.readings || done ? 'var(--ln-cyan)' : 'currentColor'} opacity={i <= signal.readings ? 1 : .3} /> })}
-        <g transform={`translate(${craft.x} ${craft.y}) rotate(${signal.bearing + 90})`}>
-          <path d="M-5-1.5H-1V1.5H-5ZM1-1.5H5V1.5H1Z" fill="var(--ln-cyan)" stroke="var(--ln-text-muted)" strokeWidth=".2" />
-          <path d="M-1-2H1V2H-1Z" fill="var(--dusk-ink)" />
-          <path d="M-1 2Q0 4 1 2M0 3V5" fill="none" stroke="var(--dusk-ink)" strokeWidth=".4" />
-        </g>
-      </svg>
-      {renderError && <p className={styles.scanLoading} role="status">{renderError}</p>}
-      {!ready && !renderError && <p className={styles.scanLoading} role="status">Preparing surface…</p>}
-    </div>
-    <footer>
-      <div aria-live="polite"><h2>{done ? 'Location unlocked' : other ? 'Another scan is active' : !active ? scanInstrumentLaunched(player) ? 'Satellite in orbit · start scan' : 'Map before you fly' : signal.ready ? 'Signal aligned · capture now' : 'Follow the next lit arc'}</h2>
-        <p>{done ? 'Choose a mission at this location.' : other ? 'Finish your current location scan first.' : !active ? !scanInstrumentLaunched(player) ? `Build a rocket, add the scanning satellite payload, and fly to ${target.name}.` : 'Capture three orbital readings to unlock missions here.' : signal.ready ? 'Capture now to record the next sector.' : feedback || 'Capture when the satellite reaches the cyan arc.'}</p></div>
-      {done ? <button type="button" onClick={onClose}>View missions →</button> : active ? <button type="button" data-testid="scan-capture" data-aligned={signal.ready} disabled={!ready || signal.readings >= 3} onClick={capture}>Capture reading · {Math.min(3, signal.readings + 1)}/3</button> : !scanInstrumentLaunched(player) ? <button type="button" onClick={() => onLaunchSatellite?.(target.id)}>Launch scanning satellite</button> : <button type="button" disabled={!ready || !!other} onClick={() => { onStart?.(target.id); setFeedback('') }}>Begin scan</button>}
-    </footer>
-  </section>
-}
-
 export default function MissionBoard({
-  catalog, player, initialPlan, cards, onAccept, onClose, onOpenEvent, onPickTarget, onStartScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
+  catalog, player, initialPlan, cards, onAccept, onClose, onOpenEvent, onPickTarget, onStartScan, onAimScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
   onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
-  const [scanTarget, setScanTarget] = useState<string | null>(() => typeof window !== 'undefined' && (new URLSearchParams(window.location.search).get('scan') === '1' || new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') ? 'mars' : player.activeMission?.id === 'story-planet-scan-satellite-launch' ? player.activeMission.target?.id ?? player.activeScan?.targetId ?? null : null)
+  const [scanTarget, setScanTarget] = useState<string | null>(() => {
+    const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
+    if (query?.get('scan') === '1' || query?.get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') return 'mars'
+    const requestedScan = pendingMissionBoardScan()
+    if (requestedScan) return requestedScan
+    return player.activeMission?.id === 'story-planet-scan-satellite-launch' ? player.activeMission.target?.id ?? player.activeScan?.targetId ?? null : null
+  })
   const [anomalies,setAnomalies] = useState<Anomaly[]>([])
   const [claims,setClaims] = useState<AnomalyClaim[]>([])
   const [anomalyId,setAnomalyId] = useState<string|null>(null)
@@ -804,9 +736,13 @@ export default function MissionBoard({
   const clientCards = locationCards.filter(item => item.client)
   // A run tied to one body (a probe's targeted run) is offered only there.
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
+  // The inner system is the opening map: a new player picks the Moon, Mercury,
+  // Venus or Mars to chart first. The outer system and the belt stay locked
+  // until the first close pass opens Exploration.
+  const openingMap = (target: { id: string; orbit: number }) => target.id === 'moon' || target.orbit <= 4
   const visibleTargets = sourceMineral
     ? mineralSources.filter(target => player.explorationUnlocked || target.id === 'moon')
-    : catalog.targets.filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-') && (player.explorationUnlocked || (target.id === 'moon' && mapReachableIds.has(target.id))))
+    : catalog.targets.filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-') && (player.explorationUnlocked || openingMap(target)))
   // A filtered moon still needs its parent on the map to remain reachable.
   const parentIds = new Set(visibleTargets.flatMap(target => moonParent(target.id) ?? []))
   const mapTargets = [...visibleTargets, ...catalog.targets.filter(target => parentIds.has(target.id) && !visibleTargets.some(visible => visible.id === target.id))]
@@ -817,7 +753,21 @@ export default function MissionBoard({
   // Before a chart, the flyby is the only program step this location may offer.
   const programSteps = selectedLocationScanned ? locationSteps : locationFlybySteps
   const completedAtLocation = picked ? (player.completedMissions ?? []).filter(record => record.targetId === picked.id) : []
-  const explorationStatus = !selectedLocationScanned ? 'Uncharted' : completedAtLocation.some(record => /lander|landing|rover/i.test(record.id)) ? 'Surface explored' : completedAtLocation.some(record => /flyby/i.test(record.id)) ? 'Flyby complete' : 'Charted'
+  // A landed run is any mission at the body that is not its chart or flyby.
+  // The old check only matched a landing or rover in the id, so a rover haul
+  // left the header saying "Flyby complete" after the surface was worked.
+  const flybyDone = !!picked && flybyComplete(player, picked.id)
+  const surfaceExplored = completedAtLocation.some(record => !record.id.startsWith('flyby-') && record.id !== 'story-planet-scan-satellite-launch')
+  const explorationStatus = !selectedLocationScanned ? 'Uncharted'
+    : surfaceExplored ? 'Surface explored'
+      : flybyDone ? 'Flyby complete'
+        : 'Charted'
+  const locationPath = [
+    { id: 'chart', label: 'Chart', done: selectedLocationScanned },
+    { id: 'flyby', label: 'Flyby', done: flybyDone },
+    { id: 'surface', label: 'Land', done: surfaceExplored },
+  ]
+  const nextPathId = locationPath.find(step => !step.done)?.id ?? null
   const availableMissionCount = selectedLocationScanned
     ? locationSteps.filter(step => step.state === 'available' || step.state === 'current').length
       + agencyCards.filter(item => item.unlocked).length
@@ -916,7 +866,7 @@ export default function MissionBoard({
     const scanned = scanHits>=3 || !!selectedClaim
     if (!scanned && selectedAnomaly) {
       const target = { ...catalog.targets.find(target => target.type === 'asteroid')!, id: selectedAnomaly.id, name: selectedKind === 'comet' ? 'Comet' : 'Near-Earth asteroid' }
-      return <LocationScan target={target} kind={selectedKind} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onClose={() => setAnomalyId(null)} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} />
+      return <LocationScan target={target} kind={selectedKind} player={player} onStart={onStartScan} onAimScan={onAimScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onClose={() => setAnomalyId(null)} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} />
     }
     const tripMs = selectedKind==='comet' ? 300000 : 600000
     // A reserved share goes straight to the flight; the server clock decides when the ship is back.
@@ -956,7 +906,7 @@ export default function MissionBoard({
 
   const scanAnomaly = anomalies.find(target => target.id === scanTarget)
   const scanningTarget = catalog.targets.find(target => target.id === scanTarget) ?? (scanAnomaly ? { ...catalog.targets.find(target => target.type === 'asteroid')!, id: scanAnomaly.id, name: scanAnomaly.type === 'comet' ? 'Comet' : 'Near-Earth asteroid' } : null)
-  if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
+  if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onAimScan={onAimScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
 
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor, '--location-width': locationPanelWidth } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
@@ -977,6 +927,9 @@ export default function MissionBoard({
         </div>{locationName && <button type="button" className={styles.clearFilter} aria-label="Back to map" onClick={() => setPickedId(null)}>Back to map</button>}</header>
         {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={() => setSourceMineral(null)}>Show all locations</button></p>}
         {plannerOpen && pickedId ? <MissionPlannerScreen embedded player={player} catalog={catalog} initialPlan={initialPlan} initialTargetId={pickedId} onBack={() => setPlannerOpen(false)} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setScanTarget(id) }} /> : locationName && <div className={styles.locationMissions}>
+          {picked && <ol className={styles.locationPath} aria-label="Exploration path">
+            {locationPath.map(step => <li key={step.id} data-state={step.done ? 'done' : step.id === nextPathId ? 'next' : 'todo'}>{step.label}</li>)}
+          </ol>}
           {picked && <section className={styles.locationScanGate} aria-label="Location scan">
             <h3>{selectedLocationSurveyed ? 'Location scan complete' : selectedLocationScanned ? 'Charted' : player.explorationUnlocked ? 'Uncharted' : 'Scan to unlock missions'}</h3>
             <p>{selectedLocationSurveyed ? 'This location is charted.' : selectedLocationScanned ? 'This location is charted. Run the survey scan to earn its research XP.' : scanInstrumentLaunched(player) ? 'Capture three orbital readings to chart this location.' : 'Launch a scanning satellite to chart this location and unlock its missions.'}</p>

@@ -893,44 +893,12 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gx[data-mode='pick']:is([data-view='moons'], [data-view='belt']) .gxBackLabel { display: none; }
 
 .anomalyCount { position:absolute; right:16px; top:16px; z-index:5; min-height:44px; display:inline-flex; align-items:center; padding:0 12px; border:1px solid var(--signal); border-radius:12px; background:var(--ln-board-ink); color:var(--ln-board-paper); font:700 14px var(--ln-font-body); }
-/* Satellite pass: one world, one orbital target, one action. */
-.locationScan { height: 100%; min-height: 0; overflow: auto; box-sizing: border-box; display: grid; grid-template-rows: auto minmax(280px, 1fr) auto; color: var(--dusk-ink); background: radial-gradient(ellipse at 45% 42%, var(--ln-world-dusk-top), var(--dusk-deep)); padding: 24px clamp(16px, 5vw, 80px); gap: 16px; }
-.locationScan > header { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
-.locationScan h1 { margin: 0; font: 600 clamp(24px, 3vw, 36px)/1.2 var(--ln-font-display); }
-.locationScan h2 { margin: 0 0 8px; font: 600 22px/1.3 var(--ln-font-display); }
-.locationScan p, .locationScan header span, .locationScan header strong { margin: 0; font: 400 16px/1.5 var(--ln-font-body); }
-.locationScan header > strong { margin-left: auto; color: var(--ln-cyan); }
-.locationScan button, .locationScanGate button { min-height: 48px; min-width: 48px; border: 1px solid var(--ln-text-muted); border-radius: 24px; padding: 12px 24px; color: var(--dusk-ink); background: transparent; font: 600 16px/1.3 var(--ln-font-body); cursor: pointer; }
-.locationScan button:focus-visible, .locationScanGate button:focus-visible { outline: 3px solid var(--ln-cyan); outline-offset: 4px; }
-.locationScan button:disabled { opacity: .5; cursor: default; }
-.locationScan footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding: 16px 0; border-top: 1px solid var(--ln-text-muted); }
-.locationScan footer button { background: var(--ln-cyan); color: var(--dusk-deep); }
-.locationScan footer button[data-aligned='false'] { background: transparent; color: var(--dusk-ink); }
-.scanStage { position: relative; height: min(100%, calc(100vw - 2 * clamp(16px, 5vw, 80px)), 620px); width: auto; aspect-ratio: 1; justify-self: center; align-self: center; color: var(--ln-text-muted); }
-.scanWorld { position: absolute; inset: 24%; }
-.scanFallback { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; background: radial-gradient(circle at 32% 27%, rgba(255,255,255,.2), transparent 35%), #101d30; box-shadow: 0 0 44px rgba(48, 164, 218, .24); }
-.scanFallback svg { width: 100%; height: 100%; }
-.scanOrbit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.scanLoading { position: absolute; inset: 45% 15% auto; text-align: center; }
-.scanStage[data-ready='true'] { color: var(--ln-cyan); }
+/* Scan gate in the location panel (the scan scene has its own styles). */
 .locationScanGate { padding-bottom: 16px; border-bottom: 1px solid var(--ln-text-muted); }
-.locationScanGate button { justify-self: start; margin-top: 8px; }
-@media (max-width: 650px) {
-  .locationScan { padding: 16px; gap: 12px; grid-template-rows: auto minmax(280px, 1fr) auto; }
-  .locationScan > header { gap: 12px; }
-  .locationScan h1 { font-size: 24px; }
-  .locationScan header span, .locationScan header strong { font-size: 14px; }
-  .locationScan footer { align-items: stretch; flex-direction: column; }
-}
-@media (max-height: 550px) and (min-width: 651px) {
-  .locationScan { grid-template-columns: minmax(260px, 1fr) minmax(240px, .7fr); grid-template-rows: auto 1fr; padding: 12px 24px; }
-  .locationScan > header { grid-column: 1 / -1; }
-  .scanStage { max-width: 320px; max-height: 320px; }
-  .locationScan footer { border: 0; align-content: center; align-self: center; }
-}
+.locationScanGate button { justify-self: start; margin-top: 8px; min-height: 48px; min-width: 48px; border: 1px solid var(--ln-text-muted); border-radius: 24px; padding: 12px 24px; color: var(--dusk-ink); background: transparent; font: 600 16px/1.3 var(--ln-font-body); cursor: pointer; }
+.locationScanGate button:focus-visible { outline: 3px solid var(--ln-cyan); outline-offset: 4px; }
 
-/* Shared account status keeps its own space above scene controls. */
-:global(body:has([data-testid='sync-chip'])) .locationScan { padding-top: 72px; }
+/* Shared account status keeps its own space above the location panel. */
 @media (min-width: 651px) {
   :global(body:has([data-testid='sync-chip'])) .locationPanel { padding-top: 72px; }
 }
@@ -1378,3 +1346,9 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .locationPanel .locationMission button { color: #1d2025; border: 1px solid #d7d9dc; background: #ececea; box-shadow: none; }
 .locationPanel .locationMission button:hover:not(:disabled),
 .locationPanel .locationScanGate button:hover { color: #15171a; border-color: #fff; background: #fff; box-shadow: none; }
+
+/* Chart -> flyby -> land: one path strip so a charted body always names its next step. */
+.locationPath { display:flex; gap:6px; margin:0; padding:0; list-style:none; }
+.locationPath li { flex:1 1 0; min-width:0; padding:6px 4px; border:1px solid rgba(121,190,216,.34); border-radius:999px; color:#9fb7c4; background:rgba(12,27,45,.5); font:800 14px/1.2 var(--ln-font-display); letter-spacing:.06em; text-align:center; text-transform:uppercase; }
+.locationPath li[data-state='done'] { color:#8fe0b8; border-color:rgba(143,224,184,.55); }
+.locationPath li[data-state='next'] { color:#0d2130; background:#9de7ef; border-color:#9de7ef; }

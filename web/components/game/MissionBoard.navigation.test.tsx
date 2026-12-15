@@ -7,7 +7,7 @@ import { STATIC_CATALOG } from '@/lib/catalog'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import type { Player } from '@/lib/game-types'
 import { buildRuntimeCatalog } from '@/lib/runtimeCatalog'
-import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
+import { requestMissionBoardEvent, requestMissionBoardScan, requestMissionBoardSite } from '@/lib/mission-board-nav'
 import MissionBoard, { GalaxyMap } from './MissionBoard'
 
 vi.mock('./screens/SolarOrbitGlobe', () => ({ default: () => null }))
@@ -136,6 +136,31 @@ describe('location mission list', () => {
     expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Run survey scan')).toBe(true)
     expect(element.querySelector('[data-testid="location-surface-work"]')?.textContent).toContain('Fly by Mars after the scan')
     act(() => root.unmount())
+  })
+
+  it('opens the active scan directly when the Base next step asks for it', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, planetScanSatelliteLaunchedAt: 1, activeScan: { targetId: 'mars', startedAt: 1000, readings: 1, aim: 180 } }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    try {
+      requestMissionBoardScan('mars')
+      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      expect(element.querySelector('[data-testid="location-scan"] h1')?.textContent).toBe('Mars')
+      expect(element.querySelector('[data-testid="scan-aim"]')).not.toBeNull()
+    } finally { act(() => root.unmount()) }
+  })
+
+  it('opens the board on the body named by the next step', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    try {
+      requestMissionBoardSite('free', 'mars')
+      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
+    } finally { act(() => root.unmount()) }
   })
 
   it('launches the scanning satellite directly from a location before Free Operations', () => {

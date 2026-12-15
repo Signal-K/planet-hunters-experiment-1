@@ -430,7 +430,7 @@ export interface Player {
   // owns the economics (what was charged, which beacon staked which claim)
   // and feeds site refinery/factory processing.
   /** SSL-512 survey scan in progress: an owned telescope pointed at a body. */
-  activeScan?: { targetId: string; startedAt: number; readings?: number; lastReadingAt?: number } | null
+  activeScan?: { targetId: string; startedAt: number; readings?: number; lastReadingAt?: number; /** Dish bearing in degrees, 0-360. The player aims the satellite; absent on older saves. */ aim?: number } | null
   /** Stops an expired target scan being restored by an older queued save. */
   scanCancelledAt?: number
   /** A finished scan the player is asked to confirm by hand in an instrument, for bonus research XP and a fragment (SSL-803). */
@@ -589,7 +589,9 @@ export interface GameActions {
   gainResearchXP: (amount: number) => void
   /** SSL-512: point an owned telescope at a body. */
   startSurveyScan: (targetId: string) => void
-  captureSurveyScan: (targetId: string) => void
+  /** Point the survey satellite's dish, in degrees. */
+  aimSurveyScan: (targetId: string, aim: number) => void
+  captureSurveyScan: (targetId: string, aim?: number) => void
   cancelSurveyScan: () => void
   /** Finish the scan after three manually captured orbital readings. */
   resolveSurveyScan: () => void

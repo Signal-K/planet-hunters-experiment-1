@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { agencyRocket, rocketUnlocked } from '@/lib/rockets'
-import { rocketConfigForModel } from '@/lib/data/rockets'
+import { rocketConfigForModel, rocketResearchId } from '@/lib/data/rockets'
+import { nextRocketResearch } from '@/lib/research/rocket-research'
 import { formatCurrency } from '@/lib/format'
 import { BUILDER_SLOTS, asLoadout, installSlot, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
@@ -60,6 +61,14 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const week = now ? weekKey(now) : ''
   const passport = week ? player.researchPassportWeeks?.[week] : undefined
   const weeklyPart = week ? weeklyRocketPart(week) : undefined
+  const researchXp = Math.max(0, Math.floor(player.researchXP ?? 0))
+  const researchOffer = nextRocketResearch(rockets, player)
+  const researchHull = () => {
+    if (!researchOffer || researchXp < researchOffer.cost) return
+    game.unlockBlueprint(rocketResearchId(researchOffer.model.id), 0, researchOffer.cost)
+    setSelectedRocketId(researchOffer.model.id)
+    setFitMessage(`${researchOffer.model.name} hull researched. Fly it when the launchpad can host it.`)
+  }
 
   const selectStation = (id: string) => {
     setSelectedSlotId(id)
@@ -94,8 +103,12 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
       setFitMessage('Choose a mission on the board first.')
       return
     }
-    if (!isReady(selectedRocket)) {
-      setFitMessage('This hull is not unlocked in the bay yet.')
+    if (!rocketUnlocked(selectedRocket, player)) {
+      setFitMessage(researchOffer ? `Research this hull for ${researchOffer.cost} XP, or fly ${selectedRocket.missionsRequired} missions to open it.` : 'This hull is not unlocked in the bay yet.')
+      return
+    }
+    if (rocketPadLevel(selectedRocket) > padLevel) {
+      setFitMessage(`${selectedRocket.name} needs launchpad level ${rocketPadLevel(selectedRocket)}.`)
       return
     }
     const staged = game.player.stagedRockets?.find(vehicle => vehicle.missionId === game.missionId && vehicle.targetId === game.targetId && vehicle.rocketId === selectedRocket.id)
@@ -126,6 +139,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
       <div className={styles.heading}><span>Hangar 01 · Assembly bay</span><h1>Workshop</h1></div>
       <div className={styles.hudRight}>
         <span className={styles.balance}>{formatCurrency(player.francs, { compact: true })}</span>
+        <span className={styles.researchXp} data-testid="workshop-research-xp" aria-label={`${researchXp} research XP`}>{researchXp} XP</span>
         <button type="button" className={styles.boardButton} onClick={() => game.goToMissions()}>Mission Board</button>
       </div>
     </header>
@@ -141,6 +155,17 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
         </button>
       })}
     </nav>
+
+    {researchOffer && <aside className={styles.researchOffer} data-testid="workshop-research-offer" aria-label="Research a bigger hull">
+      <div>
+        <span>RESEARCH</span>
+        <strong>{researchOffer.model.name} hull</strong>
+        <small>{researchOffer.cost} XP opens it now. Missions also open it after {researchOffer.model.missionsRequired}.</small>
+      </div>
+      <button type="button" disabled={researchXp < researchOffer.cost} onClick={researchHull}>
+        {researchXp < researchOffer.cost ? `Need ${researchOffer.cost - researchXp} more XP` : `Research · ${researchOffer.cost} XP`}
+      </button>
+    </aside>}
 
     <section className={styles.bay} aria-label={`${selectedRocket.name} under assembly`}>
       <div className={styles.blueprintGrid} aria-hidden="true" />

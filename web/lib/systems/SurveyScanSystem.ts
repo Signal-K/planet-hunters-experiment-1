@@ -1,15 +1,42 @@
 // Survey scans (SSL-512): Exploration deploys a dedicated orbital satellite to
-// chart a body. A timed scan runs, the body is charted, and the player earns
-// research XP. Pure over GameState, like the other systems.
+// chart a body. The player separates the payload, then aims and transmits three
+// readings. The body is charted and pays research XP. Pure over GameState, like
+// the other systems.
 
 import type { GameState, Player } from '@/lib/game-types'
 import type { Mission } from '@/lib/data/types'
 import type { Target } from '@/lib/data'
 import { applyGainResearchXP } from './ProgressionSystem'
 
-export const SURVEY_SCAN_DURATION_MS = 16_000
 export const SCAN_READINGS = 3
+/** Degrees either side of the sector centre that still count as aimed. */
+export const SCAN_AIM_TOLERANCE_DEGREES = 18
+/** Dish bearing when a scan starts, away from the first sector. */
+export const SCAN_START_AIM = 250
 export const FOLLOW_UP_BONUS_FRAGMENTS = 1
+
+const SCAN_FIRST_SECTOR = 60
+const SCAN_SECTOR_STEP = 120
+const SCAN_COOLDOWN_MS = 1200
+
+/** Bearing of the lit sector for the next reading, in degrees. */
+export function scanSectorTarget(readings: number): number {
+  return (SCAN_FIRST_SECTOR + readings * SCAN_SECTOR_STEP) % 360
+}
+
+function normalizeAim(aim: number): number {
+  return ((aim % 360) + 360) % 360
+}
+
+function scanBearing(aim: number | undefined): number {
+  return typeof aim === 'number' && Number.isFinite(aim) ? normalizeAim(aim) : SCAN_START_AIM
+}
+
+/** Degrees from the dish to the lit sector for this reading. */
+export function scanAimDistance(aim: number | undefined, readings: number): number {
+  return Math.abs(((scanBearing(aim) - scanSectorTarget(readings) + 540) % 360) - 180)
+}
+
 export type FollowUpProject = 'tess' | 'asteroid' | 'saturn'
 
 export type ScanPlayer = Pick<Player, 'explorationUnlocked' | 'planetScanSatelliteLaunchedAt' | 'activeScan' | 'chartedBodies' | 'probes'>
@@ -59,14 +86,27 @@ export function scanProgress(player: Pick<Player, 'activeScan'>, _now: number): 
   return Math.min(1, (player.activeScan?.readings ?? 0) / SCAN_READINGS)
 }
 
-/** The same orbital phase drives the scene and the capture check. No click-count shortcut. */
+/**
+ * The dish bearing drives the scene and the capture check. The player aims the
+ * satellite, so alignment is their action, not a timer. A save without a
+ * bearing starts at 0 degrees and must be aimed before it can capture.
+ */
 export function scanSignal(player: Pick<Player, 'activeScan'>, now: number) {
   const scan = player.activeScan
   const readings = Math.min(SCAN_READINGS, Math.max(0, scan?.readings ?? 0))
-  const bearing = scan ? ((Math.max(0, now - scan.startedAt) % SURVEY_SCAN_DURATION_MS) / SURVEY_SCAN_DURATION_MS * 360) : 0
-  const target = 60 + readings * 120
-  const distance = Math.abs(((bearing - target + 540) % 360) - 180)
-  return { bearing, target, readings, ready: !!scan && readings < SCAN_READINGS && distance <= 55 && now - (scan.lastReadingAt ?? -Infinity) >= 1200 }
+  const bearing = scanBearing(scan?.aim)
+  const target = scanSectorTarget(readings)
+  const distance = scanAimDistance(scan?.aim, readings)
+  return { bearing, target, distance, readings, ready: !!scan && readings < SCAN_READINGS && distance <= SCAN_AIM_TOLERANCE_DEGREES && now - (scan.lastReadingAt ?? -Infinity) >= SCAN_COOLDOWN_MS }
+}
+
+/** Point the dish. Only the active scan can be aimed, and only between readings. */
+export function applyAimScan(state: GameState, targetId: string, aim: number): GameState {
+  const scan = state.player.activeScan
+  if (!scan || scan.targetId !== targetId || (scan.readings ?? 0) >= SCAN_READINGS || !Number.isFinite(aim)) return state
+  const normalized = normalizeAim(aim)
+  if (scan.aim === normalized) return state
+  return { ...state, player: { ...state.player, activeScan: { ...scan, aim: normalized } } }
 }
 
 export function applyCaptureScan(state: GameState, targetId: string, now: number): GameState {
@@ -78,7 +118,7 @@ export function applyCaptureScan(state: GameState, targetId: string, now: number
 export function applyStartScan(state: GameState, targetId: string, now: number = Date.now()): GameState {
   const player = state.player
   if (!scanInstrumentLaunched(player) || player.activeScan || surveyScanned(player, targetId)) return state
-  return { ...state, player: { ...player, activeScan: { targetId, startedAt: now, readings: 0 } } }
+  return { ...state, player: { ...player, activeScan: { targetId, startedAt: now, readings: 0, aim: SCAN_START_AIM } } }
 }
 
 /** Which instrument analyses a scanned body: asteroids go to the deep-space scope, Saturn's moons to the imager, worlds to the transit scope. */

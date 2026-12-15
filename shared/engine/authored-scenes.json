@@ -1261,7 +1261,7 @@
             "mission-planning",
             "instruments"
           ],
-          "note": "Satellite prerequisite: Takeon-generated world with orbital satellite, scanning beam and three manually captured signal sectors. Saved captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. One action and short readout, responsive scrollable portrait and landscape."
+          "note": "Satellite prerequisite: a 3D orbital scene with space, the target body, the survey satellite and its spent stage. The player separates the payload once, then aims the dish into the lit sector and holds to transmit each of three readings to Earth. Saved aim and captures resume; three readings chart only this location and award the existing survey research. Other location work is gated in planning and launch. Earth, training and survey-probe deployment bootstrap scanning. Existing personal probe downloads count as scan evidence. Responsive portrait and landscape."
         }
       ]
     },

@@ -49,14 +49,17 @@ function flightPlanStarted(plan: AgencyTrainingPlayer['flightPlan']): boolean {
   return !!(completed?.mining || completed?.scan || completed?.part)
 }
 
-/** Exploration opens after the first lunar expedition; old training saves keep
- * their earlier three-mission unlock. A launchpad alone is only the starting
- * equipment and does not expose the whole solar system. */
+/** Exploration opens after the first close pass at any body, so a player who
+ * charts the Moon or an inner planet first is not dead-ended at the surface
+ * gate. Old training saves keep their earlier three-mission unlock. A
+ * launchpad alone is only the starting equipment and does not expose the
+ * whole solar system. */
 export function explorationUnlockedByProgression(player: AgencyTrainingPlayer): boolean {
+  const completedFirstFlyby = player.completedMissions?.some(record => record.id.startsWith('flyby-')) ?? false
   const completedMoonExpedition = player.completedMissions?.some(record => record.targetId === 'moon' && record.id !== 'story-planet-scan-satellite-launch') ?? false
   // Mission count is the durable boundary for pre-SSL-332 saves. A flight
   // plan added later must not make a veteran account replay onboarding.
-  return completedMoonExpedition || isTrainingComplete(player.flightPlan) || finiteMissionsDone(player) >= LEGACY_SELF_DIRECTED_MISSIONS_DONE
+  return completedFirstFlyby || completedMoonExpedition || isTrainingComplete(player.flightPlan) || finiteMissionsDone(player) >= LEGACY_SELF_DIRECTED_MISSIONS_DONE
 }
 
 /** The optional training track is done (or the save predates it). */

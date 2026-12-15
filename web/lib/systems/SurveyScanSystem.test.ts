@@ -1,28 +1,48 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE, normalizeAndRepair, mergeRemoteState } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
-import { applyStartScan, applyCaptureScan, missionNeedsScan, locationScanned, surveyScanned, scanSignal, applyResolveScan, scanProgress, SURVEY_SCAN_DURATION_MS, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS, flybyComplete } from './SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, applyAimScan, missionNeedsScan, locationScanned, surveyScanned, scanSignal, scanSectorTarget, scanAimDistance, applyResolveScan, scanProgress, SCAN_AIM_TOLERANCE_DEGREES, SCAN_START_AIM, applyScanFollowUpBonus, followUpProject, scanAsksFollowUp, FOLLOW_UP_BONUS_FRAGMENTS, flybyComplete } from './SurveyScanSystem'
 
 const state = (player: object) => ({ player } as unknown as GameState)
 
-it('requires three aligned manual captures; waiting alone never charts a location', () => {
+it('requires three aimed manual captures; waiting alone never charts a location', () => {
   const start = 1000
   let scanning = applyStartScan(state({ explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
-  expect(SURVEY_SCAN_DURATION_MS).toBe(16_000)
+  expect(scanning.player.activeScan?.aim).toBe(SCAN_START_AIM)
+  expect(scanSectorTarget(3)).toBe(scanSectorTarget(0))
+  expect(scanSignal(scanning.player, start + 240_000).ready).toBe(false)
   expect(applyResolveScan(scanning, start + 240_000)).toBe(scanning)
   expect(applyCaptureScan(scanning, 'mars', start + 2000)).toBe(scanning)
-  expect(applyCaptureScan(scanning, 'mercury', start)).toBe(scanning)
-  for (const offset of [2667, 8000, 13333]) {
-    expect(scanSignal(scanning.player, start + offset).ready).toBe(true)
-    scanning = applyCaptureScan(scanning, 'mercury', start + offset)
+  expect(applyCaptureScan(scanning, 'mercury', start + 5000)).toBe(scanning)
+  for (const reading of [0, 1, 2]) {
+    const aimed = applyAimScan(scanning, 'mercury', scanSectorTarget(reading))
+    const at = start + 2000 * (reading + 1)
+    expect(scanSignal(aimed.player, at).ready).toBe(true)
+    scanning = applyCaptureScan(aimed, 'mercury', at)
   }
   expect(scanProgress(scanning.player, start)).toBe(1)
-  const done = applyResolveScan(scanning, start + SURVEY_SCAN_DURATION_MS)
+  const done = applyResolveScan(scanning, start + 8000)
   expect(done.player.activeScan).toBeNull()
   expect(done.player.chartedBodies?.mercury).toBeDefined()
   expect(done.player.chartedBodies?.mars).toBeUndefined()
   expect(applyResolveScan(done, start + 240_000)).toBe(done)
   expect(applyStartScan(done, 'mercury', start + 240_000)).toBe(done)
+})
+
+it('captures only when the player aims the dish at the lit sector, whatever the clock says', () => {
+  const start = 1000
+  const scanning = applyStartScan(state({ explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1, researchXP: 0 }), 'mercury', start)
+  const aimedAway = applyAimScan(scanning, 'mercury', 200)
+  expect(scanSignal(aimedAway.player, start).ready).toBe(false)
+  expect(applyCaptureScan(aimedAway, 'mercury', start)).toBe(aimedAway)
+  const aimed = applyAimScan(aimedAway, 'mercury', 60 + SCAN_AIM_TOLERANCE_DEGREES - 1)
+  expect(scanAimDistance(aimed.player.activeScan?.aim, 0)).toBe(SCAN_AIM_TOLERANCE_DEGREES - 1)
+  expect(scanSignal(aimed.player, start + 9999).ready).toBe(true)
+  const captured = applyCaptureScan(aimed, 'mercury', start + 9999)
+  expect(captured.player.activeScan?.readings).toBe(1)
+  // The next sector is 120 degrees away, so the same aim is no longer aligned.
+  expect(scanSignal(captured.player, start + 99_999).ready).toBe(false)
+  expect(applyCaptureScan(captured, 'mercury', start + 99_999)).toBe(captured)
 })
 
 it('gates every mission family on the chosen body for new and established players', () => {
@@ -66,7 +86,7 @@ describe('scan follow-up', () => {
 
 it('preserves captured readings and completed location unlocks across save reload and stale cloud state', () => {
   const base = { ...structuredClone(DEFAULT_STATE), player: { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, planetScanSatelliteLaunchedAt: 1 } }
-  const scanning = applyCaptureScan(applyStartScan(base, 'mars', 1000), 'mars', 3667)
+  const scanning = applyCaptureScan(applyAimScan(applyStartScan(base, 'mars', 1000), 'mars', scanSectorTarget(0)), 'mars', 3667)
   const reloaded = normalizeAndRepair(JSON.parse(JSON.stringify(scanning)))
   expect(reloaded.player.activeScan?.readings).toBe(1)
   const stale = { ...base, player: { ...base.player, activeScan: { targetId: 'mars', startedAt: 1000, readings: 0 } } }

@@ -6,8 +6,12 @@ canonical; area files point here. Keep work small, scene-first, and fast.
 ## Codex sessions
 
 Start a playable local game from the repository root with `make dev`.
+Run `make doctor` first if it does not start: it checks Node 24, the three
+ports, disk space and the PocketBase binaries, then prints one fix per miss.
 Wait for the launcher to print **Ready**, then open `http://localhost:4320/game`
 on the same computer. Create an ordinary local account for saved gameplay.
+On a cloud preview, use `make dev-cloud` (binds `0.0.0.0:4320` and proxies
+both PocketBase stores through `/_dev/pb/*` on the preview origin).
 Keep the launcher running and use Ctrl+C to stop it. Each checkout owns its
 two PocketBase stores. Restart it to resume the same pilot.
 
@@ -82,7 +86,8 @@ to be visible to him as it happens.
   account-free stage fixture (`/game/stage?preset=`) only to debug one screen
   in isolation.
 - Cloud sessions have no Docker stack and no running backend. Before driving a
-  scene or checking a backend change, start the local one:
+  scene or checking a backend change, start the local one (add
+  `LANDNAM_WEB_HOST=0.0.0.0` when a preview proxy must reach it):
   `LANDNAM_MINING_DEV=1 nohup bash scripts/dev-local.sh > /tmp/dev-local.log 2>&1 &`
   (shared PB :8090, Landnam PB :8096 with `LANDNAM_DEV_ANOMALIES=1`, web :4320),
   then check `/api/health` on both. `pocketbase/` here mirrors

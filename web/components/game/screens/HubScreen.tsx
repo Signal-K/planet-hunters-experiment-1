@@ -24,8 +24,10 @@ import { ASSET_ROOT, structureSprite } from '@/lib/scene/base-site'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
 import { missionResumeScreen } from '@/lib/mission-resume'
+import { requestMissionBoardScan, requestMissionBoardSite } from '@/lib/mission-board-nav'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import { agencyRocket } from '@/lib/rockets'
+import { nextStep } from '@/lib/next-step'
 import { useResearchPassport } from '@/lib/research/useResearchPassport'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { BatteryCharging, Building2, Gem, Orbit, Radar, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
@@ -196,6 +198,14 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       ? () => onOpenScene(missionResumeScreen(player))
       : () => onOpenScene('missions')
   const launchLabel = player.pendingLaunch ? 'Prepare rocket' : player.activeMission ? 'Resume flight' : 'Launch'
+  // One next step, always. It follows chart -> flyby -> surface, then client work.
+  const guide = nextStep(player)
+  const openGuide = () => {
+    if (guide.screen !== 'missions' || !guide.targetId) { onOpenScene(guide.screen); return }
+    if (guide.id === 'finish-scan' || guide.id === 'chart' || guide.id === 'launch-scanner') requestMissionBoardScan(guide.targetId)
+    else requestMissionBoardSite('free', guide.targetId)
+    onOpenScene('missions')
+  }
   const statusNotices = [
     ...(player.activeMission ? [{ id: 'active-mission', title: 'Mission in progress', body: 'Your spacecraft is away. Open the mission map to review or resume its flight.' }] : []),
     ...(player.scanFollowUp ? [{ id: 'scan-follow-up', title: 'Scan follow-up ready', body: 'A recent scan has a research follow-up waiting for review.' }] : []),
@@ -295,6 +305,13 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'}
       onClick={launchAction}
     >{launchLabel}</button>}
+
+    {!homecoming && !activeTransit && !launchpadOpen && <section className={styles.nextStep} data-testid="hub-next-step" aria-label="Next step">
+      <span className={styles.nextStepEyebrow}>{guide.eyebrow}</span>
+      <strong>{guide.title}</strong>
+      <p>{guide.detail}</p>
+      <button type="button" onClick={openGuide}>{guide.cta}</button>
+    </section>}
 
     {!homecoming && activeTransit && <section className={styles.transitFooter} aria-label="Rocket in transit" data-testid="base-flight-progress">
       <div className={styles.transitBadge} aria-hidden="true"><Radar size={22} /></div>

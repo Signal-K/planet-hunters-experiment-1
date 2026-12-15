@@ -38,7 +38,7 @@ import { grantBadgesForActivity, skyEventNow, grantWswBadge, wswMissionTypeFor, 
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
-import { applyStartScan, applyCaptureScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
+import { applyStartScan, applyCaptureScan, applyAimScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
 import { hasFlybyMission, missionLocationGate, missionPickGate } from '@/lib/mission-order'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
 
@@ -879,13 +879,21 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     setState(s => ({ ...s, player: { ...s.player, activeScan: null, scanCancelledAt: Date.now() } }))
   }, [setState])
 
-  const captureSurveyScan = useCallback((targetId: string) => {
+  const aimSurveyScan = useCallback((targetId: string, aim: number) => {
+    setState(s => applyAimScan(s, targetId, aim))
+  }, [setState])
+
+  const captureSurveyScan = useCallback((targetId: string, aim?: number) => {
     const at = Date.now()
     const current = stateRef.current
-    const captured = applyCaptureScan(current, targetId, at)
+    const aimed = aim == null ? current : applyAimScan(current, targetId, aim)
+    const captured = applyCaptureScan(aimed, targetId, at)
     if (captured === current) return
-    setState(s => applyCaptureScan(s, targetId, at))
-    captureGameEvent('survey_scan_reading', { target_id: targetId, reading: captured.player.activeScan?.readings ?? 0 })
+    setState(s => applyCaptureScan(aim == null ? s : applyAimScan(s, targetId, aim), targetId, at))
+    // A changed bearing alone is not a reading; only a new reading emits the event.
+    if ((captured.player.activeScan?.readings ?? 0) > (current.player.activeScan?.readings ?? 0)) {
+      captureGameEvent('survey_scan_reading', { target_id: targetId, reading: captured.player.activeScan?.readings ?? 0 })
+    }
   }, [setState, stateRef])
 
   // SSL-663: one stamp per research task kind per UTC day, for the calendar in the Control Station.
@@ -1328,6 +1336,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     onPickMission, onPickTarget, prepareAgencyRocket, onPurchaseRocket, onMoveStagedRocket, onFabricateRocketPart, onAssembleFabricatedRocket, onTransferToLaunchpad, onDismantleStagedRocket, onLaunch, onRedeemFragments, onCombineFragments, resumeMissionRun,
     onMiningDone, onDeliveryArrived, onDeliveryUnloadComplete, onReturnArrived, onDebriefDone, onHomeDelivery, onSellToClient,
     onLandingTouchdown, onRedockComplete,
-    gainResearchXP, startSurveyScan, captureSurveyScan, cancelSurveyScan, resolveSurveyScan, unlockBlueprint,
+    gainResearchXP, startSurveyScan, aimSurveyScan, captureSurveyScan, cancelSurveyScan, resolveSurveyScan, unlockBlueprint,
   }
 }

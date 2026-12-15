@@ -13,6 +13,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SHARED_PORT="${SHARED_PB_PORT:-8090}"
 LANDNAM_PORT="${LANDNAM_PB_DEV_PORT:-8096}"
 WEB_PORT="${LANDNAM_WEB_PORT:-4320}"
+# 127.0.0.1 is right on a laptop. A cloud preview reaches the VM through a
+# proxy, so `LANDNAM_WEB_HOST=0.0.0.0` (make dev-cloud) opens it to that proxy.
+WEB_HOST="${LANDNAM_WEB_HOST:-127.0.0.1}"
 MINING_DEV="${LANDNAM_MINING_DEV:-0}"
 DATA="$ROOT/pocketbase/pb_data"
 SHARED_DATA="$ROOT/pocketbase/pb_data_shared"
@@ -72,6 +75,10 @@ if [ "$MINING_DEV" = 1 ]; then
 fi
 
 echo "Shared PB:   http://localhost:$SHARED_PORT/_/"
+echo "Web host:    $WEB_HOST:$WEB_PORT"
+if [ "$WEB_HOST" = 0.0.0.0 ]; then
+  echo "Cloud:       open the preview URL for port $WEB_PORT; /_dev/pb/* proxies both PocketBase stores"
+fi
 echo "Landnam PB:  http://localhost:$LANDNAM_PORT/_/"
 echo "Scenes:      http://localhost:$WEB_PORT/game/stage   (no account, nothing saved; node scripts/scene.mjs list)"
 echo "Signed in:   http://localhost:$WEB_PORT/game         (Local: create test account)"
@@ -86,6 +93,8 @@ NEXT_TELEMETRY_DISABLED=1 \
 NEXT_PUBLIC_LANDNAM_ENV=development \
 NEXT_PUBLIC_PB_ALLOW_LOOPBACK=1 \
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="" \
+SHARED_PB_INTERNAL_URL="http://127.0.0.1:$SHARED_PORT" \
+LANDNAM_PB_INTERNAL_URL="http://127.0.0.1:$LANDNAM_PORT" \
 NEXT_PUBLIC_SHARED_PB_URL="http://localhost:$SHARED_PORT" \
 NEXT_PUBLIC_LANDNAM_PB_URL="http://localhost:$LANDNAM_PORT" \
-  ./node_modules/.bin/next dev -p "$WEB_PORT"
+  ./node_modules/.bin/next dev --hostname "$WEB_HOST" -p "$WEB_PORT"

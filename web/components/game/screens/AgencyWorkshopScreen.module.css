@@ -173,3 +173,19 @@
   .researchStrip div strong { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 }
 @media(prefers-reduced-motion:reduce) { .hotspot { transition:none; } }
+
+/* Research XP: one line that opens a bigger hull before its mission gate. */
+.researchXp { color:#9de7ef; font:800 14px var(--ln-font-display); letter-spacing:.06em; white-space:nowrap; }
+.researchOffer { position:relative; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:12px; flex:0 0 auto; align-self:center; width:min(560px,calc(100% - 32px)); margin:6px auto 0; padding:8px 12px; border:1px solid rgba(157,231,239,.5); border-radius:6px; background:rgba(13,30,51,.9); color:#eef4f2; }
+.researchOffer > div { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.researchOffer span { color:#9de7ef; font:800 14px var(--ln-font-display); letter-spacing:.12em; }
+.researchOffer strong { font:800 15px var(--ln-font-display); color:#f4f0df; }
+.researchOffer small { color:#b7cfdb; font-size:14px; }
+.researchOffer button { flex:0 0 auto; min-height:44px; padding:0 14px; border:1px solid #9de7ef; border-radius:6px; background:#9de7ef; color:#102842; font:800 14px var(--ln-font-display); cursor:pointer; }
+.researchOffer button:disabled { background:transparent; color:#9ab3c1; border-color:rgba(154,179,193,.5); cursor:default; }
+.researchOffer button:focus-visible { outline:3px solid #f3d36d; outline-offset:2px; }
+@media (max-width:760px) {
+  .researchOffer { align-items:flex-start; flex-direction:column; gap:6px; }
+  .researchOffer button { width:100%; }
+  .researchXp { display:none; }
+}
