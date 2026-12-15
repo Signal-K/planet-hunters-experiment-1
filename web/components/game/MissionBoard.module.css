@@ -564,6 +564,8 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .gxNode > i, .gxBelt > i { position: relative; flex: 0 0 auto; width: 12px; height: 12px; margin-left: 16px; border-radius: 50%; background: #d9f5ff; box-shadow: 0 0 9px 3px rgba(64, 198, 242, 0.7), 0 0 22px rgba(104, 117, 230, .5); }
 .gxNode > i.gxPlanet { width: 48px; height: 48px; margin-left: 3px; background: #25384a; box-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
 .mapViews { position: absolute; z-index: 10; top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 16px); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 4px; border: 1px solid rgba(126, 205, 242, .3); border-radius: 10px; background: rgba(4, 13, 28, .88); box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+/* The map surface itself is pointer-transparent, but its navigation is not. */
+.mapViews { pointer-events: auto; }
 .mapViews button { min-height: 44px; padding: 0 13px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ln-text-primary, #ecebe8); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .mapViews button[aria-pressed='true'] { border-color: rgba(105, 211, 238, .58); background: rgba(40, 119, 151, .4); color: #fff; }
 .mapViews button:disabled { color: rgba(236, 235, 232, .58); border-color: rgba(236, 235, 232, .16); background: rgba(236, 235, 232, .06); cursor: not-allowed; }
@@ -1032,6 +1034,8 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
   clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
 }
 .locationPanel > * { position: relative; z-index: 1; }
+/* Embedded planner content sizes in flow; the destination owns the one scrollport. */
+.locationPlanner { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
 .locationPanel .dockHead { flex: 0 0 auto; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(111, 207, 230, .27); }
 .locationWorld { width: 74px; height: 74px; flex-basis: 74px; padding: 3px; border: 1px solid rgba(126, 221, 238, .6); background: rgba(49, 122, 153, .15); box-shadow: 0 0 26px rgba(64, 191, 225, .2), inset 0 0 0 3px rgba(8, 24, 40, .8); }
 .locationWorld > i { inset: 4px; }

@@ -6,6 +6,7 @@ import { TARGETS } from '@/lib/data/targets'
 import { STATIC_CATALOG } from '@/lib/catalog'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import type { Player } from '@/lib/game-types'
+import type { MissionPlan } from '@/lib/mission-planner'
 import { buildRuntimeCatalog } from '@/lib/runtimeCatalog'
 import { requestMissionBoardEvent, requestMissionBoardScan, requestMissionBoardSite } from '@/lib/mission-board-nav'
 import MissionBoard, { GalaxyMap } from './MissionBoard'
@@ -226,9 +227,16 @@ describe('location mission list', () => {
   it('opens a construction-parts delivery plan only after standalone touchdown', async () => {
     const element = document.createElement('div')
     const root = createRoot(element)
-    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, stash: { aluminium: 4, silicon: 2, nickel: 2 }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], shipCustomizerParts: { lander: 'lander-module-t1' }, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }, { id: 'orbiter-mars', title: 'Mars orbital insertion', targetId: 'mars', completedAt: 2 }], landedSites: { mars: { landedAt: 4, zone: 'prime' as const } } }
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, stash: { aluminium: 4, silicon: 2, nickel: 2, iron: 12 }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], shipCustomizerParts: { lander: 'lander-module-t1' }, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }, { id: 'orbiter-mars', title: 'Mars orbital insertion', targetId: 'mars', completedAt: 2 }], landedSites: { mars: { landedAt: 4, zone: 'prime' as const } } }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
-    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const review = vi.fn()
+    const save = vi.fn((plan: MissionPlan) => {
+      currentPlayer = { ...currentPlayer, missionPlans: { [plan.id]: plan } }
+      render()
+    })
+    let currentPlayer: Player = player
+    const render = () => act(() => root.render(<MissionBoard catalog={catalog} player={currentPlayer} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={review} onSavePlan={save} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    render()
     const click = (testId: string) => act(() => (element.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())
     click('map-node-mars'); click('map-node-mars')
     expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('Send construction parts here')
@@ -236,8 +244,18 @@ describe('location mission list', () => {
     click('location-next-parts')
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
     expect(element.querySelector('[data-testid="mission-planner"]')).not.toBeNull()
-    expect((element.querySelector('[data-testid="planner-work-deliver"]') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true')
-    expect((element.querySelector('[data-testid="planner-destination"]') as HTMLSelectElement).value).toBe('mars')
+    expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).toContain('Construction parts for Mars · prime landing site')
+    expect(element.querySelector('[data-testid="planner-work-mine"]')).toBeNull()
+    expect(element.querySelector('[data-testid="planner-destination"]')).toBeNull()
+    expect(Array.from(element.querySelectorAll('select[aria-label="Mineral"] option')).map(option => (option as HTMLOptionElement).value).sort()).toEqual(['aluminium', 'nickel', 'silicon'])
+    const reviewButton = element.querySelector('[data-testid="planner-review"]') as HTMLButtonElement
+    expect(reviewButton.disabled).toBe(true)
+    expect(element.querySelector('#planner-review-status')?.textContent).toBe('Save this plan to review the launch.')
+    click('planner-save')
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'mars', work: 'deliver', zone: 'prime' }))
+    expect(reviewButton.disabled).toBe(false)
+    click('planner-review')
+    expect(review).toHaveBeenCalledWith(save.mock.calls[0][0].id)
     act(() => root.unmount())
   })
 
