@@ -68,7 +68,7 @@ describe('location mission list', () => {
       act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
       act(() => (element.querySelector('[data-testid="map-node-moon"]') as HTMLButtonElement).click())
       expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Moon')
-      expect(element.querySelector('[data-testid="location-next-action"]')?.textContent).toContain('Scan · flyby · landing · outpost')
+      expect(element.querySelector('[data-testid="location-next-action"]')?.textContent).toContain('Scan · flyby · orbiter · lander · outpost')
       expect(element.querySelector('[data-testid="location-next-scan-launch"]')?.textContent).toBe('Launch scanning satellite')
     } finally { act(() => root.unmount()) }
   })
@@ -112,7 +112,7 @@ describe('location mission list', () => {
   it('routes a ready destination to the lander fitting station when the lander is missing', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
-    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }] }
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }, { id: 'orbiter-mars', title: 'Mars orbital insertion', targetId: 'mars', completedAt: 2 }] }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
     const openWorkshop = vi.fn()
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} onOpenWorkshop={openWorkshop} tutorialBlocked={false} onboardingComplete />))
@@ -121,6 +121,19 @@ describe('location mission list', () => {
     expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('Lander available in the Workshop')
     act(() => (element.querySelector('[data-testid="location-next-workshop"]') as HTMLButtonElement).click())
     expect(openWorkshop).toHaveBeenCalledOnce()
+    act(() => root.unmount())
+  })
+
+  it('offers orbital insertion after flyby and before lander preparation', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const click = () => act(() => (element.querySelector('[data-testid="map-node-mars"]') as HTMLButtonElement).click())
+    click(); click()
+    expect(element.querySelector('[data-testid="location-next-orbiter"]')?.textContent).toContain('Insert orbiter · Mars')
+    expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('orbital probe')
     act(() => root.unmount())
   })
 
@@ -142,7 +155,7 @@ describe('location mission list', () => {
   it('shows the actual pressure-rated surface lock for Venus', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
-    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { venus: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-venus', title: 'Venus flyby', targetId: 'venus', completedAt: 1 }] }
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], chartedBodies: { venus: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-venus', title: 'Venus flyby', targetId: 'venus', completedAt: 1 }, { id: 'orbiter-venus', title: 'Venus orbital insertion', targetId: 'venus', completedAt: 2 }] }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
@@ -155,7 +168,7 @@ describe('location mission list', () => {
   it('opens a separate outpost landing plan when the player has a lander fitted', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
-    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], shipCustomizerParts: { lander: 'lander-module-t1' }, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }] }
+    const player = { ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 3, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'], shipCustomizerParts: { lander: 'lander-module-t1' }, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }, { id: 'orbiter-mars', title: 'Mars orbital insertion', targetId: 'mars', completedAt: 2 }] }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player })
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     const click = (testId: string) => act(() => (element.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())

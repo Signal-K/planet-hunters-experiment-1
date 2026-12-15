@@ -3,12 +3,12 @@ import type { Mission } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
 import { flybyComplete, locationScanned } from '@/lib/systems/SurveyScanSystem'
 
-/** The order for one location. A body is charted, then flown by, then visited. */
-export const LOCATION_ORDER = ['chart', 'flyby', 'surface'] as const
+/** The order for one location. A body is charted, flown by, orbited, then landed on. */
+export const LOCATION_ORDER = ['chart', 'flyby', 'orbiter', 'surface'] as const
 export type LocationStage = typeof LOCATION_ORDER[number]
 
 export interface LocationGate {
-  blockedAt: 'chart' | 'flyby'
+  blockedAt: 'chart' | 'flyby' | 'orbiter'
   line: string
 }
 
@@ -33,6 +33,22 @@ function isScanMission(mission: OrderMission): boolean {
     || mission.payload?.instrumentId === 'planet-scan-satellite'
 }
 
+function isOrbiterMission(mission: OrderMission): boolean {
+  return !!mission.id?.startsWith('orbiter-')
+}
+
+export function orbiterComplete(player: Pick<Player, 'completedMissions'>, targetId: string | undefined): boolean {
+  if (!targetId) return false
+  return (player.completedMissions ?? []).some(record => record.id === `orbiter-${targetId}`
+    && !record.failed && (record.targetId === targetId || !record.targetId))
+}
+
+export function surfaceLandingComplete(player: Pick<Player, 'completedMissions'>, targetId: string): boolean {
+  return (player.completedMissions ?? []).some(record => !record.failed
+    && /lander|landing|rover|outpost/i.test(record.id)
+    && (record.targetId === targetId || (!record.targetId && record.id.endsWith(`-${targetId}`))))
+}
+
 /** Only a lander or rover uses the ground. Orbital instruments stop at the chart. */
 export function isSurfaceMission(mission: OrderMission): boolean {
   return mission.payload?.type === 'rover'
@@ -48,6 +64,7 @@ export function locationStage(
 ): LocationStage {
   if (!locationScanned(player, targetId)) return 'chart'
   if (hasFlyby && !flybyComplete(player, targetId)) return 'flyby'
+  if (hasFlyby && !orbiterComplete(player, targetId) && !surfaceLandingComplete(player, targetId)) return 'orbiter'
   return 'surface'
 }
 
@@ -78,8 +95,17 @@ export function missionLocationGate(
 
   if (mission.id?.startsWith('flyby-')) return null
 
+  if (isOrbiterMission(mission)) {
+    if (targetId && hasFlyby && !flybyComplete(player, targetId)) return { blockedAt: 'flyby', line: `Fly by ${targetName} first.` }
+    return null
+  }
+
   if (targetId && hasFlyby && isSurfaceMission(mission) && !flybyComplete(player, targetId)) {
     return { blockedAt: 'flyby', line: `Fly by ${targetName} first.` }
+  }
+
+  if (targetId && hasFlyby && isSurfaceMission(mission) && !orbiterComplete(player, targetId) && !surfaceLandingComplete(player, targetId)) {
+    return { blockedAt: 'orbiter', line: `Deploy the orbital probe at ${targetName} first.` }
   }
 
   return null

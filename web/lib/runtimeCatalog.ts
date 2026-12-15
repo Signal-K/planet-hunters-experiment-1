@@ -259,6 +259,19 @@ export function buildRuntimeCatalog({
       programReward: { researchXP: FLYBY_RESEARCH_XP, outcome: `Flyby of ${target.name} completed` },
       payout: { francs: 0, affinity: 0 },
     })).filter(mission => !existingMissionIds.has(mission.id))
+  // Stable per-body orbit insertion flights use the normal timed flight and
+  // satellite debrief path, leaving a completion receipt for the shared gate.
+  const orbiterMissions: Mission[] = mergedTargets
+    .filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-'))
+    .map(target => ({
+      id: `orbiter-${target.id}`, title: `${target.name} orbital insertion`,
+      brief: `Fly the insertion probe to ${target.name}. Hold a stable orbit at the end of the timed flight to unlock a lander mission.`,
+      tag: 'PROGRAM', difficulty: target.difficulty, locked: false, sequence: missionsDone + 1,
+      targetId: target.id, payload: { type: 'satellite' as const, name: 'Orbital insertion probe', cargoCost: 0, instrumentId: 'body-orbiter' as const },
+      requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: target.orbit },
+      programReward: { researchXP: 12, outcome: `Stable orbit achieved at ${target.name} · lander operations unlocked` },
+      payout: { francs: 0, affinity: 0 },
+    })).filter(mission => !existingMissionIds.has(mission.id))
   // What each probe's downloaded survey opens: a free targeted run to the body and client contracts for its deposits.
   // A contract already flown is not offered again; the one in flight stays so the run can finish.
   const flown = new Set((player?.completedMissions ?? []).map(record => record.id).filter(id => id !== missionId))
@@ -344,13 +357,16 @@ export function buildRuntimeCatalog({
   return {
     ...catalog,
     targets: mergedTargets,
-    missions: tagMissionCategories([...relationshipMissions, ...legacyDeepSpaceMission, ...transitTelescopeMission, ...planetScanSatelliteMission, ...saturnImagerMission, ...serviceMissions, ...probeMissions, ...flybyMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions].filter(mission => {
+    missions: tagMissionCategories([...relationshipMissions, ...legacyDeepSpaceMission, ...transitTelescopeMission, ...planetScanSatelliteMission, ...saturnImagerMission, ...serviceMissions, ...probeMissions, ...flybyMissions, ...orbiterMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions].filter(mission => {
       // Existing flights remain resolvable.
       if (mission.id === missionId) return true
       // The planetary scan satellite is a normal launch mission. Keep it
       // selectable before Free Operations so the map's scan gate can route
       // directly into rocket assembly.
       if (mission.id === PLANET_SCAN_SATELLITE_MISSION_ID) return true
+      // A body orbiter is a location progression step, even though it uses
+      // the satellite payload pricing and debrief path.
+      if (mission.id.startsWith('orbiter-')) return true
       return !mission.payload?.instrumentId && !mission.payload?.service && mission.customPlan?.work !== 'survey' && !probeTargetForMission(mission.id) && !mission.id.startsWith('exo-survey-') && mission.id !== DEEP_SPACE_TELESCOPE_MISSION_ID && !mission.id.startsWith('self-directed-probe-') && !mission.id.startsWith('probe-contract-')
     })),
   }

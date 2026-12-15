@@ -117,6 +117,10 @@ export function missionTypePrimer(mission: Mission): MissionTypePrimer {
     return { label: 'Flyby', summary: 'Fly to the destination for a close pass without landing or collecting ore.', steps: ['Launch', 'Flyby', 'Debrief'], owner }
   }
 
+  if (mission.id.startsWith('orbiter-')) {
+    return { label: 'Orbital insertion', summary: 'Fly the timed insertion to the destination and hold a stable orbit. The probe stays in orbit and unlocks lander operations.', steps: ['Launch', 'Timed flight', 'Orbit insertion', 'Debrief'], owner }
+  }
+
   // Your own orbital assets first — a satellite/telescope launch is never a
   // client job even when it is filed under Mission Control.
   // SSL-773: a survey probe is left at the body; it sends readings home instead of coming back.
