@@ -33,7 +33,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 
 Deployed to a Cloudflare Worker via OpenNext (`npm run build:cf`, `wrangler deploy`). See `.github/workflows/deploy.yml`.
 
-For a manual staging deploy without GitHub Actions, run `npm run deploy:cf:staging`
+The active `cycle/<number>` branch is the single source for development, staging, and playtests. For this cycle, the `landnam-web-staging` Worker builds from `cycle/12`; when the cycle changes, update that Worker's Git branch rather than creating a separate staging branch. Use the Cloudflare deployment record to confirm the serving commit against the cycle tip before starting a playthrough. A rollback restores access but does not validate the cycle tip. Staging and its guest mode do not change the shared PocketBase deployment.
+
+For a manual staging deploy from the current cycle tip without GitHub Actions, run `npm run deploy:cf:staging`
 from `web/`. It builds with staging PocketBase URLs and staging-only feature
 flags, explicitly enables local guest play, verifies the built PocketBase URLs,
 then deploys only Wrangler's `staging` environment (`landnam-web-staging`,
@@ -41,12 +43,11 @@ then deploys only Wrangler's `staging` environment (`landnam-web-staging`,
 authentication and account access. It uses any optional Clerk, PostHog, and
 VAPID build values already present in the environment.
 
-In Cloudflare Workers Builds, set the repository root directory to `web` and
-use `npm run deploy:cf:staging` as the build command for the staging Worker.
-That script runs `wrangler deploy --env staging` itself; do not configure a
-second default-environment deploy command. The ordinary `npm run deploy:cf`
-command compiles guest play as disabled and deploys the default production
-Worker.
+Cloudflare Workers Builds uses `web` as the root, compiles with
+`NEXT_PUBLIC_LANDNAM_ENV=staging` and `NEXT_PUBLIC_LANDNAM_STAGE_GUEST_ENABLED=true`,
+validates the built PocketBase URLs, then deploys with `npx wrangler deploy --env staging`.
+Do not use the ordinary `npm run deploy:cf` command for staging; it disables guest
+play and targets the default production Worker.
 
 GitHub Actions selects checks by changed area: web code runs Vitest's related
 source tests plus typecheck and build; shared, configuration and ambiguous web
