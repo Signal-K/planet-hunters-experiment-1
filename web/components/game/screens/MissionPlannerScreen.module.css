@@ -12,6 +12,8 @@
 .mapLabel { position: absolute; bottom: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; background: var(--ln-blueprint-ink); border-radius: 8px; pointer-events: none; }
 .console { min-width: 0; padding: 16px; overflow: auto; border-radius: 16px; background: color-mix(in srgb, var(--ln-blueprint-blue) 24%, var(--ln-blueprint-ink)); }
 .console label { display: flex; flex-direction: column; margin-bottom: 12px; gap: 4px; }
+.console .roverLoad { flex-direction: row; align-items: center; gap: 10px; }
+.console .roverLoad input { width: 20px; min-height: 20px; }
 .console select { width: 100%; }
 .intelligence { border-left: 2px solid var(--ln-cyan); padding: 0 12px; margin: 16px 0; }
 .intelligence h2 { font-size: 18px; margin: 0 0 8px; }

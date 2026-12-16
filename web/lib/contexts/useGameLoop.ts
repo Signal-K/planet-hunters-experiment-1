@@ -21,6 +21,7 @@ import {
   missionTypePrimer,
 } from '@/lib/data'
 import { applyMiningDone, applyReturnArrived } from '@/lib/systems/MiningSystem'
+import { settleRoverDispatch, startRoverDispatch } from '@/lib/systems/RoverDispatchSystem'
 import { applyPartsStored, applyDeliveryArrived, applyDeliveryUnloadComplete } from '@/lib/systems/DeliverySystem'
 import { applyLandingTouchdown, applyRedockComplete } from '@/lib/systems/LandingSystem'
 import { applyAssembleFabricatedRocket, applyFabricateRocketPart, applyFreeHaulStore, applyPurchaseRocket, applyRocketStageRecovery, rocketPurchaseRefusal } from '@/lib/systems/EconomySystem'
@@ -816,6 +817,17 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     // notification would cover the next task if the player advances quickly.
   }, [setState])
 
+  const onStartRoverDispatch = useCallback((vehicleId: string) => {
+    setState(s => {
+      const player = startRoverDispatch(s.player, vehicleId, Date.now())
+      return player ? { ...s, player } : s
+    })
+  }, [setState])
+
+  const onAdvanceRoverDispatch = useCallback((now: number = Date.now()) => {
+    setState(s => settleRoverDispatch(s, now))
+  }, [setState])
+
   const onLandingTouchdown = useCallback(() => {
     setState(s => {
       if (s.screen !== 'landing') return s
@@ -1346,7 +1358,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     setPlayer, setMissionId, setTargetId, setRocket, setLastCargo,
     onPickMission, onPickTarget, prepareAgencyRocket, onPurchaseRocket, onMoveStagedRocket, onFabricateRocketPart, onAssembleFabricatedRocket, onTransferToLaunchpad, onDismantleStagedRocket, onLaunch, onRedeemFragments, onCombineFragments, resumeMissionRun,
     onMiningDone, onDeliveryArrived, onPartsStored, onDeliveryUnloadComplete, onReturnArrived, onDebriefDone, onHomeDelivery, onSellToClient,
-    onLandingTouchdown, onRedockComplete,
+    onLandingTouchdown, onRedockComplete, onStartRoverDispatch, onAdvanceRoverDispatch,
     gainResearchXP, startSurveyScan, aimSurveyScan, captureSurveyScan, cancelSurveyScan, resolveSurveyScan, unlockBlueprint,
   }
 }

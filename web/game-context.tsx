@@ -304,6 +304,14 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
 
   const persistence = useGamePersistence(stageGuestMode)
   const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast, persistence })
+  useEffect(() => {
+    if (!hydrated || isPreview.current) return
+    loop.onAdvanceRoverDispatch(Date.now())
+    const timer = window.setInterval(() => { if (!document.hidden) loop.onAdvanceRoverDispatch(Date.now()) }, 60_000)
+    const onVisible = () => { if (!document.hidden) loop.onAdvanceRoverDispatch(Date.now()) }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
+  }, [hydrated, loop.onAdvanceRoverDispatch])
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 
@@ -540,6 +548,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       onPartsStored: loop.onPartsStored,
       onDeliveryUnloadComplete: loop.onDeliveryUnloadComplete,
       onReturnArrived: loop.onReturnArrived,
+      onStartRoverDispatch: loop.onStartRoverDispatch,
+      onAdvanceRoverDispatch: loop.onAdvanceRoverDispatch,
       onLandingTouchdown: loop.onLandingTouchdown,
       onRedockComplete: loop.onRedockComplete,
       onDebriefDone: loop.onDebriefDone,

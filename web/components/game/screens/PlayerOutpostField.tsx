@@ -140,6 +140,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         Rover cargo: {Object.entries(state?.rover.cargo ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0).map(([resource, amount]) => `${resource} ${amount}`).join(' · ') || 'empty'}
       </p>
       <p style={{ margin: 0, color: '#b9c8d6' }}>{requireDeliveredParts ? 'Construction parts are stored in this landing site. Refine silica into glass if needed, place the habitat foundation, choose Habitat, then power it. The field saves construction progress as you work.' : 'This is the same saved landing site and rover. Drill local resource tiles, refine materials when needed, place the habitat foundation, choose Habitat, then power it. The TakeOn field saves construction progress as you work.'}</p>
+      {target.id === 'moon' && <p style={{ margin: 0, color: '#b9c8d6' }}>Local foundation recipe: crater highlands yield iron for 2 iron plates (4 iron total); silica-rich regolith yields 2 silica for 1 glass; metallic regolith yields titanium. These stay in this site's rover and do not count as the aluminium, silicon, and nickel shipment receipts required after a standalone touchdown.</p>}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <div role="group" aria-label="Move rover" style={{ display: 'inline-flex', gap: 4 }}>
           <button type="button" aria-label="Move rover right" onClick={() => ref.current?.move(0)}>→</button>

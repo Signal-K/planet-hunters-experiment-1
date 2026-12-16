@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
-import { ledgerValues, mergeLedgers, stampLedger } from './ledger'
+import { grantLedgerCounters, ledgerValues, mergeLedgers, stampLedger } from './ledger'
 
 // Two devices start from the same synced save, play offline at the same time, then sync in either order.
 function shared(): GameState {
@@ -22,6 +22,16 @@ function expectConverged(s: GameState) {
 }
 
 describe('conflict-free progress ledger', () => {
+  it('merges keyed rover returns once across devices and retries', () => {
+    const base = shared()
+    const left = grantLedgerCounters(base, 'rover-job-1', { 'stash.aluminium': 2, 'stash.nickel': 1 })
+    const right = grantLedgerCounters(base, 'rover-job-1', { 'stash.aluminium': 2, 'stash.nickel': 1 })
+    const merged = mergeLedgers(left.syncLedger, right.syncLedger)!
+    expect(ledgerValues(merged)).toMatchObject({ 'stash.nickel': 3, 'stash.aluminium': 2 })
+    const replay = grantLedgerCounters(left, 'rover-job-1', { 'stash.aluminium': 2, 'stash.nickel': 1 })
+    expect(replay.player.stash).toEqual(left.player.stash)
+  })
+
   it('counts both offline devices whichever syncs first, with no double counting', () => {
     const base = shared()
     const a = deviceA(base), b = deviceB(base)

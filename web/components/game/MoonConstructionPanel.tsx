@@ -8,6 +8,7 @@ import type { Player } from '@/lib/game-types'
 import { CONSTRUCTION_PARTS_REQUIREMENTS, constructionShipments } from '@/lib/mission-planner'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { moonConstruction } from '@/lib/takeon/moonConstruction'
+import { activeRoverDispatch } from '@/lib/systems/RoverDispatchSystem'
 import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
 import { SolarFieldSync, solarFieldId } from '@/lib/takeon/SolarFieldSync'
 import styles from './MissionBoard.module.css'
@@ -16,15 +17,29 @@ import PlayerOutpostField from './screens/PlayerOutpostField'
 const materials = { aluminium: 'Aluminium', silicon: 'Silicon', nickel: 'Nickel' } as const
 type Mineral = keyof typeof materials
 
-export function MoonConstructionPanel({ target, zone, guest, owner, receipts, canAct, onPlan }: {
+export function MoonConstructionPanel({ target, zone, guest, owner, receipts, player, canAct, onPlan, onLoadRover, onStartRoverDispatch }: {
   target: Target; zone: MissionZone; guest: boolean; owner?: string | null; receipts: Player['deliveryReceipts']
-  canAct: boolean; onPlan?: () => void
+  player: Player; canAct: boolean; onPlan?: () => void; onLoadRover?: () => void
+  onStartRoverDispatch?: (vehicleId: string) => void
 }) {
   const [site, setSite] = useState<{ adapter: GuestSolarFieldSync | SolarFieldSync; stock: ReturnType<typeof moonConstruction> }>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [building, setBuilding] = useState(false)
+  const [roverId, setRoverId] = useState('')
   const id = solarFieldId(target.id, zone)
+  const roverJob = activeRoverDispatch(player)
+  const latestRoverJob = Object.values(player.roverDispatchJobs ?? {}).sort((a, b) => b.startedAt - a.startedAt)[0]
+  const loadedRovers = (player.stagedRockets ?? []).filter(vehicle => vehicle.location === 'launchpad' && vehicle.targetId === target.id && vehicle.payload?.type === 'rover')
+  const roverPanel = target.id === 'moon' && <section aria-label="Rover dispatch" data-testid="rover-dispatch">
+    <h4>Rover dispatch</h4>
+    {roverJob ? <p role="status">Returning from {target.name} · {roverJob.zone} site · {Object.entries(roverJob.cargo).map(([mineral, amount]) => `${amount} ${materials[mineral as Mineral] ?? mineral}`).join(', ')} · due {new Date(roverJob.dueAt).toLocaleString()} · returns to Earth Base stash.</p>
+      : <>{latestRoverJob?.status === 'returned' && <p role="status">Returned to Earth Base stash · {Object.entries(latestRoverJob.cargo).map(([mineral, amount]) => `${amount} ${materials[mineral as Mineral] ?? mineral}`).join(', ')}.</p>}
+        <p>Load a rover in mission assembly first. A returning rover brings 2 aluminium, 2 silicon and 1 nickel to the Earth Base stash after 6 hours.</p>
+        {loadedRovers.length ? <><label>Loaded rover payload<select aria-label="Loaded rover payload" value={roverId} onChange={event => setRoverId(event.target.value)}><option value="">Select a loaded rover</option>{loadedRovers.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.payload?.name ?? 'Surface rover'} · {vehicle.id.slice(-8)}</option>)}</select></label><button type="button" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { onStartRoverDispatch?.(roverId); setRoverId('') }}>Dispatch loaded rover</button></>
+          : <><p role="status">No rover is loaded on a compatible Moon vehicle. Open the mission planner, select “Load a surface rover payload,” then save and review the assembly. Do not launch it as a mission.</p>{canAct && onLoadRover && <button type="button" onClick={onLoadRover}>Load a rover payload</button>}</>}
+      </>}
+  </section>
   useEffect(() => {
     let active = true
     setError('')
@@ -38,7 +53,7 @@ export function MoonConstructionPanel({ target, zone, guest, owner, receipts, ca
     void load().catch(e => { if (active) setError(e instanceof Error ? e.message : 'Could not read site stock.') })
     return () => { active = false }
   }, [id, zone, guest, owner, attempt])
-  if (!site) return <p role="status">{error || 'Checking Moon site stock…'} {error && <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button>}</p>
+  if (!site) return <>{roverPanel}<p role="status">{error || 'Checking Moon site stock…'} {error && <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button>}</p></>
   const { stock } = site
   const delivered = constructionShipments({ deliveryReceipts: receipts }, target.id, zone)
   const minerals = Object.keys(materials) as Mineral[]
@@ -48,6 +63,7 @@ export function MoonConstructionPanel({ target, zone, guest, owner, receipts, ca
     partsDelivered={shipmentReady} fromDestination onBack={() => { setBuilding(false); setSite(undefined); setAttempt(n => n + 1) }} />, document.body)
   return <section className={styles.locationProgression} aria-label="Moon construction stock" data-testid="moon-construction-stock">
     <h3>Moon · {zone} construction site</h3>
+    {roverPanel}
     {stock.habitat ? <p>Habitat built at this site.</p> : stock.frame ? <><p>Foundation placed. {stock.hasPower ? 'Site power installed.' : 'Solar array materials needed to power the habitat.'}</p>
       {!stock.hasPower && <ul>{stock.power.map(p => <li key={p.resource}>{p.resource} · {p.available}/{p.required} · {p.short} more needed</li>)}</ul>}</> : <>
       <p>Construction shipments</p>

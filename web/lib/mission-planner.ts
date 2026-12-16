@@ -18,7 +18,7 @@ import { supportsSolarField } from '@/lib/takeon/solarField'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 
 export type PlannedWork = 'mine' | 'survey' | 'deliver'
-export interface MissionPlan { id: string; targetId: string; work: PlannedWork; mineral: string; amount: number; createdAt: number; zone?: MissionZone }
+export interface MissionPlan { id: string; targetId: string; work: PlannedWork; mineral: string; amount: number; createdAt: number; zone?: MissionZone; loadRover?: boolean }
 export interface DeliveryReceipt { targetId: string; cargo: Record<string, number>; at: number; zone?: MissionZone }
 export const CONSTRUCTION_PARTS_REQUIREMENTS: Readonly<Record<string, number>> = { aluminium: 4, silicon: 4, nickel: 2 }
 /** The plan opened by the Mission Board's explicit outpost action. */
@@ -32,7 +32,7 @@ export function sanitizeMissionPlans(raw: unknown): Record<string, MissionPlan> 
     const p = value as MissionPlan
     return p && id === p.id && /^self-plan-[a-zA-Z0-9-]+$/.test(id) && typeof p.targetId === 'string' && typeof p.mineral === 'string'
       && ['mine', 'survey', 'deliver'].includes(p.work) && Number.isInteger(p.amount) && p.amount >= 1 && p.amount <= (p.work === 'survey' ? 24 : 999)
-      && Number.isFinite(p.createdAt)
+      && Number.isFinite(p.createdAt) && (p.loadRover === undefined || typeof p.loadRover === 'boolean')
   }).map(([id, value]) => {
     const plan = value as MissionPlan
     if (plan.zone !== undefined && !MISSION_ZONES.includes(plan.zone)) {
@@ -56,7 +56,7 @@ export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Rec
     locked: false, sequence: 99, targetId: target.id,
     ...(plan.work === 'deliver' ? { deliveryTargetId: target.id } : {}),
     ...(plan.work === 'survey' ? { payload: { type: 'satellite' as const, name: `Survey probe · ${plan.amount} sectors`, cargoCost: 0, instrumentId: 'survey-probe' as const } } : {}),
-    ...(plan.work === 'mine' && plan.zone ? { payload: { type: 'rover' as const, name: 'TakeOn surface rover', cargoCost: 0 } } : {}),
+    ...(plan.work === 'mine' && plan.loadRover ? { payload: { type: 'rover' as const, name: 'TakeOn surface rover', cargoCost: 0 } } : {}),
     ...(plan.work !== 'mine' ? { programReward: { researchXP: 0, outcome: plan.work === 'survey' ? `Probe in orbit at ${target.name} · mapping ${plan.amount} sectors for the Data hub` : `${plan.amount} ${meta?.name ?? plan.mineral} delivered to your forward cache at ${target.name}` } } : {}),
     requires: { minerals: cargo, cargo_min: plan.work === 'deliver' ? units : 1, drill_tier: 1, max_orbit: target.orbit },
     payout: { francs: 0, affinity: 0 },

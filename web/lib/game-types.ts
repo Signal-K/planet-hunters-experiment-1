@@ -262,6 +262,12 @@ export interface Player {
   completedMissions?: CompletedMissionRecord[]
   /** Confirmed standalone lander touchdowns, keyed by destination body. */
   landedSites?: Record<string, { landedAt: number; zone: import('@/lib/data/mission-zone').MissionZone }>
+  /** One persisted first-slice rover dispatch at a time; returns into Earth stash. */
+  roverDispatchJobs?: Record<string, {
+    id: string; targetId: string; zone: import('@/lib/data/mission-zone').MissionZone
+    roverId: string; startedAt: number; dueAt: number; cargo: Record<string, number>
+    status: 'active' | 'returned'
+  }>
   clientStreaks?: Record<string, number>
   clientCooldowns: Record<string, number>
   researchAnnotations: number
@@ -568,6 +574,8 @@ export interface GameActions {
   onPartsStored: (id: string, cargo: Record<string, number>) => void
   onDeliveryUnloadComplete: () => void
   onReturnArrived: () => void
+  onStartRoverDispatch: (vehicleId: string) => void
+  onAdvanceRoverDispatch: (now?: number) => void
   /** Spend hauled ore on the next Laser Capacitor level; no-ops unless the player is still at `expectedLevel` and has the ore spare beyond `reservedUnits`. */
   onSellToClient: (clientId: string, level: number, mineral: string, amount: number) => void
   onDebriefDone: (total: number, affinity: number, consumed?: Record<string, number>, next?: import('@/lib/debrief-exits').DebriefExitId) => void

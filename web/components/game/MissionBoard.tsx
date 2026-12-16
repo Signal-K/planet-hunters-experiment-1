@@ -82,6 +82,7 @@ interface MissionBoardProps {
   onClose: () => void
   onOpenWorkshop?: (missionId: string, targetId: string) => void
   onSavePlan?: (plan: MissionPlan) => void
+  onStartRoverDispatch?: (vehicleId: string) => void
   onOpenEvent: (eventId: string) => void
   onPickTarget?: (id: string) => void
   onRedeemFragments?: () => void
@@ -585,7 +586,7 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
 
 export default function MissionBoard({
   catalog, player, localOnly = false, ownerId, initialPlan, cards, onAccept, onClose, onOpenWorkshop, onOpenEvent, onPickTarget, onStartScan, onAimScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
-  onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, tutorialBlocked, onboardingComplete, onSceneChange,
+  onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, onStartRoverDispatch, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
   const [scanTarget, setScanTarget] = useState<string | null>(() => {
     const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
@@ -933,7 +934,7 @@ export default function MissionBoard({
   const scanningTarget = catalog.targets.find(target => target.id === scanTarget) ?? (scanAnomaly ? { ...catalog.targets.find(target => target.type === 'asteroid')!, id: scanAnomaly.id, name: scanAnomaly.type === 'comet' ? 'Comet' : 'Near-Earth asteroid' } : null)
   if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onAimScan={onAimScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
 
-  const moonConstructionPanel = moonSite && picked && <MoonConstructionPanel key={JSON.stringify([moonSite.zone, localOnly, ownerId])} target={picked} zone={moonSite.zone} guest={localOnly} owner={ownerId} receipts={player.deliveryReceipts} canAct={!player.activeMission} onPlan={!plannerOpen ? openPartsPlan : undefined} />
+  const moonConstructionPanel = moonSite && picked && <MoonConstructionPanel key={JSON.stringify([moonSite.zone, localOnly, ownerId])} target={picked} zone={moonSite.zone} guest={localOnly} owner={ownerId} receipts={player.deliveryReceipts} player={player} canAct={!player.activeMission} onPlan={!plannerOpen ? openPartsPlan : undefined} onLoadRover={!plannerOpen ? openOutpostPlan : undefined} onStartRoverDispatch={onStartRoverDispatch} />
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor, '--location-width': locationPanelWidth } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
       <ScreenFrame surface="solar-system-map" scene={{ kind: 'solar-system-map', view: 'inner', selectedLocationId: pickedId }} chrome="floating">

@@ -20,7 +20,7 @@ import { STARTER_BASE_PLACED } from '@/lib/data/starter-base'
 
 export type Counters = Record<string, number>
 export interface DeviceEntry { seq: number; plus: Counters; minus: Counters }
-export interface SyncLedger { v: 1; base: Counters; devices: Record<string, DeviceEntry>; version: number }
+export interface SyncLedger { v: 1; base: Counters; devices: Record<string, DeviceEntry>; version: number; grants?: Record<string, Counters> }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PlayerLike = any
@@ -31,6 +31,9 @@ export function ledgerValues(ledger: SyncLedger): Counters {
   for (const d of Object.values(ledger.devices)) {
     for (const [k, v] of Object.entries(d.plus)) out[k] = (out[k] ?? 0) + v
     for (const [k, v] of Object.entries(d.minus)) out[k] = (out[k] ?? 0) - v
+  }
+  for (const grant of Object.values(ledger.grants ?? {})) {
+    for (const [k, v] of Object.entries(grant)) out[k] = (out[k] ?? 0) + v
   }
   return out
 }
@@ -83,17 +86,34 @@ export function mergeLedgers(a: SyncLedger | null | undefined, b: SyncLedger | n
     const mine = devices[id]
     if (!mine || e.seq > mine.seq) devices[id] = e
   }
-  return { v: 1, base, devices, version: Math.max(a.version, b.version) }
+  const grants: Record<string, Counters> = { ...(a.grants ?? {}) }
+  for (const [id, grant] of Object.entries(b.grants ?? {})) {
+    const prior = grants[id]
+    grants[id] = prior ? Object.fromEntries([...new Set([...Object.keys(prior), ...Object.keys(grant)])].map(key => [key, Math.max(prior[key] ?? 0, grant[key] ?? 0)])) : grant
+  }
+  return { v: 1, base, devices, version: Math.max(a.version, b.version), ...(Object.keys(grants).length ? { grants } : {}) }
+}
+
+/** Add an append-only reward once by key. Replayed/parallel returns merge as one credit. */
+export function grantLedgerCounters<S extends SaveLike>(state: S, grantId: string, counters: Counters): S {
+  const ledger = state.syncLedger ?? { v: 1 as const, base: readCounters(state.player), devices: {}, version: 0 }
+  if (ledger.grants?.[grantId]) return state
+  const nextLedger: SyncLedger = { ...ledger, grants: { ...(ledger.grants ?? {}), [grantId]: counters } }
+  return { ...state, player: writeCounters(state.player, ledgerValues(nextLedger)), syncLedger: nextLedger }
 }
 
 /** Applies the merged ledger's totals to a merged save (the rest of the save is merged field by field elsewhere). */
-export function applyMergedLedger<S extends SaveLike>(merged: S, local: SaveLike, remote: SaveLike): S {
+export function applyMergedLedger<S extends SaveLike>(merged: S, local: SaveLike, remote: SaveLike, validRoverGrantIds?: ReadonlySet<string>): S {
   // An untouched save (fresh install / sign-in placeholder) contributes nothing, not even its starting base.
   if (isUntouched(remote) && !isUntouched(local)) return { ...merged, player: writeCounters(merged.player, local.syncLedger ? ledgerValues(local.syncLedger) : readCounters(local.player)), syncLedger: local.syncLedger ?? null }
   if (isUntouched(local) && !isUntouched(remote)) return { ...merged, player: writeCounters(merged.player, remote.syncLedger ? ledgerValues(remote.syncLedger) : readCounters(remote.player)), syncLedger: remote.syncLedger ?? null }
   const localLedger = local.syncLedger ?? { v: 1 as const, base: readCounters(local.player), devices: {}, version: 0 }
   const remoteLedger = remote.syncLedger ?? { v: 1 as const, base: readCounters(remote.player), devices: {}, version: 0 }
   const ledger = mergeLedgers(localLedger, remoteLedger)!
+  if (validRoverGrantIds && ledger.grants) {
+    const grants = Object.fromEntries(Object.entries(ledger.grants).filter(([id]) => !id.startsWith('rover-') || validRoverGrantIds.has(id)))
+    ledger.grants = grants
+  }
   return { ...merged, player: writeCounters(merged.player, ledgerValues(ledger)), syncLedger: ledger }
 }
 
