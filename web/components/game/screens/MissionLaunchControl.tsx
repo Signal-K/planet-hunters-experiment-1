@@ -4,6 +4,7 @@ import { LaunchPadView } from '@/components/game/LaunchPadView'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
+import { isLoadedMoonRoverReadyForDispatch, isMoonRoverSetupPlan } from '@/lib/mission-planner'
 import type { useGame } from '@/game-context'
 import { isOwnProgramMission, SELF_DIRECTED_MINING_MISSION_ID, ROCKET_MODELS } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
@@ -31,6 +32,8 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
 }) {
   const { mission, target, player } = game
   const staged = player.stagedRockets?.some(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false
+  const moonRoverPlan = isMoonRoverSetupPlan(mission?.customPlan, target?.id ?? '', player)
+  const roverDispatchReady = isLoadedMoonRoverReadyForDispatch(mission?.customPlan, target?.id ?? '', player)
   const rocketChoices = ROCKET_MODELS.filter(model => !model.locked && model.missionsRequired <= player.missionsDone && rocketPadLevel(model) <= agencyTier(player, 'launch')).map(model => {
     const alreadyBuilt = player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.rocketId === model.id)
     const availableVehicle = player.stagedRockets?.find(vehicle => vehicle.rocketId === model.id && vehicle.missionId === mission?.id && vehicle.targetId === target?.id)
@@ -53,15 +56,22 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
   if (!mission || !target) return null
   const reviewRows = missionReviewRows(mission, { targetId: target.id, deliveryTargetId: game.deliveryTargetId, rocket: game.rocket }, game.catalog)
   // Older saved/catalog missions can still carry the former internal name.
-  const title = mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.title === 'Self-Directed Mining Run' ? 'Mining trip' : mission.title
+  const title = moonRoverPlan ? roverDispatchReady ? 'Moon rover · ready for site dispatch' : 'Prepare a Moon rover' : mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.title === 'Self-Directed Mining Run' ? 'Mining trip' : mission.title
   const interior = Object.values(ROCKET_ASSETS).find(asset => asset.exterior === rocketImage)?.blueprint
   const scanTarget = !locationScanned(player, target.id) ? target.id : mission.deliveryTargetId ?? target.id
+  const actionDisabled = moonRoverPlan ? launched || !roverDispatchReady : primaryDisabled
+  const actionLabel = roverDispatchReady ? 'Return to Moon · dispatch rover' : moonRoverPlan ? 'Load a Moon rover to continue' : primaryLabel
+  const returnToMoonDispatch = () => {
+    requestMissionBoardSite('free', 'moon')
+    game.go('missions')
+  }
+  const action = roverDispatchReady ? returnToMoonDispatch : primaryAction
 
   return (
     <main className={styles.scene} data-testid="mission-launch-control" data-kind={isOwnProgramMission(mission) ? 'agency' : 'client'}>
       <header className={styles.header}>
-        <button type="button" onClick={() => game.go('missions')}>← Map</button>
-        <p>{blockedReason ? 'Not ready yet' : 'Ready to launch'}</p>
+        <button type="button" onClick={moonRoverPlan ? returnToMoonDispatch : () => game.go('missions')}>{moonRoverPlan ? '← Moon site' : '← Map'}</button>
+        <p>{roverDispatchReady ? 'Rover staged · dispatch next' : moonRoverPlan ? 'Moon rover setup' : blockedReason ? 'Not ready yet' : 'Ready to launch'}</p>
       </header>
       <div className={styles.layout}>
         <div className={styles.preview}>
@@ -71,11 +81,13 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
         <section className={styles.mission} aria-label="Mission briefing">
           <p className={styles.kicker}>Your trip</p>
           <h1>{title}</h1>
-          <p className={styles.destination}>Going to <strong>{target.name}</strong></p>
-          <dl>
+          <p className={styles.destination}>{roverDispatchReady ? 'Next step' : moonRoverPlan ? 'Rover payload destination' : 'Going to'} <strong>{roverDispatchReady ? `Moon · ${player.landedSites?.moon?.zone ?? 'prime'} site dispatch` : target.name}</strong></p>
+          {roverDispatchReady && <p className={styles.hold} role="status">{player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId)?.payload?.name ?? 'Surface rover'} is staged on the pad for your saved {player.landedSites?.moon?.zone ?? 'prime'} Moon site. Return to that site to dispatch it; a mining flight is not needed.</p>}
+          {moonRoverPlan && !roverDispatchReady && <p className={styles.hold} role="status">Load the selected Moon vehicle with a rover payload before continuing to site dispatch.</p>}
+          {!moonRoverPlan && <dl>
             {reviewRows.filter(row => row.label.toLowerCase() !== 'destination' && !(row.label.toLowerCase() === 'cargo' && (mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.customPlan?.work === 'mine'))).map((row, index) => <div key={`${row.label}-${index}`}><dt>{row.label.toLowerCase() === 'operation' ? 'Job' : row.label}</dt><dd>{row.value === 'Mine materials' ? 'Mine' : row.value}</dd></div>)}
-          </dl>
-          {rocketChoices.length > 0 && <section className={styles.rocketChoices} aria-label="Choose launch rocket">
+          </dl>}
+          {!roverDispatchReady && rocketChoices.length > 0 && <section className={styles.rocketChoices} aria-label="Choose launch rocket">
             <strong>Choose your rocket</strong>
             {rocketChoices.map(({ model, availableVehicle, compatible, price, selected }) => <button key={model.id} type="button" disabled={!compatible || selected} aria-pressed={selected} onClick={() => availableVehicle ? game.onMoveStagedRocket(availableVehicle.id) : game.onPurchaseRocket(model.id)}>
               {model.name} · {selected ? 'Selected' : !compatible ? 'Does not fit' : availableVehicle ? 'Choose stored rocket' : `Build · ${formatCurrency(price, { compact: true })}`}
@@ -85,7 +97,7 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
           {blockedReason && !launched && <p className={styles.hold} role="status">{blockedReason}</p>}
           <div className={styles.actions}>
             {blockedReason?.startsWith('Scan this location') && <button type="button" className={styles.secondary} onClick={() => { requestMissionBoardSite('free', scanTarget); game.go('missions') }}>SCAN LOCATION</button>}
-            <button type="button" className={styles.launch} data-testid="review-launch" disabled={primaryDisabled} onClick={primaryAction}>{primaryLabel}</button>
+            <button type="button" className={styles.launch} data-testid="review-launch" disabled={actionDisabled} onClick={action}>{actionLabel}</button>
           </div>
         </section>
       </div>

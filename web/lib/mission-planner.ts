@@ -1,7 +1,7 @@
 import { isInnerSystemBody } from '@/lib/inner-system'
 import { missionLocationGate, hasFlybyMission } from '@/lib/mission-order'
 import { communityWorlds } from '@/lib/agency/community'
-import type { GameState, Player } from '@/lib/game-types'
+import type { GameState, Player, StagedRocket } from '@/lib/game-types'
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import type { Mission, MineralMeta, RocketConfig, RocketModel, Target } from '@/lib/data/types'
 import type { Catalog } from '@/lib/catalog'
@@ -21,6 +21,22 @@ export type PlannedWork = 'mine' | 'survey' | 'deliver'
 export interface MissionPlan { id: string; targetId: string; work: PlannedWork; mineral: string; amount: number; createdAt: number; zone?: MissionZone; loadRover?: boolean }
 export interface DeliveryReceipt { targetId: string; cargo: Record<string, number>; at: number; zone?: MissionZone }
 export const CONSTRUCTION_PARTS_REQUIREMENTS: Readonly<Record<string, number>> = { aluminium: 4, silicon: 4, nickel: 2 }
+
+export function isMoonRoverSetupPlan(plan: MissionPlan | undefined, targetId: string, player: Pick<Player, 'landedSites'>): boolean {
+  return !!plan && plan.work === 'mine' && plan.loadRover === true && plan.targetId === 'moon' && targetId === 'moon' && !!player.landedSites?.moon
+}
+
+export function isLoadedMoonRoverReadyForDispatch(plan: MissionPlan | undefined, targetId: string, player: Pick<Player, 'landedSites' | 'stagedRockets' | 'selectedStagedRocketId'>): boolean {
+  if (!plan || !isMoonRoverSetupPlan(plan, targetId, player)) return false
+  const vehicle = player.stagedRockets?.find(candidate => candidate.id === player.selectedStagedRocketId)
+  return !!vehicle && vehicle.location === 'launchpad' && vehicle.missionId === plan.id && vehicle.targetId === 'moon' && vehicle.payload?.type === 'rover'
+}
+
+export function roverDispatchVehicleLabel(vehicle: Pick<StagedRocket, 'payload' | 'rocketId'>, index = 0, count = 1): string {
+  const rocketName = ROCKET_MODELS.find(model => model.id === vehicle.rocketId)?.name ?? 'launch vehicle'
+  return `${vehicle.payload?.name ?? 'Surface rover'} · ${rocketName}${count > 1 ? ` · vehicle ${index + 1}` : ''}`
+}
+
 /** The plan opened by the Mission Board's explicit outpost action. */
 export function outpostMissionPlan(target: Target): MissionPlan | null {
   if (target.id === 'venus' || !supportsSolarField(target.id)) return null

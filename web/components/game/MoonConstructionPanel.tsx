@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 import type { Target } from '@/lib/data'
 import type { MissionZone } from '@/lib/data/mission-zone'
 import type { Player } from '@/lib/game-types'
-import { CONSTRUCTION_PARTS_REQUIREMENTS, constructionShipments } from '@/lib/mission-planner'
+import { CONSTRUCTION_PARTS_REQUIREMENTS, constructionShipments, roverDispatchVehicleLabel } from '@/lib/mission-planner'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { moonConstruction } from '@/lib/takeon/moonConstruction'
 import { activeRoverDispatch } from '@/lib/systems/RoverDispatchSystem'
@@ -36,8 +36,8 @@ export function MoonConstructionPanel({ target, zone, guest, owner, receipts, pl
     {roverJob ? <p role="status">Returning from {target.name} · {roverJob.zone} site · {Object.entries(roverJob.cargo).map(([mineral, amount]) => `${amount} ${materials[mineral as Mineral] ?? mineral}`).join(', ')} · due {new Date(roverJob.dueAt).toLocaleString()} · returns to Earth Base stash.</p>
       : <>{latestRoverJob?.status === 'returned' && <p role="status">Returned to Earth Base stash · {Object.entries(latestRoverJob.cargo).map(([mineral, amount]) => `${amount} ${materials[mineral as Mineral] ?? mineral}`).join(', ')}.</p>}
         <p>Load a rover in mission assembly first. A returning rover brings 2 aluminium, 2 silicon and 1 nickel to the Earth Base stash after 6 hours.</p>
-        {loadedRovers.length ? <><label>Loaded rover payload<select aria-label="Loaded rover payload" value={roverId} onChange={event => setRoverId(event.target.value)}><option value="">Select a loaded rover</option>{loadedRovers.map(vehicle => <option key={vehicle.id} value={vehicle.id}>{vehicle.payload?.name ?? 'Surface rover'} · {vehicle.id.slice(-8)}</option>)}</select></label><button type="button" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { onStartRoverDispatch?.(roverId); setRoverId('') }}>Dispatch loaded rover</button></>
-          : <><p role="status">No rover is loaded on a compatible Moon vehicle. Open the mission planner, select “Load a surface rover payload,” then save and review the assembly. Do not launch it as a mission.</p>{canAct && onLoadRover && <button type="button" onClick={onLoadRover}>Load a rover payload</button>}</>}
+        {loadedRovers.length ? <><label>Choose a loaded rover<select aria-label="Loaded Moon rover" value={roverId} onChange={event => setRoverId(event.target.value)}><option value="">Select a loaded rover</option>{loadedRovers.map((vehicle, index) => <option key={vehicle.id} value={vehicle.id}>{roverDispatchVehicleLabel(vehicle, index, loadedRovers.length)}</option>)}</select></label><button type="button" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { onStartRoverDispatch?.(roverId); setRoverId('') }}>Dispatch rover to Moon · {zone} site</button></>
+          : <><p role="status">No rover is loaded on a compatible Moon vehicle. Choose “Load a rover payload” to open the planner, save the plan, and prepare the rover. When it is staged, return here to dispatch it. Do not launch a mining flight.</p>{canAct && onLoadRover && <button type="button" onClick={onLoadRover}>Load a rover payload</button>}</>}
       </>}
   </section>
   useEffect(() => {

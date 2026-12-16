@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
-import { plannerTargets, planQuote, missionFromPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, constructionPartsDelivered, type MissionPlan } from './mission-planner'
+import { plannerTargets, planQuote, missionFromPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, constructionPartsDelivered, isMoonRoverSetupPlan, isLoadedMoonRoverReadyForDispatch, roverDispatchVehicleLabel, type MissionPlan } from './mission-planner'
 import { requiredEquipmentFor } from './launchpad/vehicle'
 import { usesTakeOnSurface } from './mission-surface'
 import { applyDeliveryArrived, applyDeliveryUnloadComplete } from './systems/DeliverySystem'
@@ -16,6 +16,27 @@ const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId
 const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 }, shipCustomizerParts: { lander: 'lander-module-t1' }, completedMissions: [{ id: 'flyby-mercury', title: 'Mercury flyby', targetId: 'mercury', completedAt: 1, runId: 'flyby-mercury:1' }, { id: 'orbiter-mercury', title: 'Mercury orbital insertion', targetId: 'mercury', completedAt: 2, runId: 'orbiter-mercury:2' }] })
 
 describe('self-planned missions', () => {
+  it('offers dispatch only for the selected rover staged for the saved Moon touchdown', () => {
+    const plan: MissionPlan = { id: 'self-plan-moon-rover', targetId: 'moon', work: 'mine', mineral: 'iron', amount: 1, createdAt: 1, loadRover: true }
+    const player = {
+      ...structuredClone(DEFAULT_STATE.player),
+      landedSites: { moon: { landedAt: 1, zone: 'prime' as const } },
+      selectedStagedRocketId: '["agency","self-plan-moon-rover","moon"]',
+      stagedRockets: [{ id: '["agency","self-plan-moon-rover","moon"]', rocketId: 'explorer', rocket: DEFAULT_STATE.rocket, location: 'launchpad' as const, source: 'company' as const, missionId: plan.id, targetId: 'moon', payload: { type: 'rover' as const, name: 'TakeOn surface rover', cargoCost: 0 } }],
+    }
+    expect(isMoonRoverSetupPlan(plan, 'moon', player)).toBe(true)
+    expect(isLoadedMoonRoverReadyForDispatch(plan, 'moon', player)).toBe(true)
+    expect(isMoonRoverSetupPlan(plan, 'moon', { landedSites: undefined })).toBe(false)
+    expect(isMoonRoverSetupPlan({ ...plan, loadRover: false }, 'moon', player)).toBe(false)
+    expect(isLoadedMoonRoverReadyForDispatch(plan, 'mars', player)).toBe(false)
+    expect(isLoadedMoonRoverReadyForDispatch(plan, 'moon', { ...player, stagedRockets: player.stagedRockets.map(vehicle => ({ ...vehicle, location: 'hangar' as const })) })).toBe(false)
+    expect(isLoadedMoonRoverReadyForDispatch(plan, 'moon', { ...player, stagedRockets: player.stagedRockets.map(vehicle => ({ ...vehicle, payload: null })) })).toBe(false)
+    const label = roverDispatchVehicleLabel(player.stagedRockets[0])
+    expect(label).toContain('TakeOn surface rover')
+    expect(label).toContain('Explorer')
+    expect(label).not.toContain('moon"]')
+  })
+
   it('does not turn a saved mining choice into a quota or rocket requirement', () => {
     const mining = { ...plan, work: 'mine' as const, mineral: 'gold', amount: 999 }
     const mission = missionFromPlan(mining, target, STATIC_CATALOG.minerals)

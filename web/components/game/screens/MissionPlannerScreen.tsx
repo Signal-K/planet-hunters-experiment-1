@@ -47,6 +47,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
   const minerals = availableMinerals(target, draft.work)
   const intelligence = target ? miningIntelligence(player, target, id => catalog.minerals[id]?.rarity) : null
   const quote = planQuote(draft, player, catalog)
+  const preparingMoonRover = draft.work === 'mine' && draft.targetId === 'moon' && draft.loadRover === true && !!player.landedSites?.moon
   const saved = Object.values(player.missionPlans ?? {}).filter(plan => construction
     ? plan.work === 'deliver' && plan.targetId === initialPlan?.targetId && plan.zone === initialPlan?.zone && Object.prototype.hasOwnProperty.call(CONSTRUCTION_PARTS_REQUIREMENTS, plan.mineral)
     : plan.work === 'mine' || plan.work === 'deliver').sort((a, b) => b.createdAt - a.createdAt)
@@ -101,8 +102,8 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
         {quote.issues.some(issue => issue.startsWith('Scan this location')) && onScan && <button type="button" onClick={() => onScan(draft.targetId)}>Scan location →</button>}
       {quote.issues.length > 0 && <ul className={styles.issues} role="status">{quote.issues.map(issue => <li key={issue}>{issue}</li>)}</ul>}
         {player.activeMission && <p role="status">Your current flight stays active while you plan. Reviewing this saved plan parks that flight so you can resume it later.</p>}
-        <footer className={styles.actions}><button data-testid="planner-save" disabled={!!quote.issues.length} onClick={save}>Save plan</button><button className={styles.primary} data-testid="planner-review" aria-describedby="planner-review-status" disabled={!reviewReady} onClick={() => reviewReady && savedPlan && onReview(savedPlan.id)}>Review & launch →</button></footer>
-        <p id="planner-review-status" role="status">{quote.issues.length ? 'Resolve the requirements above before you can review the launch.' : reviewReady ? 'Plan saved. Review opens the usual rocket and launch checks.' : savedId ? 'Saving the plan…' : 'Save this plan to review the launch.'}</p>
+        <footer className={styles.actions}><button data-testid="planner-save" disabled={!!quote.issues.length} onClick={save}>{preparingMoonRover ? 'Save rover plan' : 'Save plan'}</button><button className={styles.primary} data-testid="planner-review" aria-describedby="planner-review-status" disabled={!reviewReady} onClick={() => reviewReady && savedPlan && onReview(savedPlan.id)}>{preparingMoonRover ? 'Prepare rover →' : 'Review & launch →'}</button></footer>
+        <p id="planner-review-status" role="status">{quote.issues.length ? 'Resolve the requirements above before you can continue.' : preparingMoonRover ? reviewReady ? 'Plan saved. Prepare the Moon rover, then return to the saved site to dispatch it. Do not launch a mining flight.' : savedId ? 'Saving the rover plan…' : 'Save the rover plan to prepare its payload.' : reviewReady ? 'Plan saved. Review opens the usual rocket and launch checks.' : savedId ? 'Saving the plan…' : 'Save this plan to review the launch.'}</p>
       </section>
     </main>
   </div>
