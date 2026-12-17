@@ -15,7 +15,8 @@ export function moonConstruction(state: MissionState | null, zone: MissionZone) 
       Object.keys(cost).length !== 3 || !Number.isSafeInteger(silicaPerGlass) || silicaPerGlass < 1 || (state && glassRecipe?.output?.amount !== 1)) throw new Error('Could not read the saved foundation recipe')
   const cargo = state?.rover.cargo ?? {}
   const plates = cargo['iron-plate'] ?? 0, glass = cargo.glass ?? 0, silica = cargo.silica ?? 0, titanium = cargo.titanium ?? 0
-  const powerCost = state ? snapshot?.config?.rules?.structures?.['solar-array']?.cost : MOON_OUTPOST_STRUCTURE_COSTS['solar-array']
+  // Solar Moon fields upgrade older saved raw-iron power recipes on load.
+  const powerCost = MOON_OUTPOST_STRUCTURE_COSTS['solar-array']
   if (!powerCost || !Object.entries(powerCost).length || !Object.values(powerCost).every(n => typeof n === 'number' && Number.isSafeInteger(n) && n > 0)) throw new Error('Could not read the saved power recipe')
   const power = Object.entries(powerCost as Record<string, number>).map(([resource, required]) => {
     const available = cargo[resource] ?? 0

@@ -26,6 +26,7 @@ import { assertSolarFieldRestored, readSolarFieldIdentity, solarFieldIdentity, w
 import { LandnamSync } from '@/lib/takeon/LandnamSync'
 import { applyTerrainLook, DEFAULT_TERRAIN_LOOK, terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { applyMoonOutpostCosts, buildLandnamBody, registerLandnamSandbox } from '@/lib/takeon/sandbox'
+import { upgradeMoonSolarPowerRecipe } from '@/lib/takeon/moonResourceSnapshot'
 import { assistedClimb, type DrivableWorld } from '@/lib/takeon/drivable'
 import { installFieldProbeGlyph } from '@/lib/takeon/fieldProbeGlyph'
 import { installLandnamStructureGlyphs } from '@/lib/takeon/structureGlyphs'
@@ -245,6 +246,11 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
   const snapshotRef = useRef<(() => MissionState | null) | null>(null)
   const saveRef = useRef<(() => Promise<MissionState | null>) | null>(null)
   const stopSavingRef = useRef(false)
+  // Switching a live field to read-only (for example after a delivery dump)
+  // must not tear down and remount the Pixi scene: the old canvas context was
+  // reused and the page froze. Read mode through a ref instead of the mount effect.
+  const readOnlyRef = useRef(readOnly)
+  readOnlyRef.current = readOnly
   const pendingSavesRef = useRef(new Set<Promise<unknown>>())
   const adapter = useMemo(
     () => suppliedAdapter ?? new LandnamSync(),
@@ -419,7 +425,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     const save = (): Promise<MissionState | null> => {
       // Seeded cargo/cache belongs to the host mission, not a persistent
       // field. Saving it here could overwrite a real field under this id.
-      if (stopSavingRef.current || readOnly || seedCargoRef.current || seedCacheRef.current) return Promise.resolve(null)
+      if (stopSavingRef.current || readOnlyRef.current || seedCargoRef.current || seedCacheRef.current) return Promise.resolve(null)
       let state: MissionState | null
       try { state = snapshot() } catch (error) { return Promise.reject(error) }
       if (!state) return Promise.resolve(null)
@@ -471,17 +477,26 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         // always start fresh rather than resuming a prior save under the
         // same missionId.
         const isSeeded = !!(seedCargoRef.current || seedCacheRef.current)
-        const resume = isSeeded ? null : await adapter.loadMission(missionId)
+        let resume = isSeeded ? null : await adapter.loadMission(missionId)
+        if (resume?.coreSnapshot) {
+          const upgraded = upgradeMoonSolarPowerRecipe(resume.coreSnapshot, missionId)
+          if (upgraded && upgraded !== resume.coreSnapshot) resume = { ...resume, coreSnapshot: upgraded }
+        }
         if (disposed) return
 
         const savedSolar = readSolarFieldIdentity(resume?.coreSnapshot)
         const solarPreviewEnabled = process.env.NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW === '1'
           || (solarMining && window.location.pathname === '/game/stage')
-        if (requireSolarTerrain && !savedSolar && (!solarPreviewEnabled || !currentTarget || resume || (!readOnly && !isSeeded && !allowSolarFieldCreation))) {
+        if (requireSolarTerrain && !savedSolar && (!solarPreviewEnabled || !currentTarget || resume || (!readOnlyRef.current && !isSeeded && !allowSolarFieldCreation))) {
           throw new Error('This landing site is unavailable. Pause and try again when solar terrain is available.')
         }
         if (savedSolar) {
           if (!currentTarget || savedSolar.bodyId !== currentTarget.id || (zone !== undefined && savedSolar.zone !== zone)) throw new Error('Saved solar field belongs to another landing site')
+          // Older outpost snapshots were saved while the mining layer was active and
+          // still hold contract-ore voxels (ids 32+). Register their colours so
+          // restored cliffs render; hides yields when mining is not this field's job.
+          const { registerSolarMiningMaterials } = await import('@/lib/takeon/solarMining')
+          registerSolarMiningMaterials(definition => engine.registerMaterial(solarMining ? definition : { ...definition, yields: null }))
           const { registerSolarFieldMaterials } = await import('@/lib/takeon/solarField')
           const definitions: Parameters<typeof engine.registerMaterial>[0][] = []
           registerSolarFieldMaterials(savedSolar.bodyId, look.ground, definition => { definitions.push(definition) })
@@ -490,7 +505,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           fieldIdentity = savedSolar
         }
 
-        if (solarPreviewEnabled && currentTarget && !resume && (readOnly || isSeeded || allowSolarFieldCreation)) {
+        if (solarPreviewEnabled && currentTarget && !resume && (readOnlyRef.current || isSeeded || allowSolarFieldCreation)) {
           try {
             const { loadLandingPreview } = await import('@/lib/takeon/solarLandingPreview')
             const { solarField } = await import('@/lib/takeon/solarField')
@@ -534,7 +549,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           pixi: PIXI as unknown as import('@takeon/pixi').PixiNamespaceLike,
           stage: app.stage as unknown as import('@takeon/pixi').PixiContainerLike,
           ticker: app.ticker as unknown as import('@takeon/pixi').PixiTickerLike,
-          view: readOnly ? undefined : app.canvas,
+          view: readOnlyRef.current ? undefined : app.canvas,
           // Keep the engine and Controls in CSS-pixel coordinates. The Pixi
           // backing buffer may be larger on a retina display.
           width: viewport.width,
@@ -701,7 +716,6 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     bodyId,
     lifeStage,
     missionId,
-    readOnly,
     requireSolarTerrain,
     allowSolarFieldCreation,
     solarMining,

@@ -669,7 +669,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       return
     }
     const isFirstEver = current.player.missionsDone === 0
-    let launchedTransitStartedAt: number | null = null
+    // Keep the launch timestamp outside the state updater: React Strict Mode
+    // invokes updaters twice in development, and a value captured inside the
+    // updater made the follow-up run-id write miss its own launch.
+    const launchedTransitStartedAt = Date.now()
     let earnedLaunchBadge: 'gold' | 'silver' | null = null
     let ascentFragments = 0
     setState(s => {
@@ -692,8 +695,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       const loaded = loadPlannedCargo(s, mission, hasFlybyMission(catalog, target.id))
       if (!loaded) return s
       const timedTransit = s.player.explorationUnlocked
-      const transitStartedAt = Date.now()
-      launchedTransitStartedAt = transitStartedAt
+      const transitStartedAt = launchedTransitStartedAt
       const remainingStagedRockets = (s.player.stagedRockets ?? []).filter(candidate => candidate.id !== vehicle.id)
       const nextStagedRocket = remainingStagedRockets[0]
       const arrivalAt = target

@@ -18,7 +18,7 @@ describe('Moon outpost materials', () => {
     expect(RECIPES.find(recipe => recipe.id === 'iron-plate')?.input).toEqual({ iron: 2 })
     expect(RECIPES.find(recipe => recipe.id === 'glass')?.input).toEqual({ silica: 2 })
     expect(MOON_OUTPOST_STRUCTURE_COSTS['habitat-frame']).toEqual({ 'iron-plate': 2, glass: 1, titanium: 1 })
-    expect(MOON_OUTPOST_STRUCTURE_COSTS['solar-array']).toEqual({ silica: 2, iron: 2 })
+    expect(MOON_OUTPOST_STRUCTURE_COSTS['solar-array']).toEqual({ 'iron-plate': 2, silica: 2 })
     expect(MOON_OUTPOST_STRUCTURE_COSTS.cache).toEqual({ stone: 2 })
   })
 

@@ -51,7 +51,8 @@ export const MOON_OUTPOST_STRUCTURE_COSTS = {
   // cache unload mechanic, made buildable from the Moon landing cargo.
   cache: { stone: 2 },
   'habitat-frame': { 'iron-plate': 2, glass: 1, titanium: 1 },
-  'solar-array': { iron: 2, silica: 2 },
+  // Standalone deliveries bring iron-plate and silica, not raw iron.
+  'solar-array': { 'iron-plate': 2, silica: 2 },
 } as const
 
 /** Which takeon cargo resource a Landnam biome's surface voxel yields when drilled. */

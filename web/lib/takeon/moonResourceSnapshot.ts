@@ -3,6 +3,25 @@ import { MOON_OUTPOST_STRUCTURE_COSTS, MOON_RESOURCE_BIOME_MATERIALS } from './s
 const MOON_OUTPOST_ID = 'player-outpost-moon'
 
 /**
+ * Solar landing sites have no raw-iron seam, so their saved power recipe uses
+ * the delivered iron-plate and silica stock instead. Upgrade older fields on
+ * load without touching terrain, structures or cargo.
+ */
+export function upgradeMoonSolarPowerRecipe(snapshot: string | undefined, missionId: string): string | undefined {
+  if (!snapshot || !missionId.startsWith('solar:moon:')) return snapshot
+  let doc: Record<string, any>
+  try { doc = JSON.parse(snapshot) as Record<string, any> }
+  catch { return snapshot }
+  const structures = doc.config?.rules?.structures
+  if (!structures || typeof structures !== 'object') return snapshot
+  const drain = structures['solar-array'] ?? (structures['solar-array'] = {})
+  const cost = MOON_OUTPOST_STRUCTURE_COSTS['solar-array']
+  if (JSON.stringify(drain.cost) === JSON.stringify(cost)) return snapshot
+  drain.cost = { ...cost }
+  return JSON.stringify(doc)
+}
+
+/**
  * Older Moon snapshots serialized TakeOn's built-in biome table, whose
  * crater/highlands surfaces yielded no recipe cargo. Upgrade that snapshot
  * in memory so the saved terrain seed and edits remain intact while the two
