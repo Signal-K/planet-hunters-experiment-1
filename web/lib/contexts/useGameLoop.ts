@@ -1,7 +1,7 @@
 import { communityWorlds } from '@/lib/agency/community'
 import { recordAgencyLaunch } from '@/lib/agency/fleet'
 import { agencyTier } from '@/lib/agency/construction-translation'
-import { loadPlannedCargo } from '@/lib/mission-planner'
+import { loadPlannedCargo, missionForSavedPlan } from '@/lib/mission-planner'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
@@ -373,6 +373,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     const entryMission = entryShower ? showerRunMission(entryShower.id) : null
     const pickedMission = catalog.missions.find(m => m.id === id)
       ?? stateRef.current.player.dailyClientPool?.missions.find(m => m.id === id)
+      ?? missionForSavedPlan(stateRef.current.player.missionPlans?.[id], catalog)
       ?? entryMission
       ?? null
     // The planner, mission pick and launch all use the same location order. A
@@ -399,6 +400,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       if (s.screen !== 'missions' && s.screen !== 'launchpad' && !isOrionidsEntry) return s
       let mission = catalog.missions.find(m => m.id === id)
         ?? s.player.dailyClientPool?.missions.find(m => m.id === id)
+        ?? missionForSavedPlan(s.player.missionPlans?.[id], catalog)
         ?? entryMission
         ?? null
       if (!mission) return s

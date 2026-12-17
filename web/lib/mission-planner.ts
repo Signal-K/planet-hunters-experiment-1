@@ -78,12 +78,23 @@ export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Rec
     payout: { francs: 0, affinity: 0 },
   }
 }
+/** Resolve a saved plan that is not shown as a normal catalog mission (survey) for launch review. */
+export function missionForSavedPlan(plan: MissionPlan | undefined, catalog: Pick<Catalog, 'targets' | 'minerals'>): Mission | null {
+  if (plan?.work !== 'survey') return null
+  const target = catalog.targets.find(item => item.id === plan.targetId)
+  return target ? missionFromPlan(plan, target, catalog.minerals) : null
+}
 export function plannerTargets(player: Player, catalog: Catalog, work: PlannedWork): Target[] {
   const fitted = asLoadout(player.shipCustomizerParts)
   const landerFitted = !!landerPartId(fitted)
   const range = Math.max(0, ...plannerRockets(player).map(model => rocketBuilderStats(rocketConfigForModel(model), fitted, catalog.parts, communityBonusRate(player).fuel).range))
   const confirmed = work === 'survey' ? communityWorlds(player.agencyCommunity) : []
-  const targets = [...catalog.targets.filter(target => isInnerSystemBody(target.id)), ...confirmed]
+  const baseTargets = work === 'survey'
+    ? catalog.targets.filter(target => isInnerSystemBody(target.id))
+    : catalog.targets.filter(target => target.type === 'asteroid' || (target.type === 'planet'
+      && target.id !== 'earth' && !target.id.startsWith('earth-orbit-')
+      && !target.id.endsWith('-shower-field') && !target.id.startsWith('discovered-')))
+  const targets = [...baseTargets, ...confirmed]
   return targets.filter(target => target.minerals.length > 0 && ['asteroid', 'planet', 'exoplanet'].includes(target.type) && target.orbit <= range
     && supportsMissionAtTarget(missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target)
     && (work === 'survey' || target.id !== 'venus')

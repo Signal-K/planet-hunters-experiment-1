@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
-import { plannerTargets, planQuote, missionFromPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, constructionPartsDelivered, isMoonRoverSetupPlan, isLoadedMoonRoverReadyForDispatch, roverDispatchVehicleLabel, type MissionPlan } from './mission-planner'
+import { plannerTargets, planQuote, missionFromPlan, missionForSavedPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, constructionPartsDelivered, isMoonRoverSetupPlan, isLoadedMoonRoverReadyForDispatch, roverDispatchVehicleLabel, type MissionPlan } from './mission-planner'
 import { requiredEquipmentFor } from './launchpad/vehicle'
 import { usesTakeOnSurface } from './mission-surface'
 import { applyDeliveryArrived, applyDeliveryUnloadComplete } from './systems/DeliverySystem'
@@ -93,6 +93,8 @@ describe('self-planned missions', () => {
     const active = buildRuntimeCatalog({ catalog, explorationUnlocked: true, missionsDone: 3, missionId: followUp.id, targetId: world.id, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
     expect(active.missions.find(mission => mission.id === followUp.id)?.payload?.instrumentId).toBe('survey-probe')
     expect(normalizeAndRepair({ ...DEFAULT_STATE, player: { ...p, missionPlans: { [followUp.id]: followUp } } }).player.missionPlans?.[followUp.id]).toEqual(followUp)
+    expect(missionForSavedPlan(followUp, { ...catalog, targets: [...catalog.targets, world] })?.payload?.instrumentId).toBe('survey-probe')
+    expect(missionForSavedPlan({ ...followUp, work: 'mine' }, catalog)).toBeNull()
     expect(runtime.missions.some(mission => mission.id === `exo-survey-${world.id}`)).toBe(false)
     expect(p.probes?.[world.id]).toBeUndefined()
     expect(p.francs).toBe(player().francs)
@@ -142,6 +144,19 @@ describe('self-planned missions', () => {
     expect(delivery.outboundMs).toBe(10_500)
     expect(planQuote({ ...plan, amount: 13 }, p, catalog).issues).toContain('Earth stash has 12; delivery needs 13.')
     expect(planQuote({ ...plan, work: 'survey', amount: 25 }, p, catalog).issues).toContain('Choose 1–24 sectors.')
+  })
+  it('plans mining and delivery across the belt and outer system with a Surveyor', () => {
+    const p = { ...player(), missionsDone: 9, agencyLevels: { launch: 3 }, completedMissions: [] }
+    const ids = plannerTargets(p, STATIC_CATALOG, 'mine').map(target => target.id)
+    expect(ids).toContain('psyche')
+    expect(ids).toContain('europa')
+    expect(ids).toContain('titan')
+    expect(ids).not.toContain('jupiter')
+    expect(ids).not.toContain('earth-orbit-planet-scan-satellite')
+    // Survey probes still stay on inner worlds and confirmed community worlds.
+    const surveyIds = plannerTargets(p, STATIC_CATALOG, 'survey').map(target => target.id)
+    expect(surveyIds).toContain('mercury')
+    expect(surveyIds).not.toContain('eros')
   })
   it('restores a saved plan and generates the same normal-launch mission after a stale merge', () => {
     const state = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId: plan.id, targetId: plan.targetId, player: { ...player(), missionPlans: { [plan.id]: plan } } }

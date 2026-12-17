@@ -10,7 +10,8 @@ import {
   SATURN_IMAGER_MISSION_ID,
   buildRuntimeCatalog,
 } from '@/lib/runtimeCatalog'
-import { contractWswMark, eventsBoard, programChain } from './mission-board-view'
+import { blockedBoardOffers, contractWswMark, eventsBoard, programChain } from './mission-board-view'
+import type { Mission } from '@/lib/data/types'
 
 const NOW = Date.parse('2026-10-12T12:00:00Z')
 
@@ -73,6 +74,15 @@ describe('mission board view', () => {
     expect(steps.find(step => step.state === 'current')?.kind).toBe('instrument')
   })
 
+  it('keeps the open prospecting flight in the free-flight storyline', () => {
+    const current = player()
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current })
+    const step = programChain(catalog, current, NOW).find(item => item.id === 'self-directed-prospecting')
+    expect(step).toMatchObject({ title: 'Open prospecting flight', kind: 'prospecting', state: 'available' })
+    const locked = programChain(catalog, { ...current, explorationUnlocked: false }, NOW).find(item => item.id === 'self-directed-prospecting')
+    expect(locked?.state).toBe('locked')
+  })
+
   it('counts down to Orionids and marks World Space Week ended', () => {
     const board = eventsBoard(NOW, {}, NOW)
     expect(board.orionids.status).toBe('upcoming')
@@ -126,6 +136,21 @@ describe('mission board view', () => {
     )
     expect(mark?.label).toBe('WSW 1/4')
     expect(mark?.title.length).toBeGreaterThan(0)
+  })
+
+  it('lists client contracts that fail the current launch check instead of hiding them', () => {
+    const heavy = {
+      id: 'dcp-heavy-construct', title: 'Build a Fabrication Pad', brief: 'Deliver parts.', tag: 'CONSTRUCT', difficulty: 'L1',
+      locked: false, sequence: 5, targetId: 'psyche', client: 'ferrum-orbital-construction',
+      construction: { structureKind: 'fabrication-pad', siteName: 'Psyche', clientName: 'Ferrum', buildMinutes: 35 },
+      requires: { minerals: {}, cargo_min: 22, drill_tier: 1, max_orbit: 4 }, payout: { francs: 100, affinity: 2 },
+    } as unknown as Mission
+    const current = player({ dailyClientPool: { date: '2026-12-17', missions: [heavy], completedIds: [], acceptedId: null, size: 3, level: 1 } as unknown as Player['dailyClientPool'] })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current })
+    const blocked = blockedBoardOffers(catalog, current, [])
+    const offer = blocked.find(item => item.mission.id === heavy.id)
+    expect(offer?.targetIds).toEqual(['psyche'])
+    expect(offer?.reason).toContain('22 U cargo')
   })
 
   it('points the ended Orionids card to the archive when the player cannot replay it', () => {

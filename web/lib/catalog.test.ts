@@ -96,9 +96,9 @@ describe('Landnam Catalog Mapping', () => {
       },
     ]
     const merged = withAuthoredExtras(pbMissions)
-    const clientlessIds = AUTHORED_MISSIONS.filter(m => !m.client).map(m => m.id)
-    expect(clientlessIds.length).toBeGreaterThan(0)
-    for (const id of clientlessIds) {
+    const authoredIds = AUTHORED_MISSIONS.map(m => m.id)
+    expect(authoredIds).toContain('lnm_relay_psyche_ceres')
+    for (const id of authoredIds) {
       expect(merged.some(m => m.id === id)).toBe(true)
     }
     // PB's row is preserved too — this is a union, not a replacement.

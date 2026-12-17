@@ -1,4 +1,3 @@
-import { isInnerSystemBody } from '@/lib/inner-system'
 import type { Catalog } from '@/lib/catalog'
 import type { Mission } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
@@ -127,11 +126,6 @@ export function missionPickGate(
 ): LocationGate | null {
   if (!mission || !targetId) return null
   const target = catalog.targets?.find(item => item.id === targetId)
-  if (target && (target.type === 'planet' || target.type === 'asteroid')
-    && /^(flyby|orbiter|lander|rover-landing)-/.test(mission.id)
-    && !isInnerSystemBody(targetId)) {
-    return { blockedAt: 'region', line: `${target.name} is not open for new missions this cycle. Choose a destination in the Inner system.` }
-  }
   const name = target?.name
   return missionLocationGate(player, mission, targetId, hasFlybyMission(catalog, targetId), name)
 }

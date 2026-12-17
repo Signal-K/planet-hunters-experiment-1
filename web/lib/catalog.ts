@@ -158,9 +158,11 @@ export function withAuthoredExtras(missions: Mission[]): Mission[] {
   const merged = [...withoutLegacyM3, ...correctedM3]
 
   const mergedIds = new Set(merged.map(m => m.id))
-  const clientlessExtras = AUTHORED_MISSIONS.filter(m => !m.client && !mergedIds.has(m.id))
+  // PocketBase seeds only the onboarding row, so every other authored mission
+  // (including client-bearing relays such as Deep-Core Relay) must be folded in.
+  const authoredExtras = AUTHORED_MISSIONS.filter(m => !mergedIds.has(m.id))
 
-  return [...merged, ...clientlessExtras].sort((a, b) => a.sequence - b.sequence)
+  return [...merged, ...authoredExtras].sort((a, b) => a.sequence - b.sequence)
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

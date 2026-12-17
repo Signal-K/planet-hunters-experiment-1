@@ -18,12 +18,18 @@ import { SELF_DIRECTED_START_MISSIONS_DONE } from '@/lib/data/mission-generator'
 import { SPACETOBER_PEAK_BADGE, SPACETOBER_WEEK_BADGE, type OrionidsFind } from '@/lib/orionids/finds'
 import { chainInstrument, chainRecordings, chainStage, getShowerChain, type TwoStepChain } from '@/lib/orionids/chain'
 import { showerPreset } from '@/lib/data/showers'
-import { agencyTargets } from '@/lib/rockets'
+import { agencyRocket, agencyTargets } from '@/lib/rockets'
+import { compatibleTargetsFor } from '@/lib/data/targets'
+import { rocketConfigForModel } from '@/lib/data/rockets'
+import { asLoadout } from '@/lib/launchpad/rocketBuilder'
+import { landerPartId, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { isOwnProgramMission } from '@/lib/data/mission-primers'
+import { formatCurrency } from '@/lib/format'
 import { hasFlybyMission, missionLocationGate } from '@/lib/mission-order'
 import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, wswChipsForMission } from '@/lib/wsw'
 
 export type ProgramStepState = 'done' | 'current' | 'available' | 'locked'
-export type ProgramStepKind = 'instrument' | 'mining' | 'focus'
+export type ProgramStepKind = 'instrument' | 'mining' | 'prospecting' | 'focus'
 
 export interface ProgramStep {
   id: string
@@ -123,6 +129,19 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
     })
   }
 
+  const prospecting = missionById(catalog, 'self-directed-prospecting')
+  if (prospecting) {
+    steps.push({
+      id: prospecting.id,
+      title: prospecting.title,
+      detail: prospecting.brief,
+      brief: prospecting.brief,
+      lockLine: free ? null : (prospecting.unlockAt ?? 'Reach Free Operations'),
+      state: free ? 'available' : 'locked',
+      kind: 'prospecting',
+    })
+  }
+
   const mining = missionById(catalog, SELF_DIRECTED_MINING_MISSION_ID)
   steps.push({
     id: SELF_DIRECTED_MINING_MISSION_ID,
@@ -150,7 +169,7 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
   let marked = false
   return steps.map(raw => {
     const step = { ...raw, progress: raw.progress ?? gateProgress(raw, player) }
-    if (step.state !== 'available' || step.kind === 'mining' || step.kind === 'focus') return step
+    if (step.state !== 'available' || step.kind === 'mining' || step.kind === 'prospecting' || step.kind === 'focus') return step
     if (marked) return step
     marked = true
     return { ...step, state: 'current' as const }
@@ -297,6 +316,67 @@ export function eventsBoard(
     .map(([groupStatus, title]) => ({ status: groupStatus, title, cards: all.filter(card => card.status === groupStatus) }))
     .filter(group => group.cards.length > 0)
   return { orionids: orionidsCard, wsw, spacetober: spacetoberStrip(orionidsNow, badges, finds, mastery), attention, groups }
+}
+
+export interface BlockedBoardOffer {
+  mission: Mission
+  targetIds: string[]
+  reason: string
+}
+
+/**
+ * Client offers in today's catalogue that have a real destination but fail the
+ * launch check with the player's current rocket. The board shows them with the
+ * missing requirement instead of hiding them, so no storyline disappears.
+ */
+export function blockedBoardOffers(
+  catalog: Catalog,
+  player: Player,
+  shownMissionIds: Iterable<string>,
+): BlockedBoardOffer[] {
+  const shown = new Set(shownMissionIds)
+  const completed = new Set(player.dailyClientPool?.completedIds ?? [])
+  const pool = player.dailyClientPool?.missions ?? []
+  const offers = [...pool, ...catalog.missions]
+  const seen = new Set<string>()
+  const blocked: BlockedBoardOffer[] = []
+  for (const mission of offers) {
+    if (seen.has(mission.id) || shown.has(mission.id) || completed.has(mission.id) || mission.locked) continue
+    seen.add(mission.id)
+    if (!mission.client || isOwnProgramMission(mission) || !catalog.clients[mission.client]) continue
+    if (!player.explorationUnlocked && mission.sequence !== player.missionsDone + 1) continue
+    const nominalTargets = compatibleTargetsFor(mission, catalog.targets)
+    if (nominalTargets.length === 0) continue
+    // Only offers the launch check rejects belong here; feasible ones are cards.
+    if (agencyTargets(mission, catalog, player).length > 0) continue
+    const rocket = agencyRocket(player)
+    const nearest = [...nominalTargets].sort((a, b) => a.orbit - b.orbit)[0]
+    const assigned = rocketConfigForModel(rocket)
+    if (mission.payload?.type === 'rover') assigned.drill = 'cargo-module-t1'
+    const staged = player.stagedRockets?.find(vehicle => vehicle.missionId === mission.id && vehicle.targetId === nearest.id)
+    const loadout = staged ? stagedLoadout(staged, player) : asLoadout(player.shipCustomizerParts)
+    const readiness = vehicleReadiness({
+      mission, target: nearest,
+      vehicle: { rocket: staged?.rocket ?? assigned, loadout, landerFitted: !!landerPartId(loadout) },
+      player, catalog,
+    })
+    const reasons: string[] = readiness.holds.map(hold => {
+      if (hold.kind === 'cargo') return `needs ${hold.need} U cargo (${rocket.name} holds ${hold.have} U)`
+      if (hold.kind === 'orbit') return `needs orbit ${hold.need} (${rocket.name} reaches orbit ${hold.have})`
+      if (hold.kind === 'drill') return `needs a T${hold.need} drill (${rocket.name} has T${hold.have})`
+      return `needs Launchpad level ${hold.need} (yours is level ${hold.have})`
+    })
+    if (reasons.length === 0 && readiness.problems.length > 0) reasons.push(readiness.problems[0])
+    if (mission.jointProject && player.francs < mission.jointProject.playerCost) reasons.push(`needs ${formatCurrency(mission.jointProject.playerCost)} co-funding`)
+    blocked.push({
+      mission,
+      targetIds: nominalTargets.map(target => target.id),
+      reason: reasons.length > 0
+        ? `This contract ${reasons.join('; ')}.`
+        : 'No available rocket fits this contract yet.',
+    })
+  }
+  return blocked.sort((a, b) => (a.mission.sequence ?? 0) - (b.mission.sequence ?? 0) || a.mission.title.localeCompare(b.mission.title))
 }
 
 /** Compact WSW mark for a contract card. Hidden when the mission earns no WSW chip. */
