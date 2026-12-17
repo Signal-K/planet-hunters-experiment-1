@@ -84,7 +84,7 @@ describe('rocket builder choices', () => {
     for (const slot of BUILDER_SLOTS) {
       const parts = allPartsForSlot(slot)
       expect(parts.length).toBeGreaterThan(0)
-      for (const part of parts) expect(partEffectLabel(slot, part)).toMatch(/range|capacity|Laser/)
+      for (const part of parts) expect(partEffectLabel(slot, part)).toMatch(slot.id === 'lander' ? /Surface vehicle/ : /range|capacity|Laser/)
     }
     expect(allPartsForSlot(BUILDER_SLOTS[3]).every(part => part.id.includes('laser'))).toBe(true)
   })

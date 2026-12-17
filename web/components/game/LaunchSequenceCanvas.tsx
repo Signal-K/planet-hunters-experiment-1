@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import type { BuilderLoadout } from '@/lib/launchpad/rocketBuilder'
 import { launchArtFor, type VehicleStage } from '@/lib/launchpad/vehicle'
+import { useTakeOnSite } from '@/components/game/TakeOnSiteProvider'
 import { LaunchPadView } from './LaunchPadView'
 import styles from './LaunchSequence.module.css'
 
@@ -10,6 +12,8 @@ interface Props {
   rocketImage: string
   /** The assembled hull. Explorer has measured stage art; other hulls use their own exterior. */
   modelId?: string
+  /** The pad vehicle's pinned fit; the launch pad reads the same site state. */
+  loadout?: BuilderLoadout
   vehicleStage?: VehicleStage
   targetName: string
   onComplete: () => void
@@ -20,7 +24,12 @@ const FADE_FROM_MS = 4_000
 export const BOOSTER_SEPARATION_MS = 2_000
 
 /** Launch is an action the player holds through the full ascent. Releasing early resets ignition. */
-export function LaunchSequenceCanvas({ rocketName, rocketImage, modelId, vehicleStage = 'stack', targetName, onComplete }: Props) {
+export function LaunchSequenceCanvas({ rocketName, rocketImage, modelId, loadout, vehicleStage = 'stack', targetName, onComplete }: Props) {
+  const takeon = useTakeOnSite()
+  const loadoutKey = loadout ? JSON.stringify(loadout) : ''
+  useEffect(() => {
+    takeon.syncVehicle(modelId, loadout)
+  }, [modelId, loadoutKey, takeon.syncVehicle]) // eslint-disable-line react-hooks/exhaustive-deps
   const [elapsed, setElapsed] = useState(0)
   const [holding, setHolding] = useState(false)
   const completeRef = useRef(onComplete)

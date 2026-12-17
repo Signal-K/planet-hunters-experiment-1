@@ -3,6 +3,7 @@
 import '@/lib/devClock'
 import { useEffect, useRef, useState } from 'react'
 import { GameProvider, useGame } from '@/game-context'
+import { TakeOnSiteProvider } from '@/components/game/TakeOnSiteProvider'
 import { ScreenContent } from '@/components/game/GameScreenRouter'
 import OrionidsShowerChrome from '@/components/game/orionids/OrionidsShowerChrome'
 import { LOCATION_SCREENS, type Screen } from '@/lib/game-types'
@@ -192,5 +193,5 @@ export default function StageClient() {
   useEffect(() => { setSolarReview(new URLSearchParams(window.location.search).get('preset')?.replace(/^sandbox:/, '') === 'solar-visual') }, [])
   if (solarReview === null) return null
   if (solarReview) return <SolarVisualFixture />
-  return <GameProvider urlSync={false}><Stage /></GameProvider>
+  return <GameProvider urlSync={false}><TakeOnSiteProvider><Stage /></TakeOnSiteProvider></GameProvider>
 }

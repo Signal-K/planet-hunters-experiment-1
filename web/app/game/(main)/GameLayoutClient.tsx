@@ -32,6 +32,7 @@ import { LOCATION_SCREENS, type Screen } from '@/lib/game-types'
 import { HubWorldBackground } from '@/components/game/hub/HubWorldBackground'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { ScreenContent } from '@/components/game/GameScreenRouter'
+import { TakeOnSiteProvider } from '@/components/game/TakeOnSiteProvider'
 import { useCoreLoopAnalytics } from '@/lib/hooks/useCoreLoopAnalytics'
 import { OPEN_FRIENDS_EVENT, OPEN_SETTINGS_EVENT } from '@/lib/mining/openChrome'
 import { heartbeatFriendPresence } from '@/lib/friends/client'
@@ -405,7 +406,9 @@ function GameChrome({ children }: { children: ReactNode }) {
 export default function GameLayoutClient({ children }: { children: ReactNode }) {
   return (
     <ClerkGate><GameProvider>
-      <GameChrome>{children}</GameChrome>
+      <TakeOnSiteProvider>
+        <GameChrome>{children}</GameChrome>
+      </TakeOnSiteProvider>
     </GameProvider></ClerkGate>
   )
 }

@@ -1,6 +1,9 @@
 'use client'
 
+import { useEffect } from 'react'
 import { LaunchPadView } from '@/components/game/LaunchPadView'
+import { useTakeOnSite } from '@/components/game/TakeOnSiteProvider'
+import { launchSiteVehicle } from '@/lib/scene/takeon-site'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
@@ -31,6 +34,12 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
   modelId?: string
 }) {
   const { mission, target, player } = game
+  const takeon = useTakeOnSite()
+  const padVehicle = launchSiteVehicle(player, game.missionId, game.targetId, modelId)
+  const padLoadoutKey = JSON.stringify(padVehicle.loadout)
+  useEffect(() => {
+    takeon.syncVehicle(padVehicle.rocketId, padVehicle.loadout)
+  }, [padVehicle.rocketId, padLoadoutKey, takeon.syncVehicle]) // eslint-disable-line react-hooks/exhaustive-deps
   const staged = player.stagedRockets?.some(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false
   const moonRoverPlan = isMoonRoverSetupPlan(mission?.customPlan, target?.id ?? '', player)
   const roverDispatchReady = isLoadedMoonRoverReadyForDispatch(mission?.customPlan, target?.id ?? '', player)

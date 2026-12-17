@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { agencyRocket, rocketUnlocked } from '@/lib/rockets'
@@ -11,12 +11,13 @@ import { BUILDER_SLOTS, asLoadout, installSlot, partEffectLabel, partIdForSlot }
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { weekKey } from '@/lib/research/paths'
-import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { activeVehicleFor, vehicleReadiness, WORKSHOP_SOCKETS } from '@/lib/launchpad/vehicle'
 import { consumeWorkshopStation } from '@/lib/mission-board-nav'
 import type { RocketModel } from '@/lib/data'
 import type { BuilderSlot } from '@/lib/launchpad/rocketBuilder'
 import type { useGame } from '@/game-context'
+import { useTakeOnSite } from '@/components/game/TakeOnSiteProvider'
+import WorkshopRoomCanvas from './WorkshopRoomCanvas'
 import styles from './AgencyWorkshopScreen.module.css'
 import { WorkshopFlightRequirements } from './WorkshopFlightRequirements'
 
@@ -30,17 +31,22 @@ const STATION_ART: Record<string, string> = {
   booster: `${ASSET}launchpad-icon-booster.png`,
   lander: '/game/assets/rockets/parts/lander-module-t1_icon.png',
 }
-const HULL_ART: Record<string, string> = {
-  explorer: ROCKET_ASSETS.explorer.blueprint,
-  prospector: ROCKET_ASSETS.prospector.blueprint,
-  surveyor: ROCKET_ASSETS.surveyor.blueprint,
-}
 const SHORT_STATION_NAME: Record<string, string> = { engine: 'Engine', 'fuel-tank': 'Fuel', 'cargo-hold': 'Cargo', 'mining-laser': 'Laser', booster: 'Booster', lander: 'Lander' }
 const STATIONS: Array<{ slot: BuilderSlot }> = BUILDER_SLOTS.map(slot => ({ slot }))
+/** Hotspots sit around the drawn rocket in room coordinates (room frame applies in portrait). */
+const HOTSPOT_POSITION: Record<string, { x: number; y: number }> = {
+  'mining-laser': { x: 0.77, y: 0.33 },
+  'cargo-hold': { x: 0.77, y: 0.52 },
+  engine: { x: 0.77, y: 0.8 },
+  'fuel-tank': { x: 0.61, y: 0.44 },
+  booster: { x: 0.91, y: 0.7 },
+  lander: { x: 0.91, y: 0.44 },
+}
 
 export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onBack?: () => void }) {
   const { player } = game
   const [now, setNow] = useState(0)
+  const takeon = useTakeOnSite()
   // The Workshop starts on the hull that is already assembled for this job, not on the best blueprint.
   const [selectedRocketId, setSelectedRocketId] = useState(() => activeVehicleFor(player)?.rocketId ?? agencyRocket(player).id)
   const [selectedSlotId, setSelectedSlotId] = useState(() => consumeWorkshopStation() ?? 'cargo-hold')
@@ -50,6 +56,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const dragStart = useRef<{ x: number; y: number; pointerId: number } | null>(null)
   const bayRef = useRef<HTMLElement>(null)
   useEffect(() => setNow(Date.now()), [])
+  useEffect(() => { takeon.setView('workshop') }, [takeon.setView])
 
   const padLevel = agencyTier(player, 'launch')
   const rockets = ROCKET_MODELS.filter(model => !model.locked)
@@ -59,6 +66,10 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const sockets = WORKSHOP_SOCKETS[selectedRocket.id]
   const selectedStation = slots.find(station => station.slot.id === selectedSlotId) ?? slots[2]
   const installed = asLoadout(player.shipCustomizerParts)
+  // The site mirrors the bench: hull and parts update in place, never a new site.
+  useEffect(() => {
+    takeon.syncVehicle(selectedRocket.id, asLoadout(player.shipCustomizerParts))
+  }, [selectedRocket.id, player.shipCustomizerParts, takeon.syncVehicle])
   const installedId = partIdForSlot(installed, selectedStation.slot)
   const fittedIndex = selectedStation.parts.findIndex(part => part.id === installedId)
   const activePartIndex = Math.min(partIndex, Math.max(0, selectedStation.parts.length - 1))
@@ -89,6 +100,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
     if (!selectedPart || !canFit) return
     const next = installSlot(installed, selectedStation.slot, selectedPart.id)
     const ok = game.confirmShipCustomizerBuild(next, installed)
+    if (ok) takeon.setFitted(selectedStation.slot.id, selectedPart.id)
     setFitMessage(ok ? `${selectedPart.name} fitted to your rocket.` : 'Not enough funds or this part is locked.')
   }
   const removeLander = () => {
@@ -98,6 +110,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
       delete next.lander
       return { ...current, shipCustomizerParts: next }
     })
+    takeon.setFitted('lander', null)
     setFitMessage('Lander module removed. A surface mission will hold until one is fitted again.')
   }
   // Workshop -> pad. An existing vehicle for this job rolls out with the fit on
@@ -135,12 +148,6 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   }
 
   return <main className={styles.screen} data-screen="hangar" aria-label="Agency workshop">
-    <div className={styles.scenery} aria-hidden="true">
-      <img className={styles.mountains} src={`${ASSET}launchpad-plate-landscape-right.png`} alt="" />
-      <img className={styles.gantry} src={`${ASSET}launchpad-plate-landscape-left.png`} alt="" />
-      <div className={styles.floor} />
-    </div>
-
     <header className={styles.hud}>
       <button type="button" className={styles.baseButton} onClick={onBack ?? game.returnFromHangar}>← Base</button>
       <div className={styles.heading}><span>Hangar 01 · Assembly bay</span><h1>Workshop</h1></div>
@@ -175,14 +182,14 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
     </aside>}
 
     <section ref={bayRef} className={styles.bay} aria-label={`${selectedRocket.name} under assembly`}>
-      <div className={styles.bayTag}><span className={styles.liveLight} /> AIRFRAME CUTAWAY <span>·</span> LEVEL {selectedRocket.tier}</div>
+      <WorkshopRoomCanvas className={styles.roomCanvas} />
+      <div className={styles.bayTag}><span className={styles.liveLight} /> ASSEMBLY BAY <span>·</span> LEVEL {selectedRocket.tier}</div>
       <div className={styles.shipFrame} data-hull={selectedRocket.id}>
-        <img className={styles.ship} src={HULL_ART[selectedRocket.id] ?? ROCKET_ASSETS.explorer.blueprint} alt={`${selectedRocket.name} rocket cutaway`} />
         {sockets && slots.map(({ slot, parts }) => {
-          const socket = sockets[slot.id]
+          const spot = HOTSPOT_POSITION[slot.id] ?? { x: 0.77, y: 0.5 }
           const fitted = partIdForSlot(installed, slot)
           const selected = slot.id === selectedStation.slot.id
-          return <button key={slot.id} type="button" className={styles.hotspot} data-workshop-slot={slot.id} data-drop-target={!!drag && selected} style={{ left: `${100 - socket.y}%`, top: `${socket.x}%` }} data-active={selected} data-fitted={!!fitted} onClick={() => selectStation(slot.id)} aria-pressed={selected} aria-label={`${slot.label}: ${fitted ? 'fitted' : 'not fitted'}, ${parts.length} unlocked parts`}>
+          return <button key={slot.id} type="button" className={styles.hotspot} data-workshop-slot={slot.id} data-drop-target={!!drag && selected} style={{ '--hx': spot.x, '--hy': spot.y } as CSSProperties} data-active={selected} data-fitted={!!fitted} onClick={() => selectStation(slot.id)} aria-pressed={selected} aria-label={`${slot.label}: ${fitted ? 'fitted' : 'not fitted'}, ${parts.length} unlocked parts`}>
             <img src={STATION_ART[slot.id]} alt="" />
             <span className={styles.hotspotLabel}>{slot.label}</span>
           </button>

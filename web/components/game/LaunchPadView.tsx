@@ -1,17 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { BASE_SCENE_ASSET_MANIFEST, drawBaseScene } from '@takeon/base-scene'
-import { ASSET_ROOT } from '@/lib/scene/base-site'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createBaseCamera, drawBaseScene, layoutBaseObjects, type BaseView } from '@takeon/base-scene'
+import { useTakeOnSite } from '@/components/game/TakeOnSiteProvider'
+import { drawRocket } from '@/lib/scene/base-rocket-painter'
+import {
+  PAD_HEIGHT_UNITS,
+  ROCKET_TO_PAD,
+  rocketSeat,
+  siteFacilities,
+  siteFittedSlots,
+} from '@/lib/scene/takeon-site'
 import { EXPLORER_UPPER_STAGE_FRAME, launchArtFor } from '@/lib/launchpad/vehicle'
 import FlameCanvas from '@/components/fx/FlameCanvas'
 import styles from './LaunchSequence.module.css'
-
-// Pixel anchors in the existing TakeOn launchpad sprite, not in the base camera.
-const PAD_WIDTH = 672
-const PAD_HEIGHT = 592
-const PAD_SOCKET = { x: 360, y: 476 }
-const ROCKET_TO_PAD = .73
 
 export function LaunchPadView({ modelId, rocketImage, upper = false, burning = false, ascent = 0 }: {
   modelId?: string
@@ -21,54 +23,128 @@ export function LaunchPadView({ modelId, rocketImage, upper = false, burning = f
   ascent?: number
 }) {
   const baseRef = useRef<HTMLCanvasElement>(null)
-  const [frame, setFrame] = useState<{ x: number; y: number; rocketHeight: number } | null>(null)
-  const art = launchArtFor(modelId, rocketImage)
-  const upperStage = upper && art.stacked
-  const nozzle = upperStage
-    ? { x: (EXPLORER_UPPER_STAGE_FRAME.x + EXPLORER_UPPER_STAGE_FRAME.width / 2) / 169, y: EXPLORER_UPPER_STAGE_FRAME.height / 450 }
-    : art.nozzle
+  const { site, revision, assets, setView } = useTakeOnSite()
+  const [size, setSize] = useState({ width: 0, height: 0 })
+
+  useEffect(() => { setView('launchpad') }, [setView])
+
+  const state = useMemo(() => ({
+    seat: rocketSeat(site),
+    fitted: siteFittedSlots(site),
+    facilities: siteFacilities(site),
+  }), [site, revision])
 
   useEffect(() => {
     const canvas = baseRef.current
     if (!canvas) return
-    let cancelled = false
-    const pad = new Image()
-    const draw = () => {
-      if (cancelled) return
-      const { width, height } = canvas.getBoundingClientRect()
-      if (!width || !height) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      canvas.width = Math.round(width * dpr)
-      canvas.height = Math.round(height * dpr)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      // Keep the same terrain as the agency base, but never draw its facility overview.
-      drawBaseScene(ctx, width, height, { facilities: [], seed: 12612, dpr })
-      const scale = Math.min(width * .9 / PAD_WIDTH, height * .76 / PAD_HEIGHT)
-      const x = width * .52
-      const y = height * .88 - (PAD_HEIGHT - PAD_SOCKET.y) * scale
-      if (pad.complete && pad.naturalWidth) {
-        ctx.save()
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-        ctx.drawImage(pad, x - PAD_SOCKET.x * scale, y - PAD_SOCKET.y * scale, PAD_WIDTH * scale, PAD_HEIGHT * scale)
-        ctx.restore()
+    const measure = () => {
+      const rect = canvas.getBoundingClientRect()
+      if (rect.width > 0 && rect.height > 0) {
+        setSize(prev => (prev.width === rect.width && prev.height === rect.height ? prev : { width: rect.width, height: rect.height }))
       }
-      setFrame({ x, y, rocketHeight: PAD_HEIGHT * scale * ROCKET_TO_PAD })
     }
-    pad.onload = draw
-    pad.src = `${ASSET_ROOT}${BASE_SCENE_ASSET_MANIFEST.gantry}`
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(draw)
+    measure()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     observer?.observe(canvas)
-    draw()
-    return () => { cancelled = true; observer?.disconnect(); pad.onload = null }
+    window.addEventListener('resize', measure)
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure) }
   }, [])
 
-  const length = frame?.rocketHeight ?? 0
-  const width = length * (art.rotated ? 1 / art.aspect : art.aspect)
-  const top = (frame?.y ?? 0) - art.nozzle.y * length
+  const layout = useMemo(() => {
+    const W = size.width
+    const H = size.height
+    if (!W || !H) return null
+    const portrait = W < H * 0.78
+    const baseCamera = createBaseCamera(W, H)
+    const spanX = portrait ? 38 : 60
+    const spanY = portrait ? 48 : 34
+    const zoom = Math.max(1.3, Math.min(3, Math.min(W / (baseCamera.scale * spanX), H / (baseCamera.scale * spanY))))
+    const view: BaseView = {
+      focusX: state.seat.worldX,
+      focusZ: state.seat.worldZ,
+      zoom,
+      anchorX: portrait ? 0.57 : 0.5,
+      anchorY: portrait ? 0.6 : 0.62,
+    }
+    const camera = createBaseCamera(W, H, view)
+    const [projected] = layoutBaseObjects(W, H, [{
+      id: `rocket.${state.seat.rocketId}`,
+      worldX: state.seat.worldX,
+      worldZ: state.seat.worldZ,
+      elevation: state.seat.elevation,
+    }], { seed: site.seed, camera })
+    return {
+      view,
+      camera,
+      x: projected?.x ?? W / 2,
+      y: projected?.y ?? H * 0.7,
+      rocketHeight: PAD_HEIGHT_UNITS * ROCKET_TO_PAD * camera.scale,
+    }
+  }, [size.width, size.height, site.seed, state.seat.worldX, state.seat.worldZ, state.seat.elevation, state.seat.rocketId])
+
+  const showDomRocket = !!rocketImage && (burning || upper || ascent > 0)
+
+  useEffect(() => {
+    const canvas = baseRef.current
+    if (!canvas || !layout) return
+    const W = size.width
+    const H = size.height
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    const pixelW = Math.round(W * dpr)
+    const pixelH = Math.round(H * dpr)
+    if (canvas.width !== pixelW || canvas.height !== pixelH) {
+      canvas.width = pixelW
+      canvas.height = pixelH
+    }
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+    const seat = state.seat
+    const fitted = state.fitted
+    const objects = showDomRocket ? [] : [{
+      id: `rocket.${seat.rocketId}`,
+      kind: 'rocket',
+      rocketId: seat.rocketId,
+      orientation: seat.orientation,
+      worldX: seat.worldX,
+      worldZ: seat.worldZ,
+      elevation: seat.elevation,
+      bias: 0,
+      draw(c: CanvasRenderingContext2D, at: { x: number; y: number; scale: number }) {
+        drawRocket(c, {
+          x: at.x,
+          y: at.y,
+          height: PAD_HEIGHT_UNITS * ROCKET_TO_PAD * at.scale,
+          fitted,
+          orientation: seat.orientation,
+        })
+      },
+    }]
+    drawBaseScene(ctx, W, H, {
+      seed: site.seed,
+      dpr,
+      environment: true,
+      view: layout.view,
+      camera: layout.camera,
+      facilities: state.facilities,
+      assets,
+      objects,
+    })
+  }, [layout, size.width, size.height, site.seed, state, assets, showDomRocket])
+
+  const art = launchArtFor(state.seat.rocketId ?? modelId, rocketImage)
+  const upperStage = upper && art.stacked
+  const nozzle = upperStage
+    ? { x: (EXPLORER_UPPER_STAGE_FRAME.x + EXPLORER_UPPER_STAGE_FRAME.width / 2) / 169, y: EXPLORER_UPPER_STAGE_FRAME.height / 450 }
+    : art.nozzle
+  const length = layout?.rocketHeight ?? 0
+  const domWidth = length * (art.rotated ? 1 / art.aspect : art.aspect)
+  const left = (layout?.x ?? 0) - art.nozzle.x * domWidth
+  const top = (layout?.y ?? 0) - art.nozzle.y * length
+
   return <div className={styles.padViewport} data-testid="launch-pad-closeup" aria-hidden="true">
     <canvas ref={baseRef} className={styles.base} style={{ opacity: Math.max(0, 1 - ascent * 1.4) }} />
-    {frame && rocketImage && <div className={styles.padRocket} data-stage={upperStage ? 'upper' : 'stack'} style={{ left: frame.x - art.nozzle.x * width, top, width, height: length, '--rocket-length': `${length}px`, '--rocket-width': `${width}px`, transform: `translateY(-${ascent * (top + length * .65)}px)` } as React.CSSProperties}>
+    {showDomRocket && layout && rocketImage && <div className={styles.padRocket} data-stage={upperStage ? 'upper' : 'stack'} style={{ left, top, width: domWidth, height: length, '--rocket-length': `${length}px`, '--rocket-width': `${domWidth}px`, transform: `translateY(-${ascent * (top + length * .65)}px)` } as React.CSSProperties}>
       {burning && <div className={styles.padFlame} style={{ left: `${nozzle.x * 100}%`, top: `calc(${nozzle.y * 100}% - 1px)`, width: `${art.flameWidth * 100}%`, height: `${art.flameHeight * 100}%` }}>
         <FlameCanvas className={styles.flameCanvas} widthRatio={.6} power={1.15} seed={3} />
       </div>}

@@ -159,7 +159,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
         rocketImage={flyingDisplay.img}
         rocketName={flyingDisplay.name}
       />}
-      {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} modelId={selectedVehicle?.rocketId} vehicleStage={selectedVehicle?.stage ?? 'stack'} targetName={target.name} onComplete={onLaunchComplete} />}
+      {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} modelId={selectedVehicle?.rocketId} loadout={flyingVehicle?.loadout ?? loadout} vehicleStage={selectedVehicle?.stage ?? 'stack'} targetName={target.name} onComplete={onLaunchComplete} />}
     </div>
   )
 }
