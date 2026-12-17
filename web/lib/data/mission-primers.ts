@@ -131,7 +131,7 @@ export function missionTypePrimer(mission: Mission): MissionTypePrimer {
   if (mission.payload?.instrumentId === 'survey-probe') {
     return {
       label: 'Survey probe',
-      summary: 'Carry your probe out and release it into orbit. It stays there and sends readings to your data hub.',
+      summary: 'Carry your probe out and release it into orbit. It stays there and maps the body over time.',
       steps: ['Launch', 'Release', 'Return'],
       owner,
     }

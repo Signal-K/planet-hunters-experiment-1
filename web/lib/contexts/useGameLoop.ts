@@ -21,7 +21,8 @@ import {
   missionTypePrimer,
 } from '@/lib/data'
 import { applyMiningDone, applyReturnArrived } from '@/lib/systems/MiningSystem'
-import { settleRoverDispatch, startRoverDispatch } from '@/lib/systems/RoverDispatchSystem'
+import { settleRoverDispatch } from '@/lib/systems/RoverDispatchSystem'
+import { dispatchRoverToOutpost, settleMiningSettlements } from '@/lib/systems/MiningSettlementSystem'
 import { applyPartsStored, applyDeliveryArrived, applyDeliveryUnloadComplete } from '@/lib/systems/DeliverySystem'
 import { applyLandingTouchdown, applyRedockComplete } from '@/lib/systems/LandingSystem'
 import { applyAssembleFabricatedRocket, applyFabricateRocketPart, applyFreeHaulStore, applyPurchaseRocket, applyRocketStageRecovery, rocketPurchaseRefusal } from '@/lib/systems/EconomySystem'
@@ -823,13 +824,13 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
 
   const onStartRoverDispatch = useCallback((vehicleId: string) => {
     setState(s => {
-      const player = startRoverDispatch(s.player, vehicleId, Date.now())
+      const player = dispatchRoverToOutpost(s.player, vehicleId, Date.now())
       return player ? { ...s, player } : s
     })
   }, [setState])
 
   const onAdvanceRoverDispatch = useCallback((now: number = Date.now()) => {
-    setState(s => settleRoverDispatch(s, now))
+    setState(s => settleMiningSettlements(settleRoverDispatch(s, now), now))
   }, [setState])
 
   const onLandingTouchdown = useCallback(() => {

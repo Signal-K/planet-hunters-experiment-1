@@ -15,6 +15,7 @@ import { travelDurationMs, MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ZONES, type MissionZone } from '@/lib/data/mission-zone'
 import { supportsSolarField } from '@/lib/takeon/solarField'
+import { eligibleOutpostRovers, hasOutpostAtTarget } from '@/lib/systems/MiningSettlementSystem'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 
 export type PlannedWork = 'mine' | 'survey' | 'deliver'
@@ -22,14 +23,14 @@ export interface MissionPlan { id: string; targetId: string; work: PlannedWork; 
 export interface DeliveryReceipt { targetId: string; cargo: Record<string, number>; at: number; zone?: MissionZone }
 export const CONSTRUCTION_PARTS_REQUIREMENTS: Readonly<Record<string, number>> = { aluminium: 4, silicon: 4, nickel: 2 }
 
-export function isMoonRoverSetupPlan(plan: MissionPlan | undefined, targetId: string, player: Pick<Player, 'landedSites'>): boolean {
-  return !!plan && plan.work === 'mine' && plan.loadRover === true && plan.targetId === 'moon' && targetId === 'moon' && !!player.landedSites?.moon
+export function isRoverSetupPlan(plan: MissionPlan | undefined, targetId: string, player: Pick<Player, 'outposts'>): boolean {
+  return !!plan && plan.work === 'mine' && plan.loadRover === true && plan.targetId === targetId && hasOutpostAtTarget(player, targetId)
 }
 
-export function isLoadedMoonRoverReadyForDispatch(plan: MissionPlan | undefined, targetId: string, player: Pick<Player, 'landedSites' | 'stagedRockets' | 'selectedStagedRocketId'>): boolean {
-  if (!plan || !isMoonRoverSetupPlan(plan, targetId, player)) return false
-  const vehicle = player.stagedRockets?.find(candidate => candidate.id === player.selectedStagedRocketId)
-  return !!vehicle && vehicle.location === 'launchpad' && vehicle.missionId === plan.id && vehicle.targetId === 'moon' && vehicle.payload?.type === 'rover'
+export function isLoadedRoverReadyForDispatch(plan: MissionPlan | undefined, targetId: string, player: Pick<Player, 'outposts' | 'stagedRockets' | 'selectedStagedRocketId'>): boolean {
+  if (!plan || !isRoverSetupPlan(plan, targetId, player)) return false
+  const vehicle = eligibleOutpostRovers(player, targetId).find(candidate => candidate.id === player.selectedStagedRocketId)
+  return !!vehicle && vehicle.missionId === plan.id
 }
 
 export function roverDispatchVehicleLabel(vehicle: Pick<StagedRocket, 'payload' | 'rocketId'>, index = 0, count = 1): string {
@@ -65,15 +66,15 @@ export function missionFromPlan(plan: MissionPlan, target: Target, minerals: Rec
   const cargo = plan.work === 'deliver' ? { [plan.mineral]: plan.amount } : {}
   return {
     id: plan.id, customPlan: plan, title: plan.work === 'deliver' && plan.zone ? `Ship ${meta?.name ?? plan.mineral} to ${target.name} · ${plan.zone} site` : `${verb} ${target.name}`, brief: plan.work === 'survey'
-      ? `Leave a probe in orbit to map ${plan.amount} sectors. Press SCAN at the Data hub to start, then download its readings as they arrive.`
-      : plan.work === 'deliver' ? plan.zone ? `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from Earth to the saved ${plan.zone} landing site at ${target.name}. Site storage will hold the parts for construction.` : `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from your Earth stash to your forward cache at ${target.name}. Cargo loads at launch.`
+      ? `Leave a probe in orbit to map ${plan.amount} sectors.`
+      : plan.work === 'deliver' ? plan.zone ? `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from Earth to the saved ${plan.zone} landing site at ${target.name}. Site storage will hold the parts for construction.` : `Carry ${plan.amount} ${meta?.name ?? plan.mineral} from your Surface Silo to your forward cache at ${target.name}. Cargo loads at launch.`
         : `Mine what you find at ${target.name} and bring your haul home.`,
     tag: 'PROGRAM', category: plan.work === 'mine' ? 'free-mining' : 'explore', difficulty: target.difficulty,
     locked: false, sequence: 99, targetId: target.id,
     ...(plan.work === 'deliver' ? { deliveryTargetId: target.id } : {}),
     ...(plan.work === 'survey' ? { payload: { type: 'satellite' as const, name: `Survey probe · ${plan.amount} sectors`, cargoCost: 0, instrumentId: 'survey-probe' as const } } : {}),
     ...(plan.work === 'mine' && plan.loadRover ? { payload: { type: 'rover' as const, name: 'TakeOn surface rover', cargoCost: 0 } } : {}),
-    ...(plan.work !== 'mine' ? { programReward: { researchXP: 0, outcome: plan.work === 'survey' ? `Probe in orbit at ${target.name} · mapping ${plan.amount} sectors for the Data hub` : `${plan.amount} ${meta?.name ?? plan.mineral} delivered to your forward cache at ${target.name}` } } : {}),
+    ...(plan.work !== 'mine' ? { programReward: { researchXP: 0, outcome: plan.work === 'survey' ? `Probe in orbit at ${target.name} · mapping ${plan.amount} sectors` : plan.zone ? `${plan.amount} ${meta?.name ?? plan.mineral} delivered to the saved ${plan.zone} construction site at ${target.name}` : `${plan.amount} ${meta?.name ?? plan.mineral} delivered to your forward cache at ${target.name}` } } : {}),
     requires: { minerals: cargo, cargo_min: plan.work === 'deliver' ? units : 1, drill_tier: 1, max_orbit: target.orbit },
     payout: { francs: 0, affinity: 0 },
   }
@@ -126,9 +127,9 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId] && !['aluminium', 'silicon', 'nickel'].includes(plan.mineral)) issues.push('Choose aluminium, silicon or nickel for the habitat foundation shipment.')
   if (plan.work !== 'mine' && (!Number.isInteger(plan.amount) || plan.amount < 1 || plan.amount > (plan.work === 'survey' ? 24 : 999))) issues.push(plan.work === 'survey' ? 'Choose 1–24 sectors.' : 'Choose a whole amount from 1 to 999.')
   if (plan.work === 'deliver' && !plannerMinerals(player, target, catalog, plan.work).includes(plan.mineral)) issues.push('Choose available ore for this work.')
-  if (plan.work === 'deliver' && (player.stash?.[plan.mineral] ?? 0) < plan.amount) issues.push(`Earth stash has ${player.stash?.[plan.mineral] ?? 0}; delivery needs ${plan.amount}.`)
+  if (plan.work === 'deliver' && (player.stash?.[plan.mineral] ?? 0) < plan.amount) issues.push(`Your Surface Silo has ${player.stash?.[plan.mineral] ?? 0}; delivery needs ${plan.amount}.`)
   if (plan.work === 'survey' && !hasAgencyUnlock(player, 'data-hub')) issues.push('Build the control station to launch a survey probe.')
-  if (plan.work === 'survey' && player.probes?.[plan.targetId]) issues.push('A probe already orbits this body. Open it at the Data hub.')
+  if (plan.work === 'survey' && player.probes?.[plan.targetId]) issues.push('A probe already orbits this body.')
   const mission = target ? missionFromPlan(plan, target, catalog.minerals) : null
   const fit = planFit(player, plan)
   const missingLander = !!mission && requiredEquipmentFor(mission).includes('lander') && !fit.landerFitted

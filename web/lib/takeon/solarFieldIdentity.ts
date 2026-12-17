@@ -3,6 +3,26 @@ import type { SolarLandingPreview } from './solarLandingPreview'
 
 export interface SolarFieldIdentity { kind: 'solar'; version: 1; bodyId: string; zone: MissionZone; seed: number; palette?: Record<string, [string, string, string]> }
 
+/** A required solar site opens when preview allows it or a real destination owns creation. */
+export function planSolarFieldStart(input: {
+  requireSolarTerrain: boolean
+  hasSavedField: boolean
+  previewEnabled: boolean
+  allowSolarFieldCreation: boolean
+  hasTarget: boolean
+  hasResume: boolean
+  readOnly: boolean
+  seeded: boolean
+}): { blocked: boolean; create: boolean } {
+  const canCreate = input.previewEnabled || input.allowSolarFieldCreation
+  const blocked = input.requireSolarTerrain && !input.hasSavedField && (
+    !canCreate || !input.hasTarget || input.hasResume || (!input.readOnly && !input.seeded && !input.allowSolarFieldCreation)
+  )
+  const create = !blocked && !input.hasSavedField && canCreate && input.hasTarget && !input.hasResume
+    && (input.readOnly || input.seeded || input.allowSolarFieldCreation)
+  return { blocked, create }
+}
+
 export function solarFieldIdentity(landing: SolarLandingPreview, zone?: MissionZone): SolarFieldIdentity {
   if (landing.styleVersion !== 1) throw new Error('Unsupported solar field version')
   return { kind: 'solar', version: 1, bodyId: landing.bodyId, zone: missionZone(zone), seed: landing.seed }

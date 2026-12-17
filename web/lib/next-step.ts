@@ -1,9 +1,9 @@
-import { isInnerSystemBody } from '@/lib/inner-system'
 import type { Player, Screen } from '@/lib/game-types'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { TARGETS } from '@/lib/data'
 import { rocketResearchId } from '@/lib/data/rockets'
 import { ROCKET_RESEARCH_XP } from '@/lib/research/rocket-research'
+import { canAgencyReachTarget } from '@/lib/rockets'
 import { orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
 import { flybyComplete } from '@/lib/systems/SurveyScanSystem'
 import { supportsSolarField } from '@/lib/takeon/solarField'
@@ -12,8 +12,8 @@ import { supportsSolarField } from '@/lib/takeon/solarField'
  * The one thing the player should do next. The Base shows this line so a
  * returning player never has to work out where the last mission left them.
  *
- * Order follows the location rule (chart -> flyby -> orbit -> surface) for every body
- * the player has charted, Moon first, then client work and research.
+ * Order follows the location rule (chart -> flyby -> orbit -> surface) for every
+ * charted body the current agency rocket can reach, Moon first.
  */
 export type NextStepId =
   | 'resume'
@@ -42,7 +42,8 @@ export interface NextStep {
 type NextStepPlayer = Pick<Player,
   'activeMission' | 'missionPhase' | 'activeScan' | 'planetScanSatelliteLaunchedAt'
   | 'chartedBodies' | 'probes' | 'completedMissions' | 'missionsDone'
-  | 'explorationUnlocked' | 'researchXP' | 'unlockedBlueprints' | 'landedSites' | 'firstOutpostPlacedAt'>
+  | 'explorationUnlocked' | 'researchXP' | 'unlockedBlueprints' | 'landedSites' | 'firstOutpostPlacedAt'
+  | 'placed' | 'agencyLevels' | 'controlBuilt' | 'shipCustomizerParts' | 'communityBonus'>
 
 export const OPENING_BODY_ID = 'moon'
 export const OPENING_BODY_NAME = 'the Moon'
@@ -59,11 +60,18 @@ function charted(player: NextStepPlayer, id: string): boolean {
     || Object.keys(player.probes?.[id]?.readings ?? {}).length > 0
 }
 
-/** Bodies the player has charted, with the opening destination first. */
+function accessibleBody(player: NextStepPlayer, id: string): boolean {
+  const target = TARGETS.find(item => item.id === id)
+  if (!target || target.type === 'exoplanet' || id === 'earth' || id.startsWith('earth-orbit-') || id.endsWith('-shower-field')) return false
+  return canAgencyReachTarget(player, target)
+}
+
+/** Charted bodies the current rocket can reach, with the Moon first when it is ready. */
 function chartedBodies(player: NextStepPlayer): string[] {
-  const ids = Object.keys(player.chartedBodies ?? {}).filter(id => isInnerSystemBody(id) && charted(player, id))
-  for (const id of Object.keys(player.probes ?? {})) if (isInnerSystemBody(id) && charted(player, id) && !ids.includes(id)) ids.push(id)
-  return ids.sort((a, b) => (a === OPENING_BODY_ID ? -1 : b === OPENING_BODY_ID ? 1 : 0))
+  const ids = [...new Set([...Object.keys(player.chartedBodies ?? {}), ...Object.keys(player.probes ?? {})])]
+  return ids
+    .filter(id => charted(player, id) && accessibleBody(player, id))
+    .sort((a, b) => (a === OPENING_BODY_ID ? -1 : b === OPENING_BODY_ID ? 1 : 0))
 }
 
 export function nextStep(player: NextStepPlayer): NextStep {
@@ -80,7 +88,7 @@ export function nextStep(player: NextStepPlayer): NextStep {
     }
   }
 
-  if (player.activeScan && isInnerSystemBody(player.activeScan.targetId)) {
+  if (player.activeScan && accessibleBody(player, player.activeScan.targetId)) {
     const readings = Math.min(3, player.activeScan.readings ?? 0)
     return {
       id: 'finish-scan',
@@ -146,24 +154,22 @@ export function nextStep(player: NextStepPlayer): NextStep {
   if (!player.planetScanSatelliteLaunchedAt) {
     return {
       id: 'launch-scanner',
-      eyebrow: 'STEP 1 · CHART',
-      title: `Chart ${OPENING_BODY_NAME}`,
-      detail: 'Fly the scanning satellite, separate it from the spent stage, aim its dish and send three readings to Earth. That unlocks missions at the body.',
-      cta: 'Launch the scanner',
+      eyebrow: 'STEP 1 · SCAN',
+      title: 'Scan your first location',
+      detail: 'Pick any location your rocket can reach. Fly the scanning satellite there, separate it from the spent stage, aim its dish and send three readings to Earth to unlock its missions.',
+      cta: 'Choose a location',
       screen: 'missions',
-      targetId: OPENING_BODY_ID,
     }
   }
 
   if (bodies.length === 0) {
     return {
       id: 'chart',
-      eyebrow: 'STEP 1 · CHART',
-      title: `Scan ${OPENING_BODY_NAME}`,
-      detail: 'The satellite is in orbit. Separate it, aim at the lit sector and transmit three readings to chart the body and earn research XP.',
-      cta: 'Capture readings',
+      eyebrow: 'STEP 1 · SCAN',
+      title: 'Scan a location',
+      detail: 'Choose any location your rocket can reach, aim at the lit sector and transmit three readings to chart it and earn research XP.',
+      cta: 'Choose a location',
       screen: 'missions',
-      targetId: OPENING_BODY_ID,
     }
   }
 
@@ -177,7 +183,6 @@ export function nextStep(player: NextStepPlayer): NextStep {
       screen: 'hangar',
     }
   }
-
 
   if (player.firstOutpostPlacedAt) {
     return {
@@ -194,7 +199,7 @@ export function nextStep(player: NextStepPlayer): NextStep {
     id: 'next-body',
     eyebrow: 'NEXT',
     title: 'Choose the next body',
-    detail: 'Chart a new location or spend research XP in the Workshop.',
+    detail: 'Chart another location your rocket can reach, or spend research XP in the Workshop to go farther.',
     cta: 'Open the map',
     screen: 'missions',
   }

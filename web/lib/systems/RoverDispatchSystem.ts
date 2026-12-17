@@ -1,7 +1,10 @@
-import type { GameState, Player, StagedRocket } from '@/lib/game-types'
+import type { GameState, Player } from '@/lib/game-types'
 import { MISSION_ZONES } from '@/lib/data/mission-zone'
 import { grantLedgerCounters } from '@/lib/sync/ledger'
 
+// Legacy one-shot rover dispatch jobs from earlier saves. They still settle
+// once into the Surface Silo; new dispatches become mining settlements in
+// MiningSettlementSystem instead of creating jobs here.
 export const ROVER_DISPATCH_DURATION_MS = 6 * 60 * 60 * 1000
 export const ROVER_DISPATCH_STARTER_CARGO = { aluminium: 2, silicon: 2, nickel: 1 } as const
 
@@ -34,36 +37,6 @@ export function mergeRoverDispatchJobs(a: Player['roverDispatchJobs'], b: Player
     lastDueAt = job.dueAt
   }
   return accepted
-}
-
-export function stagedRoverPayload(player: Player, vehicleId: string, targetId: string): StagedRocket | null {
-  const vehicle = player.stagedRockets?.find(candidate => candidate.id === vehicleId)
-  if (!vehicle || vehicle.location !== 'launchpad' || vehicle.targetId !== targetId || vehicle.payload?.type !== 'rover' || vehicle.rocket.drill !== 'cargo-module-t1') return null
-  return vehicle
-}
-
-export function startRoverDispatch(player: Player, vehicleId: string, now: number): Player | null {
-  const targetId = 'moon'
-  const site = player.landedSites?.[targetId]
-  const active = Object.values(player.roverDispatchJobs ?? {}).some(job => job.status === 'active')
-  const vehicle = stagedRoverPayload(player, vehicleId, targetId)
-  if (!site || !vehicle || active) return null
-  const sequence = Object.keys(player.roverDispatchJobs ?? {}).length + 1
-  const id = `rover-${targetId}-${site.landedAt}-${sequence}`
-  if (player.roverDispatchJobs?.[id]) return null
-  const job: RoverDispatchJob = {
-    id, targetId, zone: site.zone, roverId: vehicle.id, startedAt: now,
-    dueAt: now + ROVER_DISPATCH_DURATION_MS,
-    cargo: { ...ROVER_DISPATCH_STARTER_CARGO }, status: 'active',
-  }
-  return {
-    ...player,
-    stagedRockets: player.stagedRockets?.filter(candidate => candidate.id !== vehicle.id),
-    selectedStagedRocketId: player.selectedStagedRocketId === vehicle.id ? undefined : player.selectedStagedRocketId,
-    pendingLaunch: player.selectedStagedRocketId === vehicle.id ? false : player.pendingLaunch,
-    ...(player.selectedStagedRocketId === vehicle.id ? { pendingRocketId: undefined, pendingRocketLocation: undefined, pendingRocketSource: undefined } : {}),
-    roverDispatchJobs: { ...(player.roverDispatchJobs ?? {}), [id]: job },
-  }
 }
 
 export function settleRoverDispatch(state: GameState, now: number): GameState {

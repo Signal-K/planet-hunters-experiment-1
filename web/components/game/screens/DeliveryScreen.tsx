@@ -281,7 +281,7 @@ export default function DeliveryScreen({
               {roverReturned ? 'Rover redocked · launch ready' : 'Return rover to ship'}
             </ScenePrimary>
           )}
-          {solarSiteId && solarPartsComplete && dumped && !roverReturned && <ScenePrimary testId="delivery-open-outpost" onClick={() => setOutpostOpen(true)}>Open this landing site · place foundation</ScenePrimary>}
+          {solarSiteId && solarPartsComplete && dumped && !roverReturned && <ScenePrimary testId="delivery-open-outpost" onClick={() => setOutpostOpen(true)}>Open site construction</ScenePrimary>}
           <SceneGhost onClick={onBack}>PAUSE AT HUB</SceneGhost>
         </SceneActions>}
         overlay={help.layer}

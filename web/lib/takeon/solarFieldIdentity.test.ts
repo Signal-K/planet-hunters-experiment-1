@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assertSolarFieldRestored, readSolarFieldIdentity, writeSolarFieldIdentity } from './solarFieldIdentity'
+import { assertSolarFieldRestored, planSolarFieldStart, readSolarFieldIdentity, writeSolarFieldIdentity } from './solarFieldIdentity'
 
 const identity = { kind: 'solar', version: 1, bodyId: 'mars', zone: 'east', seed: 42 } as const
 const snapshot = JSON.stringify({ config: { body: { coreDEM: { size: 2, heights: [1, 2, 3, 4], surfaceMaterials: [1, 2, 3, 4] } } } })
@@ -45,6 +45,15 @@ describe('solar field snapshot identity', () => {
     const saved = writeSolarFieldIdentity(JSON.stringify(mined), identity)
     expect(() => assertSolarFieldRestored(saved, JSON.stringify(mined))).not.toThrow()
     expect(() => assertSolarFieldRestored(saved, snapshot)).toThrow('could not be restored safely')
+  })
+
+  it('lets a persistent destination create its field without the preview flag', () => {
+    const base = { requireSolarTerrain: true, hasSavedField: false, previewEnabled: false, allowSolarFieldCreation: true, hasTarget: true, hasResume: false, readOnly: false, seeded: false }
+    expect(planSolarFieldStart(base)).toEqual({ blocked: false, create: true })
+    expect(planSolarFieldStart({ ...base, allowSolarFieldCreation: false })).toEqual({ blocked: true, create: false })
+    expect(planSolarFieldStart({ ...base, hasSavedField: true, hasResume: true })).toEqual({ blocked: false, create: false })
+    expect(planSolarFieldStart({ ...base, allowSolarFieldCreation: false, previewEnabled: true, readOnly: true })).toEqual({ blocked: false, create: true })
+    expect(planSolarFieldStart({ ...base, hasTarget: false })).toEqual({ blocked: true, create: false })
   })
 
   it('refuses to resume a field if the rover hold was lost', () => {

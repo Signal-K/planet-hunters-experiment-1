@@ -1035,7 +1035,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 }
 .locationPanel > * { position: relative; z-index: 1; }
 /* Embedded planner content sizes in flow; the destination owns the one scrollport. */
-.locationPlanner { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+.locationPlanner { flex: 1 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
 .locationPanel .dockHead { flex: 0 0 auto; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid rgba(111, 207, 230, .27); }
 .locationWorld { width: 74px; height: 74px; flex-basis: 74px; padding: 3px; border: 1px solid rgba(126, 221, 238, .6); background: rgba(49, 122, 153, .15); box-shadow: 0 0 26px rgba(64, 191, 225, .2), inset 0 0 0 3px rgba(8, 24, 40, .8); }
 .locationWorld > i { inset: 4px; }
@@ -1382,6 +1382,9 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 }
 
 /* Mission board tools and full-catalogue sheets. */
+.mapPrompt { position: absolute; z-index: 12; left: 14px; bottom: 70px; max-width: min(380px, calc(100% - 28px)); box-sizing: border-box; display: grid; gap: 4px; padding: 12px 14px; border: 1px solid rgba(226, 240, 225, .55); border-radius: 8px; background: rgba(18, 43, 54, .94); color: #f1f1df; box-shadow: 0 4px 12px rgba(20, 41, 42, .28); }
+.mapPrompt strong { font: 800 16px/1.2 var(--ln-font-display); }
+.mapPrompt span { color: #c8d6d0; font: 600 14px/1.35 var(--ln-font-body); }
 .mapTools { position: absolute; z-index: 12; left: 14px; bottom: 14px; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - 28px); }
 .scene .mapTools .eventsCorner { position: static; display: inline-flex; min-height: 44px; max-width: 100%; }
 .locationPanel .locationProgression .structureList { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -1417,6 +1420,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .locationMoons span { color: #a8c9d7; font: 700 14px/1 var(--ln-font-body); letter-spacing: .08em; text-transform: uppercase; }
 .locationMoons button { min-height: 44px; padding: 0 12px; border: 1px solid rgba(164, 207, 227, .35); border-radius: 999px; background: rgba(48, 84, 113, .45); color: #e6f4fb; font: 600 14px/1 var(--ln-font-body); cursor: pointer; }
 @media (max-width: 700px) {
+  .mapPrompt { left: 10px; right: 10px; bottom: 64px; max-width: none; }
   .mapTools { left: 10px; bottom: 10px; gap: 6px; }
   .scene:has(.locationPanel) .mapTools { top: 62px; right: 10px; bottom: auto; left: 10px; justify-content: flex-start; }
   .scene .mapTools .eventsCorner { padding: 0 10px; font-size: 14px; }

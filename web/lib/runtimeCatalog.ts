@@ -167,7 +167,7 @@ export function buildRuntimeCatalog({
     ? [{
         id: TRANSIT_TELESCOPE_MISSION_ID,
         title: 'Launch Space Telescope',
-        brief: 'Launch a space telescope for Exoplanet Hunters and Asteroid discovery. Each craft adds light curves and moving-object candidates every day; extra capacity can be shared from the Data hub.',
+        brief: 'Launch a space telescope for Exoplanet Hunters and Asteroid discovery. Each craft adds light curves and moving-object candidates every day.',
         tag: 'STORY',
         difficulty: 'L1',
         locked: false,
@@ -210,7 +210,7 @@ export function buildRuntimeCatalog({
     ? [{
         id: SATURN_IMAGER_MISSION_ID,
         title: 'Launch Saturn satellite',
-        brief: 'Launch a Saturn observation satellite for Saturn storms. Each craft adds one Cassini archive frame a day to the Data hub; extra capacity can be shared.',
+        brief: 'Launch a Saturn observation satellite for Saturn storms. Each craft adds one Cassini archive frame a day.',
         tag: 'STORY',
         difficulty: 'L1',
         locked: false,
@@ -292,6 +292,8 @@ export function buildRuntimeCatalog({
   // What each probe's downloaded survey opens: a free targeted run to the body and client contracts for its deposits.
   // A contract already flown is not offered again; the one in flight stays so the run can finish.
   const flown = new Set((player?.completedMissions ?? []).map(record => record.id).filter(id => id !== missionId))
+  // Probe follow-up work stays hidden while the Data hub is retired. Only an
+  // already-active probe flight keeps its own follow-ups resolvable.
   const probeFollowUps: Mission[] = missionId && (missionId.startsWith('self-directed-probe-') || missionId.startsWith('probe-contract-'))
     ? Object.entries(player?.probes ?? {}).flatMap(([id, record]) => {
         const target = mergedTargets.find(item => item.id === id)

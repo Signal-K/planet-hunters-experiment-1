@@ -3,10 +3,11 @@ import { agencyTier } from '@/lib/agency/construction-translation'
 import type { Catalog } from '@/lib/catalog'
 import { compatibleTargetsFor } from '@/lib/data/targets'
 import { rocketConfigForModel, rocketPadLevel, rocketUnlocked } from '@/lib/data/rockets'
-import { asLoadout } from '@/lib/launchpad/rocketBuilder'
+import { asLoadout, rocketBuilderStats } from '@/lib/launchpad/rocketBuilder'
+import { communityBonusRate } from '@/lib/research/marketplace'
 import { landerPartId, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { hangarRocketDiscount } from '@/lib/data/building-levels'
-import { ROCKET_MODELS, type Mission, type RocketModel } from '@/lib/data'
+import { ROCKET_MODELS, type Mission, type RocketModel, type Target } from '@/lib/data'
 import { ROCKET_PRICES, } from '@/lib/data/economy'
 import type { Player } from '@/lib/game-types'
 import { onboardingMissionDone } from '@/lib/systems/FlightPlanSystem'
@@ -29,6 +30,19 @@ export function agencyRocket(player: Player): RocketModel {
   return ROCKET_MODELS.filter(model => rocketUnlocked(model, player) && rocketPadLevel(model) <= pad).reduce(
     (best, model) => model.tier > best.tier ? model : best, ROCKET_MODELS[0],
   )
+}
+
+export type ReachPlayer = Pick<Player, 'missionsDone' | 'unlockedBlueprints' | 'agencyLevels' | 'placed' | 'controlBuilt' | 'shipCustomizerParts' | 'communityBonus'>
+
+/** The farthest orbit the current agency rocket can reach, with fitted parts and the community fuel bonus. */
+export function agencyReachOrbit(player: ReachPlayer): number {
+  const rocket = rocketConfigForModel(agencyRocket(player as Player))
+  return rocketBuilderStats(rocket, asLoadout(player.shipCustomizerParts), undefined, communityBonusRate(player).fuel).range
+}
+
+/** True when the current agency rocket can reach this body's orbit. */
+export function canAgencyReachTarget(player: ReachPlayer, target: Pick<Target, 'orbit'>): boolean {
+  return target.orbit <= agencyReachOrbit(player)
 }
 
 /**

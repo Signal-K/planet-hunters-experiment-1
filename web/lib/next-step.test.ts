@@ -14,6 +14,8 @@ describe('base next step', () => {
   it('names the body that was charted first, not always the Moon', () => {
     const mars = player({ chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } })
     expect(nextStep(mars)).toMatchObject({ id: 'flyby', title: 'Fly by Mars', targetId: 'mars' })
+    const eros = player({ chartedBodies: { eros: { chartedAt: 1, researchXpAwarded: 12 } } })
+    expect(nextStep(eros)).toMatchObject({ id: 'flyby', title: 'Fly by 433 Eros', targetId: 'eros' })
   })
 
   it('names the body of an active scan', () => {
@@ -21,19 +23,25 @@ describe('base next step', () => {
     expect(nextStep(scanning)).toMatchObject({ id: 'finish-scan', title: 'Finish charting Mars', targetId: 'mars' })
   })
 
-  it('guides the Moon when nothing is charted yet', () => {
-    expect(nextStep(player())).toMatchObject({ id: 'chart', title: 'Scan the Moon', targetId: 'moon' })
-    expect(nextStep(player({ planetScanSatelliteLaunchedAt: 0 }))).toMatchObject({ id: 'launch-scanner', targetId: 'moon' })
+  it('starts with scanning any reachable location and opens the map without a fixed target', () => {
+    const beforeLaunch = nextStep(player({ planetScanSatelliteLaunchedAt: 0 }))
+    expect(beforeLaunch).toMatchObject({ id: 'launch-scanner', title: 'Scan your first location', screen: 'missions' })
+    expect(beforeLaunch.targetId).toBeUndefined()
+    const afterLaunch = nextStep(player())
+    expect(afterLaunch).toMatchObject({ id: 'chart', title: 'Scan a location', screen: 'missions' })
+    expect(afterLaunch.targetId).toBeUndefined()
   })
 
-  it('does not treat saved Uranus charts or old exploration flags as an unlock', () => {
+  it('does not treat saved unreachable charts or old exploration flags as an unlock', () => {
     const state = player({
       explorationUnlocked: true,
       activeScan: { targetId: 'uranus', readings: 1 },
       chartedBodies: { uranus: { chartedAt: 1, researchXpAwarded: 12 }, mars: { chartedAt: 2, researchXpAwarded: 12 } },
     })
     expect(nextStep(state)).toMatchObject({ id: 'flyby', targetId: 'mars' })
-    expect(nextStep({ ...state, chartedBodies: { uranus: { chartedAt: 1, researchXpAwarded: 12 } } })).toMatchObject({ id: 'chart', targetId: 'moon' })
+    const onlyOuter = nextStep({ ...state, chartedBodies: { uranus: { chartedAt: 1, researchXpAwarded: 12 } } })
+    expect(onlyOuter).toMatchObject({ id: 'chart' })
+    expect(onlyOuter.targetId).toBeUndefined()
   })
 
   it('offers the first outpost before sending the player to another flyby', () => {

@@ -1,61 +1,36 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
-import { ROVER_DISPATCH_DURATION_MS, settleRoverDispatch, startRoverDispatch } from './RoverDispatchSystem'
+import { ROVER_DISPATCH_DURATION_MS, ROVER_DISPATCH_STARTER_CARGO, mergeRoverDispatchJobs, settleRoverDispatch } from './RoverDispatchSystem'
 
-function readyState(): GameState {
-  const base = normalizeAndRepair(DEFAULT_STATE)
-  return {
-    ...base,
-    player: {
-      ...base.player,
-      landedSites: { moon: { landedAt: 500, zone: 'prime' } },
-      stagedRockets: [{
-        id: 'loaded-moon-rover', rocketId: 'sr1', rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'cargo-module-t1' },
-        location: 'launchpad', source: 'company', missionId: 'self-plan-moon-rover', targetId: 'moon',
-        payload: { type: 'rover', name: 'TakeOn surface rover', cargoCost: 0 },
-      }],
-      selectedStagedRocketId: 'loaded-moon-rover',
-    },
-  }
+const legacyJob = {
+  id: 'rover-moon-500-1', targetId: 'moon', zone: 'prime' as const, roverId: 'old-rover', startedAt: 100,
+  dueAt: 100 + ROVER_DISPATCH_DURATION_MS, cargo: { ...ROVER_DISPATCH_STARTER_CARGO }, status: 'active' as const,
 }
 
-describe('persisted rover dispatch', () => {
-  it('requires a loaded rover, consumes it once, waits until due, and credits Earth stash once', () => {
-    const start = readyState()
-    expect(startRoverDispatch(start.player, 'missing', 100)).toBeNull()
-    const launchedPlayer = startRoverDispatch(start.player, 'loaded-moon-rover', 100)!
-    expect(launchedPlayer.stagedRockets).toEqual([])
-    expect(startRoverDispatch(launchedPlayer, 'loaded-moon-rover', 101)).toBeNull()
-    const active = { ...start, player: launchedPlayer }
-    expect(settleRoverDispatch(active, 100 + ROVER_DISPATCH_DURATION_MS - 1)).toBe(active)
-    const returned = settleRoverDispatch(active, 100 + ROVER_DISPATCH_DURATION_MS)
-    expect(returned.player.roverDispatchJobs?.[Object.keys(launchedPlayer.roverDispatchJobs!)[0]]?.status).toBe('returned')
+function legacyActiveState(): GameState {
+  const base = normalizeAndRepair(DEFAULT_STATE)
+  return { ...base, player: { ...base.player, roverDispatchJobs: { [legacyJob.id]: legacyJob } } }
+}
+
+describe('legacy rover dispatch jobs', () => {
+  it('settles an in-flight job once into the Surface Silo', () => {
+    const active = legacyActiveState()
+    expect(settleRoverDispatch(active, legacyJob.dueAt - 1)).toBe(active)
+    const returned = settleRoverDispatch(active, legacyJob.dueAt)
+    expect(returned.player.roverDispatchJobs?.[legacyJob.id]?.status).toBe('returned')
     expect(returned.player.stash).toMatchObject({ aluminium: 2, silicon: 2, nickel: 1 })
-    const replay = settleRoverDispatch(returned, 100 + ROVER_DISPATCH_DURATION_MS + 1)
+    const replay = settleRoverDispatch(returned, legacyJob.dueAt + 1)
     expect(replay.player.stash).toEqual(returned.player.stash)
-  })
-
-  it('merges the same returned dispatch without double-crediting its cargo', () => {
-    const start = readyState()
-    const launchedPlayer = startRoverDispatch(start.player, 'loaded-moon-rover', 100)!
-    const active = { ...start, player: launchedPlayer }
-    const left = settleRoverDispatch(active, 100 + ROVER_DISPATCH_DURATION_MS)
-    const right = settleRoverDispatch(active, 100 + ROVER_DISPATCH_DURATION_MS)
+    const left = settleRoverDispatch(active, legacyJob.dueAt)
+    const right = settleRoverDispatch(active, legacyJob.dueAt)
     const merged = mergeRemoteState(left, right)
     expect(merged.player.stash).toMatchObject({ aluminium: 2, silicon: 2, nickel: 1 })
   })
 
-  it('resolves overlapping jobs from stale devices to one return and one keyed credit', () => {
-    const start = readyState()
-    const secondVehicle = { ...start.player.stagedRockets![0], id: 'loaded-moon-rover-2' }
-    const a = startRoverDispatch(start.player, 'loaded-moon-rover', 100)!
-    const prior = { id: 'rover-moon-500-previous', targetId: 'moon', zone: 'prime' as const, roverId: 'old-rover', startedAt: 1, dueAt: 50, cargo: { aluminium: 2 }, status: 'returned' as const }
-    const b = startRoverDispatch({ ...start.player, stagedRockets: [secondVehicle], roverDispatchJobs: { [prior.id]: prior } }, 'loaded-moon-rover-2', 101)!
-    const left = settleRoverDispatch({ ...start, player: a }, 100 + ROVER_DISPATCH_DURATION_MS)
-    const right = settleRoverDispatch({ ...start, player: b }, 101 + ROVER_DISPATCH_DURATION_MS)
-    const merged = mergeRemoteState(left, right)
-    expect(Object.values(merged.player.roverDispatchJobs ?? {}).filter(job => job.status === 'returned' && job.roverId !== 'old-rover')).toHaveLength(1)
-    expect(merged.player.stash).toMatchObject({ aluminium: 2, silicon: 2, nickel: 1 })
+  it('keeps one overlapping job timeline across stale devices', () => {
+    const second = { ...legacyJob, id: 'rover-moon-500-2', startedAt: 101, dueAt: 101 + ROVER_DISPATCH_DURATION_MS }
+    const merged = mergeRoverDispatchJobs({ [legacyJob.id]: legacyJob }, { [second.id]: second })
+    expect(Object.keys(merged)).toEqual([legacyJob.id])
   })
 })

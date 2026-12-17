@@ -6,6 +6,7 @@ import { CLIENTS, CLIENT_AFFINITY_MISSION_THRESHOLD, ROCKET_MODELS, rocketModelF
 import { rocketPadLevel } from '@/lib/data/rockets'
 import type { Player, Screen } from '@/game-context'
 import { BaseMenuSheet, type BaseMenuItem } from '@/components/game/hub/BaseMenuSheet'
+import { clientContractsUnlocked } from '@/lib/progression/playerOutpost'
 import { HubClockWidget } from '@/components/game/hub/HubClockWidget'
 import NotificationBell from '@/components/game/NotificationBell'
 import { formatCurrency } from '@/lib/format'
@@ -249,6 +250,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const currentPassportPct = currentPassport ? Math.min(100, Math.max(0, currentPassport.total / currentPassportGoal * 100)) : 0
   const currentRocketPart = currentPassport ? weeklyRocketPart(currentPassport.week) : undefined
   const availableClientTier = player.missionsDone >= 12 ? 5 : player.missionsDone >= 9 ? 4 : player.missionsDone >= 6 ? 3 : player.missionsDone >= 5 ? 2 : 1
+  const outpostBuilt = clientContractsUnlocked(player)
   const clientRoster = Object.values(clients).filter(client => client.unlockTier <= availableClientTier).sort((a, b) => (player.clientMissions?.[b.id] ?? 0) - (player.clientMissions?.[a.id] ?? 0))
   const clientIcons: Record<string, LucideIcon> = {
     'helios-propulsion-depot': Rocket,
@@ -359,9 +361,9 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
               </div>)}
             </div>}
           </section>
-          <section className={styles.agencyClients} aria-label="Client affinity">
-            <div className={styles.agencySectionHeading}><h3>Client network</h3><span>{clientRoster.length} clients</span></div>
-            <div className={styles.agencyClientList}>
+          <section className={styles.agencyClients} aria-label="Client affinity" data-testid="agency-client-network" data-locked={!outpostBuilt}>
+            <div className={styles.agencySectionHeading}><h3>Client network</h3><span>{outpostBuilt ? `${clientRoster.length} clients` : 'Locked'}</span></div>
+            {outpostBuilt ? <div className={styles.agencyClientList}>
               {clientRoster.map(client => {
                 const value = affinityValue(client.id)
                 const level = 1 + Math.floor(value / CLIENT_AFFINITY_MISSION_THRESHOLD)
@@ -381,7 +383,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
                   </div>}
                 </article>
               })}
-            </div>
+            </div> : <p>Client work unlocks after your first outpost. Complete a habitat at a landing site to open client contracts.</p>}
           </section>
         </div>
         <footer className={styles.agencyResearch} aria-label="Community research progress">

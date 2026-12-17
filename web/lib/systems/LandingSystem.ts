@@ -2,6 +2,7 @@
 // Keep the saved landingResearched flag for players who unlocked it earlier.
 
 import type { GameState } from '@/lib/game-types'
+import { withFirstOutpostSupplyKit } from '@/lib/progression/playerOutpost'
 import { startReturnLeg } from './MiningSystem'
 
 export const LANDING_DESCEND_DURATION_MS = 8_000
@@ -51,16 +52,18 @@ export function applyLandingTouchdown(state: GameState): GameState {
     : null
   if (landerMission && state.targetId) {
     const landedAt = Date.now()
+    const landedSites = { ...(state.player.landedSites ?? {}), [state.targetId]: { landedAt, zone: 'prime' as const } }
+    const playerWithKit = withFirstOutpostSupplyKit({ ...state.player, landedSites })
     return {
       ...state,
       screen: 'debrief',
       lastCargo: {},
       player: {
-        ...state.player,
+        ...playerWithKit,
         missionPhase: 'debrief',
         landingStartedAt: undefined,
         hasLanded: true,
-        landedSites: { ...(state.player.landedSites ?? {}), [state.targetId]: { landedAt, zone: 'prime' } },
+        landedSites,
       },
     }
   }

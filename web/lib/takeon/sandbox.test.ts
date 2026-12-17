@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { RECIPES } from '@takeon/engine'
 import { biomeIdsForTarget } from '@/lib/data/biomes'
 import { applyMoonOutpostCosts, MOON_OUTPOST_STRUCTURE_COSTS, registerLandnamSandbox, takeonYieldForBiome, type SandboxEngine } from './sandbox'
-import { upgradeMoonOutpostSnapshot } from './moonResourceSnapshot'
+import { upgradeMoonOutpostSnapshot, upgradeSolarOutpostCosts } from './moonResourceSnapshot'
+import { outpostConstruction } from './moonConstruction'
 
 describe('Moon outpost materials', () => {
   it('makes every foundation material discoverable on the Moon at recipe-reachable yields', () => {
@@ -75,5 +76,20 @@ describe('Moon outpost materials', () => {
     expect(upgraded.config.rules.structures['habitat-frame'].cost).toEqual(MOON_OUTPOST_STRUCTURE_COSTS['habitat-frame'])
     expect(upgraded.config.rules.structures.cache.cost).toEqual({ stone: 2 })
     expect(upgradeMoonOutpostSnapshot(saved, 'another-field')).toBe(saved)
+  })
+
+  it('uses the starter outpost recipes and stock check on any landed body', () => {
+    const saved = JSON.stringify({ v: 1, bodyId: 'mars--mars', rover: { cargo: {} }, edits: {}, config: { body: { coreDEM: { size: 2, heights: [0, 0, 0, 0], surfaceMaterials: [1, 1, 1, 1] } }, rules: { recipes: [{ id: 'glass', input: { silica: 2 }, output: { amount: 1 } }], structures: {
+      'habitat-frame': { cost: { 'iron-plate': 4, glass: 2, titanium: 2 } },
+      'solar-array': { cost: { iron: 4, silica: 6 } },
+    } } } })
+    const upgraded = JSON.parse(upgradeSolarOutpostCosts(saved, 'solar:mars:prime')!)
+    expect(upgraded.config.rules.structures['habitat-frame'].cost).toEqual(MOON_OUTPOST_STRUCTURE_COSTS['habitat-frame'])
+    expect(upgraded.config.rules.structures['solar-array'].cost).toEqual(MOON_OUTPOST_STRUCTURE_COSTS['solar-array'])
+    expect(upgradeSolarOutpostCosts(saved, 'player-outpost-moon')).toBe(saved)
+    const coreSnapshot = JSON.stringify({ ...upgraded, landnamTerrain: { kind: 'solar', version: 1, bodyId: 'mars', zone: 'prime', seed: 7 } })
+    const state = { id: 'solar:mars:prime', coreSnapshot, rover: { cargo: { 'iron-plate': 4, silica: 4, titanium: 2 } }, structures: [] } as unknown as Parameters<typeof outpostConstruction>[0]
+    expect(outpostConstruction(state, 'prime').shortages).toEqual({ aluminium: 0, silicon: 0, nickel: 0 })
+    expect(() => outpostConstruction(state, 'east')).toThrow('another landing site')
   })
 })

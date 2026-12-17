@@ -22,11 +22,11 @@ import type {
 } from '@takeon/engine'
 import type { LifeStage, SurfaceTarget } from '@/lib/data'
 import type { MissionZone } from '@/lib/data/mission-zone'
-import { assertSolarFieldRestored, readSolarFieldIdentity, solarFieldIdentity, writeSolarFieldIdentity, type SolarFieldIdentity } from '@/lib/takeon/solarFieldIdentity'
+import { assertSolarFieldRestored, planSolarFieldStart, readSolarFieldIdentity, solarFieldIdentity, writeSolarFieldIdentity, type SolarFieldIdentity } from '@/lib/takeon/solarFieldIdentity'
 import { LandnamSync } from '@/lib/takeon/LandnamSync'
 import { applyTerrainLook, DEFAULT_TERRAIN_LOOK, terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { applyMoonOutpostCosts, buildLandnamBody, registerLandnamSandbox } from '@/lib/takeon/sandbox'
-import { upgradeMoonSolarPowerRecipe } from '@/lib/takeon/moonResourceSnapshot'
+import { upgradeSolarOutpostCosts } from '@/lib/takeon/moonResourceSnapshot'
 import { assistedClimb, type DrivableWorld } from '@/lib/takeon/drivable'
 import { installFieldProbeGlyph } from '@/lib/takeon/fieldProbeGlyph'
 import { installLandnamStructureGlyphs } from '@/lib/takeon/structureGlyphs'
@@ -479,7 +479,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         const isSeeded = !!(seedCargoRef.current || seedCacheRef.current)
         let resume = isSeeded ? null : await adapter.loadMission(missionId)
         if (resume?.coreSnapshot) {
-          const upgraded = upgradeMoonSolarPowerRecipe(resume.coreSnapshot, missionId)
+          const upgraded = upgradeSolarOutpostCosts(resume.coreSnapshot, missionId)
           if (upgraded && upgraded !== resume.coreSnapshot) resume = { ...resume, coreSnapshot: upgraded }
         }
         if (disposed) return
@@ -487,7 +487,18 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         const savedSolar = readSolarFieldIdentity(resume?.coreSnapshot)
         const solarPreviewEnabled = process.env.NEXT_PUBLIC_TAKEON_SOLAR_PREVIEW === '1'
           || (solarMining && window.location.pathname === '/game/stage')
-        if (requireSolarTerrain && !savedSolar && (!solarPreviewEnabled || !currentTarget || resume || (!readOnlyRef.current && !isSeeded && !allowSolarFieldCreation))) {
+        // Persistent delivery and outpost fields are real destinations, not previews.
+        const solarStart = planSolarFieldStart({
+          requireSolarTerrain,
+          hasSavedField: !!savedSolar,
+          previewEnabled: solarPreviewEnabled,
+          allowSolarFieldCreation,
+          hasTarget: !!currentTarget,
+          hasResume: !!resume,
+          readOnly: readOnlyRef.current,
+          seeded: isSeeded,
+        })
+        if (solarStart.blocked) {
           throw new Error('This landing site is unavailable. Pause and try again when solar terrain is available.')
         }
         if (savedSolar) {
@@ -505,7 +516,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           fieldIdentity = savedSolar
         }
 
-        if (solarPreviewEnabled && currentTarget && !resume && (readOnlyRef.current || isSeeded || allowSolarFieldCreation)) {
+        if (solarStart.create && currentTarget) {
           try {
             const { loadLandingPreview } = await import('@/lib/takeon/solarLandingPreview')
             const { solarField } = await import('@/lib/takeon/solarField')
@@ -544,7 +555,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           return
         }
 
-        const restoreOutpostCosts = missionId === 'player-outpost-moon' || missionId.startsWith('solar:moon:') ? applyMoonOutpostCosts(engine) : () => {}
+        const restoreOutpostCosts = missionId === 'player-outpost-moon' || missionId.startsWith('solar:') ? applyMoonOutpostCosts(engine) : () => {}
         try { mounted = mountRoverGame({
           pixi: PIXI as unknown as import('@takeon/pixi').PixiNamespaceLike,
           stage: app.stage as unknown as import('@takeon/pixi').PixiContainerLike,
@@ -565,12 +576,24 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           catch (error) { mounted.destroy(); mounted = null; throw error }
         }
 
+        // Outpost construction stock already in the rover stays put. Rubble mined
+        // from the terrain during a mining flight is not contract ore, so drop
+        // those yields instead of letting them fill the hold.
+        const siteStock: Record<string, number> = {}
+        if (solarMining) {
+          for (const [key, amount] of Object.entries(mounted.game.sim.rover.cargo)) {
+            if (!key.startsWith('landnam:') && (amount ?? 0) > 0) siteStock[key] = amount as number
+          }
+        }
         const handleHostEvent = (event: TakeonHostEvent) => {
           if (solarMining && event.type === 'mined' && mounted) {
-            // Ordinary stone and regolith are terrain, not contract ore. The
-            // host's exact mineral keys are the only cargo kept in this mode.
-            const cargo = mounted.game.sim.rover.cargo
-            for (const key of Object.keys(cargo)) if (!key.startsWith('landnam:')) delete cargo[key]
+            const cargo = mounted.game.sim.rover.cargo as Record<string, number>
+            for (const key of Object.keys(cargo)) {
+              if (key.startsWith('landnam:')) continue
+              const kept = siteStock[key] ?? 0
+              if (kept > 0) cargo[key] = Math.min(cargo[key] ?? 0, kept)
+              else delete cargo[key]
+            }
             mounted.game.sim.rover.cargoUsed = Object.values(cargo).reduce<number>((sum, amount) => sum + (amount ?? 0), 0)
           }
           callbacksRef.current.onEvent?.(event)

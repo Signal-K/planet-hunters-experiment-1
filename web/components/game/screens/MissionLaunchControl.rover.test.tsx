@@ -27,11 +27,12 @@ describe('Moon rover assembly handoff', () => {
     const target = STATIC_CATALOG.targets.find(candidate => candidate.id === 'moon')!
     const mission = missionFromPlan(plan, target, STATIC_CATALOG.minerals)
     const vehicle = {
-      id: '["agency","self-plan-moon-rover","moon"]', rocketId: 'explorer', rocket: DEFAULT_STATE.rocket,
+      id: '["agency","self-plan-moon-rover","moon"]', rocketId: 'explorer', rocket: { ...DEFAULT_STATE.rocket, drill: 'cargo-module-t1' as const },
       location: 'launchpad' as const, source: 'company' as const, missionId: plan.id, targetId: 'moon', payload: mission.payload,
     }
     const player: Player = {
       ...structuredClone(DEFAULT_STATE.player), landedSites: { moon: { landedAt: 1, zone: 'prime' } },
+      outposts: { 'solar:moon:prime': { targetId: 'moon', zone: 'prime', builtAt: 1 } },
       selectedStagedRocketId: vehicle.id, stagedRockets: [vehicle],
     }
     const go = vi.fn()

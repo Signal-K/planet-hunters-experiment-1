@@ -27,6 +27,7 @@ import { useGamePersistence } from '@/lib/contexts/useGamePersistence'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
+import { settlementSiteId } from '@/lib/systems/MiningSettlementSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
 import { stampPlayer } from '@/lib/game-state-write'
@@ -311,7 +312,9 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     const onVisible = () => { if (!document.hidden) loop.onAdvanceRoverDispatch(Date.now()) }
     document.addEventListener('visibilitychange', onVisible)
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
-  }, [hydrated, loop.onAdvanceRoverDispatch])
+    // Remote hydration can land after `hydrated` flips true; re-check when the
+    // settlement or legacy job records arrive or advance so due cycles pay at once.
+  }, [hydrated, loop.onAdvanceRoverDispatch, state.player.miningSettlements, state.player.roverDispatchJobs])
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 
@@ -331,12 +334,19 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     setState(entryScreen ? { ...guestState, screen: entryScreen } : guestState)
     return true
   }, [setState])
-  const markFirstOutpostPlaced = useCallback(async (): Promise<boolean> => {
-    if (!stageGuestMode) return auth.markFirstOutpostPlaced()
-    const firstOutpostPlacedAt = stateRef.current.player.firstOutpostPlacedAt ?? Date.now()
-    setState(current => ({ ...current, player: { ...current.player, firstOutpostPlacedAt } }))
+  const markFirstOutpostPlaced = useCallback(async (outpost?: { targetId: string; zone: import('@/lib/data/mission-zone').MissionZone }): Promise<boolean> => {
+    if (!stageGuestMode) return auth.markFirstOutpostPlaced(outpost)
+    setState(current => {
+      const firstOutpostPlacedAt = current.player.firstOutpostPlacedAt ?? Date.now()
+      const outposts = { ...(current.player.outposts ?? {}) }
+      if (outpost) {
+        const siteId = settlementSiteId(outpost.targetId, outpost.zone)
+        if (!outposts[siteId]) outposts[siteId] = { ...outpost, builtAt: firstOutpostPlacedAt }
+      }
+      return { ...current, player: { ...current.player, firstOutpostPlacedAt, outposts } }
+    })
     return true
-  }, [auth.markFirstOutpostPlaced, setState, stageGuestMode, stateRef])
+  }, [auth.markFirstOutpostPlaced, setState, stageGuestMode])
 
   // KES-83: a claimed friend gift reaches player state through the same setState
   // path (and, for blueprints, the same unlockBlueprint action) as every other reward.

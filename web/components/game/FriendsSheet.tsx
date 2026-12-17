@@ -126,7 +126,7 @@ function FriendRow({
         <div style={{ display: 'flex', gap: 8, paddingLeft: 46 }}>
           {giftChoices.length === 0 && (
             <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-muted)' }}>
-              Nothing to give yet. A gift is 3 of a common ore or 1 of a rare one, taken from your stash.
+              Nothing to give yet. A gift is 3 of a common ore or 1 of a rare one, taken from your Surface Silo.
             </div>
           )}
           {giftChoices.map(g => (

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair } from './game-state'
 import { buildRuntimeCatalog } from './runtimeCatalog'
-import { plannerTargets, planQuote, missionFromPlan, missionForSavedPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, constructionPartsDelivered, isMoonRoverSetupPlan, isLoadedMoonRoverReadyForDispatch, roverDispatchVehicleLabel, type MissionPlan } from './mission-planner'
+import { plannerTargets, planQuote, missionFromPlan, missionForSavedPlan, outpostMissionPlan, loadPlannedCargo, deliveryCache, sanitizeMissionPlans, constructionPartsDelivered, isRoverSetupPlan, isLoadedRoverReadyForDispatch, roverDispatchVehicleLabel, type MissionPlan } from './mission-planner'
 import { requiredEquipmentFor } from './launchpad/vehicle'
 import { usesTakeOnSurface } from './mission-surface'
 import { applyDeliveryArrived, applyDeliveryUnloadComplete } from './systems/DeliverySystem'
@@ -16,21 +16,24 @@ const target = STATIC_CATALOG.targets.find(target => target.id === plan.targetId
 const player = () => ({ ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 3, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } }, placed: ['launchpad', 'control-station'], agencyUnlocks: ['data-hub' as const], stash: { iron: 12 }, shipCustomizerParts: { lander: 'lander-module-t1' }, completedMissions: [{ id: 'flyby-mercury', title: 'Mercury flyby', targetId: 'mercury', completedAt: 1, runId: 'flyby-mercury:1' }, { id: 'orbiter-mercury', title: 'Mercury orbital insertion', targetId: 'mercury', completedAt: 2, runId: 'orbiter-mercury:2' }] })
 
 describe('self-planned missions', () => {
-  it('offers dispatch only for the selected rover staged for the saved Moon touchdown', () => {
+  it('offers dispatch only for the selected rover staged for a built outpost', () => {
     const plan: MissionPlan = { id: 'self-plan-moon-rover', targetId: 'moon', work: 'mine', mineral: 'iron', amount: 1, createdAt: 1, loadRover: true }
     const player = {
       ...structuredClone(DEFAULT_STATE.player),
       landedSites: { moon: { landedAt: 1, zone: 'prime' as const } },
+      outposts: { 'solar:moon:prime': { targetId: 'moon', zone: 'prime' as const, builtAt: 1 } },
       selectedStagedRocketId: '["agency","self-plan-moon-rover","moon"]',
-      stagedRockets: [{ id: '["agency","self-plan-moon-rover","moon"]', rocketId: 'explorer', rocket: DEFAULT_STATE.rocket, location: 'launchpad' as const, source: 'company' as const, missionId: plan.id, targetId: 'moon', payload: { type: 'rover' as const, name: 'TakeOn surface rover', cargoCost: 0 } }],
+      stagedRockets: [{ id: '["agency","self-plan-moon-rover","moon"]', rocketId: 'explorer', rocket: { ...DEFAULT_STATE.rocket, drill: 'cargo-module-t1' }, location: 'launchpad' as const, source: 'company' as const, missionId: plan.id, targetId: 'moon', payload: { type: 'rover' as const, name: 'TakeOn surface rover', cargoCost: 0 } }],
     }
-    expect(isMoonRoverSetupPlan(plan, 'moon', player)).toBe(true)
-    expect(isLoadedMoonRoverReadyForDispatch(plan, 'moon', player)).toBe(true)
-    expect(isMoonRoverSetupPlan(plan, 'moon', { landedSites: undefined })).toBe(false)
-    expect(isMoonRoverSetupPlan({ ...plan, loadRover: false }, 'moon', player)).toBe(false)
-    expect(isLoadedMoonRoverReadyForDispatch(plan, 'mars', player)).toBe(false)
-    expect(isLoadedMoonRoverReadyForDispatch(plan, 'moon', { ...player, stagedRockets: player.stagedRockets.map(vehicle => ({ ...vehicle, location: 'hangar' as const })) })).toBe(false)
-    expect(isLoadedMoonRoverReadyForDispatch(plan, 'moon', { ...player, stagedRockets: player.stagedRockets.map(vehicle => ({ ...vehicle, payload: null })) })).toBe(false)
+    expect(isRoverSetupPlan(plan, 'moon', player)).toBe(true)
+    expect(isLoadedRoverReadyForDispatch(plan, 'moon', player)).toBe(true)
+    expect(isRoverSetupPlan(plan, 'moon', { outposts: undefined })).toBe(false)
+    expect(isRoverSetupPlan(plan, 'moon', { outposts: { 'solar:mars:east': { targetId: 'mars', zone: 'east' as const, builtAt: 1 } } })).toBe(false)
+    expect(isRoverSetupPlan({ ...plan, loadRover: false }, 'moon', player)).toBe(false)
+    expect(isLoadedRoverReadyForDispatch(plan, 'mars', player)).toBe(false)
+    expect(isLoadedRoverReadyForDispatch(plan, 'moon', { ...player, stagedRockets: player.stagedRockets.map(vehicle => ({ ...vehicle, location: 'hangar' as const })) })).toBe(false)
+    expect(isLoadedRoverReadyForDispatch(plan, 'moon', { ...player, stagedRockets: player.stagedRockets.map(vehicle => ({ ...vehicle, payload: null })) })).toBe(false)
+    expect(isLoadedRoverReadyForDispatch(plan, 'moon', { ...player, stagedRockets: player.stagedRockets.map(vehicle => ({ ...vehicle, rocket: { ...vehicle.rocket, drill: 'hand-drill' as const } })) })).toBe(false)
     const label = roverDispatchVehicleLabel(player.stagedRockets[0])
     expect(label).toContain('TakeOn surface rover')
     expect(label).toContain('Explorer')
@@ -86,7 +89,7 @@ describe('self-planned missions', () => {
     expect(planQuote(followUp, { ...p, agencyUnlocks: [], placed: [] }, catalog).issues).toContain('Build the control station to launch a survey probe.')
     const deployed = placeProbe(p, world.id, 1000, 6)
     expect(placeProbe(deployed, world.id, 2000, 6)).toBe(deployed)
-    expect(planQuote(followUp, deployed, catalog).issues).toContain('A probe already orbits this body. Open it at the Data hub.')
+    expect(planQuote(followUp, deployed, catalog).issues).toContain('A probe already orbits this body.')
     const runtime = buildRuntimeCatalog({ catalog, explorationUnlocked: true, missionsDone: 3, player: { ...p, missionPlans: { [followUp.id]: followUp } } })
     expect(runtime.targets.some(body => body.id === world.id)).toBe(true)
     expect(runtime.missions.find(mission => mission.id === followUp.id)).toBeUndefined()
@@ -142,7 +145,7 @@ describe('self-planned missions', () => {
     expect(delivery.issues).toEqual([])
     expect(delivery.mission?.requires).toMatchObject({ cargo_min: 3, drill_tier: 1, max_orbit: 1 })
     expect(delivery.outboundMs).toBe(10_500)
-    expect(planQuote({ ...plan, amount: 13 }, p, catalog).issues).toContain('Earth stash has 12; delivery needs 13.')
+    expect(planQuote({ ...plan, amount: 13 }, p, catalog).issues).toContain('Your Surface Silo has 12; delivery needs 13.')
     expect(planQuote({ ...plan, work: 'survey', amount: 25 }, p, catalog).issues).toContain('Choose 1–24 sectors.')
   })
   it('plans mining and delivery across the belt and outer system with a Surveyor', () => {
@@ -255,6 +258,6 @@ describe('self-planned missions', () => {
     const ordinary = startProbeScan(placeProbe(player(), target.id, at), target.id, at)
     expect(sectorsMapped(ordinary.probes![target.id], at + 48 * 3_600_000)).toHaveLength(24)
     const survey = { ...plan, work: 'survey' as const, amount: 6 }
-    expect(planQuote(survey, limited, STATIC_CATALOG).issues).toContain('A probe already orbits this body. Open it at the Data hub.')
+    expect(planQuote(survey, limited, STATIC_CATALOG).issues).toContain('A probe already orbits this body.')
   })
 })

@@ -362,6 +362,65 @@ func TestSolarTransferRealEngineSnapshot(t *testing.T) {
 	}
 }
 
+func TestExtractSolarCargoKeepsSiteStock(t *testing.T) {
+	state := json.RawMessage(`{"coreSnapshot":"{\"rover\":{\"cargo\":{\"landnam:iron\":2,\"titanium\":1},\"cargoUsed\":3}}","rover":{"cargo":{"landnam:iron":2,"titanium":1},"cargoUsed":3}}`)
+	after, cargo, err := extractSolarCargo(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cargo) != 1 || cargo["landnam:iron"] != 2 {
+		t.Fatalf("incorrect cargo: %v", cargo)
+	}
+	var doc struct {
+		CoreSnapshot string `json:"coreSnapshot"`
+		Rover        struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+	}
+	if err := json.Unmarshal(after, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Rover.Cargo) != 1 || doc.Rover.Cargo["titanium"] != 1 || doc.Rover.CargoUsed != 1 {
+		t.Fatalf("host site stock changed: %+v", doc.Rover)
+	}
+	var core struct {
+		Rover struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+	}
+	if err := json.Unmarshal([]byte(doc.CoreSnapshot), &core); err != nil {
+		t.Fatal(err)
+	}
+	if len(core.Rover.Cargo) != 1 || core.Rover.Cargo["titanium"] != 1 || core.Rover.CargoUsed != 1 {
+		t.Fatalf("core site stock changed: %+v", core.Rover)
+	}
+}
+
+func TestExtractSolarCargoAllowsSiteStockOnly(t *testing.T) {
+	state := json.RawMessage(`{"coreSnapshot":"{\"rover\":{\"cargo\":{\"titanium\":1},\"cargoUsed\":1}}","rover":{"cargo":{"titanium":1},"cargoUsed":1}}`)
+	after, cargo, err := extractSolarCargo(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cargo) != 0 {
+		t.Fatalf("unexpected cargo: %v", cargo)
+	}
+	var doc struct {
+		Rover struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+	}
+	if err := json.Unmarshal(after, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Rover.Cargo) != 1 || doc.Rover.Cargo["titanium"] != 1 || doc.Rover.CargoUsed != 1 {
+		t.Fatalf("host site stock changed: %+v", doc.Rover)
+	}
+}
+
 func TestSolarMissionTransferCommitsCargoAndFieldTogether(t *testing.T) {
 	app := newLedgerTestApp(t)
 	if err := ensureSolarFields(app); err != nil {
@@ -434,6 +493,81 @@ func TestSolarMissionTransferCommitsCargoAndFieldTogether(t *testing.T) {
 	retry, err := transferSolarFieldWithMission(app, "player-a", request, true)
 	if err != nil || retry.Revision != receipt.Revision || retry.Cargo["landnam:iron"] != 2 {
 		t.Fatalf("retry: %#v %v", retry, err)
+	}
+}
+
+func TestSolarMissionTransferKeepsSiteStockInField(t *testing.T) {
+	app := newLedgerTestApp(t)
+	if err := ensureSolarFields(app); err != nil {
+		t.Fatal(err)
+	}
+	col, err := app.FindCollectionByNameOrId("game_states")
+	if err != nil {
+		t.Fatal(err)
+	}
+	save := core.NewRecord(col)
+	save.Set("user", "player-a")
+	save.Set("state", json.RawMessage(`{"targetId":"mars","player":{"missionRunId":"mission-run-stock","missionPhase":"mining","activeMission":{"mission":{"customPlan":{"work":"mine","targetId":"mars","zone":"east"}}}}}`))
+	if err := app.Save(save); err != nil {
+		t.Fatal(err)
+	}
+	state := json.RawMessage(`{"id":"solar:mars:east","coreSnapshot":"{\"rover\":{\"cargo\":{\"landnam:iron\":2,\"titanium\":1},\"cargoUsed\":3}}","rover":{"cargo":{"landnam:iron":2,"titanium":1},"cargoUsed":3}}`)
+	if _, err := saveSolarField(app, "player-a", solarFieldWrite{Site: "solar:mars:east", OperationID: "operation-stock", State: state}); err != nil {
+		t.Fatal(err)
+	}
+	request := solarFieldTransfer{Site: "solar:mars:east", Revision: 1, RunID: "mission-run-stock"}
+	receipt, err := transferSolarFieldWithMission(app, "player-a", request, true)
+	if err != nil || len(receipt.Cargo) != 1 || receipt.Cargo["landnam:iron"] != 2 {
+		t.Fatalf("transfer: %#v %v", receipt, err)
+	}
+	field, err := solarFieldRecord(app, "player-a", request.Site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawField, err := json.Marshal(field.GetRaw("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored struct {
+		CoreSnapshot string `json:"coreSnapshot"`
+		Rover        struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+	}
+	if err := json.Unmarshal(rawField, &stored); err != nil {
+		t.Fatal(err)
+	}
+	if len(stored.Rover.Cargo) != 1 || stored.Rover.Cargo["titanium"] != 1 || stored.Rover.CargoUsed != 1 {
+		t.Fatalf("host site stock changed: %+v", stored.Rover)
+	}
+	var coreDoc struct {
+		Rover struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+	}
+	if err := json.Unmarshal([]byte(stored.CoreSnapshot), &coreDoc); err != nil {
+		t.Fatal(err)
+	}
+	if len(coreDoc.Rover.Cargo) != 1 || coreDoc.Rover.Cargo["titanium"] != 1 || coreDoc.Rover.CargoUsed != 1 {
+		t.Fatalf("core site stock changed: %+v", coreDoc.Rover)
+	}
+	saved, err := app.FindRecordById("game_states", save.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(saved.GetRaw("state"))
+	var result struct {
+		Player struct {
+			Cargo map[string]int `json:"miningCargoInProgress"`
+		} `json:"player"`
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Player.Cargo) != 1 || result.Player.Cargo["iron"] != 2 {
+		t.Fatalf("mission cargo: %s", raw)
 	}
 }
 

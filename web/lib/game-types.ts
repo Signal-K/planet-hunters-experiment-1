@@ -147,9 +147,33 @@ export interface PlayerLocation {
   timeZone: string
 }
 
+export interface OutpostRecord {
+  targetId: string
+  zone: import('@/lib/data/mission-zone').MissionZone
+  builtAt: number
+}
+/** A rover stationed at a built outpost that mines a steady supply of ore. */
+export interface MiningSettlement {
+  siteId: string
+  targetId: string
+  zone: import('@/lib/data/mission-zone').MissionZone
+  roverId: string
+  establishedAt: number
+  lastCycleAt: number
+  cycles: number
+  /** Raw ore mined each cycle; auto-converted to building supplies until refineries arrive. */
+  rawOutput: Record<string, number>
+}
+
 export interface Player {
   /** Set only after the TakeOn habitat is confirmed in the authenticated voxel field. */
   firstOutpostPlacedAt?: number
+  /** Set once the first-outpost supply kit has been granted after a landing. */
+  firstOutpostKitGrantedAt?: number
+  /** Built outposts keyed by solar field id (`solar:<body>:<zone>`). */
+  outposts?: Record<string, OutpostRecord>
+  /** Rovers stationed at outposts as mining settlements, keyed by the same site id. */
+  miningSettlements?: Record<string, MiningSettlement>
   /** Launch of the dedicated planetary survey satellite, independent of science telescopes. */
   planetScanSatelliteLaunchedAt?: number | null
   skyEventLocation?: PlayerLocation | null
@@ -527,7 +551,7 @@ export interface GameActions {
   landnamSynced: boolean
   authGateOpen: boolean
   authGateError: string | null
-  markFirstOutpostPlaced: () => Promise<boolean>
+  markFirstOutpostPlaced: (outpost?: { targetId: string; zone: import('@/lib/data/mission-zone').MissionZone }) => Promise<boolean>
   signInFromGate: (email: string, password: string) => Promise<void>
   /** Resolves 'code' when the reset continues with an emailed code (Clerk). */
   requestPasswordResetFromGate: (email: string) => Promise<'code' | void>

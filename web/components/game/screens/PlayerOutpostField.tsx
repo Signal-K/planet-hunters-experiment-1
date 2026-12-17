@@ -6,7 +6,7 @@ import type { Target } from '@/lib/data'
 import { useGame } from '@/game-context'
 import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnMount'
 import { takeonBodyForTarget } from '@/lib/takeon/bodies'
-import { moonConstruction } from '@/lib/takeon/moonConstruction'
+import { outpostConstruction } from '@/lib/takeon/moonConstruction'
 import { readSolarFieldIdentity } from '@/lib/takeon/solarFieldIdentity'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { pbLandnam } from '@/lib/pb-landnam'
@@ -30,8 +30,8 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const hasFrame = !!state?.structures.some(structure => structure.type === 'habitat-frame')
   const hasPower = !!state?.structures.some(structure => structure.type === 'solar-array' || structure.type === 'generator')
   const hasCache = !!state?.structures.some(structure => structure.type === 'cache')
-  const moonZone = state && siteId.startsWith('solar:moon:') ? readSolarFieldIdentity(state.coreSnapshot)?.zone : undefined
-  const deliveredFrameMaterialsReady = state && moonZone ? moonConstruction(state, moonZone).prepared : (state?.rover.cargo['iron-plate'] ?? 0) >= 4 && (state?.rover.cargo.glass ?? 0) >= 2 && (state?.rover.cargo.titanium ?? 0) >= 2
+  const siteZone = state && siteId.startsWith('solar:') ? readSolarFieldIdentity(state.coreSnapshot)?.zone : undefined
+  const deliveredFrameMaterialsReady = state && siteZone ? outpostConstruction(state, siteZone).prepared : (state?.rover.cargo['iron-plate'] ?? 0) >= 4 && (state?.rover.cargo.glass ?? 0) >= 2 && (state?.rover.cargo.titanium ?? 0) >= 2
   const foundationEnabled = foundationBuildEnabled({ shipmentGate: requireDeliveredParts, shipmentRecorded: partsDelivered, materialsReady: deliveredFrameMaterialsReady })
   const habitatStep = habitatConstructionStep({ hasFrame, selected: habitatSelected, hasPower, complete: habitatReady })
   const authenticatedField = localOnly || (!!game.authUserId && pbLandnam.authStore.record?.id === game.authUserId)
@@ -46,14 +46,15 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       const saved = await ref.current?.saveNow()
       if (!saved?.structures.some(structure => structure.type === 'habitat')) throw new Error('Completed habitat was not included in the field save')
       let committed = false
+      const outpost = { targetId: target.id, zone: readSolarFieldIdentity(snapshot.coreSnapshot)?.zone ?? 'prime' as const }
       if (localOnly) {
         const persisted = await adapter.loadMission(fieldId)
         committed = !!persisted?.structures.some(structure => structure.type === 'habitat')
-          && await game.markFirstOutpostPlaced()
+          && await game.markFirstOutpostPlaced(outpost)
       } else if (adapter instanceof SolarFieldSync) {
         committed = await commitFirstOutpostGate(
           () => adapter.hasPersistedHabitat(fieldId),
-          () => game.markFirstOutpostPlaced(),
+          () => game.markFirstOutpostPlaced(outpost),
         )
       }
       if (!committed) throw new Error(localOnly
@@ -67,7 +68,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       verification.current = false
       setSaving(false)
     }
-  }, [adapter, fieldId, game.markFirstOutpostPlaced, localOnly])
+  }, [adapter, fieldId, game.markFirstOutpostPlaced, localOnly, target.id])
 
   const syncState = useCallback(() => {
     const current = ref.current?.currentState()
@@ -116,12 +117,12 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
 
   return <section className="game-screen" data-testid="player-outpost-field" aria-label={`${target.name} outpost construction`} style={{ position: 'absolute', inset: 0, zIndex: 30, background: '#090e18', color: '#eef4fb', display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr) auto', padding: 12, gap: 10 }}>
     <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <div><small style={{ color: '#9fc8dc', letterSpacing: '.12em', fontSize: 14 }}>SURFACE · {target.name.toUpperCase()}</small><h2 style={{ margin: '4px 0' }}>Establish your first outpost</h2></div>
-      <button type="button" onClick={() => void leave()} style={{ ...tapControl, flexShrink: 0 }}>{fromDestination ? 'Back to Moon site' : 'Back to mining'}</button>
+      <div><small style={{ color: '#9fc8dc', letterSpacing: '.12em', fontSize: 14 }}>SURFACE · {target.name.toUpperCase()}</small><h2 style={{ margin: '4px 0' }}>Outpost construction</h2></div>
+      <button type="button" onClick={() => void leave()} style={{ ...tapControl, flexShrink: 0 }}>{fromDestination ? `Back to ${target.name} site` : 'Back to mining'}</button>
     </header>
-    {!authenticatedField ? <div role="status" style={{ display: 'grid', placeContent: 'center', textAlign: 'center', padding: 24, border: '1px solid #34475b', borderRadius: 8, fontSize: 14 }}><h3>Connect your account to build an outpost</h3><p>This field must be saved to your signed-in Landnam account before it can unlock client contracts.</p><button type="button" style={tapControl} onClick={onBack}>{fromDestination ? 'Back to Moon site' : 'Back to mining'}</button></div> : <>
+    {!authenticatedField ? <div role="status" style={{ display: 'grid', placeContent: 'center', textAlign: 'center', padding: 24, border: '1px solid #34475b', borderRadius: 8, fontSize: 14 }}><h3>Connect your account to build an outpost</h3><p>This field must be saved to your signed-in Landnam account before it can unlock client contracts.</p><button type="button" style={tapControl} onClick={onBack}>{fromDestination ? `Back to ${target.name} site` : 'Back to mining'}</button></div> : <>
     <div style={{ position: 'relative', minHeight: 0, overflow: 'hidden', border: '1px solid #34475b', borderRadius: 8 }}>
-      <TakeOnMount ref={ref} adapter={adapter} missionId={fieldId} bodyId={takeonBodyForTarget(target)} target={target} rover={rover} startView="iso" requireSolarTerrain
+      <TakeOnMount ref={ref} adapter={adapter} missionId={fieldId} bodyId={takeonBodyForTarget(target)} target={target} rover={rover} startView="iso" requireSolarTerrain allowSolarFieldCreation
         onReady={mission => { setState(mission); void verifyAndPersistGate(mission) }}
         onEvent={event => {
           if (event.type === 'mined') { setStatus(`${event.payload.amount} ${event.payload.resource ?? 'surface material'} collected from the tile.`); syncState() }
@@ -161,7 +162,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         {habitatStep !== 'complete' && <button type="button" style={tapControl} data-testid="outpost-build-power" disabled={saving || habitatStep === 'foundation' || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat'} onClick={() => build('solar-array', 'solar array')}>{habitatStep === 'completing-habitat' ? 'Habitat completing · powered' : habitatStep === 'power-habitat' ? 'Power and complete Habitat' : 'Place foundation first'}</button>}
         {habitatReady && !marked.current && <button type="button" style={tapControl} data-testid="outpost-verify-save" disabled={saving} onClick={syncState}>Verify saved habitat</button>}
       </div>
-      {habitatReady && marked.current && <p data-testid="outpost-persisted" style={{ margin: 0, color: '#9be5c3' }}>First outpost persisted · Mission Board clients unlocked</p>}
+      {habitatReady && marked.current && <p data-testid="outpost-built" style={{ margin: 0, color: '#9be5c3' }}>First outpost built · Mission Board clients unlocked</p>}
     </div>
     </>}
   </section>

@@ -67,17 +67,60 @@ describe('solar system navigation', () => {
 })
 
 describe('location mission list', () => {
+  it('opens the board on the charted body after the first scan, not on the Moon', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 1, planetScanSatelliteLaunchedAt: 123, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'story-planet-scan-satellite-launch', title: 'Launch scanning satellite to Mars', targetId: 'mars', completedAt: 1 }] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 1, player })
+    try {
+      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      expect(element.querySelector('[data-testid="map-first-scan-prompt"]')).toBeNull()
+      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
+      expect(element.querySelector('[data-testid="location-next-action"]')?.textContent).toContain('Fly by Mars')
+    } finally { act(() => root.unmount()) }
+  })
+
+  it('keeps client work and free-flight planning closed until the first outpost', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, missionsDone: 2, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, completedMissions: [{ id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: 1 }] }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 2, player })
+    const clientCard = { mission: STATIC_CATALOG.missions[0], client: Object.values(STATIC_CATALOG.clients)[0] ?? null, targetCount: 1, targetIds: ['itokawa'], displayPayout: 1000000, unlocked: true, isStoryMission: false, cardState: 'available' as const, lockedDetail: undefined, routeLabel: undefined }
+    try {
+      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[clientCard]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
+      expect(element.querySelector('[data-testid="location-next-orbiter"]')?.textContent).toContain('Insert orbiter')
+      expect(element.querySelector('[data-testid="location-plan-free-flight"]')).toBeNull()
+      expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Plan another mission')).toBe(false)
+      act(() => (element.querySelector('[data-testid="mission-board-contracts"]') as HTMLButtonElement).click())
+      expect(element.querySelector('[data-testid="contracts-outpost-locked"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid^="contract-card-"]')).toBeNull()
+      act(() => (element.querySelector('[data-testid="index-back-map"]') as HTMLButtonElement).click())
+      act(() => (element.querySelector('[data-testid="mission-board-storylines"]') as HTMLButtonElement).click())
+      expect(element.querySelector('[data-testid="storyline-step-self-directed-prospecting"]')).toBeNull()
+      expect(Array.from(element.querySelectorAll('button')).some(button => button.textContent?.trim() === 'Plan a free flight')).toBe(false)
+    } finally { act(() => root.unmount()) }
+  })
+
   it('opens a new agency at the Moon and offers the scanning satellite before other work', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 0 }
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 0, player })
+    const clientCard = { mission: STATIC_CATALOG.missions[0], client: Object.values(STATIC_CATALOG.clients)[0] ?? null, targetCount: 1, targetIds: ['itokawa'], displayPayout: 1000000, unlocked: true, isStoryMission: false, cardState: 'available' as const, lockedDetail: undefined, routeLabel: undefined }
     try {
-      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[clientCard]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+      expect(element.querySelector('[data-testid="map-first-scan-prompt"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid="mission-board-solar"]')).toBeNull()
       act(() => (element.querySelector('[data-testid="map-node-moon"]') as HTMLButtonElement).click())
       expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Moon')
+      expect(element.querySelector('[data-testid="map-first-scan-prompt"]')).toBeNull()
       expect(element.querySelector('[data-testid="location-next-action"]')?.textContent).toContain('Scan · flyby · orbiter · lander · outpost')
       expect(element.querySelector('[data-testid="location-next-scan-launch"]')?.textContent).toBe('Launch scanning satellite')
+      act(() => (element.querySelector('[data-testid="mission-board-contracts"]') as HTMLButtonElement).click())
+      expect(element.querySelector('[data-testid="contracts-outpost-locked"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid^="contract-card-"]')).toBeNull()
+      expect(element.querySelector('[data-testid="mission-board-contracts"]')?.textContent).toContain('0')
     } finally { act(() => root.unmount()) }
   })
 
@@ -207,6 +250,8 @@ describe('location mission list', () => {
     click('map-node-mars'); click('map-node-mars')
     const action = element.querySelector('[data-testid="location-next-lander"]') as HTMLButtonElement
     expect(action.disabled).toBe(false)
+    expect(element.querySelector('[data-testid="location-next-outpost"]')).toBeNull()
+    expect(element.querySelector('[data-testid="location-plan-free-flight"]')).toBeNull()
     click('location-next-lander')
     expect(accept).toHaveBeenCalledWith('lander-mars', 'mars')
     act(() => root.unmount())
@@ -224,7 +269,7 @@ describe('location mission list', () => {
     expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('saved foundation and structures')
     expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).not.toContain('Delivery unavailable')
     click('location-next-outpost')
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)) })
     expect(element.querySelector('[data-testid="mission-planner"]')).not.toBeNull()
     expect((element.querySelector('[data-testid="planner-work-mine"]') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true')
     expect((element.querySelector('[data-testid="planner-destination"]') as HTMLSelectElement).value).toBe('mars')
@@ -333,6 +378,31 @@ describe('location mission list', () => {
       expect(accept).toHaveBeenCalledWith('story-planet-scan-satellite-launch', 'moon')
     } finally { act(() => root.unmount()) }
   })
+
+  it('keeps an unreachable body visible and explains the orbit gap before scanning', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 0 }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: false, missionsDone: 0, player })
+    const accept = vi.fn()
+    const click = (id: string) => act(() => (element.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement).click())
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={accept} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    try {
+      click('map-view-outer')
+      click('map-node-uranus')
+      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Uranus')
+      expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('Out of reach for your Explorer')
+      const blocked = element.querySelector('[data-testid="location-next-scan-launch"]') as HTMLButtonElement
+      expect(blocked.disabled).toBe(true)
+      click('map-view-inner')
+      click('map-node-mars')
+      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
+      const launch = element.querySelector('[data-testid="location-next-scan-launch"]') as HTMLButtonElement
+      expect(launch.disabled).toBe(false)
+      act(() => launch.click())
+      expect(accept).toHaveBeenCalledWith('story-planet-scan-satellite-launch', 'mars')
+    } finally { act(() => root.unmount()) }
+  })
 })
 
 describe('full solar system mission access', () => {
@@ -349,6 +419,21 @@ describe('full solar system mission access', () => {
     const clickTestId = (testId: string) => act(() => (element.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())
     return { element, root, accept, clickTestId }
   }
+
+  it('opens client contracts and free-flight planning after the first outpost', () => {
+    const player = exploring({ firstOutpostPlacedAt: 1, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } })
+    const clientCard = { mission: STATIC_CATALOG.missions[0], client: Object.values(STATIC_CATALOG.clients)[0] ?? null, targetCount: 1, targetIds: ['itokawa'], displayPayout: 1000000, unlocked: true, isStoryMission: false, cardState: 'available' as const, lockedDetail: undefined, routeLabel: undefined }
+    const { element, root, clickTestId } = renderBoard(player, vi.fn(), [clientCard])
+    try {
+      clickTestId('mission-board-contracts')
+      expect(element.querySelector('[data-testid="contracts-outpost-locked"]')).toBeNull()
+      expect(element.querySelector(`[data-testid="contract-card-${STATIC_CATALOG.missions[0].id}"]`)).not.toBeNull()
+      expect(element.querySelector(`[data-testid="contract-select-${STATIC_CATALOG.missions[0].id}"]`)).not.toBeNull()
+      clickTestId('index-back-map')
+      clickTestId('map-node-mars')
+      expect(element.querySelector('[data-testid="location-plan-free-flight"]')).not.toBeNull()
+    } finally { act(() => root.unmount()) }
+  })
 
   it('opens outer planets, their moons and belt locations', () => {
     const { element, root, accept, clickTestId } = renderBoard(exploring())
@@ -371,7 +456,7 @@ describe('full solar system mission access', () => {
   })
 
   it('lists storylines across the system and opens their locations or steps', () => {
-    const player = exploring({ chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } })
+    const player = exploring({ chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, firstOutpostPlacedAt: 1 })
     const { element, root, accept, clickTestId } = renderBoard(player)
     try {
       clickTestId('mission-board-storylines')
@@ -410,7 +495,7 @@ describe('full solar system mission access', () => {
     window.matchMedia = () => ({ matches: true, media: '', onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
     const player = exploring({
       placed: ['launchpad', 'surface-silo', 'control-station'], agencyUnlocks: ['launch', 'ore-storage', 'data-hub'],
-      chartedBodies: { moon: { chartedAt: 1, researchXpAwarded: 12 } }, probes: {},
+      chartedBodies: { moon: { chartedAt: 1, researchXpAwarded: 12 } }, probes: {}, firstOutpostPlacedAt: 1,
       completedMissions: [
         { id: 'flyby-moon', title: 'Moon flyby', targetId: 'moon', completedAt: 1 },
         { id: 'orbiter-moon', title: 'Moon orbital insertion', targetId: 'moon', completedAt: 2 },
@@ -427,13 +512,14 @@ describe('full solar system mission access', () => {
       expect(element.querySelector('[data-testid="planner-work-mine"]')?.getAttribute('aria-pressed')).toBe('true')
       expect((element.querySelector('[data-testid="planner-destination"]') as HTMLSelectElement)?.value).toBe('moon')
       expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).not.toContain('Chart Mercury with the scanning satellite first.')
+      expect(element.querySelector('[data-testid="planner-work-survey"]')).toBeNull()
     } finally { act(() => root.unmount()) }
   })
 
-  it('saves a survey plan and enables its launch review', async () => {
+  it('hides survey work in the free-flight planner and still saves a mining plan', async () => {
     window.matchMedia = () => ({ matches: true, media: '', onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
     let current = exploring({
-      placed: ['launchpad', 'surface-silo', 'control-station'], agencyUnlocks: ['launch', 'ore-storage', 'data-hub'],
+      placed: ['launchpad', 'surface-silo', 'control-station'], agencyUnlocks: ['launch', 'ore-storage', 'data-hub'], firstOutpostPlacedAt: 1,
       chartedBodies: { moon: { chartedAt: 1, researchXpAwarded: 12 } }, probes: {},
       completedMissions: [
         { id: 'flyby-moon', title: 'Moon flyby', targetId: 'moon', completedAt: 1 },
@@ -451,14 +537,16 @@ describe('full solar system mission access', () => {
       clickTestId('mission-board-storylines')
       clickTestId('storyline-plan-self-directed-prospecting')
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
-      clickTestId('planner-work-survey')
+      expect(element.querySelector('[data-testid="planner-work-survey"]')).toBeNull()
+      expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).not.toContain('Sectors to map')
+      expect(element.querySelector('[data-testid="planner-work-mine"]')?.getAttribute('aria-pressed')).toBe('true')
       const saveButton = element.querySelector('[data-testid="planner-save"]') as HTMLButtonElement
       expect(saveButton.disabled).toBe(false)
       act(() => saveButton.click())
       render()
-      const savedPlan = Object.values(current.missionPlans ?? {}).find(plan => plan.work === 'survey')
-      expect(savedPlan?.amount).toBe(6)
-      expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).toContain('survey · Moon · 6')
+      const savedPlan = Object.values(current.missionPlans ?? {}).find(plan => plan.work === 'mine')
+      expect(savedPlan?.amount).toBe(3)
+      expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).toContain('mine · Moon · 3')
       const reviewButton = element.querySelector('[data-testid="planner-review"]') as HTMLButtonElement
       expect(reviewButton.disabled).toBe(false)
       act(() => reviewButton.click())
@@ -466,9 +554,9 @@ describe('full solar system mission access', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('shows outpost structures and offers survey work in the free-flight planner', async () => {
+  it('shows outpost structures and hides survey work in the free-flight planner', async () => {
     window.matchMedia = () => ({ matches: true, media: '', onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
-    const player = exploring({ clientStructures: [{ targetId: 'psyche', structureKind: 'fuel-depot', clientId: 'helioforge-metals', state: 'under-construction', startedAt: Date.now() - 60_000 }] })
+    const player = exploring({ firstOutpostPlacedAt: 1, clientStructures: [{ targetId: 'psyche', structureKind: 'fuel-depot', clientId: 'helioforge-metals', state: 'under-construction', startedAt: Date.now() - 60_000 }] })
     const { element, root, clickTestId } = renderBoard(player)
     try {
       clickTestId('map-view-belt')
@@ -478,8 +566,8 @@ describe('full solar system mission access', () => {
       clickTestId('location-plan-free-flight')
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
       expect(element.querySelector('[data-testid="mission-planner"]')).not.toBeNull()
-      clickTestId('planner-work-survey')
-      expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).toContain('Sectors to map')
+      expect(element.querySelector('[data-testid="planner-work-survey"]')).toBeNull()
+      expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).not.toContain('Sectors to map')
     } finally { act(() => root.unmount()) }
   })
 })

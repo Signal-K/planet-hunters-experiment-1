@@ -195,20 +195,40 @@ func extractSolarCargo(state json.RawMessage) (json.RawMessage, map[string]int64
 	if json.Unmarshal(rover["cargo"], &cargo) != nil || json.Unmarshal(coreRover["cargo"], &coreCargo) != nil || cargo == nil || coreCargo == nil || len(cargo) != len(coreCargo) {
 		return nil, nil, errSolarInvalid
 	}
-	var total int64
+	// Only mined ore (landnam: keys) boards the ship. Site construction stock
+	// left in the field rover stays in the rover and keeps its hold space.
+	var total, moved int64
+	movedCargo, siteCargo := map[string]int64{}, map[string]int64{}
 	for key, amount := range cargo {
-		if !strings.HasPrefix(key, "landnam:") || len(key) <= len("landnam:") || amount <= 0 || amount > 1000000 || coreCargo[key] != amount {
+		if amount <= 0 || amount > 1000000 || coreCargo[key] != amount {
 			return nil, nil, errSolarInvalid
 		}
 		total += amount
+		if strings.HasPrefix(key, "landnam:") {
+			if len(key) <= len("landnam:") {
+				return nil, nil, errSolarInvalid
+			}
+			movedCargo[key] = amount
+			moved += amount
+		} else {
+			siteCargo[key] = amount
+		}
 	}
 	var used, coreUsed int64
 	if json.Unmarshal(rover["cargoUsed"], &used) != nil || json.Unmarshal(coreRover["cargoUsed"], &coreUsed) != nil || used != total || coreUsed != total {
 		return nil, nil, errSolarInvalid
 	}
-	rover["cargo"], coreRover["cargo"] = json.RawMessage(`{}`), json.RawMessage(`{}`)
-	rover["cargoUsed"], coreRover["cargoUsed"] = json.RawMessage(`0`), json.RawMessage(`0`)
-	var err error
+	remaining := total - moved
+	kept, err := json.Marshal(siteCargo)
+	if err != nil {
+		return nil, nil, err
+	}
+	rover["cargo"], coreRover["cargo"] = kept, kept
+	usedJSON, err := json.Marshal(remaining)
+	if err != nil {
+		return nil, nil, err
+	}
+	rover["cargoUsed"], coreRover["cargoUsed"] = usedJSON, usedJSON
 	if doc["rover"], err = json.Marshal(rover); err != nil {
 		return nil, nil, err
 	}
@@ -223,7 +243,7 @@ func extractSolarCargo(state json.RawMessage) (json.RawMessage, map[string]int64
 		return nil, nil, err
 	}
 	newState, err := json.Marshal(doc)
-	return newState, cargo, err
+	return newState, movedCargo, err
 }
 
 func transferSolarField(app core.App, user string, in solarFieldTransfer) (solarTransferReceipt, error) {

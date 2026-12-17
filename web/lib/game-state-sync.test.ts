@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_STATE, mergeRemoteState, type PartialSave } from './game-state'
+import { DEFAULT_STATE, mergeRemoteState, normalizeAndRepair, type PartialSave } from './game-state'
 import {
   isSignInPlaceholder,
   localAccountSlotIsRealSave,
@@ -111,5 +111,52 @@ describe('resolveGameStateLoad', () => {
       moon: { landedAt: 10, zone: 'east' },
       mars: { landedAt: 20, zone: 'prime' },
     })
+  })
+
+  it('tops up the first-outpost kit for an existing landed save without an outpost', () => {
+    const saved: PartialSave = {
+      screen: 'missions',
+      player: { missionsDone: 2, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 3 } },
+    }
+    const loaded = normalizeAndRepair(saved)
+    expect(loaded.player.stash).toMatchObject({ iron: 3, aluminium: 4, silicon: 4, nickel: 2 })
+    expect(loaded.player.firstOutpostKitGrantedAt).toBeGreaterThan(0)
+
+    const spent = normalizeAndRepair({ ...loaded, player: { ...loaded.player, stash: { iron: 3 } } })
+    expect(spent.player.stash).toEqual({ iron: 3 })
+
+    const built = normalizeAndRepair({ ...saved, player: { ...saved.player, firstOutpostPlacedAt: 5 } })
+    expect(built.player.stash).toEqual({ iron: 3 })
+    expect(built.player.firstOutpostKitGrantedAt).toBeUndefined()
+  })
+
+  it('keeps the granted kit when a newer remote save predates the kit flag', () => {
+    const local = normalizeAndRepair({
+      screen: 'missions',
+      player: { missionsDone: 2, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 3 } },
+    })
+    expect(local.player.stash).toMatchObject({ aluminium: 4, silicon: 4, nickel: 2 })
+    const remote: PartialSave = {
+      screen: 'missions',
+      player: { missionsDone: 3, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 3 } },
+    }
+    const merged = mergeRemoteState(local, remote)
+    expect(merged.player.stash).toMatchObject({ iron: 3, aluminium: 4, silicon: 4, nickel: 2 })
+    expect(merged.player.firstOutpostKitGrantedAt).toBe(local.player.firstOutpostKitGrantedAt)
+
+    const spent = normalizeAndRepair({ ...local, player: { ...local.player, stash: { iron: 3, aluminium: 0, silicon: 0, nickel: 0 } } })
+    const afterSpend = mergeRemoteState(spent, remote)
+    expect(Object.fromEntries(Object.entries(afterSpend.player.stash).filter(([, amount]) => amount > 0))).toEqual({ iron: 3 })
+  })
+
+  it('tops up a remote landed save merged into local progress without a landing', () => {
+    const local = normalizeAndRepair({ screen: 'missions', player: { missionsDone: 1, stash: { iron: 1 } } })
+    const remote: PartialSave = {
+      screen: 'missions',
+      player: { missionsDone: 2, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 2 } },
+    }
+    const merged = mergeRemoteState(local, remote)
+    expect(merged.player.stash).toMatchObject({ iron: 2, aluminium: 4, silicon: 4, nickel: 2 })
+    expect(merged.player.firstOutpostKitGrantedAt).toBeGreaterThan(0)
   })
 })

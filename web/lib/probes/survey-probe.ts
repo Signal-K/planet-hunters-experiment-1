@@ -64,7 +64,7 @@ export function probeMission(target: Target, sequence: number): Mission {
   return {
     id: probeMissionId(target.id),
     title: `Survey probe to ${target.name}`,
-    brief: `Fly a survey probe to ${target.name} and leave it in orbit. After you press SCAN, it maps ${target.archetype === 'gas-giant' ? 'the atmosphere' : 'the surface'}, one sector every ${PROBE_SECTOR_HOURS} hours, and sends its findings to your data hub.`,
+    brief: `Fly a survey probe to ${target.name} and leave it in orbit. The probe maps ${target.archetype === 'gas-giant' ? 'the atmosphere' : 'the surface'}, one sector every ${PROBE_SECTOR_HOURS} hours.`,
     tag: 'STORY',
     difficulty: target.difficulty,
     locked: false,
@@ -73,7 +73,7 @@ export function probeMission(target: Target, sequence: number): Mission {
     targetId: target.id,
     payload: { type: 'satellite', name: 'Survey probe', cargoCost: 0, instrumentId: SURVEY_PROBE_INSTRUMENT_ID },
     requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: target.orbit },
-    programReward: { researchXP: 0, outcome: `Probe in orbit at ${target.name} · ready for SCAN at the Data hub` },
+    programReward: { researchXP: 0, outcome: `Probe in orbit at ${target.name} · mapping starts automatically` },
     payout: { francs: 0, affinity: 0 },
   }
 }

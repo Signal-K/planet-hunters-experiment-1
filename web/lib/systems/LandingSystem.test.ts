@@ -96,6 +96,20 @@ describe('applyLandingTouchdown', () => {
     expect(result.player.landedSites?.mars).toMatchObject({ zone: 'prime' })
     expect(result.player.landedSites?.moon).toBeUndefined()
   })
+
+  it('grants the first outpost supply kit on a standalone touchdown until the first outpost', () => {
+    const lander = { id: 'lander-mars', title: 'Mars lander touchdown', brief: '', tag: 'PROGRAM', difficulty: 'L2', locked: false, sequence: 1, targetId: 'mars', requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 4, lander: true }, payout: { francs: 0, affinity: 0 } } as Mission
+    const target = { id: 'mars', name: 'Mars', type: 'planet', orbit: 4, difficulty: 'L2', brief: '', minerals: [] } as Target
+    const state = game({ landingStartedAt: 100, missionPhase: 'landing', activeMission: { id: 'lander-mars', label: 'Standalone lander → Mars', mission: lander, target } }, { screen: 'landing', missionId: 'lander-mars', targetId: 'mars' })
+    const result = applyLandingTouchdown(state)
+    expect(result.player.stash).toMatchObject({ aluminium: 4, silicon: 4, nickel: 2 })
+    expect(result.player.firstOutpostKitGrantedAt).toBeGreaterThan(0)
+    const spent = { ...result, screen: 'landing' as const, player: { ...result.player, stash: {}, landingStartedAt: 200, activeMission: state.player.activeMission } }
+    const again = applyLandingTouchdown(spent)
+    expect(again.player.stash).toEqual({})
+    const built = applyLandingTouchdown({ ...state, player: { ...state.player, firstOutpostPlacedAt: 5 } })
+    expect(built.player.stash).toBeUndefined()
+  })
 })
 
 describe('applyRedockComplete', () => {

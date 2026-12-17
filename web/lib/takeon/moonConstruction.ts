@@ -4,9 +4,9 @@ import { MOON_OUTPOST_STRUCTURE_COSTS } from './sandbox'
 import { readSolarFieldIdentity } from './solarFieldIdentity'
 
 /** Use the rules frozen into this field when it was generated, including older saves. */
-export function moonConstruction(state: MissionState | null, zone: MissionZone) {
+export function outpostConstruction(state: MissionState | null, zone: MissionZone) {
   const identity = readSolarFieldIdentity(state?.coreSnapshot)
-  if (state && (state.id !== `solar:moon:${zone}` || identity?.bodyId !== 'moon' || identity.zone !== zone)) throw new Error('Saved field belongs to another landing site')
+  if (state && (!identity?.bodyId || identity.zone !== zone || state.id !== `solar:${identity.bodyId}:${zone}`)) throw new Error('Saved field belongs to another landing site')
   const snapshot = state?.coreSnapshot ? JSON.parse(state.coreSnapshot) : undefined
   const cost = state ? snapshot?.config?.rules?.structures?.['habitat-frame']?.cost : MOON_OUTPOST_STRUCTURE_COSTS['habitat-frame']
   const glassRecipe = snapshot?.config?.rules?.recipes?.find((r: { id: string }) => r.id === 'glass')
@@ -34,3 +34,6 @@ export function moonConstruction(state: MissionState | null, zone: MissionZone) 
     },
   }
 }
+
+/** Backwards-compatible name for the original Moon-only helper. */
+export const moonConstruction = outpostConstruction

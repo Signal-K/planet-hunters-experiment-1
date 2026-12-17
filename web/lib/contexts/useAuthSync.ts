@@ -17,6 +17,8 @@ import { getOutbox } from '@/lib/offline/pbOutbox'
 import { screenForPath } from '@/lib/offline/offlineNav'
 import { useRemoteGameState } from '@/lib/contexts/useRemoteGameState'
 import type { GameState } from '@/lib/game-types'
+import type { MissionZone } from '@/lib/data/mission-zone'
+import { settlementSiteId } from '@/lib/systems/MiningSettlementSystem'
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import { constructionUnlocks, mergeAgencyUnlocks } from '@/lib/agency/construction-translation'
 import type { Toast } from '@/components/ui/ToastLayer'
@@ -731,16 +733,21 @@ export function useAuthSync({
     if (!isPreview) setAuthGateOpen(true)
   }, [authUserId, clearAwaitingRemoteState, flushBeforeSignOut, isPreview, setState, storageKey])
 
-  const markFirstOutpostPlaced = useCallback(async (): Promise<boolean> => {
+  const markFirstOutpostPlaced = useCallback(async (outpost?: { targetId: string; zone: MissionZone }): Promise<boolean> => {
     const userId = authUserId
     if (!userId || !backendReady || isPreview || pbLandnam.authStore.record?.id !== userId) return false
     const current = stateRef.current
     const placedAt = current.player.firstOutpostPlacedAt ?? Date.now()
-    const nextState = { ...current, player: { ...current.player, firstOutpostPlacedAt: placedAt } }
+    const outposts = { ...(current.player.outposts ?? {}) }
+    if (outpost) {
+      const siteId = settlementSiteId(outpost.targetId, outpost.zone)
+      if (!outposts[siteId]) outposts[siteId] = { ...outpost, builtAt: placedAt }
+    }
+    const nextState = { ...current, player: { ...current.player, firstOutpostPlacedAt: placedAt, outposts } }
     try {
       const result = await saveRemoteState(userId, nextState)
       if (!result.wrote) return false
-      setState(previous => ({ ...previous, player: { ...previous.player, firstOutpostPlacedAt: placedAt } }))
+      setState(previous => ({ ...previous, player: { ...previous.player, firstOutpostPlacedAt: placedAt, outposts } }))
       return true
     } catch {
       return false

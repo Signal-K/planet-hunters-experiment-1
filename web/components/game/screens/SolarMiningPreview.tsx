@@ -69,6 +69,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, s
     return mineral && amount ? [`${mineral} ${amount}`] : []
   })
   const edits = Object.keys(state?.edits ?? {}).length
+  const hasHabitat = !!state?.structures.some(structure => structure.type === 'habitat')
   const pause = async () => {
     if (busy) return
     setSaving(true)
@@ -152,7 +153,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, s
       <strong>{target.name} · {zone}</strong>
       <p>{cargo.length ? cargo.join(' · ') : 'Hold empty'} · {edits} terrain edits</p>
       <p>Move with arrows or tap the terrain. Drill through the surface to reach ore.</p>
-      {target.id === 'moon' && <p>Local Moon recipe sources: silica-rich regolith yields silica; crater highlands yield iron; metallic regolith yields titanium. This local cargo can support the local foundation recipe, but it does not satisfy standalone touchdown shipment receipts.</p>}
+      <p>Collected ore stays in the rover hold. RETURN TO SHIP loads mined ore into the ship for the trip home.</p>
       {error && <p role="alert">{error}</p>}
       {persistent && error && <SolarFieldConflictRecovery site={solarFieldId(target.id, zone)}
       onBeforeResolve={async () => { await ref.current?.stopSaving(); setMounted(false) }}
@@ -177,7 +178,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, s
         <button type="button" disabled={busy || !state} onClick={() => {
           if (!ref.current?.mine()) setDrillStatus('Cannot drill here. Move the rover and try another spot.')
         }}>DRILL</button>
-      {(persistent || stageGuestMode) && <button type="button" disabled={busy || (!state && !error)} onClick={() => void openOutpost()}>ESTABLISH OUTPOST</button>}
+      {(persistent || stageGuestMode) && !hasHabitat && <button type="button" disabled={busy || (!state && !error)} onClick={() => void openOutpost()}>Open site construction</button>}
 
       </> : <button type="button" onClick={() => { setState(null); setMounted(true) }}>RETURN TO FIELD</button>}
     </div>}
