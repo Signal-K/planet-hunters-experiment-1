@@ -2,7 +2,6 @@
 
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import dynamic from 'next/dynamic'
 import { outpostMissionPlan, plannerTargets, plannerMinerals, planQuote, constructionShipments, constructionPartsDelivered, CONSTRUCTION_PARTS_REQUIREMENTS, type MissionPlan } from '@/lib/mission-planner'
 import { BUILDER_SLOTS, asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
@@ -54,18 +53,18 @@ import { solarFieldId } from '@/lib/takeon/SolarFieldSync'
 import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
-import TakeonBodyPlaceholder from './screens/TakeonBodyPlaceholder'
 import LocationScan from './screens/LocationScan'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import { agencyStepLocation } from '@/lib/location-missions'
-import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
 import { flybyComplete, locationScanned, surveyScanned, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
 import { hasFlybyMission, locationStage, missionLocationGate, orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
 import { moonParent } from '@/lib/solar-moons'
 import { nextStep } from '@/lib/next-step'
+import { LocationPanel } from './missions/LocationPanel'
+import { LocationPlanner } from './missions/LocationPlanner'
+import { MissionAtAGlance, MissionGlyph, ProgramStepFallback, STEP_STATE_LABEL, StepGlyph, MapGlobe, shortName, remaining } from './missions/mission-board-bits'
 
-const MissionPlannerScreen = dynamic(() => import('@/components/game/screens/MissionPlannerScreen'))
 
 // The board stands on the live base: the same plots and kit the Hub draws.
 
@@ -125,14 +124,6 @@ function collapseIdenticalDailyOffers(cards: MissionRelayCardModel[]) {
     else grouped.set(identity, { item, count: 1 })
   }
   return [...grouped.values()]
-}
-
-const STEP_KIND_LABEL: Record<ProgramStep['kind'], string> = { instrument: 'Instrument', mining: 'Mining', prospecting: 'Prospecting', focus: 'Focus' }
-const STEP_STATE_LABEL: Record<ProgramStep['state'], string> = { done: 'Done', current: 'Next up', available: 'Open', locked: 'Locked' }
-
-function StepGlyph({ kind }: { kind: ProgramStep['kind'] }) {
-  if (kind === 'mining' || kind === 'prospecting' || kind === 'focus') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16M8 18l2-8h4l2 8M10 10V7h4v3" /></svg>
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16c3-1 5-5 8-12 3 7 5 11 8 12" /><circle cx="12" cy="16" r="2" /><path d="M8 20h8" /></svg>
 }
 
 type Target = Catalog['targets'][number]
@@ -295,16 +286,6 @@ function regionLayout(list: Target[], view: 'inner' | 'outer'): Record<string, R
   }))
 }
 
-const shortName = (name: string) => name.replace(/^\d+\s+/, '')
-
-function MapGlobe({ target }: { target?: Target }) {
-  const body = target ?? { id: 'earth', type: 'planet' as const }
-  return <i className={styles.gxPlanet} data-planet={body.id}>
-    <TakeonBodyPlaceholder target={body} />
-    <b className={styles.gxPlanetLight} aria-hidden="true" />
-  </i>
-}
-
 interface Anomaly { id: string; type: 'asteroid'|'comet'; slot: number; expires: number; left: number }
 /** Samples picked up on the flight; each adds francs to the payout. The server applies the same cap. */
 const SAMPLE_BONUS = 10
@@ -313,7 +294,6 @@ const SAMPLES_KEY = 'landnam:anomaly-samples'
 const readSamples = (): Record<string, number> => { try { return JSON.parse(window.localStorage.getItem(SAMPLES_KEY) ?? '{}') } catch { return {} } }
 
 interface AnomalyClaim { id: string; anomaly: string; collected: boolean; finish: number; sent?: number; amount: number; kind: string; hits?: number; challenge_start?: number }
-const remaining = (ms: number) => { const seconds=Math.max(0,Math.ceil(ms/1000)); return seconds>=3600 ? `${Math.floor(seconds/3600)}h ${Math.floor(seconds%3600/60)}m` : `${Math.floor(seconds/60)}m ${seconds%60}s` }
 
 
 interface GalaxyMapProps {
@@ -526,38 +506,6 @@ const EVENT_BANNERS = {
   rocket: '/game/assets/events/banners/rocket.png',
   moon: '/game/assets/events/banners/moon.png',
 } as const
-
-/** SSL-699: a pick for mining, a crane hook for construction, a lens for exploration. */
-function ContractGroupGlyph({ group }: { group: ContractGroup }) {
-  if (group === 'construction') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V6h14M4 6l4-3M18 6v5M15 11h6M18 11v3a2 2 0 1 1-2 2" /></svg>
-  if (group === 'exploration') return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6" /><path d="M14.5 14.5 20 20M10 7v6M7 10h6" /></svg>
-  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 14 10M11 5c4-2 8 0 9 4-3-2-6-2-9 0zM11 5l3 5" /></svg>
-}
-
-function MissionGlyph({ mission }: { mission: Mission }) {
-  const payload = mission.payload
-  if (payload?.type === 'rover') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-2-6H8l-3 6ZM10 10V7h4v3M12 7V4M4 19h16" /><circle cx="7" cy="19" r="2" /><circle cx="17" cy="19" r="2" /></svg>
-  if (payload?.type === 'satellite' || payload?.type === 'deep-space-survey') return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 9 6 6-3 3-6-6zM6 12 3 9l3-3 3 3M15 15l3 3 3-3-3-3M14 5c3 0 5 2 5 5M14 2c5 0 8 3 8 8" /></svg>
-  if (mission.survey?.scanRequired || mission.tag === 'SCIENCE') return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4M9 12l2 2 4-4" /></svg>
-  if (mission.deliveryTargetId) return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11v9H3zM14 11h4l3 3v3h-7M6 8V5h5v3" /><circle cx="7" cy="19" r="2" /><circle cx="18" cy="19" r="2" /></svg>
-  return <ContractGroupGlyph group={contractGroup(mission)} />
-}
-
-function MissionAtAGlance({ mission }: { mission: Mission }) {
-  const primer = missionTypePrimer(mission)
-  const minerals = Object.entries(mission.requires.minerals)
-  return <div className={styles.missionAtAGlance}><span>{primer.label}</span><span>{primer.steps.join('  ›  ')}</span>{minerals.length > 0 && <span>{minerals.map(([id, amount]) => `${amount} ${id}`).join(' · ')}</span>}</div>
-}
-
-function ProgramStepFallback({ step }: { step: ProgramStep }) {
-  const telescope = /telescope/i.test(`${step.id} ${step.title}`)
-  const satellite = /satellite|probe/i.test(`${step.id} ${step.title}`)
-  const label = telescope ? 'Space telescope' : satellite ? 'Orbital deployment' : STEP_KIND_LABEL[step.kind]
-  return <><span className={styles.locationIcon} data-kind="exploration">{telescope
-    ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 14 11-8 3 4-11 8zM16 6l2-2 3 4-2 2M10 17l2 4M7 21h10" /></svg>
-    : satellite ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 9 6 6-3 3-6-6zM6 12 3 9l3-3 3 3M15 15l3 3 3-3-3-3M14 5c3 0 5 2 5 5" /></svg>
-    : <StepGlyph kind={step.kind} />}</span><div><strong>{step.title}</strong><small>{STEP_STATE_LABEL[step.state]}</small><div className={styles.missionAtAGlance}><span>{label}</span>{(telescope || satellite) && <span>Launch › Deploy › Return</span>}</div></div></>
-}
 
 function SkyBanner({ kind }: { kind: keyof typeof EVENT_BANNERS }) {
   return <img className={styles.banner} src={EVENT_BANNERS[kind]} alt="" />
@@ -1088,132 +1036,78 @@ export default function MissionBoard({
         {player.activeScan && (isTrackedScan(player.activeScan.targetId) ? <button type="button" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume location scan · {player.activeScan.readings ?? 0}/3</button> : <button type="button" onClick={onCancelScan}>Clear expired target scan</button>)}
         {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):(c.hits ?? 0)>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
       </aside>}
-      {tab === 'free' ? (locationName ? <article className={styles.locationPanel} data-exploration={selectedLocationScanned ? 'charted' : 'uncharted'} data-testid="mission-board-solar">
-        <header className={styles.dockHead}>{locationName && <div className={styles.locationWorld}><MapGlobe target={picked ?? undefined} /></div>}<div className={styles.dockWho}>
-          <span className={styles.explorationLabel} data-testid="location-progress-label">EXPLORATION · {explorationStatus}</span><h2>{locationName ?? 'Choose a location'}</h2>
-        </div>{locationName && <button type="button" className={styles.clearFilter} aria-label="Back to map" onClick={() => { setPlannerOpen(false); setPickedId(null); setRunId(null) }}>Back to map</button>}</header>
-        {locationMoons.length > 0 && <div className={styles.locationMoons} data-testid="location-moons">
-          <span>Moons</span>
-          {locationMoons.map(moon => <button type="button" key={moon.id} data-testid={`location-moon-${moon.id}`} onClick={() => chooseLocationTarget(moon)}>{shortName(moon.name)}</button>)}
-        </div>}
-        {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={() => setSourceMineral(null)}>Show all locations</button></p>}
-
-        {plannerOpen && pickedId ? <div className={styles.locationPlanner} data-testid="mission-planner-open" data-plan-target={plannerForOutpost ? outpostPlan?.targetId : pickedId}><MissionPlannerScreen embedded construction={plannerForParts} player={player} catalog={catalog} initialPlan={plannerForParts ? partsPlan : plannerForOutpost ? outpostPlan : undefined} initialTargetId={pickedId} onBack={() => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false) }} onSave={plan => onSavePlan?.(plan)} onReview={onAccept} onScan={id => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false); setScanTarget(id) }} /></div> : locationName && picked && <div className={styles.locationMissions}>
-          {constructionPanel}
-          {miningSettlementPanel}
-          <section className={styles.locationProgression} aria-label={`${locationName} progress`} data-testid="location-next-action">
-            <h3>Scan · flyby · orbiter · lander · outpost</h3>
-            <ol className={styles.locationProgressSteps} aria-label="Outpost progression">
-              <li data-state={selectedLocationScanned ? 'done' : 'current'}>Scan <small>{selectedLocationScanned ? 'Charted' : 'Next'}</small></li>
-              <li data-state={flybyComplete(player, picked.id) ? 'done' : selectedLocationScanned ? 'current' : 'locked'}>Flyby <small>{flybyComplete(player, picked.id) ? 'Complete' : selectedLocationScanned ? 'Next' : 'After scan'}</small></li>
-              <li data-state={orbiterComplete(player, picked.id) ? 'done' : flybyComplete(player, picked.id) ? 'current' : 'locked'}>Orbiter <small>{orbiterComplete(player, picked.id) ? 'Stable orbit' : flybyComplete(player, picked.id) ? 'Next' : 'After flyby'}</small></li>
-              <li data-state={surfaceUnsupported ? 'unsupported' : landedAtLocation || landingRecorded ? 'done' : surfaceReady ? 'current' : 'locked'}>Lander <small>{surfaceUnsupported ? 'Unsupported' : landedAtLocation || landingRecorded ? 'Landed' : !surfaceReady ? 'After orbit' : !landerUnlocked ? `Locked · ${Math.min(2, player.missionsDone)}/2 missions` : !landerFitted ? 'Unlocked · not fitted' : 'Lander fitted'}</small></li>
-              <li data-state={surfaceUnsupported ? 'unsupported' : outpostBuilt ? 'done' : standaloneLandingRecorded ? 'current' : landedAtLocation ? 'current' : 'locked'}>Parts & outpost <small>{surfaceUnsupported ? 'Unsupported' : outpostBuilt ? 'Built' : siteLanding ? 'See site stock' : standaloneLandingRecorded ? partsDelivered ? 'Parts delivered' : 'Send parts' : landedAtLocation ? 'Build at site' : 'After touchdown'}</small></li>
-            </ol>
-            <p role="status" data-testid="location-next-summary">
-              {resumeOtherMission ? 'Finish or resume your current flight first.'
-                : landedAtLocation && !outpostBuilt ? 'Touchdown complete. Resume the rover field, use Open site construction, place a habitat foundation, then choose and power the habitat.'
-                : outpostBuilt ? 'Your first outpost is built. Client missions are now available.'
-                : standaloneLandingRecorded ? partsDelivered ? `Construction parts reached the ${picked.name} prime site. Open site construction to place the habitat foundation.` : `Touchdown recorded at ${picked.name} · prime site. Send construction parts here before assembling an outpost.`
-                : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked.id
-                  ? `The current scan is still at ${catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? player.activeScan.targetId}. Resume it before charting ${locationName}.`
-                  : !pickedReachable && !scanInProgressHere ? `Out of reach for your ${agencyRocketName}: it reaches orbit ${agencyOrbitReach}, and ${picked.name} needs orbit ${picked.orbit}. Choose a closer location or research a larger hull.`
-                  : 'Chart this location to unlock its flyby, orbiter, lander and outpost missions.'
-                : !surfaceReady ? selectedFlybyStep && !flybyComplete(player, picked.id) ? selectedFlybyStep.lockLine ?? `Fly by ${locationName} first.`
-                  : selectedOrbiterStep?.lockLine ?? `Deploy the orbital probe at ${locationName} before landing.`
-                : surfaceUnsupported ? unsupportedReason
-                : !landerUnlocked ? `Lander unlock · complete the flyby and orbital insertion (${Math.min(2, player.missionsDone)}/2 missions).`
-                : !landerFitted ? `Lander available in the Workshop · ${formatCurrency(workshopPartPrice('lander-module-t1', player), { compact: true })}. Fit it before planning the landing.`
-                : legacyLandingRecorded ? 'The site can be reopened from a rover landing at this destination. Its saved foundation and structures remain in the same TakeOn field.'
-                : `The lander is fitted. Plan a standalone lander mission to the ${locationName} prime site.`}
-            </p>
-            {resumeOtherMission ? <button type="button" data-testid="location-next-resume" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
-              : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked.id
-                ? <button type="button" data-testid="location-next-scan" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume scan · {catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? 'current location'}</button>
-                : scanLaunched
-                  ? <button type="button" data-testid="location-next-scan" disabled={!pickedReachable && !scanInProgressHere} aria-describedby="location-next-summary" onClick={() => setScanTarget(picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button>
-                  : <button type="button" data-testid="location-next-scan-launch" disabled={!pickedReachable} aria-describedby="location-next-summary" onClick={() => onAccept('story-planet-scan-satellite-launch', picked.id)}>Launch scanning satellite</button>
-              : !surfaceReady ? selectedFlybyStep && !flybyComplete(player, picked.id)
-                ? <button type="button" data-testid="location-next-flyby" onClick={() => onAccept(selectedFlybyStep.id)}>{selectedFlybyStep.state === 'locked' ? 'Review flyby flight' : `Fly by ${locationName}`}</button>
-                : selectedOrbiterStep
-                  ? <button type="button" data-testid="location-next-orbiter" onClick={() => onAccept(selectedOrbiterStep.id)}>{selectedOrbiterStep.state === 'locked' ? 'Review orbital insertion' : `Insert orbiter · ${locationName}`}</button>
-                  : <span role="status">No orbital insertion mission is available here yet.</span>
-              : surfaceUnsupported ? alternateLandingTarget
-                ? <button type="button" data-testid="location-next-alternate" onClick={() => chooseLocationTarget(alternateLandingTarget)}>Next supported landing site · {alternateLandingTarget.name}</button>
-                : <span role="status">No reachable supported landing site is available with the current rocket.</span>
-              : outpostBuilt ? <button type="button" data-testid="location-next-clients" onClick={() => chooseTab('contracts')}>View client missions</button>
-              : siteLanding ? null
-              : !landerUnlocked ? <button type="button" data-testid="location-next-unlock" disabled>{`Complete flyby and orbital insertion · ${Math.min(2, player.missionsDone)}/2`}</button>
-              : !landerFitted ? <button type="button" data-testid="location-next-workshop" onClick={openLanderWorkshop}>Fit lander for {locationName}</button>
-              : landedAtLocation ? <button type="button" data-testid="location-next-outpost" onClick={onResumeCurrentMission ?? onClose}>Resume rover field</button>
-              : <button type="button" data-testid="location-next-lander" onClick={() => selectedLanderStep ? onAccept(selectedLanderStep.id, picked.id) : onClose()}>Plan lander · {locationName}</button>}
-            {legacyLandingRecorded && surfaceReady && !surfaceUnsupported && landerUnlocked && landerFitted && !standaloneLandingRecorded && !landedAtLocation && !outpostBuilt && <button type="button" data-testid="location-next-outpost" onClick={openOutpostPlan}>Reopen rover outpost site</button>}
-            {outpostQuote?.issues.length && surfaceReady && !surfaceUnsupported && landerFitted && <p data-testid="location-plan-requirement">Flight check: {outpostQuote.issues[0]}</p>}
-          </section>
-          {structuresHere.length > 0 && <section className={styles.locationProgression} data-testid="location-structures">
-            <h3>Outpost structures</h3>
-            <ul className={styles.structureList}>
-              {structuresHere.map(({ record, blueprint }) => {
-                const client = catalog.clients[record.clientId]
-                const timeLeft = record.state === 'under-construction' && record.startedAt
-                  ? Math.max(0, record.startedAt + (blueprint?.buildTimeMs ?? 0) - anomalyNow) : 0
-                const status = record.state === 'under-construction'
-                  ? timeLeft > 0 ? `Under construction · ready in ${remaining(timeLeft)}` : 'Under construction · ready to open'
-                  : record.state === 'operational' ? 'Operational' : record.state
-                return <li key={`${record.structureKind}-${record.clientId}`} data-testid={`location-structure-${record.structureKind}`}>
-                  <strong>{blueprint?.name ?? record.structureKind}</strong>
-                  <small>{client?.name ?? record.clientId} · {status}</small>
-                  {blueprint?.description && <small>{blueprint.description}</small>}
-                </li>
-              })}
-            </ul>
-          </section>}
-          {canPlanFreeFlight && <button type="button" className={styles.locationPlanFree} data-testid="location-plan-free-flight" onClick={() => { setPlannerForOutpost(false); setPlannerForParts(false); setPlannerOpen(true) }}>Plan a free flight</button>}
-          {completedProgramSteps.length > 0 && <details className={styles.locationHistory} data-testid="location-mission-history"><summary>Completed here · {completedProgramSteps.length}</summary><ul>{completedProgramSteps.map(step => <li key={step.id}>{step.title}</li>)}</ul></details>}
-          {(programSteps.length + agencyCards.length + clientCards.length + blockedHere.length) > 0 && <details open className={styles.locationOtherMissions} data-testid="location-other-missions">
-            <summary>Other missions here · {programSteps.length + agencyCards.length + clientCards.length}</summary>
-            <div>
-              {selectedLocationScanned && !selectedLocationSurveyed && <section aria-label="Optional survey research"><h3>Research scan</h3><p>This optional survey earns research XP; it does not block a flyby or landing.</p><button type="button" onClick={() => setScanTarget(picked.id)}>Run survey scan</button></section>}
-              {(selectedLocationScanned || player.explorationUnlocked) && programSteps.map(step => { const mission = catalog.missions.find(item => item.id === step.id); return <article className={styles.locationMission} key={step.id} data-testid={`location-step-${step.id}`}>
-                {mission ? <><span className={styles.locationIcon} data-kind={contractGroup(mission)}><MissionGlyph mission={mission} /></span><div><strong>{step.title}</strong><small>{STEP_STATE_LABEL[step.state]}</small><MissionAtAGlance mission={mission} /></div></> : <ProgramStepFallback step={step} />}
-                <button type="button" disabled={step.state === 'locked' || tutorialBlocked} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : 'Select'}</button>
-                <details><summary>Mission details</summary><p>{step.brief}</p><p>{step.state === 'locked' ? step.lockLine : step.detail}</p></details>
-              </article> })}
-              {agencyCards.map(item => {
-                const gate = missionLocationGate(player, item.mission, pickedId ?? undefined, hasFlybyMission(catalog, pickedId ?? undefined), locationName ?? 'this location')
-                const wswMark = contractWswMark(item.mission, player.badges, now)
-                return <article className={styles.locationMission} key={item.mission.id}>
-                  <span className={styles.locationIcon} data-kind={contractGroup(item.mission)}><MissionGlyph mission={item.mission} /></span><div><strong>{item.mission.title}</strong>{wswMark && <small data-testid={`wsw-mark-${item.mission.id}`} title={wswMark.title}>{wswMark.label}</small>}<MissionAtAGlance mission={item.mission} /></div>
-                  <button type="button" disabled={!item.unlocked || tutorialBlocked || !!gate} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
-                  <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{gate && <p>{gate.line}</p>}</details>
-                </article>
-              })}
-              {displayedClientCards.map(({ item, count }) => {
-                const gate = missionLocationGate(player, item.mission, pickedId ?? undefined, hasFlybyMission(catalog, pickedId ?? undefined), locationName ?? 'this location')
-                const requestedCargo = Object.entries(item.mission.requires.minerals).map(([id, amount]) => `${amount} ${catalog.minerals[id]?.name ?? id}`).join(' + ') || 'No cargo'
-                const wswMark = contractWswMark(item.mission, player.badges, now)
-                return <article className={styles.locationMission} key={item.mission.id}>
-                  <span className={styles.locationIcon} data-kind={contractGroup(item.mission)}><MissionGlyph mission={item.mission} /></span><div><strong>{item.mission.title}</strong><small>{requestedCargo} · {item.client?.name} · {formatCurrency(item.displayPayout, { compact: true })}{count > 1 ? ` · ${count} identical offers` : ''}</small>{wswMark && <small data-testid={`wsw-mark-${item.mission.id}`} title={wswMark.title}>{wswMark.label}</small>}<MissionAtAGlance mission={item.mission} /></div>
-                  <button type="button" disabled={!item.unlocked || tutorialBlocked || !!gate} data-testid={`location-accept-${item.mission.id}`} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
-                  {item.mission.deliveryTargetId && !locationScanned(player, item.mission.deliveryTargetId) && <button type="button" onClick={() => setScanTarget(item.mission.deliveryTargetId!)}>Scan delivery location →</button>}
-                  <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{gate && <p>{gate.line}</p>}</details>
-                </article>
-              })}
-              {canPlanFreeFlight && <button type="button" onClick={() => setPlannerOpen(true)}>Plan another mission</button>}
-            </div>
-          </details>}
-          {blockedHere.length > 0 && <section data-testid="location-blocked-missions">
-            <h3>Not flyable here · {blockedHere.length}</h3>
-            <p>These contracts have a destination here, but your current agency rocket does not pass their launch check yet.</p>
-            {blockedHere.map(offer => <article className={styles.locationMission} key={offer.mission.id} data-testid={`blocked-offer-${offer.mission.id}`}>
-              <span className={styles.locationIcon} data-kind={contractGroup(offer.mission)}><MissionGlyph mission={offer.mission} /></span>
-              <div><strong>{offer.mission.title}</strong><small>{catalog.clients[offer.mission.client ?? '']?.name ?? offer.mission.client ?? 'Client'} · {offer.reason}</small><MissionAtAGlance mission={offer.mission} /></div>
-              <button type="button" disabled>Unavailable</button>
-              <details><summary>Mission details</summary><p>{offer.mission.brief}</p><p>{offer.reason}</p></details>
-            </article>)}
-          </section>}
-        </div>}
-      </article> : null) : <div className={`${styles.sheet} ${tab === 'events' ? styles.eventSheet : styles.indexSheet}`}>
+      {tab === 'free' ? (locationName ? <LocationPanel
+        player={player}
+        catalog={catalog}
+        picked={picked}
+        pickedId={pickedId ?? ''}
+        locationName={locationName}
+        locationMoons={locationMoons}
+        sourceMineralName={sourceMineralName}
+        explorationStatus={explorationStatus}
+        selectedLocationScanned={selectedLocationScanned}
+        selectedLocationSurveyed={selectedLocationSurveyed}
+        surfaceReady={surfaceReady}
+        surfaceUnsupported={surfaceUnsupported}
+        unsupportedReason={unsupportedReason}
+        landerUnlocked={landerUnlocked}
+        landerFitted={landerFitted}
+        landedAtLocation={landedAtLocation}
+        landingRecorded={landingRecorded}
+        standaloneLandingRecorded={standaloneLandingRecorded}
+        legacyLandingRecorded={legacyLandingRecorded}
+        siteLanding={!!siteLanding}
+        partsDelivered={partsDelivered}
+        outpostBuilt={outpostBuilt}
+        pickedReachable={pickedReachable}
+        scanInProgressHere={scanInProgressHere}
+        scanLaunched={scanLaunched}
+        agencyRocketName={agencyRocketName}
+        agencyOrbitReach={agencyOrbitReach}
+        resumeOtherMission={resumeOtherMission}
+        alternateLandingTarget={alternateLandingTarget}
+        selectedFlybyStep={selectedFlybyStep}
+        selectedOrbiterStep={selectedOrbiterStep}
+        selectedLanderStep={selectedLanderStep}
+        programSteps={programSteps}
+        completedProgramSteps={completedProgramSteps}
+        agencyCards={agencyCards}
+        displayedClientCards={displayedClientCards}
+        blockedHere={blockedHere}
+        structuresHere={structuresHere}
+        canPlanFreeFlight={canPlanFreeFlight}
+        tutorialBlocked={tutorialBlocked}
+        outpostQuote={outpostQuote}
+        now={now}
+        anomalyNow={anomalyNow}
+        constructionPanel={constructionPanel}
+        miningSettlementPanel={miningSettlementPanel}
+        planner={plannerOpen && pickedId ? <LocationPlanner
+          player={player}
+          catalog={catalog}
+          construction={plannerForParts}
+          initialPlan={plannerForParts ? partsPlan : plannerForOutpost ? outpostPlan : undefined}
+          initialTargetId={pickedId}
+          planTarget={plannerForOutpost ? outpostPlan?.targetId : pickedId}
+          onBack={() => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false) }}
+          onSave={plan => onSavePlan?.(plan)}
+          onReview={onAccept}
+          onScan={id => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false); setScanTarget(id) }}
+        /> : null}
+        onBackToMap={() => { setPlannerOpen(false); setPickedId(null); setRunId(null) }}
+        onChooseLocationTarget={chooseLocationTarget}
+        onClearSourceMineral={() => setSourceMineral(null)}
+        onAccept={onAccept}
+        onPickTarget={onPickTarget}
+        onScanTarget={setScanTarget}
+        onResumeCurrentMission={onResumeCurrentMission}
+        onClose={onClose}
+        onOpenLanderWorkshop={openLanderWorkshop}
+        onOpenOutpostPlan={openOutpostPlan}
+        onPlanFreeFlight={() => { setPlannerForOutpost(false); setPlannerForParts(false); setPlannerOpen(true) }}
+        onPlanAnotherMission={() => setPlannerOpen(true)}
+        onChooseTab={chooseTab}
+      /> : null) : <div className={`${styles.sheet} ${tab === 'events' ? styles.eventSheet : styles.indexSheet}`}>
           {tab === 'events' && <button type="button" className={styles.eventBack} data-testid="events-back-map" onClick={() => chooseTab('free')}>‹ Back to map</button>}
           {tab === 'events' && <div className={styles.events} data-testid="mission-board-events">
             <nav className={styles.eventList} aria-label="Choose an event">
