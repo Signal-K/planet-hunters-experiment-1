@@ -125,6 +125,13 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   if (plan.zone !== undefined && plan.work === 'deliver' && !LANDNAM_TO_TAKEON_MINERAL[plan.mineral]) issues.push('Choose cargo supported by the surface rover.')
   if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId] && player.landedSites[plan.targetId].zone !== plan.zone) issues.push('Choose the same site where the lander touched down.')
   if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId] && !['aluminium', 'silicon', 'nickel'].includes(plan.mineral)) issues.push('Choose aluminium, silicon or nickel for the habitat foundation shipment.')
+  if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId]?.zone === plan.zone && Object.prototype.hasOwnProperty.call(CONSTRUCTION_PARTS_REQUIREMENTS, plan.mineral)) {
+    const delivered = constructionShipments(player, plan.targetId, plan.zone)[plan.mineral] ?? 0
+    const remaining = Math.max(0, (CONSTRUCTION_PARTS_REQUIREMENTS[plan.mineral] ?? 0) - delivered)
+    const name = catalog.minerals[plan.mineral]?.name ?? plan.mineral
+    if (remaining <= 0) issues.push(`The ${plan.zone} site already has all the ${name} it needs for construction.`)
+    else if (plan.amount !== remaining) issues.push(`This site needs ${remaining} ${name} for construction. Load all ${remaining} in one shipment.`)
+  }
   if (plan.work !== 'mine' && (!Number.isInteger(plan.amount) || plan.amount < 1 || plan.amount > (plan.work === 'survey' ? 24 : 999))) issues.push(plan.work === 'survey' ? 'Choose 1–24 sectors.' : 'Choose a whole amount from 1 to 999.')
   if (plan.work === 'deliver' && !plannerMinerals(player, target, catalog, plan.work).includes(plan.mineral)) issues.push('Choose available ore for this work.')
   if (plan.work === 'deliver' && (player.stash?.[plan.mineral] ?? 0) < plan.amount) issues.push(`Your Surface Silo has ${player.stash?.[plan.mineral] ?? 0}; delivery needs ${plan.amount}.`)

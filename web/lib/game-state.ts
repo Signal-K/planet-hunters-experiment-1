@@ -39,7 +39,7 @@ import { migrateSimplifiedSave } from '@/lib/save-migrations'
 import { sanitizeEarthBiome } from '@/lib/scene/base-world'
 import { sanitizePlayerLocation } from '@/lib/data/sky-event-window'
 import { mergeSkyMaps } from '@/lib/research/sky-map'
-import { withFirstOutpostSupplyKit } from '@/lib/progression/playerOutpost'
+import { withFirstOutpostClientGrant, withFirstOutpostSupplyKit } from '@/lib/progression/playerOutpost'
 
 // Represents untrusted/partial saved state (e.g. from localStorage or remote sync)
 // where player fields are optional since older saves may be missing new fields.
@@ -477,7 +477,7 @@ function repairStateRoute(rawInput: GameState): GameState {
 
 
 export function normalizeAndRepair(partial: PartialSave): GameState {
-  return translateConstruction(repairStateRoute(normalizeState(partial)))
+  return withFirstOutpostClientGrant(translateConstruction(repairStateRoute(normalizeState(partial))))
 }
 
 /**

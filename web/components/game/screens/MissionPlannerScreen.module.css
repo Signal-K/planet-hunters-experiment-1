@@ -25,6 +25,7 @@
 .amount { display: flex; gap: 8px; }
 .amount input { width: 100%; min-width: 0; }
 .amount button { min-width: 44px; }
+.amountHint { margin-top: 4px; font-size: 14px; line-height: 1.35; opacity: .85; }
 .readout { border-top: 1px solid var(--ln-cyan-border); padding-top: 12px; margin-top: 16px; }
 .readout h2 { font-size: 18px; margin: 0 0 8px; }
 .readout dl { margin: 0; }

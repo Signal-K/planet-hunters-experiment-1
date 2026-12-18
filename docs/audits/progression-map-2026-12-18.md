@@ -266,6 +266,13 @@ Legacy saves already short keep their mandatory steps available. See §6.
 
 ### After the first outpost
 
+**First-client launch grant (18 Dec follow-up):** the clean outpost leaves
+₣2.8M, below the ₣4.0M Explorer price, so a fresh account could not start its
+first client job. Confirming the first outpost now credits a one-time ₣4.0M
+grant (ledger grant `first-outpost-client-grant`) in `markFirstOutpostPlaced`
+and on load for built-outpost saves. See
+`notes/decisions/First outpost funds the first client rocket (2026-12-18).md`.
+
 At 7 missions, client daily pool: 8 clients (tier 1–3), 27 offers (24 base
 slots + 3 construction jobs), every offer **₣25.68M–₣28.32M**. One client
 contract covers six or more Explorer builds; the pool total is ~₣737.6M. Client tiers

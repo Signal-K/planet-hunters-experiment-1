@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clientContractsUnlocked, commitFirstOutpostGate, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint, withFirstOutpostSupplyKit } from './playerOutpost'
+import { clientContractsUnlocked, commitFirstOutpostGate, FIRST_OUTPOST_CLIENT_GRANT, FIRST_OUTPOST_CLIENT_GRANT_ID, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint, withFirstOutpostClientGrant, withFirstOutpostPlaced, withFirstOutpostSupplyKit } from './playerOutpost'
+import { DEFAULT_STATE } from '@/lib/game-state'
+import type { GameState } from '@/lib/game-types'
+
+function freshState(): GameState {
+  return {
+    ...structuredClone(DEFAULT_STATE),
+    syncLedger: null,
+    player: { ...structuredClone(DEFAULT_STATE.player), francs: 2_800_000, firstOutpostPlacedAt: undefined, outposts: {} },
+  }
+}
 
 describe('first outpost client gate', () => {
   it('keeps legacy construction available and gates standalone foundations on delivered stock', () => {
@@ -39,6 +49,38 @@ describe('first outpost client gate', () => {
     const built = withFirstOutpostSupplyKit({ stash: { iron: 3 }, landedSites: { moon: { landedAt: 1, zone: 'prime' as const } }, outposts: { 'solar:moon:prime': { targetId: 'moon', zone: 'prime', builtAt: 2 } } }, 123)
     expect(built.stash).toEqual({ iron: 3 })
     expect(built.firstOutpostKitGrantedAt).toBeUndefined()
+  })
+
+  it('pays the first-client launch grant once, only after the first outpost is built', () => {
+    const base = freshState()
+    expect(withFirstOutpostClientGrant(base)).toBe(base)
+
+    const built = withFirstOutpostClientGrant({ ...base, player: { ...base.player, firstOutpostPlacedAt: 5 } })
+    expect(built.player.francs).toBe(2_800_000 + FIRST_OUTPOST_CLIENT_GRANT)
+    expect(FIRST_OUTPOST_CLIENT_GRANT).toBe(4_000_000)
+    expect(built.syncLedger?.grants?.[FIRST_OUTPOST_CLIENT_GRANT_ID]).toEqual({ francs: 4_000_000 })
+    expect(withFirstOutpostClientGrant(built)).toBe(built)
+
+    const legacy = withFirstOutpostClientGrant({ ...base, player: { ...base.player, outposts: { 'solar:moon:prime': { targetId: 'moon', zone: 'prime', builtAt: 2 } } } })
+    expect(legacy.player.francs).toBe(6_800_000)
+  })
+
+  it('records the outpost timestamp, site and grant together and does not pay twice', () => {
+    const placed = withFirstOutpostPlaced(freshState(), { targetId: 'moon', zone: 'prime' }, 777)
+    expect(placed.player.firstOutpostPlacedAt).toBe(777)
+    expect(placed.player.outposts?.['solar:moon:prime']).toEqual({ targetId: 'moon', zone: 'prime', builtAt: 777 })
+    expect(placed.player.francs).toBe(6_800_000)
+
+    const repeated = withFirstOutpostPlaced(placed, { targetId: 'moon', zone: 'prime' }, 999)
+    expect(repeated.player.firstOutpostPlacedAt).toBe(777)
+    expect(Object.keys(repeated.player.outposts ?? {})).toEqual(['solar:moon:prime'])
+    expect(repeated.player.francs).toBe(6_800_000)
+    expect(repeated.syncLedger?.grants?.[FIRST_OUTPOST_CLIENT_GRANT_ID]).toEqual({ francs: 4_000_000 })
+
+    const timestampOnly = withFirstOutpostPlaced(freshState(), undefined, 500)
+    expect(timestampOnly.player.firstOutpostPlacedAt).toBe(500)
+    expect(timestampOnly.player.outposts).toEqual({})
+    expect(timestampOnly.player.francs).toBe(6_800_000)
   })
 
   it('requires foundation, habitat selection, and power before a habitat can finish', () => {

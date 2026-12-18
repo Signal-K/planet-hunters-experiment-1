@@ -11,7 +11,8 @@ import { glassFusionLocked, outpostConstruction } from '@/lib/takeon/moonConstru
 import { readSolarFieldIdentity } from '@/lib/takeon/solarFieldIdentity'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { pbLandnam } from '@/lib/pb-landnam'
-import { commitFirstOutpostGate, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint } from '@/lib/progression/playerOutpost'
+import { commitFirstOutpostGate, FIRST_OUTPOST_CLIENT_GRANT, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint } from '@/lib/progression/playerOutpost'
+import { formatCurrency } from '@/lib/format'
 
 /** Authenticated, durable outpost construction in the ordinary post-lander field. */
 export default function PlayerOutpostField({ target, siteId, adapter, localOnly = false, requireDeliveredParts = false, partsDelivered = false, fromDestination = false, onBack }: { target: Target; siteId: string; adapter: SyncAdapter; localOnly?: boolean; requireDeliveredParts?: boolean; partsDelivered?: boolean; fromDestination?: boolean; onBack: () => void }) {
@@ -71,7 +72,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         ? 'The habitat could not be confirmed in this browser save. Client contracts remain locked; save again and retry.'
         : 'The habitat or account progress is not confirmed by PocketBase. Client contracts remain locked; reconnect and verify again.')
       marked.current = true
-      setStatus('Habitat saved. Client contracts are now available on the Mission Board.')
+      setStatus(`Habitat saved. Client contracts are now open on the Mission Board, with a ${formatCurrency(FIRST_OUTPOST_CLIENT_GRANT, { compact: true })} first-client launch grant in your account.`)
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Could not verify the saved habitat. Reconnect and try again.')
     } finally {

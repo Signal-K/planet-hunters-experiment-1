@@ -134,6 +134,17 @@ describe('self-planned missions', () => {
     expect(constructionPartsDelivered({ deliveryReceipts: receipts }, 'mercury', 'east')).toBe(true)
     expect(constructionPartsDelivered({ deliveryReceipts: receipts }, 'mercury', 'west')).toBe(false)
   })
+  it('requires a construction-site delivery to carry the full remaining load of one material', () => {
+    const landed = { ...player(), stash: { aluminium: 4, silicon: 4, nickel: 2 }, landedSites: { mercury: { landedAt: 1, zone: 'prime' as const } } }
+    const site = (mineral: string, amount: number): MissionPlan => ({ id: `self-plan-site-${mineral}`, targetId: 'mercury', work: 'deliver', mineral, amount, createdAt: 1, zone: 'prime' })
+    expect(planQuote(site('aluminium', 4), landed, STATIC_CATALOG).issues).toEqual([])
+    expect(planQuote(site('aluminium', 2), landed, STATIC_CATALOG).issues).toContain('This site needs 4 Aluminium for construction. Load all 4 in one shipment.')
+    const partial = { ...landed, deliveryReceipts: { first: { targetId: 'mercury', zone: 'prime' as const, cargo: { aluminium: 2 }, at: 1 } } }
+    expect(planQuote(site('aluminium', 2), partial, STATIC_CATALOG).issues).toEqual([])
+    expect(planQuote(site('aluminium', 4), partial, STATIC_CATALOG).issues).toContain('This site needs 2 Aluminium for construction. Load all 2 in one shipment.')
+    const complete = { ...landed, deliveryReceipts: { first: { targetId: 'mercury', zone: 'prime' as const, cargo: { aluminium: 4 }, at: 1 } } }
+    expect(planQuote(site('aluminium', 4), complete, STATIC_CATALOG).issues).toContain('The prime site already has all the Aluminium it needs for construction.')
+  })
   it('offers reachable bodies and honest work-specific requirements and returns', () => {
     const p = player()
     const far = { ...target, id: 'too-far', orbit: 100 }

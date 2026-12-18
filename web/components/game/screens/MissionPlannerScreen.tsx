@@ -3,7 +3,7 @@ import { communityWorlds } from '@/lib/agency/community'
 import { useEffect, useState } from 'react'
 import type { Catalog } from '@/lib/catalog'
 import type { Player } from '@/lib/game-types'
-import { plannerTargets, plannerMinerals, planQuote, deliveryCache, CONSTRUCTION_PARTS_REQUIREMENTS, type MissionPlan, type PlannedWork } from '@/lib/mission-planner'
+import { plannerTargets, plannerMinerals, planQuote, deliveryCache, constructionShipments, CONSTRUCTION_PARTS_REQUIREMENTS, type MissionPlan, type PlannedWork } from '@/lib/mission-planner'
 import { miningIntelligence } from '@/lib/probes/mining-intelligence'
 import { supportsSolarField } from '@/lib/takeon/solarField'
 import type { MissionZone } from '@/lib/data/mission-zone'
@@ -59,8 +59,11 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
   const mapTargets = [...targets, ...catalog.targets.filter(body => parentIds.has(body.id) && !targets.some(target => target.id === body.id))]
   const sourceWorld = communityWorlds(player.agencyCommunity).find(world => world.id === draft.targetId)
   const target = targets.find(target => target.id === draft.targetId) ?? sourceWorld
+  const siteZone = construction ? (initialPlan?.zone ?? player.landedSites?.[initialPlan?.targetId ?? '']?.zone) : undefined
+  const deliveredParts = construction && initialPlan && siteZone ? constructionShipments(player, initialPlan.targetId, siteZone) : {}
+  const partsNeeded = (mineral: string) => Math.max(0, (CONSTRUCTION_PARTS_REQUIREMENTS[mineral] ?? 0) - (deliveredParts[mineral] ?? 0))
   const availableMinerals = (body: typeof target, work: PlannedWork) => plannerMinerals(player, body, catalog, work)
-    .filter(id => !construction || Object.prototype.hasOwnProperty.call(CONSTRUCTION_PARTS_REQUIREMENTS, id))
+    .filter(id => !construction || (Object.prototype.hasOwnProperty.call(CONSTRUCTION_PARTS_REQUIREMENTS, id) && partsNeeded(id) > 0))
   const minerals = availableMinerals(target, draft.work)
   const intelligence = target ? miningIntelligence(player, target, id => catalog.minerals[id]?.rarity) : null
   const quote = planQuote(draft, player, catalog)
@@ -80,6 +83,11 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
     if (next.work !== 'mine' || !hasOutpostAtTarget(player, next.targetId)) delete next.loadRover
     const ores = availableMinerals(body, next.work)
     if (!ores.includes(next.mineral)) next.mineral = ores[0] ?? ''
+    if (construction && next.work === 'deliver') {
+      const need = partsNeeded(next.mineral)
+      if ((patch.mineral !== undefined || patch.work !== undefined) && need > 0) next.amount = Math.min(need, player.stash?.[next.mineral] ?? need)
+      else if (need > 0 && Number.isFinite(next.amount) && next.amount > need) next.amount = need
+    }
     if (next.targetId !== draft.targetId) { setMoonParentId(moonParent(next.targetId) ?? null); setView(mapView(next.targetId)) }
     setDraft(next); setSavedId(null)
   }
@@ -129,6 +137,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
           canLoadRover={hasOutpostAtTarget(player, draft.targetId)}
           loadRover={draft.loadRover}
           amount={draft.amount}
+          requiredAmount={construction && draft.work === 'deliver' && draft.mineral ? partsNeeded(draft.mineral) : undefined}
           catalog={catalog}
           onChange={change}
         />

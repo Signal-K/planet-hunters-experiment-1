@@ -122,6 +122,10 @@
   .heading span { font-size:14px; }
   .balance { display:none; }
   .partState { max-width:74px; white-space:normal; text-align:center; }
+  .rocketRail { gap:3px; padding:3px; }
+  .rocketOption { flex:1 1 0; min-width:0; gap:4px; padding:4px; }
+  .rocketOption img { width:24px; height:30px; }
+  .rocketOption small { white-space:normal; line-height:1.1; }
 }
 @media(max-height:540px) and (orientation:landscape) {
   .screen { height:100dvh; min-height:0; }

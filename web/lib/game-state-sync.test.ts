@@ -130,6 +130,15 @@ describe('resolveGameStateLoad', () => {
     expect(built.player.firstOutpostKitGrantedAt).toBeUndefined()
   })
 
+  it('pays the first-client launch grant once and keeps it through a stale remote merge', () => {
+    const saved: PartialSave = { screen: 'missions', player: { missionsDone: 7, firstOutpostPlacedAt: 5, francs: 2_800_000 } }
+    const built = normalizeAndRepair(saved)
+    expect(built.player.francs).toBe(6_800_000)
+    expect(built.syncLedger?.grants?.['first-outpost-client-grant']).toEqual({ francs: 4_000_000 })
+    expect(normalizeAndRepair(built).player.francs).toBe(6_800_000)
+    expect(mergeRemoteState(built, saved).player.francs).toBe(6_800_000)
+  })
+
   it('keeps the granted kit when a newer remote save predates the kit flag', () => {
     const local = normalizeAndRepair({
       screen: 'missions',

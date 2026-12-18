@@ -11,6 +11,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 import type { Screen, GameState, GameActions } from '@/lib/game-types'
 import { MISSIONS, TARGETS, } from '@/lib/data'
 import { DEFAULT_STATE, loadState, mergeRemoteState, normalizeAndRepair } from '@/lib/game-state'
+import { withFirstOutpostPlaced } from '@/lib/progression/playerOutpost'
 import { REMOTE_MERGED_EVENT, sameContent } from '@/lib/sync/casSave'
 import { useRuntimeCatalog } from '@/lib/contexts/useRuntimeCatalog'
 import { pbShared } from '@/lib/pb'
@@ -27,7 +28,6 @@ import { useGamePersistence } from '@/lib/contexts/useGamePersistence'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
-import { settlementSiteId } from '@/lib/systems/MiningSettlementSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
 import { stampPlayer } from '@/lib/game-state-write'
@@ -330,15 +330,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [setState])
   const markFirstOutpostPlaced = useCallback(async (outpost?: { targetId: string; zone: import('@/lib/data/mission-zone').MissionZone }): Promise<boolean> => {
     if (!stageGuestMode) return auth.markFirstOutpostPlaced(outpost)
-    setState(current => {
-      const firstOutpostPlacedAt = current.player.firstOutpostPlacedAt ?? Date.now()
-      const outposts = { ...(current.player.outposts ?? {}) }
-      if (outpost) {
-        const siteId = settlementSiteId(outpost.targetId, outpost.zone)
-        if (!outposts[siteId]) outposts[siteId] = { ...outpost, builtAt: firstOutpostPlacedAt }
-      }
-      return { ...current, player: { ...current.player, firstOutpostPlacedAt, outposts } }
-    })
+    setState(current => withFirstOutpostPlaced(current, outpost))
     return true
   }, [auth.markFirstOutpostPlaced, setState, stageGuestMode])
 

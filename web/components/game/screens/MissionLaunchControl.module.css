@@ -38,17 +38,19 @@
   .rocketChoices { gap: 6px; margin-top: 8px; }
   .hold { margin-top: 6px; }
   .interior { margin-top: 2px; }
-  .actions { margin-top: 4px; }
+  .actions { position: sticky; bottom: 0; z-index: 3; margin: 4px -16px 0; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); background: var(--ln-blueprint-paper); }
 }
 @media (max-height: 540px) and (orientation: landscape) {
   .header { padding-block: 8px; }
   .layout { min-height: calc(100% - 60px); padding-bottom: 12px; }
   .preview { min-height: 280px; }
   .mission { padding-top: 0; }
-  .mission h1 { font-size: 24px; margin: 4px 0 8px; }
-  .destination { padding-block: 6px; }
-  .mission dl { margin-top: 8px; }
-  .actions { margin-top: 8px; }
+  .mission h1 { font-size: 24px; margin: 2px 0 6px; }
+  .destination { padding-block: 5px; }
+  .mission dl { margin-top: 6px; }
+  .rocketChoices { margin-top: 8px; }
+  .hold { margin-top: 6px; }
+  .actions { position: sticky; bottom: 0; z-index: 3; margin-top: 6px; padding: 6px 0 8px; background: var(--ln-blueprint-paper); }
 }
 
 .interior { margin-top: 10px; color: var(--dusk-ink); font: 700 14px var(--ln-font-body); }
