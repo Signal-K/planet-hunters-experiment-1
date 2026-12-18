@@ -307,7 +307,6 @@ function ScreenBody({
               // The Hub resume banner and MissionTicker already cover getting
               // back into the active mission, so the Board doesn't need to
               // also gate on it (KES-262).
-              if (game.player.pendingLaunch) return game.go('fab')
               return game.goToMissions()
             }
           }}

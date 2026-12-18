@@ -9,6 +9,8 @@ import { stampPlayer, writePlayer, writeResearchStamp } from '@/lib/game-state-w
 import { communityBonusRate } from '@/lib/research/marketplace'
 import { padNeedsService } from '@/lib/data/building-levels'
 import { activeStagedRocket, assembledVehicleFromStaged, launchVehicle, pinStagedLoadout, vehiclePurchaseBlock, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { reassignCompatibleStagedRocket, reaimStagedRocket, stagedRocketSupportsMission } from '@/lib/launchpad/stage-reuse'
+import { canPickMissionFromScreen } from '@/lib/game-route'
 import { asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { useCallback, useRef } from 'react'
 import {
@@ -109,20 +111,6 @@ function snapshotActiveMission(state: GameState): MissionRunSnapshot | null {
   }
 }
 
-function stagedRocketSupportsMission(stagedRocket: StagedRocket, state: GameState, mission: Mission, target: Target, catalog: Catalog): boolean {
-  return vehicleReadiness({
-    mission,
-    target,
-    vehicle: assembledVehicleFromStaged(stagedRocket, state.player),
-    player: state.player,
-    catalog,
-  }).ok
-}
-
-function stagedRocketForMission(state: GameState, missionId: string, targetId: string): StagedRocket | undefined {
-  return state.player.stagedRockets?.find(vehicle => vehicle.missionId === missionId && vehicle.targetId === targetId)
-}
-
 function selectStagedRocket(state: GameState, vehicle: StagedRocket): GameState {
   return {
     ...state,
@@ -165,17 +153,12 @@ function pickTargetState(s: GameState, catalog: Catalog, id: string): GameState 
   if (!mission || !target) return s
   if (!agencyTargets(mission, catalog, s.player).some(item => item.id === id)) return s
   const next = suggestBuild({ mission, target, missionsDone: s.player.missionsDone, launchpadLevel: agencyTier(s.player, 'launch'), parts: catalog.parts })
-  // SSL-450: Change never strands a rocket. A vehicle built for this job's old destination is re-aimed at the new
-  // one when it can fly there. Every rocket was paid for, so one that cannot reach the new body stays in the Hangar.
-  const stagedRockets = (s.player.stagedRockets ?? []).flatMap(vehicle => {
-    if (vehicle.missionId !== mission.id || vehicle.targetId === target.id) return [vehicle]
-    if (stagedRocketSupportsMission(vehicle, s, mission, target, catalog)) return [{ ...vehicle, targetId: target.id }]
-    return [vehicle]
-  })
-  const base = { ...s, player: { ...s.player, stagedRockets } }
-  const stagedVehicle = stagedRocketForMission(base, mission.id, target.id)
+  // SSL-450: Change never strands a rocket. A compatible paid rocket is reused
+  // and re-aimed at the new destination; one that cannot fly there stays put.
+  const reuse = reassignCompatibleStagedRocket(s, mission, target, catalog)
+  const stagedVehicle = reuse?.vehicle
   const setup = {
-    ...base,
+    ...(reuse?.state ?? s),
     targetId: id,
     rocket: stagedVehicle?.rocket ?? next,
     screen: stagedVehicle ? ('fab' as const) : ('rocket-buy' as const),
@@ -395,7 +378,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     }
     setState(s => {
       const isOrionidsEntry = !!entryShower
-      if (s.screen !== 'missions' && s.screen !== 'launchpad' && !isOrionidsEntry) return s
+      if (!canPickMissionFromScreen(s.screen, isOrionidsEntry)) return s
       let mission = catalog.missions.find(m => m.id === id)
         ?? s.player.dailyClientPool?.missions.find(m => m.id === id)
         ?? missionForSavedPlan(s.player.missionPlans?.[id], catalog)
@@ -417,8 +400,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       if (exoplanet && !(mission.customPlan?.work === 'survey' && communityWorlds(s.player.agencyCommunity).some(world => world.id === mission.targetId))) return s
       const nextDailyPool = s.player.dailyClientPool
       if (mission.jointProject && s.player.francs < mission.jointProject.playerCost) return s
-      const ownOperation = isOwnProgramMission(mission)
-      if (s.screen === 'launchpad' && !ownOperation) return s
       if (mission.customPlan && !s.player.explorationUnlocked) return s
       // Park only once the new mission is actually accepted. A rejected pick
       // must leave the live run where it is.
@@ -452,9 +433,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
         const deliveryTarget = mission.deliveryTargetId ? catalog.targets.find(t => t.id === mission.deliveryTargetId) ?? null : null
         const next = suggestBuild({ mission, target, deliveryTarget, missionsDone: prepared.player.missionsDone, launchpadLevel: agencyTier(prepared.player, 'launch'), parts: catalog.parts })
         if (mission.payload?.type === 'rover') next.drill = 'cargo-module-t1'
-        const stagedVehicle = stagedRocketForMission(prepared, mission.id, mission.targetId)
+        const reuse = target ? reassignCompatibleStagedRocket(base, mission, target, catalog) : null
+        const stagedVehicle = reuse?.vehicle
         const setup = {
-          ...base,
+          ...(reuse?.state ?? base),
           missionId: id,
           targetId: mission.targetId,
           deliveryTargetId: mission.deliveryTargetId ?? null,
@@ -556,7 +538,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       // the lander is judged on the vehicle it will fly, not the old fit.
       const fitted = vehicle && options?.pinLoadout ? pinStagedLoadout(vehicle, asLoadout(s.player.shipCustomizerParts)) : vehicle
       if (!mission || !target || !vehicle || !fitted || !stagedRocketSupportsMission(fitted, s, mission, target, catalog)) return s
-      const reassigned = { ...fitted, missionId: mission.id, targetId: target.id, deliveryTargetId: s.deliveryTargetId }
+      const reassigned = reaimStagedRocket(fitted, mission, target, s.deliveryTargetId)
       const reassignedState = selectStagedRocket({
         ...s,
         screen: 'fab',

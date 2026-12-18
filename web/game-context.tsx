@@ -34,7 +34,7 @@ import { stampPlayer } from '@/lib/game-state-write'
 import { applyFriendGiftToPlayer, friendGiftToastMessage } from '@/lib/friends/applyGift'
 import { deriveSceneScope, EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { GAME_STATE_STORAGE_KEY, gameStateStorageKey } from '@/lib/game-state-storage'
-import { canonicalGamePath, entryScreenForPath, isMissionSetupInternalScreen } from '@/lib/game-route'
+import { canonicalGamePath, entryScreenForPath } from '@/lib/game-route'
 import { pushScreenPath, screenForPath } from '@/lib/offline/offlineNav'
 import { isDevLauncherEnabled } from '@/lib/devAccess'
 import { captureOrionidsQueryFlag } from '@/lib/data/sky-events'
@@ -166,13 +166,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       // bridge has a chance to synchronize state.
       const followsEditor = process.env.NODE_ENV !== 'production' && params.get('follow') === '1'
       const path = window.location.pathname
-      const savedMissionSetup = path === '/game/missions'
-        && isMissionSetupInternalScreen(loadedState.screen)
-        && !!loadedState.missionId
-        && !!loadedState.targetId
-      const entryScreen = savedMissionSetup
-        ? loadedState.screen
-        : entryScreenForPath(path, loadedState.player.placed, followsEditor)
+      const entryScreen = entryScreenForPath(path, loadedState.player.placed, followsEditor)
       const entryState = entryScreen ? { ...loadedState, screen: entryScreen } : loadedState
       if (guestMode) setStageGuestSelected(true)
       setState(entryState)

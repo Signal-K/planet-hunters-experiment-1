@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canonicalGamePath, canonicalGameRoute, entryScreenForPath } from './game-route'
+import { canPickMissionFromScreen, canonicalGamePath, canonicalGameRoute, entryScreenForPath } from './game-route'
 import { GAME_SCREENS, LEGACY_SCREEN_IDS } from './game-screens'
 import { screenForPath } from './offline/offlineNav'
 
@@ -62,6 +62,15 @@ describe('entryScreenForPath (SSL-476)', () => {
     expect(entryScreenForPath('/game/hub-subsurface', [])).not.toBe('hub-subsurface')
     expect(entryScreenForPath('/game/missions', ['launchpad'])).toBe('missions')
   })
+  it('lets setup and Workshop screens pick another mission while a rocket is staged', () => {
+    for (const screen of ['missions', 'launchpad', 'targets', 'rocket-buy', 'fab', 'hangar'] as const) {
+      expect(canPickMissionFromScreen(screen)).toBe(true)
+    }
+    expect(canPickMissionFromScreen('flight')).toBe(false)
+    expect(canPickMissionFromScreen('debrief')).toBe(false)
+    expect(canPickMissionFromScreen('hub', true)).toBe(true)
+  })
+
   it('lets the development follow route override the saved gameplay screen', () => {
     expect(entryScreenForPath('/game/missions', ['launchpad'], true)).toBe('missions')
     expect(entryScreenForPath('/game/mining', ['launchpad'], true)).toBe('mining')

@@ -410,6 +410,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       </div>
       <div className={styles.launchpadActions}>
         <button className={styles.launchpadClose} type="button" onClick={() => setLaunchpadOpen(false)} aria-label="Close launchpad details">Close</button>
+        {player.pendingLaunch && !padWorn && <button className={styles.launchpadClose} type="button" data-testid="launchpad-new-mission" onClick={() => { setLaunchpadOpen(false); onOpenScene('missions') }}>New mission</button>}
         {padWorn && onServiceLaunchpad
           ? <button className={styles.launchpadPrimary} type="button" onClick={() => { setLaunchpadOpen(false); setServicingPad(true) }}>Service launchpad</button>
           : <button className={styles.launchpadPrimary} type="button" onClick={() => { setLaunchpadOpen(false); launchAction() }}>{player.pendingLaunch ? 'Continue preparation' : player.activeMission ? 'Resume flight' : 'Plan a launch'}</button>}

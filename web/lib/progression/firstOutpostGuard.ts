@@ -255,3 +255,21 @@ export function checkFirstOutpostPurchase(input: FirstOutpostPurchaseInput): Fir
 export function firstOutpostPurchaseRefusal(input: FirstOutpostPurchaseInput): string | null {
   return checkFirstOutpostPurchase(input).refusal
 }
+
+/**
+ * Check a free change to a paid rocket's job or fit (re-aim, loadout switch).
+ * Francs do not move, so the route cost before and after decides whether the
+ * change leaves the account short of its first outpost.
+ */
+export function firstOutpostReaimRefusal(before: Player, after: Player): string | null {
+  if (!guardActive(before)) return null
+  const futureIncome = remainingOnboardingIncome(before.missionsDone ?? 0)
+  const routesBefore = firstOutpostRoutes(before)
+  const routesAfter = firstOutpostRoutes(after)
+  const remainingBefore = routesBefore.length ? Math.min(...routesBefore.map(route => route.cost)) : 0
+  const remainingAfter = routesAfter.length ? Math.min(...routesAfter.map(route => route.cost)) : 0
+  const shortfallBefore = remainingBefore - (before.francs + futureIncome)
+  const shortfallAfter = remainingAfter - (before.francs + futureIncome)
+  if (shortfallAfter <= 0 || shortfallAfter <= shortfallBefore) return null
+  return `This choice would leave you ${formatCurrency(Math.ceil(shortfallAfter), { compact: true })} short of finishing your first outpost. You still need ${formatCurrency(Math.ceil(remainingAfter), { compact: true })} for the remaining outpost steps.`
+}

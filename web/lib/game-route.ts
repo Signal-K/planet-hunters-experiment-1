@@ -3,8 +3,9 @@ import { VALID_SCREENS } from '@/lib/game-screens'
 
 type RouteState = Pick<GameState, 'screen' | 'missionId' | 'targetId'>
 
-export function isMissionSetupInternalScreen(screen: Screen): boolean {
-  return MISSION_SETUP_INTERNAL_SCREENS.has(screen)
+/** Picking a job from setup or the Workshop must work with a rocket already staged. */
+export function canPickMissionFromScreen(screen: Screen, orionidsEntry = false): boolean {
+  return orionidsEntry || MISSION_START_SCREENS.has(screen)
 }
 
 /** Every gameplay scene keeps its own stable, directly addressable slug. */
@@ -43,11 +44,13 @@ export function entryScreenForPath(pathname: string, _placed: readonly string[],
   return trayScreenFromPath(pathname)
 }
 
-const MISSION_SETUP_INTERNAL_SCREENS = new Set<Screen>([
+const MISSION_START_SCREENS = new Set<Screen>([
   'missions',
+  'launchpad',
   'targets',
   'rocket-buy',
   'fab',
+  'hangar',
 ])
 
 /** Trays (Subsurface, Mission Log) are stable URLs that open over the Base. A cold
