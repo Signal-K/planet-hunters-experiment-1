@@ -9,6 +9,7 @@ import { nextRocketResearch } from '@/lib/research/rocket-research'
 import { formatCurrency } from '@/lib/format'
 import { BUILDER_SLOTS, asLoadout, installSlot, partEffectLabel, partIdForSlot } from '@/lib/launchpad/rocketBuilder'
 import { workshopParts, workshopPartPrice } from '@/lib/launchpad/workshop'
+import { shipCustomizerBuildCheck } from '@/lib/systems/EconomySystem'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { weekKey } from '@/lib/research/paths'
 import { activeVehicleFor, vehicleReadiness, WORKSHOP_SOCKETS } from '@/lib/launchpad/vehicle'
@@ -99,16 +100,28 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const fitSelectedPart = () => {
     if (!selectedPart || !canFit) return
     const next = installSlot(installed, selectedStation.slot, selectedPart.id)
+    const check = shipCustomizerBuildCheck(player, next)
+    if (!check.ok) {
+      setFitMessage(check.reason ?? 'Not enough funds or this part is locked.')
+      return
+    }
     const ok = game.confirmShipCustomizerBuild(next, installed)
     if (ok) takeon.setFitted(selectedStation.slot.id, selectedPart.id)
     setFitMessage(ok ? `${selectedPart.name} fitted to your rocket.` : 'Not enough funds or this part is locked.')
   }
   const removeLander = () => {
     if (selectedStation.slot.id !== 'lander' || !installed.lander) return
+    const next = { ...(player.shipCustomizerParts ?? {}) }
+    delete next.lander
+    const check = shipCustomizerBuildCheck(player, next)
+    if (!check.ok) {
+      setFitMessage(check.reason ?? 'Not enough funds or this part is locked.')
+      return
+    }
     game.setPlayer(current => {
-      const next = { ...(current.shipCustomizerParts ?? {}) }
-      delete next.lander
-      return { ...current, shipCustomizerParts: next }
+      const updated = { ...(current.shipCustomizerParts ?? {}) }
+      delete updated.lander
+      return { ...current, shipCustomizerParts: updated }
     })
     takeon.setFitted('lander', null)
     setFitMessage('Lander module removed. A surface mission will hold until one is fitted again.')

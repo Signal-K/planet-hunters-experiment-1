@@ -229,7 +229,7 @@ Step-by-step balance for a clean run (Explorer, no optional spend):
 | 3 parts-delivery rockets (3 × ₣4.0M) | ₣2.80M |
 | Build habitat in field | ₣2.80M |
 
-**What can strand a player before the first outpost:**
+**What could strand a player before the first outpost (now guarded):**
 
 - Buying the **Prospector** for any flight before the outpost: a Prospector
   build is ₣13.0M instead of ₣4.0M (+₣9.0M), which exceeds the ₣2.8M margin.
@@ -246,12 +246,23 @@ Step-by-step balance for a clean run (Explorer, no optional spend):
 - Pad service (₣1.0M after 10 launches at launchpad level 1) cannot hit before
   the first outpost because the clean route uses 7 launches.
 
-The early corridor is therefore solvable but has **no slack**: one optional
-₣4M+ purchase before the habitat is confirmed can stop progression. The
-recovery is to complete any remaining mandatory step if affordable; if not,
-there is no pre-outpost income source to recover with. This is the main
-gameplay-complexity risk to watch (see §6 for what was fixed in UI, not the
-economy).
+The early corridor has **₣2.8M of slack**. Since 18 Dec 2026 a safeguard
+blocks any rocket build or Workshop fit/removal that would make the
+first-outpost shortfall worse while leaving one. It budgets current Francs
+plus onboarding payout floors still due against the cheapest reachable
+outpost route (scan, flyby, orbiter, lander rocket, 3 parts deliveries and the
+lander module when needed). Paid staged rockets for a target count toward
+their matching step, so they are not charged again. Mandatory steps (for
+example the Moon/Mars scan rocket or the lander module) stay allowed; optional
+spending is allowed only inside the margin. A fresh account that picks Venus
+scan is refused before paying: “This choice would leave you ₣1.2M short of
+finishing your first outpost. You still need ₣33.5M for the remaining outpost
+steps.” After the Moon scan rocket is staged (₣5.0M left), switching to Mars
+scan is refused with “This choice would leave you ₣1.2M short of finishing
+your first outpost. You still need ₣29.5M for the remaining outpost steps.”
+The same guard blocks extra scans, a Prospector upgrade and an optional
+expensive fit, and stops lander removal when a refit would strand the account.
+Legacy saves already short keep their mandatory steps available. See §6.
 
 ### After the first outpost
 
@@ -268,6 +279,22 @@ buys expensive parts/Prospector hulls faster than they fly paying contracts.
 
 ### Fixed in this pass
 
+- **Optional pre-outpost purchases could silently strand a fresh account
+  (fixed):** rocket builds and Workshop fits/removals now check the
+  first-outpost budget before charging. `firstOutpostPurchaseRefusal` in
+  `web/lib/progression/firstOutpostGuard.ts` computes the cheapest reachable
+  outpost route, counts onboarding floors still due, and refuses a choice that
+  leaves a worse shortfall. Existing paid staged rockets are credited toward
+  their matching step, so a second route's scan rocket cannot slip through by
+  looking like a mandatory step. The clean 7-rocket + module route still
+  completes at ₣2.8M left; Venus scan at ₣9.0M, an extra Mars scan after flyby,
+  a Mars scan after the Moon scan rocket is staged, a Prospector upgrade,
+  expensive optional parts and a lander removal that needs a ₣5.5M refit are
+  refused with a clear message. Verified live on `/game`: the Venus build click
+  stayed on `/game/rocket-buy` with Francs unchanged; the Moon scan built for
+  ₣4.0M (₣5.0M left, one staged rocket); switching to Mars scan and tapping
+  build stayed on `/game/rocket-buy` with the ₣1.2M short message, Francs still
+  at ₣5.0M and only the Moon rocket staged.
 - **Glass soft-lock in delivered outpost fields (fixed):** the delivered kit
   has 4 silica. Fusing glass twice consumes all 4 silica and leaves the
   foundation with no way to make the 2-silica solar array; the habitat can
@@ -360,6 +387,7 @@ Shipped with this map (all on `/game`, phone/tablet/desktop):
 - **Still confusing / left as-is:** the map tool tabs keep raw totals
   (`All contracts 0`, `Storylines 100`, `Special events 7`); `contract` tab
   counts are scoped to current board cards, and tests assert the counts. The
-  early-game money corridor has no cushion (§5) — UI now warns about Francs at
-  each build, but there is still no refund/loan recovery for a player who buys
-  optional items before the first outpost.
+  early-game money corridor has only the ₣2.8M cushion (§5); the safeguard now
+  refuses optional spending that would break it, so there is no silent
+  stranding, but there is still no refund or loan recovery and legacy saves
+  already short keep only their mandatory steps.

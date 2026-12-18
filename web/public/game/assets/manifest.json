@@ -92,6 +92,15 @@
   "mining_deposit_iron": "/game/assets/mining/deposit_iron.png",
   "mining_deposit_nickel": "/game/assets/mining/deposit_nickel.png",
   "base_v7_structures_launchpad": "/game/assets/base/v7/structures/launchpad.png",
+  "base_v7_structures_launchpad_l2": "/game/assets/base/v7/structures/launchpad-l2.png",
+  "base_v7_structures_launchpad_l3": "/game/assets/base/v7/structures/launchpad-l3.png",
   "base_v7_structures_hangar": "/game/assets/base/v7/structures/hangar.png",
-  "base_v7_structures_control_station": "/game/assets/base/v7/structures/control-station.png"
+  "base_v7_structures_hangar_l2": "/game/assets/base/v7/structures/hangar-l2.png",
+  "base_v7_structures_hangar_l3": "/game/assets/base/v7/structures/hangar-l3.png",
+  "base_v7_structures_control_station": "/game/assets/base/v7/structures/control-station.png",
+  "base_v7_structures_control_station_l2": "/game/assets/base/v7/structures/control-station-l2.png",
+  "base_v7_structures_control_station_l3": "/game/assets/base/v7/structures/control-station-l3.png",
+  "base_v7_structures_exchange": "/game/assets/base/v7/structures/exchange.png",
+  "base_v7_structures_exchange_l2": "/game/assets/base/v7/structures/exchange-l2.png",
+  "base_v7_structures_exchange_l3": "/game/assets/base/v7/structures/exchange-l3.png"
 }

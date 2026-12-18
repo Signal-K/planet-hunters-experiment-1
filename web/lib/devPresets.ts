@@ -14,6 +14,16 @@ import { MINERAL_META } from '@/lib/data/minerals'
 
 const FIRST_MISSION = MISSIONS.find(m => m.sequence === 1) ?? MISSIONS[0]
 const WORKSHOP_MISSION = { ...(MISSIONS.find(m => m.id === 'lnm_relay_psyche_ceres') ?? FIRST_MISSION), id: 'qa-workshop-relay', title: 'Workshop relay fit check', targetId: 'lutetia', requires: { minerals: { nickel: 2, cobalt: 2 }, cargo_min: 8, drill_tier: 2, max_orbit: 6 } }
+/** SSL workshop chain: a surface plan that requires the fitted lander all the way to touchdown. */
+const CHAIN_MISSION = {
+  ...WORKSHOP_MISSION,
+  id: 'qa-workshop-chain',
+  title: 'Workshop chain check',
+  targetId: 'moon',
+  deliveryTargetId: undefined,
+  requires: { ...WORKSHOP_MISSION.requires, cargo_min: 6, drill_tier: 1, max_orbit: 5 },
+  customPlan: { id: 'qa-workshop-chain', work: 'mine' as const, targetId: 'moon', mineral: 'iron', amount: 3, createdAt: 100, zone: 'east' as const },
+}
 const FIRST_MINERAL = Object.keys(FIRST_MISSION.requires.minerals)[0] ?? 'iron'
 // SSL-332 Transport lesson (guided mission 2) is the two-leg "mine then
 // deliver" client choice — Belt Courier Run (Bennu -> Vesta) is the authored
@@ -938,6 +948,27 @@ function fixture(name: string): Partial<GameState> | null {
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
       }
+    case 'ui-workshop-chain': {
+      const rocket = { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' }
+      return {
+        screen: 'hangar',
+        player: {
+          ...POST_ONBOARDING_PLAYER,
+          francs: 30_000_000,
+          missionsDone: 3,
+          chartedBodies: { moon: { chartedAt: Date.now(), researchXpAwarded: 12 } },
+          completedMissions: [{ id: 'flyby-moon', title: 'Moon flyby', targetId: 'moon', completedAt: Date.now() }, { id: 'orbiter-moon', title: 'Moon orbit insertion', targetId: 'moon', completedAt: Date.now() }],
+          shipCustomizerParts: { engine: 'ion-thruster-t1', lander: 'lander-module-t1' },
+          dailyClientPool: { date: new Date().toISOString().slice(0, 10), missions: [CHAIN_MISSION], acceptedId: CHAIN_MISSION.id, completedIds: [] },
+          stagedRockets: [{ id: 'chain-explorer', rocketId: 'explorer', rocket, location: 'launchpad', source: 'company', missionId: CHAIN_MISSION.id, targetId: 'moon', payload: null, loadout: { engine: 'ion-thruster-t1', lander: 'lander-module-t1' }, stage: 'stack' }],
+          selectedStagedRocketId: 'chain-explorer',
+        },
+        tutorial: false, doneSteps: TRAINING_DONE,
+        missionId: CHAIN_MISSION.id, targetId: 'moon', deliveryTargetId: null,
+        rocket,
+        lastCargo: null, popup: null,
+      }
+    }
     case 'ui-landing-ascend':
       return {
         screen: 'landing',

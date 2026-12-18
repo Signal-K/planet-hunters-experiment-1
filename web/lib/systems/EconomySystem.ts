@@ -7,7 +7,7 @@ import { rocketPrice } from '@/lib/rockets'
 // Pure state-transition functions for the economy system.
 // Covers: sell minerals, refinery queue, launchpad upgrade.
 
-import type { GameState } from '@/lib/game-types'
+import type { GameState, Player } from '@/lib/game-types'
 import { writeResearchStamp } from '@/lib/game-state-write'
 import { STRUCTURE_PRICES } from '@/lib/data/economy'
 import { nextGroundTelescopeId } from './InstrumentFeedSystem'
@@ -17,6 +17,7 @@ import { recipeIsAffordable, rocketCompositionForId, rocketStageRecoveryForId } 
 import { MINERAL_META, isArtifactMineralId, CLIENT_SLOTS, OPEN_MARKET_SELL_RATE, SURFACE_SILO_CAPACITY, customizerPartById, } from '@/lib/data'
 import { PAD_SERVICE_COST, exchangeSaleBonus, siloCapacityMultiplier, } from '@/lib/data/building-levels'
 import { permanentResearchSaleRate } from '@/lib/research/marketplace'
+import { firstOutpostPurchaseRefusal, firstOutpostRocketAdvance } from '@/lib/progression/firstOutpostGuard'
 
 // Sell to open market (raw): ~80% of book value — see [[Economy and Minerals]].
 export { OPEN_MARKET_SELL_RATE } from '@/lib/data'
@@ -186,6 +187,7 @@ export function applyPurchaseRocket(s: GameState, rocket: RocketModel, missionOv
   const mission = purchaseMission(s, missionOverride)
   const price = rocketPrice(rocket, s.player, { payloadType: mission?.payload?.type })
   if (s.player.francs < price) return s
+  if (firstOutpostPurchaseRefusal({ player: s.player, cost: price, advance: firstOutpostRocketAdvance(s.player, mission, s.targetId) })) return s
   const missionId = s.missionId ?? 'unassigned'
   const targetId = s.targetId ?? 'unassigned'
   const stagedRocket = {
@@ -242,6 +244,8 @@ export function rocketPurchaseRefusal(s: GameState, rocket: RocketModel, mission
   if (s.player.francs < price) {
     return `Need ${price - s.player.francs} more francs to build this rocket.`
   }
+  const safeguard = firstOutpostPurchaseRefusal({ player: s.player, cost: price, advance: firstOutpostRocketAdvance(s.player, mission, s.targetId) })
+  if (safeguard) return safeguard
   return null
 }
 
@@ -346,32 +350,56 @@ export function applyServiceLaunchpad(s: GameState): GameState {
 // Explorer. Only charges the price delta for slots that actually changed —
 // an unchanged slot (already owned from a prior confirm) is free to re-confirm.
 // Returns whether the build was applied (false if the player can't afford it).
-export function applyConfirmShipCustomizerBuild(
-  s: GameState,
+export interface ShipCustomizerBuildCheck {
+  ok: boolean
+  netCost: number
+  reason: string | null
+}
+
+/** Single check used by both the Workshop confirm button and the state action. */
+export function shipCustomizerBuildCheck(
+  player: Player,
   installed: Partial<Record<ShipRoomKind, string>>,
-  prevInstalled: Partial<Record<ShipRoomKind, string>>,
-): { state: GameState; ok: boolean } {
+): ShipCustomizerBuildCheck {
   // Price from authoritative current state; a free earned part never creates a refund.
-  const current = s.player.shipCustomizerParts ?? {}
+  const current = player.shipCustomizerParts ?? {}
   let netCost = 0
   for (const kind of new Set([...Object.keys(current), ...Object.keys(installed)])) {
     const nextId = (installed as Record<string, string | undefined>)[kind]
     const prevId = (current as Record<string, string | undefined>)[kind]
     if (nextId === prevId) continue
     const part = nextId ? customizerPartById(nextId) : undefined
-    if (nextId && weeklyRocketPartById(nextId) && !earnedRocketParts(s.player).includes(nextId)) return { state: s, ok: false }
-    if (nextId && (!part || (kind === 'mining-laser' ? !nextId.includes('laser') : part.kind !== kind))) return { state: s, ok: false }
-    if (part && (part.unlockedAtMissions ?? 0) > s.player.missionsDone && !earnedRocketParts(s.player).includes(part.id)) return { state: s, ok: false }
-    netCost += (nextId ? workshopPartPrice(nextId, s.player) : 0) - (prevId ? workshopPartPrice(prevId, s.player) : 0)
+    if (nextId && weeklyRocketPartById(nextId) && !earnedRocketParts(player).includes(nextId)) {
+      return { ok: false, netCost: 0, reason: 'This part is not unlocked yet.' }
+    }
+    if (nextId && (!part || (kind === 'mining-laser' ? !nextId.includes('laser') : part.kind !== kind))) {
+      return { ok: false, netCost: 0, reason: 'That part does not fit this slot.' }
+    }
+    if (part && (part.unlockedAtMissions ?? 0) > player.missionsDone && !earnedRocketParts(player).includes(part.id)) {
+      return { ok: false, netCost: 0, reason: 'Fly more missions to unlock this part.' }
+    }
+    netCost += (nextId ? workshopPartPrice(nextId, player) : 0) - (prevId ? workshopPartPrice(prevId, player) : 0)
   }
-  if (netCost > s.player.francs) return { state: s, ok: false }
+  if (netCost > player.francs) return { ok: false, netCost, reason: 'Not enough funds for this refit.' }
+  const safeguard = firstOutpostPurchaseRefusal({ player, cost: netCost, loadoutAfter: installed as Player['shipCustomizerParts'] })
+  if (safeguard) return { ok: false, netCost, reason: safeguard }
+  return { ok: true, netCost, reason: null }
+}
+
+export function applyConfirmShipCustomizerBuild(
+  s: GameState,
+  installed: Partial<Record<ShipRoomKind, string>>,
+  _prevInstalled: Partial<Record<ShipRoomKind, string>>,
+): { state: GameState; ok: boolean } {
+  const check = shipCustomizerBuildCheck(s.player, installed)
+  if (!check.ok) return { state: s, ok: false }
   return {
     ok: true,
     state: {
       ...s,
       player: {
         ...s.player,
-        francs: s.player.francs - netCost,
+        francs: s.player.francs - check.netCost,
         shipCustomizerParts: installed,
       },
     },

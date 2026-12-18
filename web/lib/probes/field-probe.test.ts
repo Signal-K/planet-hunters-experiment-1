@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { EventBus, getBody, Simulation } from '@takeon/engine'
+import { EventBus, getBody, preloadCore, Simulation } from '@takeon/engine'
 import { DEFAULT_STATE, mergeRemoteState, normalizeState } from '@/lib/game-state'
 import { DEBRIS_PRESETS } from '@/lib/data/sky-events'
 import { bestSighting, cameraCovers, FIELD_PROBE, mergeProbeObservations, probeRatePerMinute, probeShowerAt, probeWeatherRates, type ProbeObservation } from './field-probe'
@@ -46,7 +47,9 @@ describe('fixed meteor camera', () => {
     const merged = mergeRemoteState(current, { ...DEFAULT_STATE, player: { ...DEFAULT_STATE.player, probeObservations: { [second.id]: second } } })
     expect(Object.keys(merged.player.probeObservations ?? {}).sort()).toEqual(['remote-1', 'watch-1'])
   })
-  it('receives real core impacts during a wheel-free watch without moving', () => {
+  it('receives real core impacts during a wheel-free watch without moving', async () => {
+    const wasmBytes = readFileSync('public/takeon-engine/takeon-0.3.0-solar.1.wasm')
+    await preloadCore({ wasmBytes })
     const body = { ...getBody('moon')!, weather: probeWeatherRates(getBody('moon')!, leonids, Date.parse(leonids.peakUtc)) }
     const events = new EventBus(), impacts: unknown[] = []
     events.on('meteorImpact', payload => impacts.push(payload))
