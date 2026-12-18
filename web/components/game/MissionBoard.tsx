@@ -762,7 +762,7 @@ export default function MissionBoard({
   const agencyOrbitReach = agencyReachOrbit(player)
   const surfaceReady = !!picked && locationStage(player, picked.id, hasFlybyMission(catalog, picked.id)) === 'surface'
   const surfaceUnavailable = picked?.id === 'venus'
-    ? 'Venus surface work is locked: no pressure-rated landing kit is available in the Workshop yet.'
+    ? 'Venus is orbit-only: no pressure-rated landing kit is available in the Workshop, so landers and outposts are not supported there.'
     : null
   const surfaceUnsupported = !!picked && (picked.archetype === 'gas-giant' || picked.id === 'venus' || !supportsSolarField(picked.id))
   const unsupportedReason = picked?.archetype === 'gas-giant'
@@ -1105,7 +1105,6 @@ export default function MissionBoard({
         onOpenLanderWorkshop={openLanderWorkshop}
         onOpenOutpostPlan={openOutpostPlan}
         onPlanFreeFlight={() => { setPlannerForOutpost(false); setPlannerForParts(false); setPlannerOpen(true) }}
-        onPlanAnotherMission={() => setPlannerOpen(true)}
         onChooseTab={chooseTab}
       /> : null) : <div className={`${styles.sheet} ${tab === 'events' ? styles.eventSheet : styles.indexSheet}`}>
           {tab === 'events' && <button type="button" className={styles.eventBack} data-testid="events-back-map" onClick={() => chooseTab('free')}>‹ Back to map</button>}

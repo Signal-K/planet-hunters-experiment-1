@@ -10,18 +10,12 @@ import { hangarRocketDiscount } from '@/lib/data/building-levels'
 import { ROCKET_MODELS, type Mission, type RocketModel, type Target } from '@/lib/data'
 import { ROCKET_PRICES, } from '@/lib/data/economy'
 import type { Player } from '@/lib/game-types'
-import { onboardingMissionDone } from '@/lib/systems/FlightPlanSystem'
-
-/** Training is over once the onboarding mission is flown (or, for older saves, any mission is done). */
-export function pastRocketTraining(player: Pick<Player, 'flightPlan' | 'missionsDone'>): boolean {
-  return onboardingMissionDone(player.flightPlan) || (player.missionsDone ?? 0) > 0
-}
-
 export type RocketPriceContext = { payloadType?: string }
 type PricePlayer = Pick<Player, 'flightPlan' | 'missionsDone'> & Partial<Pick<Player, 'placed' | 'agencyLevels' | 'controlBuilt'>>
 
 export function rocketPrice(rocket: Pick<RocketModel, 'costFrancs'>, player: PricePlayer, context: RocketPriceContext = {}): number {
-  const list = rocket.costFrancs > 0 ? rocket.costFrancs : pastRocketTraining(player) ? ROCKET_PRICES.explorerAfterTraining : 0
+  // Every flight needs a paid build, including the starter Explorer on a fresh account.
+  const list = rocket.costFrancs > 0 ? rocket.costFrancs : ROCKET_PRICES.explorerAfterTraining
   return Math.round(ROCKET_PRICE_MODIFIERS.reduce((price, modifier) => price * modifier.factor(player, context), list))
 }
 
@@ -195,8 +189,8 @@ function missionCargoNeed(mission: Mission): number {
 }
 
 /**
- * What a rocket costs this player now. Liam, 01.11: after the tutorial a rocket ALWAYS costs something, so a
- * model listed at no cost (the starter Explorer) is charged a set build price once training is over.
+ * What a rocket costs this player now. Liam, 01.11: a rocket ALWAYS costs something, so a
+ * model listed at no cost (the starter Explorer) is charged the same fixed build price on every flight.
  */
 /** Missions flown before a rocket starts costing more, and the extra per mission after that (SSL-892). Tunable. */
 const ROCKET_PROGRESS_GRACE_MISSIONS = 10

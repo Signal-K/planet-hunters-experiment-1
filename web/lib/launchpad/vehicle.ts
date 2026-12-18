@@ -130,6 +130,22 @@ export function landerPartId(loadout: BuilderLoadout): string | undefined {
   return partIdForSlot(loadout, BUILDER_SLOTS[5])
 }
 
+/**
+ * The staged vehicle for this exact mission and target. A selection left over
+ * from another job never counts as prepared, so changing target cannot reuse
+ * the previous rocket or its payload.
+ */
+export function activeStagedRocket(
+  player: Pick<Player, 'stagedRockets' | 'selectedStagedRocketId'>,
+  missionId: string | null | undefined,
+  targetId: string | null | undefined,
+): StagedRocket | undefined {
+  if (!missionId || !targetId) return undefined
+  const forJob = (vehicle: StagedRocket) => vehicle.missionId === missionId && vehicle.targetId === targetId
+  return player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId && forJob(vehicle))
+    ?? player.stagedRockets?.find(forJob)
+}
+
 export function assembledVehicle(input: {
   id: string
   rocketId: string

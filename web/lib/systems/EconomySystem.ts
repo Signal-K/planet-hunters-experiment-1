@@ -11,7 +11,7 @@ import type { GameState } from '@/lib/game-types'
 import { writeResearchStamp } from '@/lib/game-state-write'
 import { STRUCTURE_PRICES } from '@/lib/data/economy'
 import { nextGroundTelescopeId } from './InstrumentFeedSystem'
-import type { ShipRoomKind, RocketModel, } from '@/lib/data'
+import type { ShipRoomKind, RocketModel, Mission } from '@/lib/data'
 import { rocketConfigForModel } from '@/lib/data'
 import { recipeIsAffordable, rocketCompositionForId, rocketStageRecoveryForId } from '@/lib/data/rocket-composition'
 import { MINERAL_META, isArtifactMineralId, CLIENT_SLOTS, OPEN_MARKET_SELL_RATE, SURFACE_SILO_CAPACITY, customizerPartById, } from '@/lib/data'
@@ -175,8 +175,16 @@ export function applyBuildGroundTelescope(s: GameState): GameState {
 
 /** Buy the rocket a mission will fly. Francs used to be deducted inline in
  *  `useGameLoop`; every purchase in the game now goes through this file. */
-export function applyPurchaseRocket(s: GameState, rocket: RocketModel): GameState {
-  const price = rocketPrice(rocket, s.player, { payloadType: MISSIONS.find(m => m.id === s.missionId)?.payload?.type })
+function purchaseMission(s: GameState, missionOverride?: Mission | null): Mission | null {
+  if (missionOverride !== undefined) return missionOverride
+  return s.player.dailyClientPool?.missions.find(mission => mission.id === s.missionId)
+    ?? MISSIONS.find(mission => mission.id === s.missionId)
+    ?? null
+}
+
+export function applyPurchaseRocket(s: GameState, rocket: RocketModel, missionOverride?: Mission | null): GameState {
+  const mission = purchaseMission(s, missionOverride)
+  const price = rocketPrice(rocket, s.player, { payloadType: mission?.payload?.type })
   if (s.player.francs < price) return s
   const missionId = s.missionId ?? 'unassigned'
   const targetId = s.targetId ?? 'unassigned'
@@ -189,7 +197,7 @@ export function applyPurchaseRocket(s: GameState, rocket: RocketModel): GameStat
     missionId,
     targetId,
     deliveryTargetId: s.deliveryTargetId,
-    payload: MISSIONS.find(mission => mission.id === s.missionId)?.payload ?? null,
+    payload: mission?.payload ?? null,
     loadout: asLoadout(s.player.shipCustomizerParts),
     stage: 'stack' as const,
   }
@@ -221,11 +229,12 @@ export function applyPurchaseRocket(s: GameState, rocket: RocketModel): GameStat
  * blueprint screen is allowed to be optimistic while saves hydrate, but it
  * must never turn a rejected build into an unexplained no-op.
  */
-export function rocketPurchaseRefusal(s: GameState, rocket: RocketModel): string | null {
+export function rocketPurchaseRefusal(s: GameState, rocket: RocketModel, missionOverride?: Mission | null): string | null {
   // SSL-450: the launch review (screen 'fab') is where a vehicle is prepared.
   if (s.screen !== 'rocket-buy' && s.screen !== 'fab' && s.screen !== 'targets' && s.screen !== 'hangar') return 'Return to the launch review before building.'
   if (!s.missionId || !s.targetId) return 'Choose a contract destination before building a rocket.'
-  const price = rocketPrice(rocket, s.player, { payloadType: MISSIONS.find(m => m.id === s.missionId)?.payload?.type })
+  const mission = purchaseMission(s, missionOverride)
+  const price = rocketPrice(rocket, s.player, { payloadType: mission?.payload?.type })
   // Never charge twice for the same job: a vehicle of this model already staged for this contract is the one that flies.
   const alreadyStaged = (s.player.stagedRockets ?? []).some(v => v.rocketId === rocket.id && v.missionId === s.missionId
     && v.targetId === s.targetId && (v.location === 'hangar' || v.location === 'launchpad'))

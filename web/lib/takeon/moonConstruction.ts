@@ -35,5 +35,21 @@ export function outpostConstruction(state: MissionState | null, zone: MissionZon
   }
 }
 
+/**
+ * Delivered fields cannot drill more silica. Fusing the silica reserved for the
+ * solar array would leave the foundation without power and lock the outpost.
+ */
+export function glassFusionLocked(input: {
+  silica: number
+  silicaPerGlass: number
+  powerSilica: number
+  hasPower: boolean
+  deliveredOnly: boolean
+}): boolean {
+  if (!input.deliveredOnly || input.hasPower) return false
+  const reserve = Math.max(0, input.powerSilica)
+  return input.silica >= input.silicaPerGlass && input.silica - input.silicaPerGlass < reserve
+}
+
 /** Backwards-compatible name for the original Moon-only helper. */
 export const moonConstruction = outpostConstruction

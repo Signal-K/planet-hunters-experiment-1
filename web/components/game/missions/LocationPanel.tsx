@@ -82,7 +82,6 @@ export interface LocationPanelProps {
   onOpenLanderWorkshop: () => void
   onOpenOutpostPlan: () => void
   onPlanFreeFlight: () => void
-  onPlanAnotherMission: () => void
   onChooseTab: (tab: 'contracts') => void
 }
 
@@ -96,8 +95,7 @@ export function LocationPanel({
   agencyCards, displayedClientCards, blockedHere, structuresHere, canPlanFreeFlight, tutorialBlocked,
   outpostQuote, now, anomalyNow, constructionPanel, miningSettlementPanel, planner,
   onBackToMap, onChooseLocationTarget, onClearSourceMineral, onAccept, onPickTarget, onScanTarget,
-  onResumeCurrentMission, onClose, onOpenLanderWorkshop, onOpenOutpostPlan, onPlanFreeFlight,
-  onPlanAnotherMission, onChooseTab,
+  onResumeCurrentMission, onClose, onOpenLanderWorkshop, onOpenOutpostPlan, onPlanFreeFlight, onChooseTab,
 }: LocationPanelProps) {
   const isTrackedScan = (targetId: string | null | undefined) => !!targetId
   const startStep = (step: ProgramStep) => {
@@ -116,8 +114,6 @@ export function LocationPanel({
     {sourceMineralName && <p className={styles.dockBrief}>Showing locations with {sourceMineralName}. <button type="button" onClick={onClearSourceMineral}>Show all locations</button></p>}
 
     {planner ? planner : locationName && picked && <div className={styles.locationMissions}>
-      {constructionPanel}
-      {miningSettlementPanel}
       <section className={styles.locationProgression} aria-label={`${locationName} progress`} data-testid="location-next-action">
         <h3>Scan · flyby · orbiter · lander · outpost</h3>
         <ol className={styles.locationProgressSteps} aria-label="Outpost progression">
@@ -134,7 +130,7 @@ export function LocationPanel({
             : standaloneLandingRecorded ? partsDelivered ? `Construction parts reached the ${picked.name} prime site. Open site construction to place the habitat foundation.` : `Touchdown recorded at ${picked.name} · prime site. Send construction parts here before assembling an outpost.`
             : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked.id
               ? `The current scan is still at ${catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? player.activeScan.targetId}. Resume it before charting ${locationName}.`
-              : !pickedReachable && !scanInProgressHere ? `Out of reach for your ${agencyRocketName}: it reaches orbit ${agencyOrbitReach}, and ${picked.name} needs orbit ${picked.orbit}. Choose a closer location or research a larger hull.`
+              : !pickedReachable && !scanInProgressHere ? `Out of reach for your ${agencyRocketName}: it reaches orbit ${agencyOrbitReach}, and ${picked.name} needs orbit ${picked.orbit}. Choose a closer location or add range parts to your rocket.`
               : 'Chart this location to unlock its flyby, orbiter, lander and outpost missions.'
             : !surfaceReady ? selectedFlybyStep && !flybyComplete(player, picked.id) ? selectedFlybyStep.lockLine ?? `Fly by ${locationName} first.`
               : selectedOrbiterStep?.lockLine ?? `Deploy the orbital probe at ${locationName} before landing.`
@@ -151,9 +147,9 @@ export function LocationPanel({
               ? <button type="button" data-testid="location-next-scan" disabled={!pickedReachable && !scanInProgressHere} aria-describedby="location-next-summary" onClick={() => onScanTarget(picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button>
               : <button type="button" data-testid="location-next-scan-launch" disabled={!pickedReachable} aria-describedby="location-next-summary" onClick={() => onAccept('story-planet-scan-satellite-launch', picked.id)}>Launch scanning satellite</button>
           : !surfaceReady ? selectedFlybyStep && !flybyComplete(player, picked.id)
-            ? <button type="button" data-testid="location-next-flyby" onClick={() => onAccept(selectedFlybyStep.id)}>{selectedFlybyStep.state === 'locked' ? 'Review flyby flight' : `Fly by ${locationName}`}</button>
+            ? <button type="button" data-testid="location-next-flyby" disabled={selectedFlybyStep.state === 'locked'} onClick={() => onAccept(selectedFlybyStep.id)}>{selectedFlybyStep.state === 'locked' ? 'Flyby locked' : `Fly by ${locationName}`}</button>
             : selectedOrbiterStep
-              ? <button type="button" data-testid="location-next-orbiter" onClick={() => onAccept(selectedOrbiterStep.id)}>{selectedOrbiterStep.state === 'locked' ? 'Review orbital insertion' : `Insert orbiter · ${locationName}`}</button>
+              ? <button type="button" data-testid="location-next-orbiter" disabled={selectedOrbiterStep.state === 'locked'} onClick={() => onAccept(selectedOrbiterStep.id)}>{selectedOrbiterStep.state === 'locked' ? 'Orbiter locked' : `Insert orbiter · ${locationName}`}</button>
               : <span role="status">No orbital insertion mission is available here yet.</span>
           : surfaceUnsupported ? alternateLandingTarget
             ? <button type="button" data-testid="location-next-alternate" onClick={() => onChooseLocationTarget(alternateLandingTarget)}>Next supported landing site · {alternateLandingTarget.name}</button>
@@ -167,6 +163,8 @@ export function LocationPanel({
         {legacyLandingRecorded && surfaceReady && !surfaceUnsupported && landerUnlocked && landerFitted && !standaloneLandingRecorded && !landedAtLocation && !outpostBuilt && <button type="button" data-testid="location-next-outpost" onClick={onOpenOutpostPlan}>Reopen rover outpost site</button>}
         {outpostQuote?.issues.length && surfaceReady && !surfaceUnsupported && landerFitted && <p data-testid="location-plan-requirement">Flight check: {outpostQuote.issues[0]}</p>}
       </section>
+      {constructionPanel}
+      {miningSettlementPanel}
       {structuresHere.length > 0 && <section className={styles.locationProgression} data-testid="location-structures">
         <h3>Outpost structures</h3>
         <ul className={styles.structureList}>
@@ -216,7 +214,6 @@ export function LocationPanel({
               <details><summary>Mission details</summary><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{gate && <p>{gate.line}</p>}</details>
             </article>
           })}
-          {canPlanFreeFlight && <button type="button" onClick={onPlanAnotherMission}>Plan another mission</button>}
         </div>
       </details>}
       {blockedHere.length > 0 && <section data-testid="location-blocked-missions">

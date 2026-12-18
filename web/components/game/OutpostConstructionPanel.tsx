@@ -54,17 +54,20 @@ export function OutpostConstructionPanel({ target, zone, guest, owner, receipts,
     <h3>{target.name} · {zone} construction site</h3>
     {stock.habitat ? <p>Habitat built at this site.</p> : stock.frame ? <><p>Foundation placed. {stock.hasPower ? 'Site power installed.' : 'Solar array materials needed to power the habitat.'}</p>
       {!stock.hasPower && <ul>{stock.power.map(p => <li key={p.resource}>{p.resource} · {p.available}/{p.required} · {p.short} more needed</li>)}</ul>}</> : <>
-      <p>Construction shipments</p>
-      <ul>{minerals.map(m => <li key={m}>{materials[m]} · {delivered[m] ?? 0}/{CONSTRUCTION_PARTS_REQUIREMENTS[m]} delivered · {Math.max(0, CONSTRUCTION_PARTS_REQUIREMENTS[m] - (delivered[m] ?? 0))} more needed</li>)}</ul>
-      <p>Habitat foundation · stock / recipe</p>
+      <p>Construction parts delivered (aluminium, silicon, nickel)</p>
+      <ul>{minerals.map(m => {
+        const have = delivered[m] ?? 0, need = CONSTRUCTION_PARTS_REQUIREMENTS[m]
+        return <li key={m}>{materials[m]} · {have}/{need} delivered · {have >= need ? 'complete' : `${need - have} more needed`}</li>
+      })}</ul>
+      <p>Habitat foundation · stock on site / recipe</p>
       <ul>
-        <li>Iron plate · {stock.plates}/{stock.cost['iron-plate']} · {stock.shortages.aluminium} more aluminium needed</li>
-        <li>Glass · {stock.glass}/{stock.cost.glass} · {stock.silica} silica on site · {stock.silicaPerGlass} silica makes 1 glass · {stock.shortages.silicon} more silicon needed</li>
-        <li>Titanium · {stock.titanium}/{stock.cost.titanium} · {stock.shortages.nickel} more nickel needed</li>
+        <li>Iron plate · {stock.plates}/{stock.cost['iron-plate']} on site · {stock.shortages.aluminium} more aluminium needed</li>
+        <li>Glass · {stock.glass}/{stock.cost.glass} on site · {stock.silica} silica on site ({stock.silicaPerGlass} silica per glass) · {stock.shortages.silicon} more silicon needed</li>
+        <li>Titanium · {stock.titanium}/{stock.cost.titanium} on site · {stock.shortages.nickel} more nickel needed</li>
       </ul>
     </>}
     {canAct && (stock.habitat || stock.frame || ready
-      ? <button type="button" onClick={() => setBuilding(true)}>{stock.habitat ? 'Open built habitat' : stock.frame ? 'Continue construction' : 'Open site construction'}</button>
+      ? <button type="button" onClick={() => setBuilding(true)}>Open site construction</button>
       : onPlan && <button type="button" data-testid="location-next-parts" onClick={onPlan}>Plan construction-parts delivery</button>)}
   </section>
 }

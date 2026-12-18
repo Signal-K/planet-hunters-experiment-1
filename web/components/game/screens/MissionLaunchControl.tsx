@@ -12,7 +12,7 @@ import type { useGame } from '@/game-context'
 import { isOwnProgramMission, SELF_DIRECTED_MINING_MISSION_ID, ROCKET_MODELS } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { asLoadout } from '@/lib/launchpad/rocketBuilder'
-import { landerPartId, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { activeStagedRocket, landerPartId, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { rocketConfigForModel, rocketPadLevel } from '@/lib/data/rockets'
 import { rocketPrice } from '@/lib/rockets'
 import { formatCurrency } from '@/lib/format'
@@ -40,11 +40,12 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
   useEffect(() => {
     takeon.syncVehicle(padVehicle.rocketId, padVehicle.loadout)
   }, [padVehicle.rocketId, padLoadoutKey, takeon.syncVehicle]) // eslint-disable-line react-hooks/exhaustive-deps
-  const staged = player.stagedRockets?.some(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.location === 'launchpad') ?? false
+  const jobVehicle = activeStagedRocket(player, mission?.id, target?.id)
+  const staged = jobVehicle?.location === 'launchpad'
   const roverPlan = isRoverSetupPlan(mission?.customPlan, target?.id ?? '', player)
   const roverDispatchReady = isLoadedRoverReadyForDispatch(mission?.customPlan, target?.id ?? '', player)
   const rocketChoices = ROCKET_MODELS.filter(model => !model.locked && model.missionsRequired <= player.missionsDone && rocketPadLevel(model) <= agencyTier(player, 'launch')).map(model => {
-    const alreadyBuilt = player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId && vehicle.rocketId === model.id)
+    const alreadyBuilt = jobVehicle?.rocketId === model.id ? jobVehicle : undefined
     const availableVehicle = player.stagedRockets?.find(vehicle => vehicle.rocketId === model.id && vehicle.missionId === mission?.id && vehicle.targetId === target?.id)
     let rocket = alreadyBuilt?.rocket ?? availableVehicle?.rocket ?? rocketConfigForModel(model)
     if (mission?.payload?.type === 'rover') rocket = { ...rocket, drill: 'cargo-module-t1' }
@@ -60,7 +61,7 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
       catalog: game.catalog,
     }).ok
     const price = rocketPrice(model, player, { payloadType: mission?.payload?.type })
-    return { model, availableVehicle, compatible, price, selected: model.id === (player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId)?.rocketId) }
+    return { model, availableVehicle, compatible, price, selected: model.id === jobVehicle?.rocketId }
   })
   if (!mission || !target) return null
   const reviewRows = missionReviewRows(mission, { targetId: target.id, deliveryTargetId: game.deliveryTargetId, rocket: game.rocket }, game.catalog)
@@ -81,27 +82,28 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
     <main className={styles.scene} data-testid="mission-launch-control" data-kind={isOwnProgramMission(mission) ? 'agency' : 'client'}>
       <header className={styles.header}>
         <button type="button" onClick={roverPlan ? returnToRoverSite : () => game.go('missions')}>{roverPlan ? `← ${target.name} site` : '← Map'}</button>
-        <p>{roverDispatchReady ? 'Rover staged · dispatch next' : roverPlan ? 'Rover setup' : blockedReason ? 'Not ready yet' : 'Ready to launch'}</p>
+        <p>{roverDispatchReady ? 'Rover staged · dispatch next' : roverPlan ? 'Rover setup' : blockedReason ? 'Not ready yet' : !staged ? 'Build a rocket to launch' : 'Ready to launch'}</p>
       </header>
       <div className={styles.layout}>
         <div className={styles.preview}>
           <LaunchPadView modelId={modelId} rocketImage={staged ? rocketImage : undefined} />
-          <div className={styles.siteLabel}><span>Launch site</span><strong>{rocketName}</strong><span>{staged ? 'On the pad' : 'Preparing vehicle'}</span></div>
+          <div className={styles.siteLabel}><span>Launch site</span><strong>{rocketName}</strong><span>{staged ? 'On the pad' : 'Not built yet'}</span></div>
         </div>
         <section className={styles.mission} aria-label="Mission briefing">
           <p className={styles.kicker}>Your trip</p>
           <h1>{title}</h1>
           <p className={styles.destination}>{roverDispatchReady ? 'Next step' : roverPlan ? 'Rover payload destination' : 'Going to'} <strong>{roverDispatchReady ? `${target.name} · ${roverZone} site dispatch` : target.name}</strong></p>
-          {roverDispatchReady && <p className={styles.hold} role="status">{player.stagedRockets?.find(vehicle => vehicle.id === player.selectedStagedRocketId)?.payload?.name ?? 'Surface rover'} is staged on the pad for your saved {roverZone} {target.name} site. Return to that site to dispatch it; a mining flight is not needed.</p>}
+          {roverDispatchReady && <p className={styles.hold} role="status">{jobVehicle?.payload?.name ?? 'Surface rover'} is staged on the pad for your saved {roverZone} {target.name} site. Return to that site to dispatch it; a mining flight is not needed.</p>}
           {roverPlan && !roverDispatchReady && <p className={styles.hold} role="status">Load the selected {target.name} vehicle with a rover payload before continuing to site dispatch.</p>}
           {!roverPlan && <dl>
             {reviewRows.filter(row => row.label.toLowerCase() !== 'destination' && !(row.label.toLowerCase() === 'cargo' && (mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.customPlan?.work === 'mine'))).map((row, index) => <div key={`${row.label}-${index}`}><dt>{row.label.toLowerCase() === 'operation' ? 'Job' : row.label}</dt><dd>{row.value === 'Mine materials' ? 'Mine' : row.value}</dd></div>)}
           </dl>}
           {!roverDispatchReady && rocketChoices.length > 0 && <section className={styles.rocketChoices} aria-label="Choose launch rocket">
-            <strong>Choose your rocket</strong>
-            {rocketChoices.map(({ model, availableVehicle, compatible, price, selected }) => <button key={model.id} type="button" disabled={!compatible || selected} aria-pressed={selected} onClick={() => availableVehicle ? game.onMoveStagedRocket(availableVehicle.id) : game.onPurchaseRocket(model.id)}>
+            <strong>{!staged && !rocketChoices.some(choice => choice.availableVehicle) ? 'Build your rocket' : 'Choose your rocket'}</strong>
+            {rocketChoices.map(({ model, availableVehicle, compatible, price, selected }) => <button key={model.id} type="button" data-testid={`rocket-choice-${model.id}`} disabled={!compatible || selected} aria-pressed={selected} onClick={() => availableVehicle ? game.onMoveStagedRocket(availableVehicle.id) : game.onPurchaseRocket(model.id)}>
               {model.name} · {selected ? 'Selected' : !compatible ? 'Does not fit' : availableVehicle ? 'Choose stored rocket' : `Build · ${formatCurrency(price, { compact: true })}`}
             </button>)}
+            {!staged && rocketChoices.some(choice => choice.compatible && !choice.availableVehicle) && <p className={styles.hold} data-testid="rocket-build-hint">Building charges Francs and moves the rocket to the pad.</p>}
           </section>}
           {interior && <details className={styles.interior}><summary>View inside {rocketName}</summary><img src={interior} alt={`${rocketName} interior cutaway`} /></details>}
           {blockedReason && !launched && <p className={styles.hold} role="status">{blockedReason}</p>}

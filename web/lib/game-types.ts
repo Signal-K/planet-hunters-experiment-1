@@ -581,7 +581,6 @@ export interface GameActions {
   setSubsurfaceView: (v: boolean) => void
   onPickMission: (id: string, destinationId?: string, next?: 'workshop') => void
   onPickTarget: (id: string) => void
-  prepareAgencyRocket: () => void
   onPurchaseRocket: (rocketId: string) => void
   /** `pinLoadout` re-pins the current Workshop fit when the bay rolls this vehicle out again. */
   onMoveStagedRocket: (stagedRocketId: string, options?: { pinLoadout?: boolean }) => void

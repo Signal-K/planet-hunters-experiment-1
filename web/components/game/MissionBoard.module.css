@@ -1291,7 +1291,7 @@ button.take:disabled { background: #34363c; color: #a3a29d; }
 .locationPanel .locationHistory li { padding: 3px 0; font: 500 14px/1.35 var(--ln-font-body); }
 .locationPanel .locationProgression { display: grid; gap: 10px; padding: 12px; border: 1px solid rgba(175, 221, 240, .25); background: rgba(21, 41, 56, .82); }
 .locationPanel .locationProgression h3 { margin: 0; color: #f1f1ed; font: 750 14px/1.25 var(--ln-font-display); letter-spacing: .06em; text-transform: uppercase; }
-.locationPanel .locationProgressSteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; list-style: none; }
+.locationPanel .locationProgressSteps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin: 0; padding: 0; list-style: none; }
 .locationPanel .locationProgressSteps li { display: grid; gap: 4px; min-width: 0; padding: 7px 5px; border-top: 2px solid #636b75; color: #d5d7da; background: rgba(0, 0, 0, .18); font: 750 14px/1.15 var(--ln-font-display); text-transform: uppercase; }
 .locationPanel .locationProgressSteps li[data-state='done'] { border-color: #84cfad; color: #eef7f0; }
 .locationPanel .locationProgressSteps li[data-state='current'] { border-color: #86d9eb; color: #fff; }

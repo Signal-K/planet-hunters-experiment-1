@@ -17,8 +17,10 @@ All setup states use the canonical `/game/missions` URL. The internal `GameState
    - Result: `rocket-buy`, or `fab` when a prepared vehicle is already assigned to that exact mission and target.
 3. `rocket-buy`
    - Input: selected mission and target, compatible unlocked `ROCKET_MODELS`, and Franc balance.
-   - Company rocket action: `game.onPurchaseRocket(rocketId)` charges the shipment once and creates a distinct physical vehicle in the Hangar.
+   - Company rocket action: `game.onPurchaseRocket(rocketId)` charges the shipment once and creates a distinct physical vehicle in the Hangar. **Every mission type** — scanning satellite, flyby, orbiter, lander, rover and construction-parts delivery — starts here when no compatible vehicle is already staged for that mission and target; there is no free auto-assigned agency rocket. The starter Explorer is charged the fixed ₣4.0M build price on a fresh account.
+   - Price and staged payload use the resolved runtime mission (static catalog, daily pool, saved plan or scan-target variant), so rover hardware premiums and custom payloads match the job.
    - A compatible vehicle assigned to another prepared mission is presented as an explicit move: `game.onMoveStagedRocket(vehicleId)` changes its assignment without another charge and releases its former preparation. `onPurchaseRocket` remains available to build another same-class vehicle without changing the former mission.
+   - The screen shows `Build your rocket`, `Not built yet`, the price on each build button (`Build · ₣X`) and the note that building charges Francs and moves the rocket to the pad. The primary action stays disabled as `Build a rocket first` until a vehicle is on the pad.
 4. `fab`
    - Input: mission, target, configured rocket, parts, skills, crew readiness, and pending vehicle location.
    - Gate: `validateBuild(...)` plus `crewRequirementStatus(...)` when crew is required.
@@ -28,8 +30,8 @@ All setup states use the canonical `/game/missions` URL. The internal `GameState
 ## State ownership
 
 - Flow mutation lives in `lib/contexts/useGameLoop.ts`.
-- Rocket purchase/fabrication mutation lives in `lib/systems/EconomySystem.ts`.
-- Mission, target, rocket, and the `player.stagedRockets` prepared-vehicle ledger live in `GameState` and persist through the existing game-state sync path. The old single pending fields mirror the currently inspected vehicle for legacy surfaces only.
+- Rocket purchase/fabrication mutation lives in `lib/systems/EconomySystem.ts`. The launchpad roll-out (`fab`) only runs after `applyPurchaseRocket`, a stored-vehicle move or the legacy hangar transfer; setup never stages a rocket by itself.
+- Mission, target, rocket, and the `player.stagedRockets` prepared-vehicle ledger live in `GameState` and persist through the existing game-state sync path. The old single pending fields mirror the currently inspected vehicle for legacy surfaces only. A staged vehicle counts only for the exact mission and target it was built for (`activeStagedRocket`); switching to another job clears the previous selection, so an old rocket never shows as ready or launches a different payload.
 - Tutorial coach selection and rendering live above this boundary in `GameScreenRouter.tsx` and `GameApp.tsx`.
 - URL canonicalization lives in `lib/game-route.ts`; the internal setup steps share the mission flow route.
 - `LaunchSequenceCanvas` owns the independent launch sky and the mission rocket. It calls `game.onLaunch()` only after ignition completes.

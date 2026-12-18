@@ -1,7 +1,8 @@
 import type { Player, Screen } from '@/lib/game-types'
 import { missionResumeScreen } from '@/lib/mission-resume'
-import { TARGETS } from '@/lib/data'
-import { rocketResearchId } from '@/lib/data/rockets'
+import { agencyTier } from '@/lib/agency/construction-translation'
+import { ROCKET_IDS, ROCKET_MODELS, TARGETS } from '@/lib/data'
+import { rocketPadLevel, rocketResearchId } from '@/lib/data/rockets'
 import { ROCKET_RESEARCH_XP } from '@/lib/research/rocket-research'
 import { canAgencyReachTarget } from '@/lib/rockets'
 import { orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
@@ -43,7 +44,7 @@ type NextStepPlayer = Pick<Player,
   'activeMission' | 'missionPhase' | 'activeScan' | 'planetScanSatelliteLaunchedAt'
   | 'chartedBodies' | 'probes' | 'completedMissions' | 'missionsDone'
   | 'explorationUnlocked' | 'researchXP' | 'unlockedBlueprints' | 'landedSites' | 'firstOutpostPlacedAt'
-  | 'placed' | 'agencyLevels' | 'controlBuilt' | 'shipCustomizerParts' | 'communityBonus'>
+  | 'clientMissions' | 'placed' | 'agencyLevels' | 'controlBuilt' | 'shipCustomizerParts' | 'communityBonus'>
 
 export const OPENING_BODY_ID = 'moon'
 export const OPENING_BODY_NAME = 'the Moon'
@@ -108,7 +109,7 @@ export function nextStep(player: NextStepPlayer): NextStep {
     id: 'outpost',
     eyebrow: 'STEP 5 · OUTPOST',
     title: `Start an outpost at ${placeName(landed)}`,
-    detail: 'Open the destination to see available construction deliveries and site actions.',
+    detail: `Open ${placeName(landed)} and use Open site construction to place the habitat foundation and power it.`,
     cta: 'View landing site',
     screen: 'missions',
     targetId: landed,
@@ -173,7 +174,9 @@ export function nextStep(player: NextStepPlayer): NextStep {
     }
   }
 
-  if ((player.researchXP ?? 0) >= SURVEYOR_RESEARCH_XP && !player.unlockedBlueprints?.includes(rocketResearchId('surveyor'))) {
+  const surveyor = ROCKET_MODELS.find(model => model.id === ROCKET_IDS.surveyor)
+  const surveyorPadReady = !!surveyor && rocketPadLevel(surveyor) <= agencyTier(player, 'launch')
+  if (surveyorPadReady && (player.researchXP ?? 0) >= SURVEYOR_RESEARCH_XP && !player.unlockedBlueprints?.includes(rocketResearchId('surveyor'))) {
     return {
       id: 'research',
       eyebrow: 'RESEARCH READY',
@@ -184,12 +187,14 @@ export function nextStep(player: NextStepPlayer): NextStep {
     }
   }
 
-  if (player.firstOutpostPlacedAt) {
+  const hasClientWork = Object.values(player.clientMissions ?? {}).some(count => count > 0)
+    || (player.completedMissions ?? []).some(record => !record.failed && !!record.clientName)
+  if (player.firstOutpostPlacedAt && !hasClientWork) {
     return {
       id: 'client-job',
       eyebrow: 'CLIENT WORK',
       title: 'Take your first client job',
-      detail: 'Clients pay francs for ore and cargo. A paid job turns a haul into an income.',
+      detail: 'Clients pay francs for ore and cargo. Open the contract list to pick a job that turns a haul into income.',
       cta: 'Open the board',
       screen: 'missions',
     }
@@ -199,7 +204,9 @@ export function nextStep(player: NextStepPlayer): NextStep {
     id: 'next-body',
     eyebrow: 'NEXT',
     title: 'Choose the next body',
-    detail: 'Chart another location your rocket can reach, or spend research XP in the Workshop to go farther.',
+    detail: player.firstOutpostPlacedAt
+      ? 'Take another client job, chart another reachable location, or add range parts to your rocket to go farther.'
+      : 'Chart another location your rocket can reach, or add range parts to your rocket to go farther.',
     cta: 'Open the map',
     screen: 'missions',
   }

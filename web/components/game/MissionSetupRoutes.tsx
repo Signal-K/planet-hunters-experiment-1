@@ -9,7 +9,7 @@ import type { useGame } from '@/game-context'
 import type { Screen } from '@/lib/game-types'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { asLoadout } from '@/lib/launchpad/rocketBuilder'
-import { assembledVehicleFromStaged, landerPartId, vehicleReadiness } from '@/lib/launchpad/vehicle'
+import { activeStagedRocket, assembledVehicleFromStaged, landerPartId, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { ROCKET_MODELS, buildHoldLine, rocketDisplayForConfig } from '@/lib/data'
 import { useMissionRelayModels } from '@/lib/hooks/useMissionRelayModels'
 import { requestMissionBoardEvent } from '@/lib/mission-board-nav'
@@ -35,11 +35,7 @@ interface MissionSetupRoutesProps {
 
 export default function MissionSetupRoutes({ screen, game, launchPending, onTransferToLaunchpad, onLaunch, onLaunchComplete, onMapSceneChange }: MissionSetupRoutesProps) {
   const relay = useMissionRelayModels({ catalog: game.catalog, missionsDone: game.player.missionsDone, explorationUnlocked: game.player.explorationUnlocked, francs: game.player.francs, player: game.player, sceneScope: game.sceneScope })
-  const selectedVehicle = game.player.stagedRockets?.find(vehicle => vehicle.id === game.player.selectedStagedRocketId)
-  const prepareAgencyRocket = game.prepareAgencyRocket
-  useEffect(() => {
-    if (screen === 'rocket-buy' || (screen === 'fab' && !selectedVehicle)) prepareAgencyRocket()
-  }, [screen, selectedVehicle, prepareAgencyRocket])
+  const selectedVehicle = activeStagedRocket(game.player, game.missionId, game.targetId)
 
   // Older saves may still hold a prepared vehicle in the hangar. The R1 route
   // never asks for a second confirmation: roll it onto the pad on mount.
@@ -111,7 +107,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
     </div>
   }
   const target = game.target
-  const preparing = !selectedVehicle || selectedVehicle.location !== 'launchpad'
+  const preparing = !!selectedVehicle && selectedVehicle.location !== 'launchpad'
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own
   // parts, so the job is checked against it, not against the design the builder would make for this job.
   const flyingVehicle = selectedVehicle ? assembledVehicleFromStaged(selectedVehicle, game.player) : null
@@ -144,7 +140,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
   // Nothing is built or launched that cannot do the job (Liam, 02.11).
   // SSL-842: Launch stays on screen through the lift-off; a second tap must not launch again.
   const actionDisabled = launchPending || !selectedVehicle || selectedVehicle.location === 'hangar' || !launchReady
-  const actionLabel = !launchReady ? "Can't launch" : preparing ? 'Preparing rocket' : 'Launch mission'
+  const actionLabel = !launchReady ? "Can't launch" : !selectedVehicle ? 'Build a rocket first' : preparing ? 'Preparing rocket' : 'Launch mission'
 
   return (
     <div data-testid="mission-launch-flow" className={styles.launchHost}>
@@ -157,7 +153,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
         primaryAction={onLaunch}
         modelId={selectedVehicle?.rocketId}
         rocketImage={flyingDisplay.img}
-        rocketName={flyingDisplay.name}
+        rocketName={selectedVehicle ? flyingDisplay.name : 'No rocket yet'}
       />}
       {launchPending && <LaunchSequenceCanvas rocketName={flyingDisplay.name} rocketImage={flyingDisplay.img} modelId={selectedVehicle?.rocketId} loadout={flyingVehicle?.loadout ?? loadout} vehicleStage={selectedVehicle?.stage ?? 'stack'} targetName={target.name} onComplete={onLaunchComplete} />}
     </div>

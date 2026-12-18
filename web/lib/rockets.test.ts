@@ -1,4 +1,5 @@
 import { DEFAULT_STATE } from './game-state'
+import { ROCKET_PRICES } from '@/lib/data/economy'
 import { describe, expect, it } from 'vitest'
 import { MISSIONS, ROCKET_MODELS, ROCKET_IDS, canonicalRocketId, rocketConfigForModel } from '@/lib/data'
 import type { Mission } from '@/lib/data'
@@ -9,6 +10,7 @@ import {
   rocketCompatibleWithMission,
   rocketJobRoles,
   rocketMissionFit,
+  rocketPrice,
   selectRocketForMission,
 } from './rockets'
 
@@ -24,6 +26,14 @@ const telescopeLaunch: Mission = {
   requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 },
   payout: { francs: 0, affinity: 0 },
 }
+
+describe('rocketPrice', () => {
+  it('charges the fixed build price for the starter Explorer even on a fresh account', () => {
+    const explorer = ROCKET_MODELS.find(rocket => rocket.id === ROCKET_IDS.explorer)!
+    expect(rocketPrice(explorer, DEFAULT_STATE.player)).toBe(ROCKET_PRICES.explorerAfterTraining)
+    expect(rocketPrice(explorer, { ...DEFAULT_STATE.player, missionsDone: 0 })).toBeGreaterThan(0)
+  })
+})
 
 describe('getRequiredRocketModel', () => {
   it('uses canonical runtime ids and resolves legacy ids only at the compatibility boundary', () => {

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ROCKET_MODELS, rocketPadLevel } from '@/lib/data'
 import { agencyTier } from '@/lib/agency/construction-translation'
-import { agencyRocket, rocketUnlocked } from '@/lib/rockets'
+import { agencyRocket, rocketPrice, rocketUnlocked } from '@/lib/rockets'
 import { rocketConfigForModel, rocketResearchId } from '@/lib/data/rockets'
 import { nextRocketResearch } from '@/lib/research/rocket-research'
 import { formatCurrency } from '@/lib/format'
@@ -79,7 +79,7 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const passport = week ? player.researchPassportWeeks?.[week] : undefined
   const weeklyPart = week ? weeklyRocketPart(week) : undefined
   const researchXp = Math.max(0, Math.floor(player.researchXP ?? 0))
-  const researchOffer = nextRocketResearch(rockets, player)
+  const researchOffer = nextRocketResearch(rockets.filter(model => rocketPadLevel(model) <= padLevel), player)
   const researchHull = () => {
     if (!researchOffer || researchXp < researchOffer.cost) return
     game.unlockBlueprint(rocketResearchId(researchOffer.model.id), 0, researchOffer.cost)
@@ -200,7 +200,11 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
         <strong>{selectedRocket.name}</strong><span>{selectedRocket.stats.cargo}U cargo</span><i /> <span>Orbit {selectedRocket.stats.maxOrbit}</span><i /> <span>Laser T{selectedRocket.stats.drillTier}</span>
       </div>
       <button type="button" className={styles.assembleButton} data-testid="workshop-assemble" onClick={assembleAndRollOut} disabled={!game.missionId || !game.targetId}>
-        {game.missionId && game.targetId ? 'Assemble & roll out' : 'Choose a mission to assemble'}
+        {!game.missionId || !game.targetId
+          ? 'Choose a mission to assemble'
+          : player.stagedRockets?.some(vehicle => vehicle.missionId === game.missionId && vehicle.targetId === game.targetId && vehicle.rocketId === selectedRocket.id)
+            ? 'Roll out existing rocket'
+            : `Build & roll out · ${formatCurrency(rocketPrice(selectedRocket, player, { payloadType: game.mission?.payload?.type }), { compact: true })}`}
       </button>
     </section>
 

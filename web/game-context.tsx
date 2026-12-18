@@ -542,7 +542,6 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       setLastCargo: loop.setLastCargo,
       onPickMission: loop.onPickMission,
       onPickTarget: loop.onPickTarget,
-      prepareAgencyRocket: loop.prepareAgencyRocket,
       onPurchaseRocket: loop.onPurchaseRocket,
       onMoveStagedRocket: loop.onMoveStagedRocket,
       onFabricateRocketPart: loop.onFabricateRocketPart,

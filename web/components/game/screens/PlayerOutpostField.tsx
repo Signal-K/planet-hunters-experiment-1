@@ -7,7 +7,7 @@ import { useGame } from '@/game-context'
 import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnMount'
 import styles from './PlayerOutpostField.module.css'
 import { takeonBodyForTarget } from '@/lib/takeon/bodies'
-import { outpostConstruction } from '@/lib/takeon/moonConstruction'
+import { glassFusionLocked, outpostConstruction } from '@/lib/takeon/moonConstruction'
 import { readSolarFieldIdentity } from '@/lib/takeon/solarFieldIdentity'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { pbLandnam } from '@/lib/pb-landnam'
@@ -19,7 +19,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const ref = useRef<TakeOnMountHandle>(null)
   const rover = useMemo(() => defaultSpec(), [])
   const [state, setState] = useState<MissionState | null>(null)
-  const [status, setStatus] = useState(requireDeliveredParts ? 'Fuse delivered silica into glass, then place the foundation on a clear adjacent tile.' : 'Move the rover with the arrows. Drill nearby ground to collect TakeOn materials.')
+  const [status, setStatus] = useState(requireDeliveredParts ? 'Fuse one glass from 2 silica, then place the foundation on a clear adjacent tile. Keep 2 silica for the solar array.' : 'Move the rover with the arrows. Drill nearby ground to collect TakeOn materials.')
   const [saving, setSaving] = useState(false)
   const [habitatSelected, setHabitatSelected] = useState(false)
   const verification = useRef(false)
@@ -30,7 +30,18 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const hasPower = !!state?.structures.some(structure => structure.type === 'solar-array' || structure.type === 'generator')
   const hasCache = !!state?.structures.some(structure => structure.type === 'cache')
   const siteZone = state && siteId.startsWith('solar:') ? readSolarFieldIdentity(state.coreSnapshot)?.zone : undefined
-  const deliveredFrameMaterialsReady = state && siteZone ? outpostConstruction(state, siteZone).prepared : (state?.rover.cargo['iron-plate'] ?? 0) >= 4 && (state?.rover.cargo.glass ?? 0) >= 2 && (state?.rover.cargo.titanium ?? 0) >= 2
+  const siteStock = state && siteZone ? outpostConstruction(state, siteZone) : null
+  const deliveredFrameMaterialsReady = siteStock ? siteStock.prepared : (state?.rover.cargo['iron-plate'] ?? 0) >= 4 && (state?.rover.cargo.glass ?? 0) >= 2 && (state?.rover.cargo.titanium ?? 0) >= 2
+  const powerSilica = siteStock?.power.find(item => item.resource === 'silica')?.required ?? 0
+  const fusionLocked = requireDeliveredParts && !!state && !siteStock
+    ? true
+    : glassFusionLocked({
+        silica: state?.rover.cargo.silica ?? 0,
+        silicaPerGlass: siteStock?.silicaPerGlass ?? 2,
+        powerSilica,
+        hasPower,
+        deliveredOnly: requireDeliveredParts,
+      })
   const foundationEnabled = foundationBuildEnabled({ shipmentGate: requireDeliveredParts, shipmentRecorded: partsDelivered, materialsReady: deliveredFrameMaterialsReady })
   const habitatStep = habitatConstructionStep({ hasFrame, selected: habitatSelected, hasPower, complete: habitatReady })
   const authenticatedField = localOnly || (!!game.authUserId && pbLandnam.authStore.record?.id === game.authUserId)
@@ -98,6 +109,10 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
     } finally { setSaving(false) }
   }
   const craft = (recipe: string, label: string) => {
+    if (recipe === 'glass' && fusionLocked) {
+      setStatus(`Keep ${powerSilica} silica for the solar array before fusing more glass.`)
+      return
+    }
     if (!ref.current?.craft(recipe)) setStatus(`Could not make ${label}. The rover needs the recipe materials and sufficient energy.`)
     else setStatus(`${label} refined from rover cargo.`)
     window.setTimeout(syncState, 200)
@@ -141,7 +156,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       <p aria-live="polite" aria-label="Rover cargo" data-testid="outpost-cargo" className={styles.cargo}>
         Rover cargo: {Object.entries(state?.rover.cargo ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0).map(([resource, amount]) => `${resource} ${amount}`).join(' · ') || 'empty'}
       </p>
-      <p className={styles.hint}>{requireDeliveredParts ? 'Construction parts are stored in this landing site. Fuse 2 silica into glass, place the habitat foundation, choose Habitat, then place the solar array to power it. Move the rover if the tile in front is blocked. The field saves construction progress as you work.' : 'This is the same saved landing site and rover. Drill local resource tiles, refine materials when needed, place the habitat foundation, choose Habitat, then power it. The TakeOn field saves construction progress as you work.'}</p>
+      <p className={styles.hint}>{requireDeliveredParts ? 'Construction parts are stored in this landing site. Fuse 1 glass from 2 silica, place the habitat foundation, choose Habitat, then place the solar array with the remaining 2 silica and 2 iron plates to power it. Move the rover if the tile in front is blocked. The field saves construction progress as you work.' : 'This is the same saved landing site and rover. Drill local resource tiles, refine materials when needed, place the habitat foundation, choose Habitat, then power it. The TakeOn field saves construction progress as you work.'}</p>
       {!requireDeliveredParts && target.id === 'moon' && <p className={styles.hint}>Local foundation recipe: crater highlands yield iron for 2 iron plates (4 iron total); silica-rich regolith yields 2 silica for 1 glass; metallic regolith yields titanium. These stay in this site's rover and do not count as the aluminium, silicon, and nickel shipment receipts required after a standalone touchdown.</p>}
       <div className={styles.controlRow}>
         <div role="group" aria-label="Move rover" className={styles.movePad}>
@@ -155,7 +170,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         {!fromDestination && !requireDeliveredParts && hasCache && <button type="button" className={styles.tap} data-testid="outpost-deposit-cargo" disabled={saving || (ref.current?.rover()?.cargoUsed ?? 0) === 0} onClick={() => void depositCargo()}>Store cargo in cache</button>}
         <button type="button" className={styles.tap} onClick={() => ref.current?.toggleView()}>Change view</button>
         {!requireDeliveredParts && <button type="button" className={styles.tap} data-testid="outpost-refine-plate" disabled={saving} onClick={() => craft('iron-plate', 'iron plate')}>Refine iron plate</button>}
-        <button type="button" className={styles.tap} data-testid="outpost-refine-glass" disabled={saving} onClick={() => craft('glass', 'glass')}>Fuse glass</button>
+        <button type="button" className={styles.tap} data-testid="outpost-refine-glass" disabled={saving || fusionLocked} onClick={() => craft('glass', 'glass')}>Fuse glass</button>
         <button type="button" className={styles.tap} data-testid="outpost-build-foundation" disabled={saving || !foundationEnabled || hasFrame || habitatReady} onClick={() => build('habitat-frame', 'habitat foundation')}>{habitatReady ? 'Habitat complete' : hasFrame ? 'Foundation placed' : requireDeliveredParts && !partsDelivered ? 'Await construction parts delivery' : requireDeliveredParts && !deliveredFrameMaterialsReady ? 'Prepare delivered foundation materials' : 'Place habitat foundation'}</button>
         {habitatStep === 'choose-habitat' && <button type="button" className={styles.tap} data-testid="outpost-choose-habitat" aria-pressed={habitatSelected} disabled={saving} onClick={() => { setHabitatSelected(true); setStatus(hasPower ? 'Habitat selected. The powered foundation is completing.' : 'Habitat selected. Place a solar array to power its completion.') }}>Choose Habitat</button>}
         {habitatStep !== 'complete' && <button type="button" className={styles.tap} data-testid="outpost-build-power" disabled={saving || habitatStep === 'foundation' || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat'} onClick={() => build('solar-array', 'solar array')}>{habitatStep === 'completing-habitat' ? 'Habitat completing · powered' : habitatStep === 'power-habitat' ? 'Power and complete Habitat' : 'Place foundation first'}</button>}

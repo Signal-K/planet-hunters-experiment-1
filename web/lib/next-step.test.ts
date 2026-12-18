@@ -44,12 +44,37 @@ describe('base next step', () => {
     expect(onlyOuter.targetId).toBeUndefined()
   })
 
-  it('offers the first outpost before sending the player to another flyby', () => {
+  it('offers the first outpost before sending the player to another flyby, with a specific site action', () => {
     const state = player({
       chartedBodies: { mars: { chartedAt: 1 }, moon: { chartedAt: 1 } },
       landedSites: { moon: { landedAt: 20, zone: 'prime' } },
     })
     expect(nextStep(state)).toMatchObject({ id: 'outpost', targetId: 'moon' })
+    expect(nextStep(state).detail).toContain('Open site construction')
+  })
+
+  it('moves past client work once a client mission is complete', () => {
+    const state = player({
+      firstOutpostPlacedAt: 100,
+      chartedBodies: { moon: { chartedAt: 1 } },
+      completedMissions: [{ id: 'flyby-moon' }, { id: 'orbiter-moon' }, { id: 'rover-landing-moon' }],
+      clientMissions: {},
+    })
+    expect(nextStep(state)).toMatchObject({ id: 'client-job' })
+    expect(nextStep({ ...state, clientMissions: { 'client-ore-1': 1 } })).toMatchObject({ id: 'next-body' })
+    expect(nextStep({ ...state, completedMissions: [...(state.completedMissions ?? []), { id: 'dcp-client', title: 'Client ore order', completedAt: 5, clientName: 'helios-propulsion-depot' }] })).toMatchObject({ id: 'next-body' })
+  })
+
+  it('does not push Surveyor research while the launchpad cannot host the hull', () => {
+    const state = player({
+      chartedBodies: { moon: { chartedAt: 1 } },
+      completedMissions: [{ id: 'flyby-moon' }, { id: 'orbiter-moon' }, { id: 'rover-landing-moon' }],
+      firstOutpostPlacedAt: 1,
+      clientMissions: { 'client-ore-1': 1 },
+      researchXP: 40,
+    })
+    expect(nextStep(state)).toMatchObject({ id: 'next-body' })
+    expect(nextStep({ ...state, placed: ['launchpad'], agencyLevels: { launch: 2 } })).toMatchObject({ id: 'research' })
   })
 
   it('requires an orbiter after flyby before offering a standalone landing', () => {
