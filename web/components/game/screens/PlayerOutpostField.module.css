@@ -1,0 +1,133 @@
+.field {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: auto minmax(220px, 1fr) minmax(0, auto);
+  gap: 10px;
+  padding: 12px;
+  overflow: hidden;
+  background: #090e18;
+  color: #eef4fb;
+  font-size: 14px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.header > div { min-width: 0; }
+
+.eyebrow {
+  color: #9fc8dc;
+  letter-spacing: .12em;
+  font-size: 14px;
+}
+
+.title {
+  margin: 4px 0;
+  font-size: 20px;
+  line-height: 1.15;
+}
+
+.fieldWrap {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid #34475b;
+  border-radius: 8px;
+}
+
+.fieldWrap .fieldMount {
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.controls {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #111c29;
+  border: 1px solid #34475b;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.controls p { margin: 0; }
+.status { color: #eef4fb; }
+.cargo,
+.hint { color: #b9c8d6; }
+
+.controlRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.movePad {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.tap {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 12px;
+  font-size: 14px;
+  line-height: 1.2;
+  border-radius: 6px;
+  border: 1px solid #58758b;
+  background: #173d56;
+  color: #f4efe4;
+  cursor: pointer;
+}
+
+.backButton { flex-shrink: 0; }
+
+.notice {
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 24px;
+  border: 1px solid #34475b;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.built { color: #9be5c3; }
+
+.field button:focus-visible {
+  outline: 2px solid #8fe7f3;
+  outline-offset: 2px;
+}
+
+.field button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+/* Short landscape screens: keep the field large beside a scrollable control
+   column instead of squeezing both into one vertical stack. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .field {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 44%);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
+  .header { grid-column: 1 / -1; }
+  .fieldWrap { grid-column: 1; grid-row: 2; }
+  .controls { grid-column: 2; grid-row: 2; padding: 8px 10px; }
+  .title { font-size: 19px; }
+}

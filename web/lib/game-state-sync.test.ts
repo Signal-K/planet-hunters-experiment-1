@@ -146,7 +146,7 @@ describe('resolveGameStateLoad', () => {
 
     const spent = normalizeAndRepair({ ...local, player: { ...local.player, stash: { iron: 3, aluminium: 0, silicon: 0, nickel: 0 } } })
     const afterSpend = mergeRemoteState(spent, remote)
-    expect(Object.fromEntries(Object.entries(afterSpend.player.stash).filter(([, amount]) => amount > 0))).toEqual({ iron: 3 })
+    expect(Object.fromEntries(Object.entries(afterSpend.player.stash ?? {}).filter(([, amount]) => amount > 0))).toEqual({ iron: 3 })
   })
 
   it('tops up a remote landed save merged into local progress without a landing', () => {

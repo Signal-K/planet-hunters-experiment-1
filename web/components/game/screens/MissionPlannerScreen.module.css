@@ -12,8 +12,8 @@
 .mapLabel { position: absolute; bottom: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; background: var(--ln-blueprint-ink); border-radius: 8px; pointer-events: none; }
 .console { min-width: 0; padding: 16px; overflow: auto; border-radius: 16px; background: color-mix(in srgb, var(--ln-blueprint-blue) 24%, var(--ln-blueprint-ink)); }
 .console label { display: flex; flex-direction: column; margin-bottom: 12px; gap: 4px; }
-.console .roverLoad { flex-direction: row; align-items: center; gap: 10px; }
-.console .roverLoad input { width: 20px; min-height: 20px; }
+.console .roverLoad { flex-direction: row; align-items: center; gap: 10px; min-height: 44px; }
+.console .roverLoad input { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; margin: 0; flex: 0 0 44px; accent-color: var(--ln-cyan); }
 .console select { width: 100%; }
 .intelligence { border-left: 2px solid var(--ln-cyan); padding: 0 12px; margin: 16px 0; }
 .intelligence h2 { font-size: 18px; margin: 0 0 8px; }
@@ -30,6 +30,8 @@
 .readout dl { margin: 0; }
 .readout dl div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 .readout dd { margin: 0; text-align: right; font-weight: bold; }
+.actionBar { display: grid; gap: 6px; }
+.actionBar p { margin: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions button { flex: 1; }
 .issues { padding-left: 20px; }
@@ -67,5 +69,17 @@
 .embedded .header h1 { font-size: 20px; }
 .embedded .layout { display: block; flex: none; min-height: 0; }
 .embedded .console { padding: 12px; overflow: visible; }
+/* Keep Save/Review and their status in view while the form scrolls in the
+   destination panel on phones and tablets. */
+.embedded .actionBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  margin: 12px -12px -12px;
+  padding: 10px 12px 12px;
+  background: var(--ln-blueprint-ink);
+  border-top: 1px solid var(--ln-cyan-border);
+  box-shadow: 0 -8px 18px rgba(0, 4, 14, .32);
+}
 
 .followUp { padding:24px; }
