@@ -1,4 +1,5 @@
 import type { GameState } from '@/lib/game-types'
+import { manifestMatchesPlan } from '@/lib/mission-planner'
 
 export const DELIVERY_UNLOAD_DURATION_MS = 8_000
 
@@ -52,8 +53,8 @@ export function applyPartsStored(state: GameState, key: string, cargo: Record<st
   const expected = player.missionRunId ?? `guest:${state.missionId}:${player.deliveryUnloadStartedAt}`
   if (state.screen !== 'delivery' || player.missionPhase !== 'delivery' || !player.headingToDelivery ||
       key !== expected || plan?.work !== 'deliver' || !plan.zone || plan.targetId !== state.deliveryTargetId ||
-      Object.keys(cargo).length !== 1 || cargo[plan.mineral] !== plan.amount || !(plan.amount > 0)) return state
-  if (player.deliveryReceipts?.[key] && !Object.keys(state.lastCargo ?? {}).length && state.deliveredCargo?.[plan.mineral] === plan.amount) return state
+      !manifestMatchesPlan(plan, cargo) || !(plan.amount > 0)) return state
+  if (player.deliveryReceipts?.[key] && !Object.keys(state.lastCargo ?? {}).length && manifestMatchesPlan(plan, state.deliveredCargo ?? {})) return state
   return { ...state, lastCargo: {}, deliveredCargo: { ...cargo }, player: { ...player, deliveryReceipts: {
     ...player.deliveryReceipts, [key]: { targetId: plan.targetId, zone: plan.zone, at: player.deliveryUnloadStartedAt ?? Date.now(), cargo: { ...cargo } },
   } } }

@@ -247,6 +247,94 @@ func TestSolarPartsDeliveryIsSiteBoundAndIdempotent(t *testing.T) {
 	}
 }
 
+func TestSolarPartsDeliveryAcceptsOutpostKit(t *testing.T) {
+	app := newLedgerTestApp(t)
+	if err := ensureSolarFields(app); err != nil {
+		t.Fatal(err)
+	}
+	state, err := os.ReadFile("testdata/solar-field-engine.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var site map[string]json.RawMessage
+	var snapshotText string
+	var engine map[string]json.RawMessage
+	var topRover, coreRover map[string]json.RawMessage
+	if json.Unmarshal(state, &site) != nil || json.Unmarshal(site["coreSnapshot"], &snapshotText) != nil || json.Unmarshal([]byte(snapshotText), &engine) != nil ||
+		json.Unmarshal(site["rover"], &topRover) != nil || json.Unmarshal(engine["rover"], &coreRover) != nil {
+		t.Fatal("decode engine fixture")
+	}
+	// A fresh landing site has an empty rover hold with 10 cargo slots.
+	for _, rover := range []map[string]json.RawMessage{topRover, coreRover} {
+		rover["cargo"] = json.RawMessage(`{}`)
+		rover["cargoUsed"] = json.RawMessage(`0`)
+	}
+	site["rover"], _ = json.Marshal(topRover)
+	engine["rover"], _ = json.Marshal(coreRover)
+	engine["landnamTerrain"] = json.RawMessage(`{"version":1,"bodyId":"mars","zone":"east"}`)
+	identitySnapshot, err := json.Marshal(engine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site["coreSnapshot"], _ = json.Marshal(string(identitySnapshot))
+	state, _ = json.Marshal(site)
+	if _, err := saveSolarField(app, "player-a", solarFieldWrite{Site: "solar:mars:east", OperationID: "outpost-kit-field", State: state}); err != nil {
+		t.Fatal(err)
+	}
+	collection, err := app.FindCollectionByNameOrId("game_states")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saveState := func(cargo map[string]int) {
+		records, err := app.FindAllRecords("game_states")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var game *core.Record
+		for _, record := range records {
+			if record.GetString("user") == "player-a" {
+				game = record
+				break
+			}
+		}
+		if game == nil {
+			game = core.NewRecord(collection)
+			game.Set("user", "player-a")
+		}
+		game.Set("state", map[string]any{"screen": "delivery", "targetId": "mars", "deliveryTargetId": "mars", "lastCargo": cargo, "player": map[string]any{"missionRunId": "outpost-kit-run", "missionPhase": "delivery", "landedSites": map[string]any{"mars": map[string]any{"landedAt": 1, "zone": "east"}}, "activeMission": map[string]any{"mission": map[string]any{"customPlan": map[string]any{"work": "deliver", "targetId": "mars", "zone": "east", "mineral": "aluminium", "amount": 4, "outpostKit": true}}}}})
+		if err := app.Save(game); err != nil {
+			t.Fatal(err)
+		}
+	}
+	request := solarPartsDelivery{Site: "solar:mars:east", RunID: "outpost-kit-run"}
+	saveState(map[string]int{"aluminium": 4, "silicon": 4})
+	if _, err := deliverSolarParts(app, "player-a", request); !errors.Is(err, errSolarConflict) {
+		t.Fatalf("incomplete kit accepted: %v", err)
+	}
+	saveState(map[string]int{"aluminium": 4, "silicon": 4, "nickel": 2})
+	first, err := deliverSolarParts(app, "player-a", request)
+	if err != nil || first.Revision != 2 || first.Cargo["aluminium"] != 4 || first.Cargo["silicon"] != 4 || first.Cargo["nickel"] != 2 {
+		t.Fatalf("kit delivery: %#v %v", first, err)
+	}
+	field, err := solarFieldRecord(app, "player-a", request.Site)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Rover struct {
+			Cargo     map[string]int64 `json:"cargo"`
+			CargoUsed int64            `json:"cargoUsed"`
+		} `json:"rover"`
+	}
+	raw, _ := json.Marshal(field.GetRaw("state"))
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Rover.Cargo["iron-plate"] != 4 || doc.Rover.Cargo["silica"] != 4 || doc.Rover.Cargo["titanium"] != 2 || doc.Rover.CargoUsed != 10 {
+		t.Fatalf("kit cargo mismatch: %#v", doc.Rover)
+	}
+}
+
 func TestSolarTransferHTTPAuthenticationAndRecovery(t *testing.T) {
 	app, err := tests.NewTestApp()
 	if err != nil {

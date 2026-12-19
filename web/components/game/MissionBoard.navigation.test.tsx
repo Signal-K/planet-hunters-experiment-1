@@ -8,6 +8,8 @@ import { DEFAULT_STATE } from '@/lib/game-state'
 import type { Player } from '@/lib/game-types'
 import type { MissionPlan } from '@/lib/mission-planner'
 import { buildRuntimeCatalog } from '@/lib/runtimeCatalog'
+import { formatCurrency } from '@/lib/format'
+import { workshopPartPrice } from '@/lib/launchpad/workshop'
 import { requestMissionBoardEvent, requestMissionBoardScan, requestMissionBoardSite } from '@/lib/mission-board-nav'
 import MissionBoard, { GalaxyMap } from './MissionBoard'
 
@@ -59,7 +61,7 @@ describe('solar system navigation', () => {
     const mars = element.querySelector('[data-testid="map-node-mars"]')
     expect(mars).not.toBeNull()
     expect(mars?.querySelector('canvas')).toBeNull()
-    expect(mars?.querySelector('svg clipPath')).not.toBeNull()
+    expect(mars?.querySelector('svg clipPath')).toBeNull()
     expect(element.querySelector('[data-testid="map-node-neptune"]')).toBeNull()
     expect(element.querySelector('[data-testid="map-view-inner"]')).not.toBeNull()
     expect(element.querySelector('[data-testid="map-view-outer"]')).not.toBeNull()
@@ -153,7 +155,8 @@ describe('location mission list', () => {
       expect(element.querySelector('[data-testid="map-view-inner"]')?.getAttribute('aria-pressed')).toBe('true')
       expect(element.querySelector('[data-testid="map-node-mars"]')).not.toBeNull()
       expect(element.querySelector('[data-testid="map-node-mars"] canvas')).toBeNull()
-      expect(element.querySelector('[data-testid="map-node-mars"] svg clipPath')).not.toBeNull()
+      expect(element.querySelector('[data-testid="galaxy-map"] canvas')).not.toBeNull()
+      expect(element.querySelector('[data-testid="map-node-mars"] svg clipPath')).toBeNull()
       act(() => (element.querySelector('[data-testid="map-view-outer"]') as HTMLButtonElement).click())
       expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('outer')
       expect(element.querySelector('[data-testid="map-node-neptune"]')).not.toBeNull()
@@ -192,7 +195,12 @@ describe('location mission list', () => {
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} onOpenWorkshop={openWorkshop} tutorialBlocked={false} onboardingComplete />))
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
     click('mars')
-    expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('Lander available in the Workshop')
+    expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('Lander not fitted')
+    const workshopCost = element.querySelector('[data-testid="location-next-cost"]')?.textContent ?? ''
+    expect(workshopCost).toContain('Lander module')
+    expect(workshopCost).toContain('Workshop price')
+    expect(workshopCost).toContain(formatCurrency(workshopPartPrice('lander-module-t1', player), { compact: true }))
+    expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).not.toContain('Workshop')
     act(() => (element.querySelector('[data-testid="location-next-workshop"]') as HTMLButtonElement).click())
     expect(openWorkshop).toHaveBeenCalledOnce()
     act(() => root.unmount())
@@ -295,23 +303,21 @@ describe('location mission list', () => {
     expect(element.querySelector('[data-testid="location-next-outpost"]')).toBeNull()
     click('location-next-parts')
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
-    expect(element.querySelector('[data-testid="mission-planner"]')).not.toBeNull()
-    expect(element.querySelector('[data-testid="mission-planner"]')?.textContent).toContain('Construction parts for Mars · prime landing site')
-    expect(element.querySelector('[data-testid="planner-work-mine"]')).toBeNull()
-    expect(element.querySelector('[data-testid="planner-destination"]')).toBeNull()
-    expect(Array.from(element.querySelectorAll('select[aria-label="Mineral"] option')).map(option => (option as HTMLOptionElement).value).sort()).toEqual(['aluminium', 'nickel', 'silicon'])
-    const reviewButton = element.querySelector('[data-testid="planner-review"]') as HTMLButtonElement
-    expect(reviewButton.disabled).toBe(true)
-    expect(element.querySelector('#planner-review-status')?.textContent).toBe('Save this plan to review the launch.')
-    click('planner-save')
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'mars', work: 'deliver', zone: 'prime' }))
-    expect(reviewButton.disabled).toBe(false)
-    click('planner-review')
-    expect(review).toHaveBeenCalledWith(save.mock.calls[0][0].id)
+    const cargoClick = (testId: string) => act(() => (document.body.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())
+    const loader = document.body.querySelector('[data-testid="outpost-cargo-loader"]')
+    expect(loader).not.toBeNull()
+    expect(loader?.textContent).toContain('Mars outpost kit')
+    expect((document.body.querySelector('[data-testid="cargo-build-rocket"]') as HTMLButtonElement).disabled).toBe(true)
+    cargoClick('cargo-load-aluminium'); cargoClick('cargo-load-silicon'); cargoClick('cargo-load-nickel')
+    expect((document.body.querySelector('[data-testid="cargo-build-rocket"]') as HTMLButtonElement).disabled).toBe(false)
+    cargoClick('cargo-build-rocket')
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'mars', work: 'deliver', zone: 'prime', outpostKit: true }))
+    expect(review).toHaveBeenCalledWith(save.mock.calls[0][0].id, 'mars')
     act(() => root.unmount())
   })
 
-  it('loads the full remaining amount when a construction material changes', async () => {
+  it('loads all three construction kits into one outpost rocket launch', async () => {
     window.matchMedia = () => ({ matches: true, media: '', onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
     const element = document.createElement('div')
     const root = createRoot(element)
@@ -328,24 +334,15 @@ describe('location mission list', () => {
     click('map-node-mars'); click('map-node-mars')
     click('location-next-parts')
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
-    const mineral = () => element.querySelector('select[aria-label="Mineral"]') as HTMLSelectElement
-    const amount = () => element.querySelector('input[aria-label="Amount"]') as HTMLInputElement
-    expect(Array.from(mineral().options).map(option => option.value)).toEqual(['nickel', 'aluminium'])
-    expect(mineral().value).toBe('nickel')
-    expect(amount().value).toBe('2')
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(mineral(), 'aluminium')
-      mineral().dispatchEvent(new Event('change', { bubbles: true }))
-    })
-    expect(amount().value).toBe('4')
-    expect(element.querySelector('[data-testid="planner-required-amount"]')?.textContent).toContain('This site still needs 4 Aluminium')
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(amount(), '2')
-      amount().dispatchEvent(new Event('input', { bubbles: true }))
-    })
-    expect(amount().value).toBe('2')
-    expect((element.querySelector('[data-testid="planner-save"]') as HTMLButtonElement).disabled).toBe(true)
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('This site needs 4 Aluminium for construction. Load all 4 in one shipment.')
+    const cargoClick = (testId: string) => act(() => (document.body.querySelector(`[data-testid="${testId}"]`) as HTMLButtonElement).click())
+    expect(document.body.querySelector('[data-testid="outpost-cargo-loader"]')).not.toBeNull()
+    expect((document.body.querySelector('[data-testid="cargo-build-rocket"]') as HTMLButtonElement).disabled).toBe(true)
+    cargoClick('cargo-load-aluminium'); cargoClick('cargo-load-silicon'); cargoClick('cargo-load-nickel')
+    expect((document.body.querySelector('[data-testid="cargo-build-rocket"]') as HTMLButtonElement).disabled).toBe(false)
+    cargoClick('cargo-build-rocket')
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)) })
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ targetId: 'mars', zone: 'prime', outpostKit: true }))
+    expect((document.body.querySelector('[data-testid="cargo-build-rocket"]') as HTMLButtonElement).disabled).toBe(true)
     act(() => root.unmount())
   })
 

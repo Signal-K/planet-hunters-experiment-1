@@ -80,8 +80,8 @@
   text-shadow: 2px 2px 0 var(--ln-blueprint-ink);
 }
 
-.caption { top: 28px; display: grid; gap: 8px; }
-.route { bottom: 24px; }
+.caption { top: 12px; display: grid; gap: 4px; z-index: 4; }
+.route { bottom: 24px; z-index: 4; }
 
 .skip {
   position: absolute;
@@ -145,7 +145,7 @@
 
 @media (max-height: 540px) and (orientation: landscape) {
   .ignitionViewport { inset-block: 42px 85px; }
-  .caption { top: 10px; gap: 1px; }
+  .caption { top: 6px; gap: 1px; }
   .route { bottom: 12px; }
   .ignition { min-height: 46px; bottom: 33px; }
 }

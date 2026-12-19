@@ -1,5 +1,42 @@
-.header { position: relative; padding: 8px 12px; background: #10182c; }
-.operations { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding: 12px; background: #10182c; max-height: 42dvh; overflow-y: auto; }
-.header > *, .operations > * { position: relative !important; inset: auto !important; width: auto !important; margin: 0; max-height: none !important; }
-.header > * { display: flex; flex-wrap: wrap; }
-.operations > * { flex: 1 1 260px; min-width: 0; }
+.header {
+  position: relative;
+  padding: 8px 12px;
+  background: var(--inst-bg);
+  border-bottom: 1px solid var(--inst-edge);
+}
+.header > * {
+  position: relative !important;
+  inset: auto !important;
+  width: auto !important;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  max-height: none !important;
+}
+.operations {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px 14px;
+  padding: 10px 14px max(10px, env(safe-area-inset-bottom));
+  max-height: 42dvh;
+  overflow-y: auto;
+}
+.operations > * {
+  position: relative !important;
+  inset: auto !important;
+  width: auto !important;
+  margin: 0;
+  max-height: none !important;
+}
+.operations > :only-child { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .operations {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  }
+}

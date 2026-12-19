@@ -14,7 +14,7 @@ export default function SceneFrame({ scene, header, status, actions, overlay, ch
 }) {
   return <RocketTravelScene scene={scene} chrome="docked"
     top={<div className={styles.header}>{header}</div>}
-    bottom={status || actions ? <div className={styles.operations}>{status}{actions}</div> : undefined}
+    bottom={status || actions ? <div className={`inst-dock ${styles.operations}`}>{status}{actions}</div> : undefined}
     overlay={overlay}>
     {children}
   </RocketTravelScene>

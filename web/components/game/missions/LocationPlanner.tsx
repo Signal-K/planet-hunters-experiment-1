@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import type { Catalog } from '@/lib/catalog'
 import type { Player } from '@/lib/game-types'
 import type { MissionPlan } from '@/lib/mission-planner'
-import styles from '../MissionBoard.module.css'
+import panelStyles from './LocationPanel.module.css'
 
 const MissionPlannerScreen = dynamic(() => import('@/components/game/screens/MissionPlannerScreen'))
 
@@ -23,7 +23,7 @@ export function LocationPlanner({
   onReview: (id: string) => void
   onScan: (id: string) => void
 }) {
-  return <div className={styles.locationPlanner} data-testid="mission-planner-open" data-plan-target={planTarget}>
+  return <div className={panelStyles.planner} data-testid="mission-planner-open" data-plan-target={planTarget}>
     <MissionPlannerScreen
       embedded
       construction={construction}

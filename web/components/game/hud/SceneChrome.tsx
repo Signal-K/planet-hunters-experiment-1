@@ -3,14 +3,14 @@ import styles from './SceneChrome.module.css'
 
 /**
  * The one set of controls for full-bleed scenes (pointing, landing, delivery):
- * a dark top row of pills, a glass status card bottom-left, and the cyan action
- * button bottom-right. Scenes compose these; they do not restyle them.
+ * a flat instrument row of pills, a status plate bottom-left, and a chunky
+ * key deck bottom-right. Scenes compose these; they do not restyle them.
  */
 
 export function SceneTop({ onBack, children, testId }: { onBack: () => void; children?: ReactNode; testId?: string }) {
   return (
     <div className={styles.top}>
-      <button type="button" className={styles.back} data-testid={testId} onClick={onBack}>BACK</button>
+      <button type="button" className={`inst-key inst-key--ghost inst-key--compact ${styles.back}`} data-testid={testId} onClick={onBack}>BACK</button>
       {children}
     </div>
   )
@@ -22,7 +22,7 @@ export function ScenePill({ children, align, testId, tone, syncAnchor }: { child
 }
 
 export function SceneCard({ children, label, solo }: { children: ReactNode; label: string; solo?: boolean }) {
-  return <section className={styles.card} data-solo={solo || undefined} aria-label={label}>{children}</section>
+  return <section className={`inst-plate ${styles.card}`} data-solo={solo || undefined} aria-label={label}>{children}</section>
 }
 
 export function SceneMeter({ kicker, value, readout, pct, caption, captionValue, testId }: {
@@ -30,8 +30,8 @@ export function SceneMeter({ kicker, value, readout, pct, caption, captionValue,
 }) {
   return (
     <>
-      <div className={styles.row}><span className={styles.kicker}>{kicker}</span><span className={styles.mono}>{value}</span></div>
-      <div className={styles.track}><div className={styles.fill} style={{ width: `${pct}%` }} /></div>
+      <div className={styles.row}><span className={styles.kicker}><i className="inst-lamp" data-state={pct >= 100 ? 'done' : 'on'} aria-hidden="true" />{kicker}</span><span className={styles.mono}>{value}</span></div>
+      <div className="inst-gauge-track" role="progressbar" aria-label={`${kicker} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}><div className="inst-gauge-fill" style={{ width: `${pct}%` }} /></div>
       <div className={styles.row} data-muted><span>{caption}</span><strong className={styles.mono} data-testid={testId}>{captionValue}</strong></div>
       {readout && <span className={styles.sr}>{readout}</span>}
     </>
@@ -43,11 +43,11 @@ export function SceneActions({ children, className }: { children: ReactNode; cla
 }
 
 export function ScenePrimary({ children, disabled, onClick, testId }: { children: ReactNode; disabled?: boolean; onClick?: () => void; testId?: string }) {
-  return <button type="button" className={styles.primary} data-testid={testId} disabled={disabled} onClick={onClick}>{children}</button>
+  return <button type="button" className={`inst-key inst-key--primary ${styles.primary}`} data-testid={testId} disabled={disabled} onClick={onClick}><span className="inst-key__lamp" aria-hidden="true" />{children}</button>
 }
 
 export function SceneGhost({ children, onClick, testId }: { children: ReactNode; onClick?: () => void; testId?: string }) {
-  return <button type="button" className={styles.ghost} data-testid={testId} onClick={onClick}>{children}</button>
+  return <button type="button" className={`inst-key inst-key--ghost ${styles.ghost}`} data-testid={testId} onClick={onClick}><span className="inst-key__lamp" aria-hidden="true" />{children}</button>
 }
 
 /** Dark edge shading shared by every full-bleed scene. */
@@ -75,5 +75,5 @@ export function SceneNote({ children }: { children: ReactNode }) {
 }
 
 export function SceneMeterHead({ kicker, value }: { kicker: string; value: string }) {
-  return <div className={styles.row}><span className={styles.kicker}>{kicker}</span><span className={styles.mono}>{value}</span></div>
+  return <div className={styles.row}><span className={styles.kicker}><i className="inst-lamp" data-state="on" aria-hidden="true" />{kicker}</span><span className={styles.mono}>{value}</span></div>
 }

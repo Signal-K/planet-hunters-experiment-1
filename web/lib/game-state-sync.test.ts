@@ -113,21 +113,14 @@ describe('resolveGameStateLoad', () => {
     })
   })
 
-  it('tops up the first-outpost kit for an existing landed save without an outpost', () => {
+  it('does not top up a landed save with a free first-outpost kit', () => {
     const saved: PartialSave = {
       screen: 'missions',
       player: { missionsDone: 2, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 3 } },
     }
     const loaded = normalizeAndRepair(saved)
-    expect(loaded.player.stash).toMatchObject({ iron: 3, aluminium: 4, silicon: 4, nickel: 2 })
-    expect(loaded.player.firstOutpostKitGrantedAt).toBeGreaterThan(0)
-
-    const spent = normalizeAndRepair({ ...loaded, player: { ...loaded.player, stash: { iron: 3 } } })
-    expect(spent.player.stash).toEqual({ iron: 3 })
-
-    const built = normalizeAndRepair({ ...saved, player: { ...saved.player, firstOutpostPlacedAt: 5 } })
-    expect(built.player.stash).toEqual({ iron: 3 })
-    expect(built.player.firstOutpostKitGrantedAt).toBeUndefined()
+    expect(loaded.player.stash).toEqual({ iron: 3 })
+    expect(loaded.player).not.toHaveProperty('firstOutpostKitGrantedAt')
   })
 
   it('pays the first-client launch grant once and keeps it through a stale remote merge', () => {
@@ -139,33 +132,18 @@ describe('resolveGameStateLoad', () => {
     expect(mergeRemoteState(built, saved).player.francs).toBe(6_800_000)
   })
 
-  it('keeps the granted kit when a newer remote save predates the kit flag', () => {
+  it('keeps only real stash through a remote merge without granting a kit', () => {
     const local = normalizeAndRepair({
       screen: 'missions',
       player: { missionsDone: 2, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 3 } },
     })
-    expect(local.player.stash).toMatchObject({ aluminium: 4, silicon: 4, nickel: 2 })
     const remote: PartialSave = {
       screen: 'missions',
-      player: { missionsDone: 3, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 3 } },
+      player: { missionsDone: 3, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 2 } },
     }
     const merged = mergeRemoteState(local, remote)
-    expect(merged.player.stash).toMatchObject({ iron: 3, aluminium: 4, silicon: 4, nickel: 2 })
-    expect(merged.player.firstOutpostKitGrantedAt).toBe(local.player.firstOutpostKitGrantedAt)
-
-    const spent = normalizeAndRepair({ ...local, player: { ...local.player, stash: { iron: 3, aluminium: 0, silicon: 0, nickel: 0 } } })
-    const afterSpend = mergeRemoteState(spent, remote)
-    expect(Object.fromEntries(Object.entries(afterSpend.player.stash ?? {}).filter(([, amount]) => amount > 0))).toEqual({ iron: 3 })
-  })
-
-  it('tops up a remote landed save merged into local progress without a landing', () => {
-    const local = normalizeAndRepair({ screen: 'missions', player: { missionsDone: 1, stash: { iron: 1 } } })
-    const remote: PartialSave = {
-      screen: 'missions',
-      player: { missionsDone: 2, landedSites: { mars: { landedAt: 10, zone: 'prime' } }, stash: { iron: 2 } },
-    }
-    const merged = mergeRemoteState(local, remote)
-    expect(merged.player.stash).toMatchObject({ iron: 2, aluminium: 4, silicon: 4, nickel: 2 })
-    expect(merged.player.firstOutpostKitGrantedAt).toBeGreaterThan(0)
+    expect(merged.player.stash).toMatchObject({ iron: 3 })
+    expect(merged.player.stash?.aluminium ?? 0).toBe(0)
+    expect(merged.player).not.toHaveProperty('firstOutpostKitGrantedAt')
   })
 })

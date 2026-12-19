@@ -39,7 +39,7 @@ import { migrateSimplifiedSave } from '@/lib/save-migrations'
 import { sanitizeEarthBiome } from '@/lib/scene/base-world'
 import { sanitizePlayerLocation } from '@/lib/data/sky-event-window'
 import { mergeSkyMaps } from '@/lib/research/sky-map'
-import { withFirstOutpostClientGrant, withFirstOutpostSupplyKit } from '@/lib/progression/playerOutpost'
+import { withFirstOutpostClientGrant } from '@/lib/progression/playerOutpost'
 
 // Represents untrusted/partial saved state (e.g. from localStorage or remote sync)
 // where player fields are optional since older saves may be missing new fields.
@@ -361,7 +361,7 @@ export function normalizeState(input: PartialSave): GameState {
   const pinnedStagedRockets = stagedRockets.map(vehicle => vehicle.loadout
     ? vehicle
     : { ...vehicle, loadout: asLoadout(player.shipCustomizerParts) })
-  const repairedPlayer: Player = { ...DEFAULT_STATE.player, ...normalizedPlayer, firstOutpostKitGrantedAt: typeof player.firstOutpostKitGrantedAt === 'number' && Number.isFinite(player.firstOutpostKitGrantedAt) && player.firstOutpostKitGrantedAt > 0 ? player.firstOutpostKitGrantedAt : undefined, roverDispatchJobs: sanitizeRoverDispatchJobs(player.roverDispatchJobs), outposts: outpostsForPlayer(player.outposts, player.firstOutpostPlacedAt, player.landedSites), miningSettlements: sanitizeMiningSettlements(player.miningSettlements), agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), missionsDone, explorationUnlocked, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
+  const repairedPlayer: Player = { ...DEFAULT_STATE.player, ...normalizedPlayer, roverDispatchJobs: sanitizeRoverDispatchJobs(player.roverDispatchJobs), outposts: outpostsForPlayer(player.outposts, player.firstOutpostPlacedAt, player.landedSites), miningSettlements: sanitizeMiningSettlements(player.miningSettlements), agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), missionsDone, explorationUnlocked, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
       orionidsEventStage,
       // A run has crossed the launch boundary. If an older/stale save carries
       // both flags, the active run wins so the Hub cannot render "Ready" or
@@ -394,7 +394,7 @@ export function normalizeState(input: PartialSave): GameState {
     targetId,
     missionBoardScope,
     rocket: { ...DEFAULT_STATE.rocket, ...input.rocket },
-    player: withFirstOutpostSupplyKit(repairedPlayer),
+    player: repairedPlayer,
     doneSteps: migrateOldFirstRun ? {} : { ...DEFAULT_STATE.doneSteps, ...input.doneSteps },
     // The retired private emergency-loan popup must not survive an old save.
     popup: input.popup === 'loan' || input.popup === 'tutorial-complete' || input.popup === 'agency-training' || input.popup === undefined ? null : input.popup,
@@ -705,9 +705,6 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
     if (localSite && remoteSite.landedAt > localSite.landedAt) merged.player.landedSites[targetId] = remoteSite
   }
   merged.player.outposts = mergeOutposts(current.player.outposts, remoteState.player?.outposts)
-  const localKitGrantedAt = current.player.firstOutpostKitGrantedAt
-  const remoteKitGrantedAt = remoteState.player?.firstOutpostKitGrantedAt
-  merged.player.firstOutpostKitGrantedAt = Math.max(localKitGrantedAt ?? 0, remoteKitGrantedAt ?? 0) || undefined
   merged.player.miningSettlements = mergeMiningSettlements(current.player.miningSettlements, remoteState.player?.miningSettlements)
 
   merged.player.agencyUnlocks = mergeAgencyUnlocks(current.player.agencyUnlocks, remoteState.player?.agencyUnlocks)
@@ -920,20 +917,7 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   // SSL-559: additive progress (francs, XP, missions done, stash, refined goods) from the CRDT ledger,
   // so two devices that played offline at the same time both count and nothing is double counted.
   const withLedger = applyMergedLedger(merged, current, { player: (remoteState.player ?? {}) as Record<string, unknown>, syncLedger: (remoteState as Partial<GameState>).syncLedger }, new Set(Object.keys(merged.player.roverDispatchJobs ?? {})))
-  // The ledger rewrites stash and other counters, so the supply kit is settled
-  // after it: a flagged account keeps its existing stock, while an unflagged
-  // landed save gets the one-time top-up here and then normalises normally.
-  let player = withLedger.player
-  if (merged.player.firstOutpostKitGrantedAt) {
-    if (!!localKitGrantedAt !== !!remoteKitGrantedAt) {
-      // The side without the flag may still hold a pre-kit stash. Merge per key
-      // with both sides so the ledger result cannot drop the granted kit.
-      player = { ...player, stash: maxMergeRecord(player.stash, maxMergeRecord(current.player.stash, remoteState.player?.stash)) }
-    }
-  } else {
-    player = withFirstOutpostSupplyKit(player)
-  }
-  return normalizeAndRepair({ ...withLedger, player })
+  return normalizeAndRepair(withLedger)
 }
 
 /** Completions are append-only. A stale remote save must not forget a collected run. */

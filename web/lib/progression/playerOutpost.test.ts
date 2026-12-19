@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { clientContractsUnlocked, commitFirstOutpostGate, FIRST_OUTPOST_CLIENT_GRANT, FIRST_OUTPOST_CLIENT_GRANT_ID, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint, withFirstOutpostClientGrant, withFirstOutpostPlaced, withFirstOutpostSupplyKit } from './playerOutpost'
+import { clientContractsUnlocked, commitFirstOutpostGate, FIRST_OUTPOST_CLIENT_GRANT, FIRST_OUTPOST_CLIENT_GRANT_ID, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint, withFirstOutpostClientGrant, withFirstOutpostPlaced } from './playerOutpost'
 import { DEFAULT_STATE } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
 
@@ -26,29 +26,6 @@ describe('first outpost client gate', () => {
 
   it('opens clients after the completed habitat has been verified and timestamped', () => {
     expect(clientContractsUnlocked({ firstOutpostPlacedAt: 1_797_000_000_000 })).toBe(true)
-  })
-
-  it('tops up an existing landed save once and stops after the first outpost', () => {
-    const landed = { stash: { iron: 3 }, landedSites: { mars: { landedAt: 1, zone: 'prime' as const } } }
-    const topped = withFirstOutpostSupplyKit(landed, 123)
-    expect(topped.stash).toEqual({ iron: 3, aluminium: 4, silicon: 4, nickel: 2 })
-    expect(topped.firstOutpostKitGrantedAt).toBe(123)
-    const spent = { ...topped, stash: { iron: 3, aluminium: 0, silicon: 0, nickel: 0 } }
-    expect(withFirstOutpostSupplyKit(spent, 456)).toBe(spent)
-    const built = withFirstOutpostSupplyKit({ ...landed, firstOutpostPlacedAt: 9 }, 789)
-    expect(built.stash).toEqual({ iron: 3 })
-    expect(built.firstOutpostKitGrantedAt).toBeUndefined()
-  })
-
-  it('tops up partial stash, legacy landings and skips built outposts', () => {
-    const partial = { stash: { iron: 3, aluminium: 2, nickel: 2 }, landedSites: { mars: { landedAt: 1, zone: 'prime' as const } } }
-    expect(withFirstOutpostSupplyKit(partial, 123).stash).toEqual({ iron: 3, aluminium: 4, nickel: 2, silicon: 4 })
-    const legacy = withFirstOutpostSupplyKit({ stash: { iron: 3 }, completedMissions: [{ id: 'lander-moon', title: 'Moon lander', targetId: 'moon', completedAt: 1 }] }, 123)
-    expect(legacy.stash).toEqual({ iron: 3, aluminium: 4, silicon: 4, nickel: 2 })
-    expect(legacy.firstOutpostKitGrantedAt).toBe(123)
-    const built = withFirstOutpostSupplyKit({ stash: { iron: 3 }, landedSites: { moon: { landedAt: 1, zone: 'prime' as const } }, outposts: { 'solar:moon:prime': { targetId: 'moon', zone: 'prime', builtAt: 2 } } }, 123)
-    expect(built.stash).toEqual({ iron: 3 })
-    expect(built.firstOutpostKitGrantedAt).toBeUndefined()
   })
 
   it('pays the first-client launch grant once, only after the first outpost is built', () => {

@@ -2,7 +2,6 @@
 
 import type { Catalog } from '@/lib/catalog'
 import { contractGroup } from '@/lib/contract-groups'
-import { missionTypePrimer } from '@/lib/data/mission-primers'
 import type { Mission } from '@/lib/data/types'
 import type { ProgramStep } from '@/lib/mission-board-view'
 import TakeonBodyPlaceholder from '../screens/TakeonBodyPlaceholder'
@@ -43,12 +42,6 @@ export function MissionGlyph({ mission }: { mission: Mission }) {
   if (mission.survey?.scanRequired || mission.tag === 'SCIENCE') return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><path d="M12 3v4M12 17v4M3 12h4M17 12h4M9 12l2 2 4-4" /></svg>
   if (mission.deliveryTargetId) return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11v9H3zM14 11h4l3 3v3h-7M6 8V5h5v3" /><circle cx="7" cy="19" r="2" /><circle cx="18" cy="19" r="2" /></svg>
   return <ContractGroupGlyph group={contractGroup(mission)} />
-}
-
-export function MissionAtAGlance({ mission }: { mission: Mission }) {
-  const primer = missionTypePrimer(mission)
-  const minerals = Object.entries(mission.requires.minerals)
-  return <div className={styles.missionAtAGlance}><span>{primer.label}</span><span>{primer.steps.join('  ›  ')}</span>{minerals.length > 0 && <span>{minerals.map(([id, amount]) => `${amount} ${id}`).join(' · ')}</span>}</div>
 }
 
 export function ProgramStepFallback({ step }: { step: ProgramStep }) {

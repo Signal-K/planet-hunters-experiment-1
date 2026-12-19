@@ -71,6 +71,26 @@ describe('self-planned missions', () => {
     expect(loadPlannedCargo(before, mission)).toBeNull()
     expect(p.stash.iron).toBe(12)
   })
+  it('buys missing delivery ore from the marketplace at launch instead of blocking a zero-stash player', () => {
+    const p = { ...player(), stash: {}, francs: 9_000_000 }
+    const quote = planQuote(plan, p, STATIC_CATALOG)
+    expect(quote.issues).toEqual([])
+    expect(quote.marketplaceOrders).toMatchObject([{ mineral: 'iron', requested: 3, fromSilo: 0, missing: 3, fee: 150_000 }])
+    expect(quote.marketplaceFee).toBe(150_000)
+    const mission = missionFromPlan(plan, target, STATIC_CATALOG.minerals)
+    const state = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId: plan.id, targetId: target.id, player: p }
+    const loaded = loadPlannedCargo(state, mission)!
+    expect(loaded.player.francs).toBe(8_850_000)
+    expect(loaded.player.stash?.iron ?? 0).toBe(0)
+    expect(loaded.lastCargo).toEqual({ iron: 3 })
+    expect(loadPlannedCargo({ ...state, player: { ...p, francs: 0 } }, mission)).toBeNull()
+    const partial = { ...p, stash: { iron: 1 } }
+    const partialQuote = planQuote(plan, partial, STATIC_CATALOG)
+    expect(partialQuote.marketplaceOrders).toMatchObject([{ fromSilo: 1, missing: 2, fee: 100_000 }])
+    const partialLoaded = loadPlannedCargo({ ...state, player: partial }, mission)!
+    expect(partialLoaded.player.francs).toBe(8_900_000)
+    expect(partialLoaded.player.stash?.iron).toBe(0)
+  })
   it('prepares only confirmed reachable worlds, grants no viewing reward and prevents a second probe', () => {
     const world = { ...target, id: 'exo-confirmed', type: 'exoplanet' as const, orbit: 1 }
     const unconfirmed = { ...world, id: 'exo-unconfirmed' }
@@ -156,7 +176,12 @@ describe('self-planned missions', () => {
     expect(delivery.issues).toEqual([])
     expect(delivery.mission?.requires).toMatchObject({ cargo_min: 3, drill_tier: 1, max_orbit: 1 })
     expect(delivery.outboundMs).toBe(10_500)
-    expect(planQuote({ ...plan, amount: 13 }, p, catalog).issues).toContain('Your Surface Silo has 12; delivery needs 13.')
+    const overSilo = planQuote({ ...plan, amount: 4 }, { ...p, stash: { iron: 2 } }, catalog)
+    expect(overSilo.issues).toEqual([])
+    expect(overSilo.marketplaceOrders).toMatchObject([{ mineral: plan.mineral, requested: 4, fromSilo: 2, missing: 2 }])
+    expect(overSilo.marketplaceFee).toBeGreaterThan(0)
+    const broke = planQuote({ ...plan, amount: 4 }, { ...p, stash: { iron: 2 }, francs: 0 }, catalog)
+    expect(broke.issues.join(' ')).toMatch(/Marketplace order costs/)
     expect(planQuote({ ...plan, work: 'survey', amount: 25 }, p, catalog).issues).toContain('Choose 1–24 sectors.')
   })
   it('plans mining and delivery across the belt and outer system with a Surveyor', () => {
@@ -248,7 +273,9 @@ describe('self-planned missions', () => {
     expect(home.player.homeDeliveryPending).toBe(true)
     const merged = mergeRemoteState(home, DEFAULT_STATE)
     expect(deliveryCache(merged.player, target.id)).toEqual({ iron: 3 })
-    expect(loadPlannedCargo({ ...state, player: { ...state.player, stash: { iron: 2 } } }, mission)).toBeNull()
+    const shortStash = loadPlannedCargo({ ...state, player: { ...state.player, stash: { iron: 2 } } }, mission)
+    expect(shortStash?.player.stash?.iron).toBe(0)
+    expect(shortStash?.player.francs).toBe(9_000_000 - 50_000)
   })
   it('loads a plan from review only when a real selected vehicle is already on the pad', () => {
     const mission = missionFromPlan(plan, target, STATIC_CATALOG.minerals)

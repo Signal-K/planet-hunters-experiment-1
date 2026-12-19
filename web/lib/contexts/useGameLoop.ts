@@ -1,7 +1,7 @@
 import { communityWorlds } from '@/lib/agency/community'
 import { recordAgencyLaunch } from '@/lib/agency/fleet'
 import { agencyTier } from '@/lib/agency/construction-translation'
-import { loadPlannedCargo, missionForSavedPlan } from '@/lib/mission-planner'
+import { loadPlannedCargo, missionForSavedPlan, planCargoManifest } from '@/lib/mission-planner'
 import { supportsMissionAtTarget } from '@/lib/data/mission-locations'
 import { MISSION_ORBIT_MS } from '@/lib/data/flight'
 import { isDiscoveryMission, type StampKind } from '@/lib/research/stamps'
@@ -628,7 +628,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       addToast(orderGate.line, 'warn')
       return
     }
-    if (!loadPlannedCargo(current, currentMission, hasFlybyMission(catalog, currentTarget?.id))) { addToast('This plan no longer has its cargo or survey equipment available. Return to the planner.', 'warn'); return }
+    if (!loadPlannedCargo(current, currentMission, hasFlybyMission(catalog, currentTarget?.id))) { addToast('This plan cannot be loaded. Check the marketplace fee and cargo, then return to the planner.', 'warn'); return }
     // SSL-750: never fly a vehicle that cannot do this job (one left on the pad from another contract, say).
     if (currentTarget && !supportsMissionAtTarget(currentMission, currentTarget)) {
       addToast('This destination only supports orbital missions. Choose another destination for surface work.', 'warn')
@@ -718,7 +718,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
         userId,
         missionId: currentMission.id,
         targetId: current.targetId,
-        cargo: currentMission.customPlan?.work === 'deliver' ? { [currentMission.customPlan.mineral]: currentMission.customPlan.amount } : {},
+        cargo: planCargoManifest(currentMission.customPlan),
       })
       missionRunIdRef.current = runId
       setState(s => (s.player.activeMission?.id === currentMission.id && s.player.transitStartedAt === launchedTransitStartedAt)

@@ -168,8 +168,6 @@ export interface MiningSettlement {
 export interface Player {
   /** Set only after the TakeOn habitat is confirmed in the authenticated voxel field. */
   firstOutpostPlacedAt?: number
-  /** Set once the first-outpost supply kit has been granted after a landing. */
-  firstOutpostKitGrantedAt?: number
   /** Built outposts keyed by solar field id (`solar:<body>:<zone>`). */
   outposts?: Record<string, OutpostRecord>
   /** Rovers stationed at outposts as mining settlements, keyed by the same site id. */

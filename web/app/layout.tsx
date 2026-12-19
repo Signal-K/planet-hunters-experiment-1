@@ -5,6 +5,7 @@ import { PRODUCT_DESCRIPTION, PRODUCT_NAME } from '@/lib/brand'
 import './globals.css'
 import './loop-screens.css'
 import './base-scene.css'
+import './instrument.css'
 import splashLinks from '@/lib/splash-links.json'
 import { DevFollow } from '@/components/dev/DevFollow'
 

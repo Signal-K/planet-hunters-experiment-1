@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { drawBaseScene, BASE_SCENE_ASSET_MANIFEST, type BaseFacility, type BaseFacilityLayout } from '@takeon/base-scene'
+import { layoutBaseFacilities, type BaseFacility, type BaseFacilityLayout } from '@takeon/base-scene'
 import { CLIENTS, CLIENT_AFFINITY_MISSION_THRESHOLD, ROCKET_MODELS, rocketModelForConfig, type Client, type RocketConfig, type Target } from '@/lib/data'
 import { rocketPadLevel } from '@/lib/data/rockets'
 import type { Player, Screen } from '@/game-context'
@@ -21,9 +21,8 @@ import { AgencyColourPicker } from './AgencyColourPicker'
 import { BIOME_PITCH } from '@/lib/scene/biome-pitch'
 import { EARTH_BIOMES, sanitizeEarthBiome } from '@/lib/scene/base-world'
 import type { HubPromptKey } from '@/lib/hub-prompts'
-import { ASSET_ROOT, structureSprite } from '@/lib/scene/base-site'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
-import { BaseWorldCanvas } from '@/components/game/hub/BaseWorldCanvas'
+import { HubTerrainScene } from '@/components/game/hub/HubTerrainScene'
 import { missionResumeScreen } from '@/lib/mission-resume'
 import { requestMissionBoardScan, requestMissionBoardSite } from '@/lib/mission-board-nav'
 import { SCENE_NAMES } from '@/lib/ui-strings'
@@ -31,7 +30,7 @@ import { agencyRocket } from '@/lib/rockets'
 import { nextStep } from '@/lib/next-step'
 import { useResearchPassport } from '@/lib/research/useResearchPassport'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
-import { BatteryCharging, Building2, Gem, Orbit, Radar, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
+import { BatteryCharging, Building2, Gem, Orbit, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
 import MapPlanet3D from './MapPlanet3D'
 import TakeonBodyPlaceholder from './TakeonBodyPlaceholder'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
@@ -71,6 +70,16 @@ const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
 const FACILITY_LABEL: Record<string, string> = {
   launchpad: 'Launchpad', hangar: 'Workshop', 'control-station': 'Agency hub', 'surface-silo': 'Surface storage',
 }
+const PHASES = [
+  { id: 'scan', label: 'Scan' },
+  { id: 'flyby', label: 'Flyby' },
+  { id: 'orbit', label: 'Orbit' },
+  { id: 'land', label: 'Land' },
+  { id: 'outpost', label: 'Outpost' },
+] as const
+const PHASE_BY_GUIDE: Partial<Record<string, number>> = {
+  'launch-scanner': 0, chart: 0, 'finish-scan': 0, flyby: 1, orbiter: 2, land: 3, outpost: 4,
+}
 
 interface AgencyOrbitUnit {
   id: string
@@ -92,9 +101,6 @@ function AgencyEarth() {
 
 export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onResumeFlight, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
   const sceneRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [layout, setLayout] = useState<BaseFacilityLayout[]>([])
-  const [sceneAssets, setSceneAssets] = useState<Record<string, HTMLImageElement>>({})
   const [size, setSize] = useState({ width: 1, height: 1 })
   const [debugCoordinates, setDebugCoordinates] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -130,55 +136,27 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       .map(([id, type]) => ({ id, type, level: KIND_LEVEL[id] ? agencyTier(player, KIND_LEVEL[id]!) : 1, label: FACILITY_LABEL[id] }))
   }, [player])
 
-  const legacyAssetPaths = useMemo(() => {
-    const levelFor = (id: string) => facilities.find(facility => facility.id === id)?.level ?? 1
-    const controlKind = (player.placed ?? []).includes('control-station') ? 'control-station' : 'agency'
-    return {
-      ...BASE_SCENE_ASSET_MANIFEST,
-      workshop: structureSprite('hangar', levelFor('hangar'))?.src ?? BASE_SCENE_ASSET_MANIFEST.workshop,
-      control: structureSprite(controlKind, levelFor('control-station'))?.src ?? BASE_SCENE_ASSET_MANIFEST.control,
-      gantry: structureSprite('launchpad', levelFor('launchpad'))?.src ?? BASE_SCENE_ASSET_MANIFEST.gantry,
-    }
-  }, [facilities, player.placed])
-
-  useEffect(() => {
-    let cancelled = false
-    const entries = Object.entries(legacyAssetPaths)
-    const loaded = Object.fromEntries(entries.map(([name, file]) => {
-      const image = new Image()
-      image.src = `${ASSET_ROOT}${file}`
-      return [name, image]
-    })) as Record<string, HTMLImageElement>
-    Promise.all(Object.values(loaded).map(image => image.decode().catch(() => undefined))).then(() => {
-      if (!cancelled) setSceneAssets(loaded)
-    })
-    return () => { cancelled = true }
-  }, [legacyAssetPaths])
-
   useEffect(() => {
     const element = sceneRef.current
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(entries => {
-      const rect = entries[0]?.contentRect
-      if (rect && rect.width > 0 && rect.height > 0) setSize({ width: rect.width, height: rect.height })
-    })
+    if (!element) return
+    const update = () => {
+      const width = element.clientWidth || window.innerWidth || 1280
+      const height = element.clientHeight || window.innerHeight || 720
+      setSize(current => current.width === width && current.height === height ? current : { width, height })
+    }
+    update()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update)
+      return () => window.removeEventListener('resize', update)
+    }
+    const observer = new ResizeObserver(update)
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    canvas.width = Math.round(size.width * dpr)
-    canvas.height = Math.round(size.height * dpr)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    const selectedRocket = player.stagedRockets?.find(rocket => rocket.id === player.selectedStagedRocketId)
-    const rocketOnPad = !homecoming && selectedRocket?.location === 'launchpad'
-    const positions = drawBaseScene(ctx, size.width, size.height, { facilities, seed: 12612, dpr, rocketOnPad, debugCoordinates, environment: false, assets: sceneAssets })
-    setLayout(positions)
-  }, [debugCoordinates, facilities, homecoming, padLanding, player.selectedStagedRocketId, player.stagedRockets, sceneAssets, size])
+  const layout = useMemo<BaseFacilityLayout[]>(() => layoutBaseFacilities(size.width, size.height, facilities, { seed: 12612 }), [facilities, size.width, size.height])
+  const selectedRocketForPad = player.stagedRockets?.find(rocket => rocket.id === player.selectedStagedRocketId)
+  const rocketOnPad = !homecoming && selectedRocketForPad?.location === 'launchpad'
 
   const padWorn = padNeedsService(player)
   const launchpadLevel = agencyTier(player, 'launch')
@@ -201,6 +179,9 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const launchLabel = player.pendingLaunch ? 'Prepare rocket' : player.activeMission ? 'Resume flight' : 'Launch'
   // One next step, always. It follows chart -> flyby -> orbit -> land -> outpost.
   const guide = nextStep(player)
+  const phaseProgress = PHASE_BY_GUIDE[guide.id] ?? (player.firstOutpostPlacedAt ? PHASES.length : -1)
+  const launchScreen = player.pendingLaunch ? 'fab' : player.activeMission ? missionResumeScreen(player) : 'missions'
+  const sameAction = guide.screen === launchScreen && !player.pendingLaunch && (guide.id === 'resume' || (guide.screen === 'missions' && !guide.targetId))
   const openGuide = () => {
     if (guide.screen !== 'missions' || !guide.targetId) { onOpenScene(guide.screen); return }
     if (guide.id === 'finish-scan' || guide.id === 'chart' || guide.id === 'launch-scanner') requestMissionBoardScan(guide.targetId)
@@ -277,8 +258,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
 
   return <main className={styles.root} data-screen="hub" aria-label={SCENE_NAMES.base}>
     <div ref={sceneRef} className={styles.scene} data-testid="base-camera">
-      <BaseWorldCanvas px={Math.min(3, Math.max(1.5, size.width / 460))} camera={{ x: size.width / 2 - 260 * Math.min(3, Math.max(1.5, size.width / 460)), y: 0, zoom: 1 }} time={timeGrade} biome={baseBiome} groundLine={0.54} />
-      <canvas ref={canvasRef} className={styles.canvas} aria-hidden="true" />
+      <HubTerrainScene facilities={facilities} layout={layout} biome={baseBiome} time={timeGrade} rocketOnPad={rocketOnPad} debugCoordinates={debugCoordinates} />
       {homecoming && homecomingRocketImage && layout.filter(item => item.id === 'launchpad').map(pad => <div key={pad.id} className={styles.returningStage} data-testid="pad-rocket" data-landing={padLanding ? 'true' : 'false'} style={{ left: pad.x + pad.width * .5, top: pad.y + pad.height * .515, width: pad.width * .6, height: pad.height * 1.82, '--stage-height': `${pad.height * 1.82}px`, '--stage-width': `${pad.width * .6}px` } as React.CSSProperties}>
         <img src={homecomingRocketImage} alt="" />
         {padLanding && <span className={styles.returnFlame} />}
@@ -298,33 +278,47 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         <div id="hub-top-right" className={styles.notifications}><NotificationBell baseNotices={statusNotices} /></div>
         <div className={styles.help}>{help.button}</div>
       </header>
+      <div className={styles.baseBadge} data-testid="hub-location-chip"><span>Earth Base</span><strong>{BIOME_PITCH[baseBiome].label}</strong></div>
     </div>
 
-    {!homecoming && !launchpadOpen && !activeTransit && <button
-      className={styles.launchButton}
-      type="button"
-      data-testid="base-launch-btn"
-      aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'}
-      onClick={launchAction}
-    >{launchLabel}</button>}
+    {!homecoming && !activeTransit && !launchpadOpen && <footer className={`inst-dock ${styles.hubDock}`} aria-label="Base operations console">
+      <section className={styles.nextStep} data-testid="hub-next-step" data-phases={phaseProgress >= 0} aria-label="Next step">
+        <div className={styles.nextHead}>
+          <span className={styles.nextStepEyebrow}><i className="inst-lamp" data-state={guide.id === 'resume' ? 'active' : 'on'} aria-hidden="true" />{guide.eyebrow}</span>
+          <strong className={styles.nextTitle}>{guide.title}</strong>
+          <p className={styles.nextGuide}>{guide.detail}</p>
+        </div>
+        {phaseProgress >= 0 && <ol className={`inst-steps ${styles.phaseRail}`} aria-label="Mission phases">
+          {PHASES.map((phase, index) => {
+            const state = phaseProgress >= PHASES.length || index < phaseProgress ? 'done' : index === phaseProgress ? 'active' : 'todo'
+            return <li key={phase.id} className="inst-step" data-state={state} aria-current={state === 'active' ? 'step' : undefined}>{phase.label}</li>
+          })}
+        </ol>}
+      </section>
+      <div className={styles.hubKeys}>
+        <button type="button" className={`inst-key inst-key--primary ${styles.hubKey}`} data-testid={sameAction ? 'base-launch-btn' : 'hub-next-cta'} onClick={openGuide}>
+          <span className="inst-key__lamp" aria-hidden="true" />{guide.cta}
+        </button>
+        {!sameAction && <button className={`inst-key ${styles.hubKey}`} type="button" data-testid="base-launch-btn" aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'} onClick={launchAction}>
+          <span className="inst-key__lamp" aria-hidden="true" />{launchLabel}
+        </button>}
+      </div>
+    </footer>}
 
-    {!homecoming && !activeTransit && !launchpadOpen && <section className={styles.nextStep} data-testid="hub-next-step" aria-label="Next step">
-      <span className={styles.nextStepEyebrow}>{guide.eyebrow}</span>
-      <strong>{guide.title}</strong>
-      <p>{guide.detail}</p>
-      <button type="button" onClick={openGuide}>{guide.cta}</button>
-    </section>}
-
-    {!homecoming && activeTransit && <section className={styles.transitFooter} aria-label="Rocket in transit" data-testid="base-flight-progress">
-      <div className={styles.transitBadge} aria-hidden="true"><Radar size={22} /></div>
-      <div className={styles.transitDetails}>
-        <div className={styles.transitHeading}><strong>{activeFlightRocket.name}</strong><span>{activeFlightTarget ?? 'Destination'} · {transitTimeLabel}</span></div>
-        <div className={styles.transitTrack} role="progressbar" aria-label={`Flight to ${activeFlightTarget ?? 'destination'}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(transitProgress)}>
-          <span style={{ width: `${transitProgress}%` }} /><i className={styles.transitMarker} style={{ left: `${transitProgress}%` }} aria-hidden="true" />
+    {!homecoming && activeTransit && <footer className={`inst-dock ${styles.transitFooter}`} aria-label="Rocket in transit" data-testid="base-flight-progress">
+      <div className={styles.transitReadout}>
+        <span className={styles.transitEyebrow}><i className="inst-lamp" data-state="active" aria-hidden="true" /> Flight in transit</span>
+        <div className={styles.transitHeading}><strong>{activeFlightRocket.name}</strong><span>{activeFlightTarget ?? 'Destination'}</span></div>
+      </div>
+      <div className={`inst-gauge ${styles.transitGauge}`}>
+        <div className="inst-gauge-row"><span>Route progress</span><b>{Math.round(transitProgress)}%</b></div>
+        <div className="inst-gauge-track" role="progressbar" aria-label={`Flight to ${activeFlightTarget ?? 'destination'}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(transitProgress)}>
+          <span className="inst-gauge-fill" style={{ width: `${transitProgress}%` }} /><i className="inst-gauge-marker" style={{ left: `${transitProgress}%` }} aria-hidden="true" />
         </div>
       </div>
-      <button type="button" className={styles.transitResume} onClick={onResumeFlight ?? (() => onOpenScene('flight'))}>Jump in</button>
-    </section>}
+      <dl className={`inst-readout ${styles.transitEta}`}><dt>ETA</dt><dd>{transitTimeLabel}</dd></dl>
+      <button type="button" className={`inst-key inst-key--primary ${styles.transitResume}`} onClick={onResumeFlight ?? (() => onOpenScene('flight'))}><span className="inst-key__lamp" aria-hidden="true" />Jump in</button>
+    </footer>}
 
     {help.layer}
     {agencyOverviewOpen && <div className={styles.agencyBackdrop} onClick={() => setAgencyOverviewOpen(false)}>

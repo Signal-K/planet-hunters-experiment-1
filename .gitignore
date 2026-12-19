@@ -101,6 +101,7 @@ __pycache__/
 # Retired runner output retained locally, never committed
 /web/cypress/screenshots/
 /web/cypress/videos/
+/qa-shots/
 web/.dev-follower.json
 
 # Scene Studio local focus state

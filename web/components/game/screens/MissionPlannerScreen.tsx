@@ -85,7 +85,7 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
     if (!ores.includes(next.mineral)) next.mineral = ores[0] ?? ''
     if (construction && next.work === 'deliver') {
       const need = partsNeeded(next.mineral)
-      if ((patch.mineral !== undefined || patch.work !== undefined) && need > 0) next.amount = Math.min(need, player.stash?.[next.mineral] ?? need)
+      if ((patch.mineral !== undefined || patch.work !== undefined) && need > 0) next.amount = need
       else if (need > 0 && Number.isFinite(next.amount) && next.amount > need) next.amount = need
     }
     if (next.targetId !== draft.targetId) { setMoonParentId(moonParent(next.targetId) ?? null); setView(mapView(next.targetId)) }
@@ -116,56 +116,60 @@ export default function MissionPlannerScreen({ player, catalog, initialPlan, ini
         target={target}
       />}
       <section className={styles.console} aria-label="Mission plan controls">
-        <PlannerSavedPlans saved={saved} savedId={savedId} player={player} catalog={catalog} onSelect={selectSaved} />
-        <PlannerTargetFields
-          construction={construction}
-          destinationLabel={target?.name ?? initialPlan?.targetId ?? ''}
-          zone={draft.zone}
-          work={draft.work}
-          targetId={draft.targetId}
-          sourceWorld={sourceWorld ? { id: sourceWorld.id, name: sourceWorld.name } : undefined}
-          targets={targets}
-          onChange={change}
-        />
-        {draft.work === 'mine' && intelligence && <PlannerProbeFindings intelligence={intelligence} catalog={catalog} targetName={target?.name} />}
-        <PlannerCargoFields
-          work={draft.work}
-          mineral={draft.mineral}
-          minerals={minerals}
-          stash={player.stash}
-          construction={construction}
-          canLoadRover={hasOutpostAtTarget(player, draft.targetId)}
-          loadRover={draft.loadRover}
-          amount={draft.amount}
-          requiredAmount={construction && draft.work === 'deliver' && draft.mineral ? partsNeeded(draft.mineral) : undefined}
-          catalog={catalog}
-          onChange={change}
-        />
-        <PlannerFlightBrief
-          quote={quote}
-          work={draft.work}
-          amount={draft.amount}
-          mineral={draft.mineral}
-          target={target}
-          targetId={draft.targetId}
-          zoneAtTarget={player.landedSites?.[draft.targetId]?.zone}
-          catalog={catalog}
-          cache={cache}
-          zone={draft.zone}
-          landsAtSavedZone={!!draft.zone && player.landedSites?.[draft.targetId]?.zone === draft.zone}
-          onScan={onScan}
-        />
-        <PlannerActionBar
-          issues={quote.issues}
-          activeMission={!!player.activeMission}
-          preparingRover={preparingRover}
-          reviewReady={reviewReady}
-          savedId={savedId}
-          savedPlanId={savedPlan?.id}
-          targetName={target?.name}
-          onSave={save}
-          onReview={onReview}
-        />
+        <div className={styles.formFields}>
+          <PlannerSavedPlans saved={saved} savedId={savedId} player={player} catalog={catalog} onSelect={selectSaved} />
+          <PlannerTargetFields
+            construction={construction}
+            destinationLabel={target?.name ?? initialPlan?.targetId ?? ''}
+            zone={draft.zone}
+            work={draft.work}
+            targetId={draft.targetId}
+            sourceWorld={sourceWorld ? { id: sourceWorld.id, name: sourceWorld.name } : undefined}
+            targets={targets}
+            onChange={change}
+          />
+          {draft.work === 'mine' && intelligence && <PlannerProbeFindings intelligence={intelligence} catalog={catalog} targetName={target?.name} />}
+          <PlannerCargoFields
+            work={draft.work}
+            mineral={draft.mineral}
+            minerals={minerals}
+            stash={player.stash}
+            construction={construction}
+            canLoadRover={hasOutpostAtTarget(player, draft.targetId)}
+            loadRover={draft.loadRover}
+            amount={draft.amount}
+            requiredAmount={construction && draft.work === 'deliver' && draft.mineral ? partsNeeded(draft.mineral) : undefined}
+            catalog={catalog}
+            onChange={change}
+          />
+        </div>
+        <div className={styles.briefFields}>
+          <PlannerFlightBrief
+            quote={quote}
+            work={draft.work}
+            amount={draft.amount}
+            mineral={draft.mineral}
+            target={target}
+            targetId={draft.targetId}
+            zoneAtTarget={player.landedSites?.[draft.targetId]?.zone}
+            catalog={catalog}
+            cache={cache}
+            zone={draft.zone}
+            landsAtSavedZone={!!draft.zone && player.landedSites?.[draft.targetId]?.zone === draft.zone}
+            onScan={onScan}
+          />
+          <PlannerActionBar
+            issues={quote.issues}
+            activeMission={!!player.activeMission}
+            preparingRover={preparingRover}
+            reviewReady={reviewReady}
+            savedId={savedId}
+            savedPlanId={savedPlan?.id}
+            targetName={target?.name}
+            onSave={save}
+            onReview={onReview}
+          />
+        </div>
       </section>
     </main>
   </div>

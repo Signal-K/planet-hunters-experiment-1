@@ -42,6 +42,8 @@ describe('versioned solar fields', () => {
       expect(await new SolarFieldSync().partsReceipt(id, run, 'player', true)).toEqual({ silicon: 4 })
       expect(mocks.send.mock.calls[0]).toEqual(mocks.send.mock.calls[1])
       expect(await new SolarFieldSync().partsReceipt(id, 'another-run', 'player', true)).toBeNull()
+      mocks.send.mockResolvedValueOnce({ site: id, runId: 'outpost-kit-run', cargo: { aluminium: 4, silicon: 4, nickel: 2 } })
+      expect(await new SolarFieldSync().partsReceipt(id, 'outpost-kit-run', 'player', false)).toEqual({ aluminium: 4, silicon: 4, nickel: 2 })
     } finally { vi.unstubAllGlobals() }
   })
   it('does not open a second revision chain while an older save is queued', async () => {

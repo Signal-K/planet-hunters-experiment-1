@@ -111,7 +111,8 @@ export class SolarFieldSync extends LandnamSync {
     localStorage.setItem(key, '1')
     const receipt = await pbLandnam.send<SolarReceipt>('/api/solar-fields/parts-delivery', { method: 'POST', body: { site, runId }, requestKey: null })
     if (pbLandnam.authStore.record?.id !== owner || receipt.site !== site || receipt.runId !== runId ||
-        !receipt.cargo || Object.keys(receipt.cargo).length !== 1 || !Object.values(receipt.cargo).every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Invalid construction delivery receipt')
+        !receipt.cargo || Array.isArray(receipt.cargo) || typeof receipt.cargo !== 'object' ||
+        Object.keys(receipt.cargo).length < 1 || !Object.values(receipt.cargo).every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Invalid construction delivery receipt')
     return receipt.cargo
   }
 

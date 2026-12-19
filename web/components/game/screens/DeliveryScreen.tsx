@@ -8,6 +8,7 @@ import { defaultSpec, type ResourceKey } from '@takeon/engine'
 import type { MineralMeta, Mission, Target } from '@/lib/data'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
+import { manifestMatchesPlan, planCargoManifest } from '@/lib/mission-planner'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
@@ -126,7 +127,7 @@ export default function DeliveryScreen({
   const inFlight = useRef(false)
   const plan = mission.customPlan
   const confirmReceipt = useCallback((id: string, manifest: Record<string, number>) => {
-    if (plan?.work !== 'deliver' || Object.keys(manifest).length !== 1 || manifest[plan.mineral] !== plan.amount) throw new Error('Delivery receipt does not match the flight manifest')
+    if (plan?.work !== 'deliver' || !manifestMatchesPlan(plan, manifest)) throw new Error('Delivery receipt does not match the flight manifest')
     onPartsStored(id, manifest)
     setDumped(true)
   }, [plan, onPartsStored])
@@ -138,7 +139,7 @@ export default function DeliveryScreen({
       if (!runId || !solarSiteId || !plan) throw new Error('Delivery run is not saved yet. Pause and retry.')
       let manifest
       if (solarFieldAdapter instanceof GuestSolarFieldSync) {
-        manifest = await solarFieldAdapter.recoverParts(solarSiteId, runId, { [plan.mineral]: plan.amount })
+        manifest = await solarFieldAdapter.recoverParts(solarSiteId, runId, planCargoManifest(plan))
         if (!manifest && storedCargo) throw new Error('The stored delivery has no matching site receipt.')
       } else {
         manifest = storedCargo ?? await solarFieldAdapter.partsReceipt(solarSiteId, runId, ownerId ?? '', true)
@@ -265,9 +266,9 @@ export default function DeliveryScreen({
           {dumped && solarSiteId ? <SceneNote>Ship hold empty.</SceneNote> : manifest}
           {!ownDelivery && fee}
           {dumpError && <SceneNote>{dumpError}</SceneNote>}
-          {takeonError && <SceneNote>The surface could not be opened. Your cargo remains on the mission; retry or pause at the hub.</SceneNote>}
-          {dumped && !roverReturned && <SceneNote>{solarSiteId && solarPartsComplete ? 'All construction parts reached this landing site. Place the habitat foundation here, or return the empty rover to the ship.' : 'Cargo unloaded. Return the empty rover to the ship before launch.'}</SceneNote>}
-          {roverReturned && <SceneNote>Rover secured. The ship is ready to launch for Earth.</SceneNote>}
+          {takeonError && <SceneNote>Surface unavailable. Cargo remains on the mission.</SceneNote>}
+          {dumped && !roverReturned && <SceneNote>{solarSiteId && solarPartsComplete ? 'Parts stored at site.' : 'Cargo unloaded.'}</SceneNote>}
+          {roverReturned && <SceneNote>Rover secured.</SceneNote>}
         </SceneCard>}
         actions={<SceneActions>
           {!checkedReceipt ? (

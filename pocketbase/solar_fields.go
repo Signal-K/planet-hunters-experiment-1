@@ -441,11 +441,12 @@ func deliverSolarParts(app core.App, user string, in solarPartsDelivery) (solarP
 		var active struct {
 			Mission struct {
 				CustomPlan struct {
-					Work     string `json:"work"`
-					TargetID string `json:"targetId"`
-					Zone     string `json:"zone"`
-					Mineral  string `json:"mineral"`
-					Amount   int64  `json:"amount"`
+					Work       string `json:"work"`
+					TargetID   string `json:"targetId"`
+					Zone       string `json:"zone"`
+					Mineral    string `json:"mineral"`
+					Amount     int64  `json:"amount"`
+					OutpostKit bool   `json:"outpostKit"`
 				} `json:"customPlan"`
 			} `json:"mission"`
 		}
@@ -455,7 +456,22 @@ func deliverSolarParts(app core.App, user string, in solarPartsDelivery) (solarP
 		var cargo map[string]int64
 		if json.Unmarshal(player["activeMission"], &active) != nil || json.Unmarshal(player["landedSites"], &landed) != nil || json.Unmarshal(state["lastCargo"], &cargo) != nil ||
 			active.Mission.CustomPlan.Work != "deliver" || active.Mission.CustomPlan.TargetID != target || active.Mission.CustomPlan.Zone == "" ||
-			in.Site != "solar:"+target+":"+active.Mission.CustomPlan.Zone || landed[target].Zone != active.Mission.CustomPlan.Zone || len(cargo) != 1 || cargo[active.Mission.CustomPlan.Mineral] != active.Mission.CustomPlan.Amount || active.Mission.CustomPlan.Amount <= 0 {
+			in.Site != "solar:"+target+":"+active.Mission.CustomPlan.Zone || landed[target].Zone != active.Mission.CustomPlan.Zone {
+			return errSolarConflict
+		}
+		if active.Mission.CustomPlan.OutpostKit {
+			// One outpost-kit flight carries every construction mineral together.
+			// Keep this in step with CONSTRUCTION_PARTS_REQUIREMENTS on the web side.
+			required := map[string]int64{"aluminium": 4, "silicon": 4, "nickel": 2}
+			if len(cargo) != len(required) {
+				return errSolarConflict
+			}
+			for mineral, need := range required {
+				if cargo[mineral] != need {
+					return errSolarConflict
+				}
+			}
+		} else if len(cargo) != 1 || cargo[active.Mission.CustomPlan.Mineral] != active.Mission.CustomPlan.Amount || active.Mission.CustomPlan.Amount <= 0 {
 			return errSolarConflict
 		}
 		field, err := solarFieldRecord(tx, user, in.Site)

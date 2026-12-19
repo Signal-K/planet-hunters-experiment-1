@@ -10,6 +10,7 @@ import { asLoadout, rocketBuilderStats, type BuilderLoadout } from '@/lib/launch
 import { landerPartId } from '@/lib/launchpad/vehicle'
 import { workshopPartPrice } from '@/lib/launchpad/workshop'
 import { CONSTRUCTION_PARTS_REQUIREMENTS, constructionShipments } from '@/lib/mission-planner'
+import { marketplaceOrder } from '@/lib/marketplace'
 import { orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
 import { clientContractsUnlocked } from '@/lib/progression/playerOutpost'
 import { communityBonusRate } from '@/lib/research/marketplace'
@@ -30,6 +31,7 @@ export interface FirstOutpostRoute {
   cost: number
   unitRocketCost: number
   moduleCost: number
+  partsFee: number
   nextStep: FirstOutpostStep | null
   uncovered: Record<FirstOutpostStep, number>
 }
@@ -124,9 +126,9 @@ export function firstOutpostRoutes(player: Player, loadoutOverride?: BuilderLoad
     const landed = surfaceLandingComplete(player, target.id)
     const orbitDone = landed || orbiterComplete(player, target.id)
 
-    let missingParts = 0
+    let missingByMineral: Record<string, number>
     if (!landed) {
-      missingParts = Object.keys(CONSTRUCTION_PARTS_REQUIREMENTS).length
+      missingByMineral = { ...CONSTRUCTION_PARTS_REQUIREMENTS }
     } else {
       const zone = player.landedSites?.[target.id]?.zone
       const shipments = zone
@@ -137,17 +139,21 @@ export function firstOutpostRoutes(player: Player, loadoutOverride?: BuilderLoad
             for (const [mineral, amount] of Object.entries(receipt.cargo ?? {})) sum[mineral] = (sum[mineral] ?? 0) + amount
             return sum
           }, {})
-      missingParts = Object.entries(CONSTRUCTION_PARTS_REQUIREMENTS)
-        .filter(([mineral, required]) => (shipments[mineral] ?? 0) < required)
-        .length
+      missingByMineral = Object.fromEntries(Object.entries(CONSTRUCTION_PARTS_REQUIREMENTS)
+        .map(([mineral, required]) => [mineral, Math.max(0, required - (shipments[mineral] ?? 0))] as const)
+        .filter(([, remaining]) => remaining > 0))
     }
+    const missingParts = Object.keys(missingByMineral).length
+    // Missing construction units are bought from the marketplace at launch.
+    const partsFee = Object.entries(missingByMineral).reduce((sum, [mineral, units]) => sum + marketplaceOrder(mineral, units, player.stash).fee, 0)
 
     const need: Record<FirstOutpostStep, number> = {
       scan: scanned ? 0 : 1,
       flyby: flybyDone ? 0 : 1,
       orbiter: orbitDone ? 0 : 1,
       lander: landed ? 0 : 1,
-      parts: missingParts,
+      // The complete outpost kit flies in one rocket hold.
+      parts: missingParts > 0 ? 1 : 0,
     }
     const paid: Record<FirstOutpostStep, number> = { scan: 0, flyby: 0, orbiter: 0, lander: 0, parts: 0 }
     for (const vehicle of player.stagedRockets ?? []) {
@@ -172,9 +178,10 @@ export function firstOutpostRoutes(player: Player, loadoutOverride?: BuilderLoad
     const needsModule = (!landed || missingParts > 0) && !landerFitted
     routes.push({
       targetId: target.id,
-      cost: rockets * unitRocketCost + (needsModule ? moduleCost : 0),
+      cost: rockets * unitRocketCost + (needsModule ? moduleCost : 0) + partsFee,
       unitRocketCost,
       moduleCost: needsModule ? moduleCost : 0,
+      partsFee,
       nextStep,
       uncovered,
     })
