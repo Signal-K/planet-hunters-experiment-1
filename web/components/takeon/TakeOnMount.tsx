@@ -111,7 +111,7 @@ export interface TakeOnMountHandle {
    * NEXT_PUBLIC_TAKEON_GO_WASM=1; the field itself still runs on the TS engine.
    */
   /** Structures currently placed on the field (read-only snapshot for sharing). */
-  structures: () => { id: string; type: StructureType; x: number; y: number; facing: number }[]
+  structures: () => { id: string; type: StructureType; x: number; y: number; facing: number; powered: boolean }[]
 }
 
 export interface TakeOnMountProps {
@@ -381,6 +381,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     rotateView: () => gameRef.current?.rotateView(),
     structures: () => (gameRef.current?.sim.structures ?? []).map(s => ({
       id: s.id, type: s.type, x: s.pos.x, y: s.pos.y, facing: s.facing ?? 0,
+      powered: gameRef.current?.sim.powered.has(s.id) ?? false,
     })),
   }), [])
 

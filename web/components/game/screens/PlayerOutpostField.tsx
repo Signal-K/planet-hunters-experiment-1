@@ -13,6 +13,7 @@ import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { commitFirstOutpostGate, FIRST_OUTPOST_CLIENT_GRANT, foundationBuildEnabled, habitatConstructionStep, outpostMiningFailureHint } from '@/lib/progression/playerOutpost'
 import { formatCurrency } from '@/lib/format'
+import { reconcileOutpostStatus } from '@/lib/takeon/outpost-status'
 
 /** Authenticated, durable outpost construction in the ordinary post-lander field. */
 export default function PlayerOutpostField({ target, siteId, adapter, localOnly = false, requireDeliveredParts = false, partsDelivered = false, fromDestination = false, onBack }: { target: Target; siteId: string; adapter: SyncAdapter; localOnly?: boolean; requireDeliveredParts?: boolean; partsDelivered?: boolean; fromDestination?: boolean; onBack: () => void }) {
@@ -20,6 +21,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const ref = useRef<TakeOnMountHandle>(null)
   const rover = useMemo(() => defaultSpec(), [])
   const [state, setState] = useState<MissionState | null>(null)
+  const [liveStructures, setLiveStructures] = useState<Array<{ id: string; type: StructureType; x: number; y: number; facing: number; powered: boolean }>>([])
   const [status, setStatus] = useState(requireDeliveredParts ? 'Fuse glass, place the foundation, then power habitat.' : 'Drill and refine, place the foundation, then power habitat.')
   const [saving, setSaving] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -38,6 +40,9 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const habitatReady = !!state?.structures.some(structure => structure.type === 'habitat')
   const hasFrame = !!state?.structures.some(structure => structure.type === 'habitat-frame')
   const hasPower = !!state?.structures.some(structure => structure.type === 'solar-array' || structure.type === 'generator')
+  const habitatPowered = liveStructures.some(structure => structure.type === 'habitat-frame' && structure.powered)
+  const frameProgress = state?.structures.find(structure => structure.type === 'habitat-frame')?.progress ?? 0
+  const glassUnits = state?.rover.cargo.glass ?? 0
   const hasCache = !!state?.structures.some(structure => structure.type === 'cache')
   const siteZone = state && siteId.startsWith('solar:') ? readSolarFieldIdentity(state.coreSnapshot)?.zone : undefined
   const siteStock = state && siteZone ? outpostConstruction(state, siteZone) : null
@@ -53,7 +58,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         deliveredOnly: requireDeliveredParts,
       })
   const foundationEnabled = foundationBuildEnabled({ shipmentGate: requireDeliveredParts, shipmentRecorded: partsDelivered, materialsReady: deliveredFrameMaterialsReady })
-  const habitatStep = habitatConstructionStep({ hasFrame, selected: habitatSelected, hasPower, complete: habitatReady })
+  const habitatStep = habitatConstructionStep({ hasFrame, selected: habitatSelected, hasPower: habitatPowered, complete: habitatReady })
   const authenticatedField = localOnly || (!!game.authUserId && pbLandnam.authStore.record?.id === game.authUserId)
 
   useEffect(() => {
@@ -130,9 +135,15 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   }, [adapter, fieldId, finishLeave, game.markFirstOutpostPlaced, localOnly, target.id])
 
   const syncState = useCallback(() => {
+    setLiveStructures(ref.current?.structures() ?? [])
     const current = ref.current?.currentState()
     if (current) void verifyAndPersistGate(current)
   }, [verifyAndPersistGate])
+
+  useEffect(() => {
+    const corrected = reconcileOutpostStatus({ status, glassUnits, hasFrame, hasPower, habitatPowered, habitatReady, frameProgress })
+    if (corrected && corrected !== status) setStatus(corrected)
+  }, [frameProgress, glassUnits, habitatPowered, habitatReady, hasFrame, hasPower, status])
 
   useEffect(() => {
     if (!ref.current || !state) return
@@ -190,13 +201,12 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   }
 
   const cargoEntries = Object.entries(state?.rover.cargo ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && entry[1] > 0)
-  const glassUnits = state?.rover.cargo.glass ?? 0
   const glassDone = hasFrame || habitatReady || glassUnits > 0
   const stageSteps = [
     { id: 'refine', label: requireDeliveredParts ? 'Glass' : 'Refine', state: glassDone ? 'done' : fusionLocked ? 'hold' : 'active', value: glassDone ? (glassUnits > 0 ? `${glassUnits} ready` : 'done') : fusionLocked ? `keep ${powerSilica} Si` : 'ready' },
     { id: 'frame', label: 'Frame', state: hasFrame || habitatReady ? 'done' : foundationEnabled ? 'active' : 'wait', value: hasFrame || habitatReady ? 'placed' : foundationEnabled ? 'place' : 'wait' },
-    { id: 'habitat', label: 'Habitat', state: habitatReady ? 'done' : habitatSelected || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat' ? 'active' : 'wait', value: habitatReady ? 'complete' : habitatSelected ? 'selected' : hasFrame ? 'choose' : 'wait' },
-    { id: 'solar', label: 'Solar', state: hasPower ? 'done' : habitatSelected || habitatStep === 'power-habitat' || habitatStep === 'completing-habitat' ? 'active' : 'wait', value: hasPower ? 'online' : 'required' },
+    { id: 'habitat', label: 'Habitat', state: habitatReady ? 'done' : habitatSelected || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat' ? 'active' : 'wait', value: habitatReady ? 'complete' : habitatPowered ? `${Math.round(frameProgress * 100)}%` : habitatSelected ? 'selected' : hasFrame ? 'choose' : 'wait' },
+    { id: 'solar', label: 'Solar', state: habitatPowered ? 'done' : hasPower || habitatSelected || habitatStep === 'power-habitat' || habitatStep === 'completing-habitat' ? 'active' : 'wait', value: habitatPowered ? 'powering' : hasPower ? 'placed · check range' : 'required' },
   ]
   const proceduralCopy = requireDeliveredParts
     ? 'Construction parts are stored in this landing site. Fuse 1 glass from 2 silica, place the habitat foundation, choose Habitat, then place the solar array with the remaining 2 silica and 2 iron plates to power it. Move the rover if the tile in front is blocked. The field saves construction progress as you work.'
@@ -282,7 +292,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
           <div className={styles.bankKeys}>
             <button type="button" className="ln-btn ln-btn--primary" data-testid="outpost-build-foundation" disabled={saving || !foundationEnabled || hasFrame || habitatReady} onClick={() => build('habitat-frame', 'habitat foundation')}>{habitatReady ? 'Habitat complete' : hasFrame ? 'Foundation placed' : requireDeliveredParts && !partsDelivered ? 'Await parts delivery' : requireDeliveredParts && !deliveredFrameMaterialsReady ? 'Prepare materials' : 'Place foundation'}</button>
             {habitatStep === 'choose-habitat' && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-choose-habitat" aria-pressed={habitatSelected} disabled={saving} onClick={() => { setHabitatSelected(true); setStatus(hasPower ? 'Habitat selected · completing' : 'Habitat selected · place solar power') }}>Choose Habitat</button>}
-            {habitatStep !== 'complete' && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-build-power" disabled={saving || habitatStep === 'foundation' || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat'} onClick={() => build('solar-array', 'solar array')}>{habitatStep === 'completing-habitat' ? 'Powering habitat…' : habitatStep === 'power-habitat' ? 'Power Habitat' : 'Foundation first'}</button>}
+            {habitatStep !== 'complete' && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-build-power" disabled={saving || habitatStep === 'foundation' || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat' || (hasPower && !habitatPowered)} onClick={() => build('solar-array', 'solar array')}>{habitatStep === 'completing-habitat' ? `Powering habitat · ${Math.round(frameProgress * 100)}%` : hasPower && !habitatPowered ? 'Solar not reaching frame' : habitatStep === 'power-habitat' ? 'Power Habitat' : 'Foundation first'}</button>}
             {habitatReady && !marked.current && <button type="button" className="ln-btn ln-btn--primary" data-testid="outpost-verify-save" disabled={saving} onClick={syncState}>Verify habitat</button>}
           </div>
         </div>
