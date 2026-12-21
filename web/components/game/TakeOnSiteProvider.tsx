@@ -14,15 +14,12 @@ import {
   sessionEarthBaseSiteCreates,
   setSiteFitted,
   syncSiteVehicle,
-  type TakeOnView,
 } from '@/lib/scene/takeon-site'
 
 export interface TakeOnSiteValue {
   site: BaseSite
-  view: TakeOnView
   revision: number
   assets: Record<string, HTMLImageElement | undefined>
-  setView: (view: TakeOnView) => void
   setFitted: (slotId: BuilderSlotId, partId: string | null) => void
   /** Set the hull and fit together, so the site updates once for both. */
   syncVehicle: (rocketId?: string, loadout?: BuilderLoadout, label?: string) => void
@@ -56,7 +53,6 @@ export function TakeOnSiteProvider({ children }: { children: ReactNode }) {
   const vehicleSyncedRef = useRef(false)
   const hydratedRef = useRef(game.hydrated)
   const [revision, setRevision] = useState(site.revision)
-  const [view, setViewState] = useState<TakeOnView>('workshop')
   const [assets, setAssets] = useState<Record<string, HTMLImageElement | undefined>>({})
 
   const assetPaths = useMemo(() => baseSceneAssetPaths(game.player), [game.player.placed, game.player.agencyLevels]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,9 +67,6 @@ export function TakeOnSiteProvider({ children }: { children: ReactNode }) {
     return () => { cancelled = true }
   }, [assetKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setView = useCallback((next: TakeOnView) => {
-    setViewState(current => (current === next ? current : next))
-  }, [])
   const setFitted = useCallback((slotId: BuilderSlotId, partId: string | null) => {
     if (setSiteFitted(site, slotId, partId)) setRevision(site.revision)
   }, [site])
@@ -97,16 +90,15 @@ export function TakeOnSiteProvider({ children }: { children: ReactNode }) {
     const w = window as unknown as { __landnamTakeOnSite?: unknown }
     w.__landnamTakeOnSite = {
       get site() { return site },
-      get view() { return view },
       get revision() { return revision },
-      snapshot: () => ({ view, site: site.snapshot(), siteCreates: sessionEarthBaseSiteCreates() }),
+      snapshot: () => ({ site: site.snapshot(), siteCreates: sessionEarthBaseSiteCreates() }),
     }
     return () => { delete w.__landnamTakeOnSite }
-  }, [site, view, revision])
+  }, [site, revision])
 
   const value = useMemo<TakeOnSiteValue>(() => ({
-    site, view, revision, assets, setView, setFitted, syncVehicle,
-  }), [site, view, revision, assets, setView, setFitted, syncVehicle])
+    site, revision, assets, setFitted, syncVehicle,
+  }), [site, revision, assets, setFitted, syncVehicle])
 
   return <TakeOnSiteContext.Provider value={value}>{children}</TakeOnSiteContext.Provider>
 }
@@ -119,10 +111,8 @@ function fallbackSiteValue(): TakeOnSiteValue {
   const site: BaseSite = createEarthBaseSite({ rocketId: 'explorer', loadout: {} })
   const value: TakeOnSiteValue = {
     site,
-    view: 'workshop',
     get revision() { return site.revision },
     assets: {},
-    setView: () => undefined,
     setFitted: (slotId, partId) => { setSiteFitted(site, slotId, partId) },
     syncVehicle: (rocketId, loadout, label) => { syncSiteVehicle(site, rocketId, loadout, label) },
   }

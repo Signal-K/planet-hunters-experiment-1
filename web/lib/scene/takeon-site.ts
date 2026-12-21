@@ -45,8 +45,6 @@ export const ROOM_OBJECT_ID = 'room.workshop'
 export const PAD_OBJECT_ID = 'pad.launchpad'
 const ROCKET_ROOM_X = 0.77
 
-export type TakeOnView = 'workshop' | 'launchpad'
-
 /** Room-local x (0..1) maps into the interior; portrait narrows the room frame. */
 const ROOM_FRAME = {
   landscape: { left: 0, width: 1 },

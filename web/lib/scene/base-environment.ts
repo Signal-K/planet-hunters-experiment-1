@@ -4,7 +4,7 @@ import type { Player } from '@/lib/game-types'
 import { sanitizeEarthBiome, type EarthBiomeId } from '@/lib/scene/base-world'
 
 /** Seed shared by every view of the Earth Base, so the Hub and the launch site use one layout. */
-export const BASE_ENVIRONMENT_SEED = 12612
+const BASE_ENVIRONMENT_SEED = 12612
 
 /** The player fields that choose the Base layout, biome and building levels. */
 export type BaseEnvironmentPlayer = Partial<Pick<Player, 'placed' | 'agencyLevels' | 'earthBiome'>>

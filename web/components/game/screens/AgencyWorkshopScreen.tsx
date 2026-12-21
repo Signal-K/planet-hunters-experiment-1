@@ -57,7 +57,6 @@ export default function AgencyWorkshopScreen({ game, onBack }: { game: Game; onB
   const dragStart = useRef<{ x: number; y: number; pointerId: number } | null>(null)
   const bayRef = useRef<HTMLElement>(null)
   useEffect(() => setNow(Date.now()), [])
-  useEffect(() => { takeon.setView('workshop') }, [takeon.setView])
 
   const padLevel = agencyTier(player, 'launch')
   const rockets = ROCKET_MODELS.filter(model => !model.locked)
