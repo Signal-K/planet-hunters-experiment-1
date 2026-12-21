@@ -96,15 +96,15 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
           <div className={styles.missionBody}>
           <p className={styles.kicker}>Your trip</p>
           <h1>{title}</h1>
-          <p className={styles.destination}>{roverDispatchReady ? 'Next step' : roverPlan ? 'Rover payload destination' : 'Going to'} <strong>{roverDispatchReady ? `${target.name} · ${roverZone} site dispatch` : target.name}</strong></p>
+          {roverDispatchReady && <p className={styles.destination}>Next step <strong>{`${target.name} · ${roverZone} site dispatch`}</strong></p>}
           {roverDispatchReady && <p className={styles.hold} role="status">{jobVehicle?.payload?.name ?? 'Surface rover'} is staged on the pad for your saved {roverZone} {target.name} site. Return to that site to dispatch it; a mining flight is not needed.</p>}
           {roverPlan && !roverDispatchReady && <p className={styles.hold} role="status">Load the selected {target.name} vehicle with a rover payload before continuing to site dispatch.</p>}
           {!roverPlan && <dl>
             {reviewRows.filter(row => row.label.toLowerCase() !== 'destination' && !(row.label.toLowerCase() === 'cargo' && (mission.id === SELF_DIRECTED_MINING_MISSION_ID || mission.customPlan?.work === 'mine'))).map((row, index) => <div key={`${row.label}-${index}`}><dt>{row.label.toLowerCase() === 'operation' ? 'Job' : row.label}</dt><dd>{row.value === 'Mine materials' ? 'Mine' : row.value}</dd></div>)}
           </dl>}
-          {marketplaceFee > 0 && <p className={styles.hold} data-testid="launch-marketplace-fee">Marketplace order at launch: {marketplaceOrders.map(order => `${order.missing} ${game.catalog.minerals[order.mineral]?.name ?? order.mineral}`).join(', ')} · {formatCurrency(marketplaceFee, { compact: true })}. Paid when you launch.</p>}
           {!roverDispatchReady && rocketChoices.length > 0 && <section className={styles.rocketChoices} aria-label="Choose launch rocket">
             <strong>{!staged && !rocketChoices.some(choice => choice.availableVehicle) ? 'Build your rocket' : 'Choose your rocket'}</strong>
+            {marketplaceFee > 0 && <p className={styles.launchCost} data-testid="launch-cost-disclosure">Launch cost: rocket build and materials <strong>{formatCurrency((rocketChoices.find(choice => choice.selected)?.price ?? rocketChoices.find(choice => choice.compatible)?.price ?? 0) + marketplaceFee, { compact: true })}</strong> total. Materials {formatCurrency(marketplaceFee, { compact: true })} are paid at launch.</p>}
             {rocketChoices.map(({ model, availableVehicle, compatible, price, selected }) => {
               const role = rocketRoles.get(model.id)
               const roleNote = role?.kind === 'use' ? 'Fits this job · lowest build price' : role?.note
