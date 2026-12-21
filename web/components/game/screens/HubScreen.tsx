@@ -51,6 +51,7 @@ interface HubScreenProps {
   onFocusBuilding: (building: string) => void
   onOpenScene: (scene: Screen) => void
   onResumeFlight?: () => void
+  onAbandonMission?: (opts?: { confirmed?: boolean; waivePenalty?: boolean }) => void
   onPointTelescope?: (instrument: { id: string }) => void
   onDismissHubPrompt?: (key: HubPromptKey) => void
   onServiceLaunchpad?: () => void
@@ -91,12 +92,13 @@ function AgencyEarth() {
   </span>
 }
 
-export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onResumeFlight, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
+export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onResumeFlight, onAbandonMission, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
   const sceneRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 1, height: 1 })
   const [debugCoordinates, setDebugCoordinates] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [servicingPad, setServicingPad] = useState(false)
+  const [abortingMission, setAbortingMission] = useState(false)
   const [launchpadOpen, setLaunchpadOpen] = useState(false)
   const [agencyOverviewOpen, setAgencyOverviewOpen] = useState(false)
   const [expandedClientId, setExpandedClientId] = useState<string | null>(null)
@@ -174,7 +176,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
     onOpenScene('missions')
   }
   const statusNotices = [
-    ...(player.activeMission ? [{ id: 'active-mission', title: 'Mission in progress', body: 'Your spacecraft is away. Open the mission map to review or resume its flight.' }] : []),
+    ...(player.activeMission ? [{ id: 'active-mission', title: 'Mission in progress', body: 'Your spacecraft is away. Jump in or abort the flight from Base.' }] : []),
     ...(player.scanFollowUp ? [{ id: 'scan-follow-up', title: 'Scan follow-up ready', body: 'A recent scan has a research follow-up waiting for review.' }] : []),
     ...(padWorn ? [{ id: 'launchpad-service', title: 'Launchpad service needed', body: 'Service the pad before preparing another launch.' }] : []),
   ]
@@ -188,6 +190,8 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const transitTimeLabel = transitProgress >= 100 ? 'ARRIVED' : transitRemainingMs >= 60_000
     ? `${Math.floor(transitRemainingMs / 60_000)}m ${Math.ceil((transitRemainingMs % 60_000) / 1000)}s`
     : `${Math.ceil(transitRemainingMs / 1000)}s`
+  const abortPenalty = Math.round((player.activeMission?.mission?.payout.francs ?? 0) * 0.1)
+  const abortDescription = `Stop this flight and return to Base? Unclaimed cargo and payout are lost.${abortPenalty > 0 ? ` A ${formatCurrency(abortPenalty)} penalty applies.` : ''} Delivered cargo and site stock stay on site.`
   const activeUnits: AgencyOrbitUnit[] = [
     ...(player.activeMission ? [{
       id: 'current-flight', name: activeFlightRocket.name,
@@ -283,6 +287,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       <div className={styles.hubKeys}>
         <button type="button" className={`ln-btn ln-btn--primary ${styles.hubKey}`} data-testid={sameAction ? 'base-launch-btn' : 'hub-next-cta'} onClick={openGuide}>{guide.cta}</button>
         {!sameAction && <button className={`ln-btn ln-btn--secondary ${styles.hubKey}`} type="button" data-testid="base-launch-btn" aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'} onClick={launchAction}>{launchLabel}</button>}
+        {player.activeMission && onAbandonMission && <button className={`ln-btn ln-btn--danger ${styles.hubKey} ${styles.abortKey}`} type="button" data-testid="hub-abort-mission" onClick={() => setAbortingMission(true)}>Abort mission</button>}
       </div>
     </footer>}
 
@@ -298,7 +303,10 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         </div>
       </div>
       <dl className={`inst-readout ${styles.transitEta}`}><dt>ETA</dt><dd>{transitTimeLabel}</dd></dl>
-      <button type="button" className={`ln-btn ln-btn--primary ${styles.transitResume}`} onClick={onResumeFlight ?? (() => onOpenScene('flight'))}>Jump in</button>
+      <div className={styles.transitControls}>
+        {onAbandonMission && <button type="button" className={`ln-btn ln-btn--danger ${styles.transitAbort}`} data-testid="hub-abort-mission" onClick={() => setAbortingMission(true)}>Abort mission</button>}
+        <button type="button" className={`ln-btn ln-btn--primary ${styles.transitResume}`} onClick={onResumeFlight ?? (() => onOpenScene('flight'))}>Jump in</button>
+      </div>
     </footer>}
 
     {help.layer}
@@ -389,6 +397,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         {padWorn && onServiceLaunchpad
           ? <button className="ln-btn ln-btn--primary" type="button" onClick={() => { setLaunchpadOpen(false); setServicingPad(true) }}>Service launchpad</button>
           : <button className="ln-btn ln-btn--primary" type="button" onClick={() => { setLaunchpadOpen(false); launchAction() }}>{player.pendingLaunch ? 'Continue preparation' : player.activeMission ? 'Resume flight' : 'Plan a launch'}</button>}
+        {player.activeMission && onAbandonMission && <button className="ln-btn ln-btn--danger" type="button" data-testid="launchpad-abort-mission" onClick={() => { setLaunchpadOpen(false); setAbortingMission(true) }}>Abort mission</button>}
       </div>
     </section>}
     {menuOpen && <BaseMenuSheet onClose={() => setMenuOpen(false)} items={menuItems} />}
@@ -399,5 +408,6 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       <button type="button" className="ln-btn ln-btn--primary ln-btn--block" onClick={() => { onUpdatePlayer(current => choiceTab === 'colour' ? { ...current, agencyAccent: { id: accent, updatedAt: Date.now() } } : { ...current, earthBiome: baseBiome, earthBiomeChosenAt: Date.now() }); setAgencyTray(false) }}>Save {choiceTab === 'colour' ? 'agency colour' : 'base landscape'}</button>
     </section></div>}
     {servicingPad && onServiceLaunchpad && <ActionConfirmBar eyebrow={`Level ${agencyTier(player, 'launch')} launchpad`} title="Service the launchpad" description={`It has flown ${PAD_LAUNCHES_BETWEEN_SERVICE[agencyTier(player, 'launch') - 1]} launches since its last service and holds new ones until it is serviced. ${player.francs < PAD_SERVICE_COST ? `Needs ${formatCurrency(PAD_SERVICE_COST - player.francs)} more. ` : ''}`} confirmLabel={`Service (${formatCurrency(PAD_SERVICE_COST, { compact: true })})`} confirmDisabled={player.francs < PAD_SERVICE_COST} onConfirm={() => { onServiceLaunchpad(); setServicingPad(false) }} onDismiss={() => setServicingPad(false)} />}
+    {abortingMission && player.activeMission && onAbandonMission && <ActionConfirmBar eyebrow="Active flight" title="Abort mission" description={abortDescription} confirmLabel="Abort mission" onConfirm={() => { setAbortingMission(false); onAbandonMission({ confirmed: true }) }} onDismiss={() => setAbortingMission(false)} />}
   </main>
 }

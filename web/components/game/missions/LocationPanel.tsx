@@ -134,6 +134,7 @@ export interface LocationPanelProps {
   onPickTarget?: (id: string) => void
   onScanTarget: (id: string) => void
   onResumeCurrentMission?: () => void
+  onAbandonCurrentMission?: () => void
   onClose: () => void
   onOpenLanderWorkshop: () => void
   onOpenOutpostPlan: () => void
@@ -151,7 +152,7 @@ export function LocationPanel({
   agencyCards, displayedClientCards, blockedHere, structuresHere, canPlanFreeFlight, tutorialBlocked,
   outpostQuote, now, anomalyNow, constructionPanel, miningSettlementPanel, planner,
   onBackToMap, onChooseLocationTarget, onClearSourceMineral, onAccept, onPickTarget, onScanTarget,
-  onResumeCurrentMission, onClose, onOpenLanderWorkshop, onOpenOutpostPlan, onPlanFreeFlight, onChooseTab,
+  onResumeCurrentMission, onAbandonCurrentMission, onClose, onOpenLanderWorkshop, onOpenOutpostPlan, onPlanFreeFlight, onChooseTab,
 }: LocationPanelProps) {
   const isTrackedScan = (targetId: string | null | undefined) => !!targetId
   const startStep = (step: ProgramStep) => {
@@ -236,8 +237,10 @@ export function LocationPanel({
             <strong className={panel.priceValue}>{workshopPrice}</strong>
           </div>}
           <div className={panel.actions}>
-            {resumeOtherMission ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-resume" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
-              : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked.id
+            {resumeOtherMission ? <>
+              <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-resume" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
+              {onAbandonCurrentMission && <button type="button" className="ln-btn ln-btn--danger" data-testid="location-next-abort" onClick={onAbandonCurrentMission}>Abort current flight</button>}
+            </> : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked.id
                 ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-scan" onClick={() => onScanTarget(player.activeScan!.targetId)}>Resume scan · {catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? 'current location'}</button>
                 : scanLaunched
                   ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-scan" disabled={!pickedReachable && !scanInProgressHere} aria-describedby="location-next-summary" onClick={() => onScanTarget(picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button>

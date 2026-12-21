@@ -122,6 +122,48 @@ describe('research progression', () => {
     expect(next.deliveredCargo).toBeNull()
   })
 
+  it('abandons a Mars outpost-kit run and keeps its site delivery receipt', () => {
+    const receipt = { targetId: 'mars', cargo: { aluminium: 4, nickel: 2, silicon: 4 }, at: 123, zone: 'east' as const }
+    const landedSites = { mars: { landedAt: 100, zone: 'east' as const } }
+    const state = makeState({
+      screen: 'flight',
+      missionId: 'self-plan-mars-kit',
+      targetId: 'mars',
+      deliveryTargetId: 'mars',
+      player: {
+        francs: 500,
+        activeMission: { id: 'self-plan-mars-kit', label: 'Mars outpost kit' },
+        missionRunId: 'mars-delivery-fixture',
+        missionPhase: 'transit',
+        returningToEarth: true,
+        debriefPending: true,
+        homeDeliveryPending: true,
+        homeSettlement: { payout: 0, affinity: 0, consumed: {}, siloed: {}, left: {} },
+        cargoSettledOffworld: false,
+        missionRocketSource: 'fabricated',
+        activeVehicle: { rocketId: 'prospector' } as unknown as NonNullable<GameState['player']['activeVehicle']>,
+        deliveryReceipts: { 'mars-delivery-fixture': receipt },
+        landedSites,
+      },
+    })
+
+    const next = applyAbandonMission(state, MISSIONS)
+
+    expect(next.screen).toBe('hub')
+    expect(next.player.francs).toBe(500)
+    expect(next.player.activeMission).toBeNull()
+    expect(next.player.missionRunId).toBeUndefined()
+    expect(next.player.homeDeliveryPending).toBe(false)
+    expect(next.player.homeSettlement).toBeUndefined()
+    expect(next.player.cargoSettledOffworld).toBe(false)
+    expect(next.player.missionRocketSource).toBeUndefined()
+    expect(next.player.activeVehicle).toBeUndefined()
+    expect(next.player.deliveryReceipts).toEqual({ 'mars-delivery-fixture': receipt })
+    expect(next.player.landedSites).toEqual(landedSites)
+    expect(next.deliveryTargetId).toBeNull()
+    expect(next.lastCargo).toBeNull()
+  })
+
   it('charges the abort penalty normally, but waives it when a broken run is discarded', () => {
     const mission = MISSIONS[0]
     const state = makeState({

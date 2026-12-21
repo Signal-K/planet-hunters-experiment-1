@@ -211,6 +211,7 @@
 .phaseRail { align-self: center; max-width: 100%; grid-auto-columns: max-content; gap: 12px; }
 .hubKeys { display: flex; align-items: stretch; gap: 8px; }
 .hubKey { flex: 1 1 auto; min-width: 152px; }
+.hubKeys .abortKey { flex: 0 1 auto; min-width: 0; }
 .transitFooter {
   position: absolute;
   z-index: 25;
@@ -243,6 +244,8 @@
 .transitGauge { min-width: 0; }
 .transitEta { align-self: center; display: flex; align-items: baseline; gap: 7px; }
 .transitEta dd { white-space: nowrap; }
+.transitControls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.transitAbort { flex: 0 1 auto; }
 .transitResume { min-width: 112px; }
 @media (max-width: 1080px) {
   .hubDock { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -256,8 +259,9 @@
   .phaseRail { grid-auto-columns: max-content; justify-content: space-between; gap: 6px; }
   .hubKeys { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
   .hubKey { min-width: 0; }
+  .hubKeys .abortKey { grid-column: 1 / -1; }
   .transitFooter { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 10px; padding: 9px 10px; }
   .transitGauge { grid-column: 1 / -1; grid-row: 2; }
   .transitEta { grid-column: 1; grid-row: 3; }
-  .transitResume { grid-column: 2; grid-row: 3; }
+  .transitControls { grid-column: 1 / -1; grid-row: 4; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 }

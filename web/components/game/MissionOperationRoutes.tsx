@@ -204,7 +204,7 @@ export default function MissionOperationRoutes({
           transitStartedAt={game.player.transitStartedAt}
           returning={!!game.player.returningToEarth}
           requiresOrbitInsertion={game.mission?.payload?.instrumentId === 'body-orbiter'}
-          returnNote={game.mission?.customPlan?.work === 'deliver' ? 'Cargo is in your forward cache. Next: return to Earth for the receipt.' : undefined}
+          returnNote={game.mission?.customPlan?.work === 'deliver' ? (game.mission.customPlan.outpostKit ? 'Outpost kit is on site. Next: land on Earth and close the mission.' : 'Construction parts are on site. Next: land on Earth and close the mission.') : undefined}
           isDelivery={!!game.player.headingToDelivery}
           francs={game.player.francs}
           fragmentCount={Math.max(0, Math.floor(game.player.stash?.orionid_debris ?? 0))}
@@ -216,6 +216,7 @@ export default function MissionOperationRoutes({
           onPrev={() => stepFlightDock(game, -1)}
           onNext={() => stepFlightDock(game, 1)}
           onHub={() => game.go('hub')}
+          onAbandon={() => game.abandonMission({ confirmed: true })}
           onBoost={() => game.setPlayer(player => {
             if (player.arrivalAt == null) return player
             const now = Date.now()
@@ -408,7 +409,7 @@ export default function MissionOperationRoutes({
           laserTier={Math.max(game.catalog.parts.drill.find(p => p.id === game.rocket.drill)?.tier ?? 1, loadoutBonuses(fittedLoadout).laserTier ?? 0)}
           trainingMiningTry={trainingMiningTry}
           deliveryTargetName={deliveryTargetName}
-          onAbandon={game.abandonMission}
+          onAbandon={() => game.abandonMission({ confirmed: true })}
           addToast={game.addToast}
           hasPriorSelfDirectedExperience={
             Object.keys(game.player.clientMissions ?? {}).length > 0

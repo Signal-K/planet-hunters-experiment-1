@@ -5,6 +5,7 @@ import type { FlightEvent, FlightSnapshot } from '@takeon/flight-engine'
 import type { Target } from '@/lib/data'
 import type { InstalledCustomizerPartsByKind } from '@/lib/data'
 import TakeOnFlight, { type TakeOnFlightHandle } from '@/components/takeon/TakeOnFlight'
+import ActionConfirmBar from '@/components/game/ActionConfirmBar'
 import { MiningDPad, MiningFireButton } from '@/components/game/screens/MiningControls'
 import { DEFAULT_LIVERY, flightCraftLook, flightDestinationLook, seedFromText, type RocketLivery as FlightLivery } from '@/lib/flight/looks'
 import { LIVERY_COLORS, sanitizeLivery, type RocketLivery } from '@/lib/launchpad/workshop'
@@ -63,6 +64,7 @@ export default function TransitScreen({
   onBoost,
   onArrive,
   onBack,
+  onAbandon,
   isDelivery = false,
   parts,
   livery,
@@ -90,6 +92,7 @@ export default function TransitScreen({
   const [insertionWindowOpen, setInsertionWindowOpen] = useState(false)
   const [insertionMissed, setInsertionMissed] = useState(false)
   const [insertionAttempt, setInsertionAttempt] = useState(0)
+  const [confirmingAbandon, setConfirmingAbandon] = useState(false)
   const flightRef = useRef<TakeOnFlightHandle | null>(null)
   const onArriveRef = useRef(onArrive)
   onArriveRef.current = onArrive
@@ -253,6 +256,7 @@ export default function TransitScreen({
 
       <div className={styles.top}>
         <button type="button" className={`ln-btn ln-btn--ghost ${styles.exit}`} data-testid="transit-base-btn" onClick={onBack}>View Base</button>
+        {onAbandon && <button type="button" className={`ln-btn ln-btn--danger ${styles.exit}`} data-testid="transit-abort-btn" onClick={() => setConfirmingAbandon(true)}>Abort mission</button>}
         <div className={styles.route}>
           <span className={styles.routeName} data-testid="transit-destination">{returning ? 'Returning to Earth' : target.type === 'event-field' ? `${target.name} · near Earth` : `To ${target.name}`}</span>
           <div
@@ -306,6 +310,8 @@ export default function TransitScreen({
           onKeyFire={() => flightRef.current?.boost()}
         />
       )}
+
+      {confirmingAbandon && onAbandon && <ActionConfirmBar eyebrow="Flight in transit" title="Abort mission" description="Stop this flight and return to Base? Unclaimed cargo and payout are lost." confirmLabel="Abort mission" onConfirm={() => { setConfirmingAbandon(false); onAbandon() }} onDismiss={() => setConfirmingAbandon(false)} />}
     </div>
   )
 }

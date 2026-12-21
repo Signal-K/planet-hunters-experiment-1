@@ -63,6 +63,7 @@ import { moonParent } from '@/lib/solar-moons'
 import { nextStep } from '@/lib/next-step'
 import { LocationPanel } from './missions/LocationPanel'
 import { LocationPlanner } from './missions/LocationPlanner'
+import ActionConfirmBar from './ActionConfirmBar'
 import { MissionGlyph, ProgramStepFallback, STEP_STATE_LABEL, StepGlyph, MapGlobe, shortName, remaining } from './missions/mission-board-bits'
 import { GalaxyMap } from './map/SolarMapScene'
 export { GalaxyMap, ANOMALY_SLOTS } from './map/SolarMapScene'
@@ -88,6 +89,7 @@ interface MissionBoardProps {
   onResolveScan?: () => void
   onSurveyMissionComplete?: () => void
   onResumeCurrentMission?: () => void
+  onAbandonCurrentMission?: () => void
   onClose: () => void
   onOpenWorkshop?: (missionId: string, targetId: string) => void
   onSavePlan?: (plan: MissionPlan) => void
@@ -217,8 +219,9 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
 
 export default function MissionBoard({
   catalog, player, localOnly = false, ownerId, initialPlan, cards, onAccept, onClose, onOpenWorkshop, onOpenEvent, onPickTarget, onStartScan, onAimScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
-  onResumeCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, onStartRoverDispatch, tutorialBlocked, onboardingComplete, onSceneChange,
+  onResumeCurrentMission, onAbandonCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, onStartRoverDispatch, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
+  const [confirmingAbort, setConfirmingAbort] = useState(false)
   const [scanTarget, setScanTarget] = useState<string | null>(() => {
     const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null
     if (query?.get('scan') === '1' || query?.get('preset')?.replace(/^sandbox:/, '') === 'ui-location-scan') return 'mars'
@@ -662,6 +665,8 @@ export default function MissionBoard({
   const scanningTarget = catalog.targets.find(target => target.id === scanTarget) ?? (scanAnomaly ? { ...catalog.targets.find(target => target.type === 'asteroid')!, id: scanAnomaly.id, name: scanAnomaly.type === 'comet' ? 'Comet' : 'Near-Earth asteroid' } : null)
   if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onAimScan={onAimScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
 
+  const abortPenalty = Math.round((player.activeMission?.mission?.payout.francs ?? 0) * 0.1)
+  const abortDescription = `Stop the current flight and return to Base? Unclaimed cargo and payout are lost.${abortPenalty > 0 ? ` A ${formatCurrency(abortPenalty)} penalty applies.` : ''} Delivered cargo and site stock stay on site.`
   const constructionPanel = siteLanding && picked && <OutpostConstructionPanel key={JSON.stringify([picked.id, siteLanding.zone, localOnly, ownerId])} target={picked} zone={siteLanding.zone} guest={localOnly} owner={ownerId} receipts={player.deliveryReceipts} stash={player.stash} player={player} catalog={catalog} onSavePlan={onSavePlan} onAccept={onAccept} canAct={!player.activeMission} onPlan={!plannerOpen ? openPartsPlan : undefined} />
   const miningSettlementPanel = picked && pickedSiteId && pickedOutpost && supportsSolarField(picked.id)
     ? <MiningSettlementPanel key={pickedSiteId} target={picked} zone={pickedOutpost.zone} siteId={pickedSiteId} player={player} canAct={!player.activeMission} onLoadRover={!plannerOpen ? openOutpostPlan : undefined} onStartRoverDispatch={onStartRoverDispatch} />
@@ -752,6 +757,7 @@ export default function MissionBoard({
         onPickTarget={onPickTarget}
         onScanTarget={setScanTarget}
         onResumeCurrentMission={onResumeCurrentMission}
+        onAbandonCurrentMission={onAbandonCurrentMission ? () => setConfirmingAbort(true) : undefined}
         onClose={onClose}
         onOpenLanderWorkshop={openLanderWorkshop}
         onOpenOutpostPlan={openOutpostPlan}
@@ -898,6 +904,7 @@ export default function MissionBoard({
         </div>
       </div>}
       </ScreenFrame>
+      {confirmingAbort && onAbandonCurrentMission && <ActionConfirmBar eyebrow="Active flight" title="Abort mission" description={abortDescription} confirmLabel="Abort mission" onConfirm={() => { setConfirmingAbort(false); onAbandonCurrentMission() }} onDismiss={() => setConfirmingAbort(false)} />}
     </section>
   </div>
 }

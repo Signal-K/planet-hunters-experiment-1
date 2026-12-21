@@ -284,7 +284,8 @@ function ScreenBody({
           clients={game.catalog.clients}
           rocket={game.rocket}
           onUpdatePlayer={game.setPlayer}
-          onResumeFlight={() => game.go('flight')}
+          onResumeFlight={() => game.go(missionResumeScreen(game.player))}
+          onAbandonMission={game.abandonMission}
           targets={game.catalog.targets}
           rocketVariant={rocketModelForConfig(game.rocket).tier >= 2 ? 'prospector' : 'explorer'}
           onboardingActive={onboardingActive}
