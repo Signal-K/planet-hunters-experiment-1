@@ -55,7 +55,7 @@ export function MiningDPad({ disabled, onAltitude, onSpeed, obstacleAhead = fals
   return (
     <div className={styles.dpad} role="group" aria-label="Steer" data-testid="mining-dpad">
       {(['up', 'left', 'right', 'down'] as Dir[]).map(dir => (
-        <button key={dir} type="button" disabled={disabled} className={`${styles.pad} ${styles[dir]} ${dir === 'up' && obstacleAhead ? styles.obstacleAhead : ''}`} data-testid={`mining-dpad-${dir}`} aria-label={dir === 'up' && obstacleAhead ? 'Climb, obstacle ahead' : label[dir]} {...hold(dir)}>
+        <button key={dir} type="button" disabled={disabled} className={`ln-btn ${dir === 'up' && obstacleAhead ? 'ln-btn--danger' : 'ln-btn--secondary'} ${styles.pad} ${styles[dir]}`} data-testid={`mining-dpad-${dir}`} aria-label={dir === 'up' && obstacleAhead ? 'Climb, obstacle ahead' : label[dir]} {...hold(dir)}>
           <Arrow dir={dir} />
         </button>
       ))}
@@ -179,7 +179,7 @@ export function MiningActionButton({ action, label, keyLabel, ready, pressed, di
 /** The one control at the top of the mining scene: opens the mission menu (SSL-708). */
 export function MiningBackButton({ open, onClick }: { open: boolean; onClick: () => void }) {
   return (
-    <button type="button" className={styles.back} data-testid="mining-back-btn" aria-label="Mission menu" aria-expanded={open} onClick={onClick}>
+    <button type="button" className={`ln-btn ln-btn--secondary ${styles.back}`} data-testid="mining-back-btn" aria-label="Mission menu" aria-expanded={open} onClick={onClick}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M15 5 L8 12 L15 19" />
       </svg>

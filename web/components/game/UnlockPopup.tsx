@@ -11,14 +11,6 @@ interface UnlockPopupProps {
   onDismiss?: () => void
 }
 
-function darkenColor(hex: string, amount: number): string {
-  const num = parseInt(hex.replace('#', ''), 16)
-  const r = Math.max(0, (num >> 16) - Math.round(255 * amount))
-  const g = Math.max(0, ((num >> 8) & 0xff) - Math.round(255 * amount))
-  const b = Math.max(0, (num & 0xff) - Math.round(255 * amount))
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`
-}
-
 const UNLOCKS: Record<string, {
   accent: string
   eyebrow: string
@@ -134,7 +126,7 @@ export default function UnlockPopup({ kind, onClose, onDismiss }: UnlockPopupPro
 
   return (
     <PageSurface
-      zIndex={90}
+      zIndex={'var(--ln-z-popup, 90)' as unknown as number}
       testId="unlock-page"
       contentStyle={{
         background: 'linear-gradient(180deg, var(--ln-panel-2) 0%, var(--ln-void) 100%)',
@@ -179,20 +171,9 @@ export default function UnlockPopup({ kind, onClose, onDismiss }: UnlockPopupPro
             ))}
           </div>
 
-          <button data-testid="unlock-popup-primary" onClick={onClose} style={{
-            width: '100%', marginTop: 18, padding: 'var(--ln-s-4)', borderRadius: 12, border: 'none', cursor: 'pointer',
-            background: `linear-gradient(180deg, ${u.accent}, ${darkenColor(u.accent, 0.35)})`,
-            color: 'var(--ln-text-on-cyan)', fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800,
-            letterSpacing: '0.12em', textTransform: 'uppercase',
-            boxShadow: 'none',
-          }}>{u.cta}</button>
+          <button type="button" className="ln-btn ln-btn--primary ln-btn--block" data-testid="unlock-popup-primary" onClick={onClose} style={{ marginTop: 18 }}>{u.cta}</button>
           {onDismiss && (
-            <button data-testid="unlock-popup-secondary" onClick={onDismiss} style={{
-              width: '100%', marginTop: 8, padding: 'var(--ln-s-2)', borderRadius: 10, cursor: 'pointer',
-              background: 'transparent', border: '1px solid var(--ln-hairline)',
-              color: 'var(--ln-text-dim)', fontFamily: 'var(--ln-font-display)', fontSize: 11, fontWeight: 700,
-              letterSpacing: '0.12em', textTransform: 'uppercase',
-            }}>Decline</button>
+            <button type="button" className="ln-btn ln-btn--ghost ln-btn--block" data-testid="unlock-popup-secondary" onClick={onDismiss} style={{ marginTop: 8 }}>Decline</button>
           )}
         </div>
     </PageSurface>

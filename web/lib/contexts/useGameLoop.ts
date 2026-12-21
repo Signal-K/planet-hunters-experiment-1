@@ -486,7 +486,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     })
   }, [addToast, catalog, setState, stateRef])
 
-  const onPurchaseRocket = useCallback((rocketId: string) => {
+  const onPurchaseRocket = useCallback((rocketId: string, options?: { allowUnfit?: boolean }) => {
     const rocket = ROCKET_MODELS.find(candidate => candidate.id === rocketId)
     if (!rocket) {
       addToast('That rocket blueprint is no longer available.', 'warn')
@@ -494,7 +494,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     }
     const current = stateRef.current
     const missionNow = purchaseMission(current, catalog)
-    const refusal = rocketPurchaseRefusal(current, rocket, missionNow)
+    const currentTarget = current.targetId ? catalog.targets.find(target => target.id === current.targetId) ?? null : null
+    const purchaseOptions = { allowUnfit: options?.allowUnfit, target: currentTarget }
+    const refusal = rocketPurchaseRefusal(current, rocket, missionNow, purchaseOptions)
     if (refusal) {
       addToast(refusal, 'warn')
       return
@@ -504,9 +506,8 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       return
     }
     const currentMission = missionNow
-    const currentTarget = current.targetId ? catalog.targets.find(target => target.id === current.targetId) ?? null : null
     if (currentMission && currentTarget) {
-      const block = vehiclePurchaseBlock({ mission: currentMission, target: currentTarget, modelId: rocketId, player: current.player, catalog })
+      const block = vehiclePurchaseBlock({ mission: currentMission, target: currentTarget, modelId: rocketId, player: current.player, catalog, allowUnfit: options?.allowUnfit })
       if (block) {
         addToast(block, 'warn')
         return
@@ -514,20 +515,20 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     }
     setState(s => {
       const mission = purchaseMission(s, catalog)
-      const guardedRefusal = rocketPurchaseRefusal(s, rocket, mission)
-      if (guardedRefusal) return s
       const target = s.targetId ? catalog.targets.find(candidate => candidate.id === s.targetId) ?? null : null
+      const guardedRefusal = rocketPurchaseRefusal(s, rocket, mission, { allowUnfit: options?.allowUnfit, target })
+      if (guardedRefusal) return s
       if (mission && target) {
-        const block = vehiclePurchaseBlock({ mission, target, modelId: rocketId, player: s.player, catalog })
+        const block = vehiclePurchaseBlock({ mission, target, modelId: rocketId, player: s.player, catalog, allowUnfit: options?.allowUnfit })
         if (block) return s
       }
-      const next = applyPurchaseRocket(s, rocket, mission)
+      const next = applyPurchaseRocket(s, rocket, mission, { allowUnfit: options?.allowUnfit, target })
       // SSL-450: no separate Hangar-to-pad tap; the built vehicle rolls out on its own.
       return rollOutToPad(next) ?? { ...next, doneSteps: { ...next.doneSteps, 8: true } }
     })
   }, [addToast, catalog, setState, stateRef])
 
-  const onMoveStagedRocket = useCallback((stagedRocketId: string, options?: { pinLoadout?: boolean }) => {
+  const onMoveStagedRocket = useCallback((stagedRocketId: string, options?: { pinLoadout?: boolean; allowUnfit?: boolean }) => {
     setState(s => {
       if (!['rocket-buy', 'fab', 'hangar'].includes(s.screen) || !s.missionId || !s.targetId) return s
       const mission = catalog.missions.find(candidate => candidate.id === s.missionId)
@@ -537,7 +538,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       // The assembly bay re-pins the fit before the move, so a refit that adds
       // the lander is judged on the vehicle it will fly, not the old fit.
       const fitted = vehicle && options?.pinLoadout ? pinStagedLoadout(vehicle, asLoadout(s.player.shipCustomizerParts)) : vehicle
-      if (!mission || !target || !vehicle || !fitted || !stagedRocketSupportsMission(fitted, s, mission, target, catalog)) return s
+      if (!mission || !target || !vehicle || !fitted) return s
+      // A custom Workshop build may roll out before it fits; launch review still blocks the flight.
+      if (!options?.allowUnfit && !stagedRocketSupportsMission(fitted, s, mission, target, catalog)) return s
       const reassigned = reaimStagedRocket(fitted, mission, target, s.deliveryTargetId)
       const reassignedState = selectStagedRocket({
         ...s,
@@ -601,8 +604,8 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
         ?? s.player.dailyClientPool?.missions.find(m => m.id === s.missionId)
         ?? null
       const target = s.targetId ? catalog.targets.find(candidate => candidate.id === s.targetId) ?? null : null
-      // Assembly consumes fabricated cargo, so the launch guard runs first.
-      if (mission && target && vehiclePurchaseBlock({ mission, target, modelId: rocketId, player: s.player, catalog })) return s
+      // Building from scratch consumes only fabricated parts, so mission fit does not block assembly.
+      if (mission && target && vehiclePurchaseBlock({ mission, target, modelId: rocketId, player: s.player, catalog, allowUnfit: true })) return s
       if (s.player.stagedRockets?.some(vehicle => vehicle.rocketId === rocket.id && vehicle.missionId === s.missionId && vehicle.targetId === s.targetId)) {
         return { ...s, screen: 'fab', doneSteps: { ...s.doneSteps, 8: true } }
       }

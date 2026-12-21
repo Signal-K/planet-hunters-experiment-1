@@ -52,7 +52,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       <div className="game-screen theme-blueprint" data-testid="mission-context-recovery" role="status" style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
         <div style={{ maxWidth: 520, padding: 24, color: 'var(--ln-blueprint-ink)', background: 'var(--ln-blueprint-paper)', border: '2px solid var(--ln-blueprint-ink)', textAlign: 'center' }}>
           <p style={{ margin: '0 0 16px' }}>{loading ? 'Loading the selected mission…' : 'Choose an available mission before preparing a rocket.'}</p>
-          {!loading && <button type="button" onClick={() => game.goToMissions()} style={{ minHeight: 44, padding: '0 16px', color: 'var(--ln-blueprint-paper)', background: 'var(--ln-blueprint-blue)', border: '2px solid var(--ln-blueprint-ink)', font: '800 14px var(--ln-font-display)', letterSpacing: '.08em', textTransform: 'uppercase' }}>Open mission map</button>}
+          {!loading && <button type="button" className="ln-btn ln-btn--primary" onClick={() => game.goToMissions()}>Open mission map</button>}
         </div>
       </div>
     )
@@ -102,7 +102,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
     return <div className="game-screen theme-blueprint" data-testid="mission-context-recovery" role="status" style={{ display: 'grid', placeItems: 'center', padding: 24 }}>
       <div style={{ maxWidth: 520, padding: 24, color: 'var(--ln-blueprint-ink)', background: 'var(--ln-blueprint-paper)', border: '2px solid var(--ln-blueprint-ink)', textAlign: 'center' }}>
         <p style={{ margin: '0 0 16px' }}>{copy}</p>
-        <button type="button" onClick={() => game.goToMissions()} style={{ minHeight: 44, padding: '0 16px', color: 'var(--ln-blueprint-paper)', background: 'var(--ln-blueprint-blue)', border: '2px solid var(--ln-blueprint-ink)', font: '800 14px var(--ln-font-display)', letterSpacing: '.08em', textTransform: 'uppercase' }}>Open mission map</button>
+        <button type="button" className="ln-btn ln-btn--primary" onClick={() => game.goToMissions()}>Open mission map</button>
       </div>
     </div>
   }

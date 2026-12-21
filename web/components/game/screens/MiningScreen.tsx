@@ -520,7 +520,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
       {devBars && (
         <button
           data-testid="dev-skip-mining-btn"
-          className="laser-dev-skip"
+          className="ln-btn ln-btn--secondary laser-dev-skip"
           onClick={handleDevSkip}
         >
             SKIP MINING
@@ -539,14 +539,16 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 12 }}>
               <button
+                type="button"
                 onClick={dismissSelfDirectedFirstSuccess}
-                className="mining-success-secondary"
+                className="ln-btn ln-btn--secondary mining-success-secondary"
               >
                 Review Cargo
               </button>
               <button
+                type="button"
                 onClick={() => { dismissSelfDirectedFirstSuccess(); handleReturn() }}
-                className="mining-success-primary"
+                className="ln-btn ln-btn--primary mining-success-primary"
               >
                 Return to Earth
               </button>
@@ -564,12 +566,12 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
             {totalCollected}/{totalNeeded} units collected. Recharge keeps this cargo. Each new shot still has to hit a deposit.
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 280, marginTop: 8 }}>
-            <button className="mining-failure-retry" data-testid="mining-recharge-btn" onClick={handleRecharge}>
+            <button type="button" className="ln-btn ln-btn--primary mining-failure-retry" data-testid="mining-recharge-btn" onClick={handleRecharge}>
               {rechargeLabel}
             </button>
             <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-dim)', textAlign: 'center' }} data-testid="mining-balance">Balance {francs} fr</div>
             {onAbandon && (
-              <button className="mining-failure-abandon" onClick={() => setConfirmingAbandon(true)}>
+              <button type="button" className="ln-btn ln-btn--danger mining-failure-abandon" onClick={() => setConfirmingAbandon(true)}>
                 Scrub Mission
               </button>
             )}
@@ -613,7 +615,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
           <div className={styles.fireballCard} data-testid="fireball-reward" role="status" aria-label="Fireball caught">
             <strong>FIREBALL CAUGHT</strong>
             <p>Fireball fragment</p>
-            <button type="button" data-testid="fireball-reward-continue" onClick={() => setFireballCard(false)}>CONTINUE</button>
+            <button type="button" className="ln-btn ln-btn--primary" data-testid="fireball-reward-continue" onClick={() => setFireballCard(false)}>CONTINUE</button>
           </div>
         )}
         <MiningCanvas
@@ -668,7 +670,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
             <span className="mining-scene-status__eyebrow">{sceneStatus === 'failed' ? 'FIELD OFFLINE' : 'PREPARING MINING FIELD'}</span>
             <strong>{sceneStatus === 'failed' ? 'SCENE INITIALIZATION FAILED' : 'LOADING ROCKET TELEMETRY AND ORE TARGETS'}</strong>
             {sceneStatus === 'failed' && (
-              <button type="button" className="mining-scene-status__retry" onClick={handleTryAgain}>RETRY FIELD</button>
+              <button type="button" className="ln-btn ln-btn--primary mining-scene-status__retry" onClick={handleTryAgain}>RETRY FIELD</button>
             )}
           </div>
         )}
@@ -686,15 +688,15 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
           </div>
           <div className="mining-guide-actions">
             <div className="mining-guide-column">
-              <button type="button" className="mining-guide-close" data-testid="mining-resume-btn" onClick={() => setGuideOpen(false)}>Resume</button>
-              <button type="button" className="mining-guide-close" data-testid="mining-return-btn" onClick={() => { setGuideOpen(false); handleReturn() }}>{returnLabel}</button>
+              <button type="button" className="ln-btn ln-btn--primary mining-guide-close" data-testid="mining-resume-btn" onClick={() => setGuideOpen(false)}>Resume</button>
+              <button type="button" className="ln-btn ln-btn--secondary mining-guide-close" data-testid="mining-return-btn" onClick={() => { setGuideOpen(false); handleReturn() }}>{returnLabel}</button>
 
               <details className="mining-menu-options"><summary>Other options</summary>
               {onSwitchMission && (
-                <button type="button" className="mining-guide-close" data-testid="mining-switch-mission-btn" onClick={() => { setGuideOpen(false); onSwitchMission(cargoRef.current, laserChargesRef.current) }}>Switch mission</button>
+                <button type="button" className="ln-btn ln-btn--secondary mining-guide-close" data-testid="mining-switch-mission-btn" onClick={() => { setGuideOpen(false); onSwitchMission(cargoRef.current, laserChargesRef.current) }}>Switch mission</button>
               )}
-              <button type="button" className="mining-guide-close" data-testid="hub-btn" onClick={() => { setGuideOpen(false); onBack(cargoRef.current, laserChargesRef.current) }}>View Base · pause mining</button>
-              <button type="button" className="mining-guide-close" data-testid="mining-overflow-recharge-btn" disabled={laserCharges >= MAX_CHARGES} onClick={() => { setGuideOpen(false); handleRecharge() }}>
+              <button type="button" className="ln-btn ln-btn--ghost mining-guide-close" data-testid="hub-btn" onClick={() => { setGuideOpen(false); onBack(cargoRef.current, laserChargesRef.current) }}>View Base · pause mining</button>
+              <button type="button" className="ln-btn ln-btn--secondary mining-guide-close" data-testid="mining-overflow-recharge-btn" disabled={laserCharges >= MAX_CHARGES} onClick={() => { setGuideOpen(false); handleRecharge() }}>
                 {rechargePrice > 0 ? `Recharge laser · ${rechargePrice} fr` : 'Recharge laser'}
               </button>
               </details>
@@ -713,8 +715,8 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
                         <span className="mining-hold__protected">EVENT REWARD · PROTECTED</span>
                       ) : (
                         <>
-                          <button type="button" onClick={() => jettison(id, false)} aria-label={`Jettison 1 ${minerals[id]?.name ?? id}`}>Drop 1</button>
-                          {n > 1 ? <button type="button" onClick={() => jettison(id, true)} aria-label={`Jettison all ${minerals[id]?.name ?? id}`}>Drop all</button> : null}
+                          <button type="button" className="ln-btn ln-btn--secondary" onClick={() => jettison(id, false)} aria-label={`Jettison 1 ${minerals[id]?.name ?? id}`}>Drop 1</button>
+                          {n > 1 ? <button type="button" className="ln-btn ln-btn--secondary" onClick={() => jettison(id, true)} aria-label={`Jettison all ${minerals[id]?.name ?? id}`}>Drop all</button> : null}
                         </>
                       )}
                     </div>
@@ -736,11 +738,11 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
               </details>
               <details className="mining-menu-options"><summary>Settings and mission management</summary>
               <div className="mining-menu-row">
-                <button type="button" className="mining-guide-close" data-testid="mining-help-btn" onClick={() => { setGuideOpen(false); help.show() }}>More help</button>
-                <button type="button" className="mining-guide-close" data-testid="settings-button" onClick={() => { setGuideOpen(false); openSettings() }}>Settings</button>
+                <button type="button" className="ln-btn ln-btn--ghost mining-guide-close" data-testid="mining-help-btn" onClick={() => { setGuideOpen(false); help.show() }}>More help</button>
+                <button type="button" className="ln-btn ln-btn--ghost mining-guide-close" data-testid="settings-button" onClick={() => { setGuideOpen(false); openSettings() }}>Settings</button>
               </div>
               {onAbandon && (
-                <button type="button" className="mining-guide-close mining-guide-scrub" data-testid="mining-scrub-btn" onClick={() => { setGuideOpen(false); setConfirmingAbandon(true) }}>
+                <button type="button" className="ln-btn ln-btn--danger mining-guide-close mining-guide-scrub" data-testid="mining-scrub-btn" onClick={() => { setGuideOpen(false); setConfirmingAbandon(true) }}>
                   Scrub mission
                 </button>
               )}
@@ -764,7 +766,7 @@ export default function MiningScreen({ mission, target, rocketImageSrc, onComple
 
         <button
           type="button"
-          className={controlStyles.progress}
+          className={`ln-btn ${orderFilled || isSelfDirected ? 'ln-btn--primary' : 'ln-btn--secondary'} ${controlStyles.progress}`}
           data-testid="return-home-btn"
           data-ready={orderFilled || undefined}
           data-mode={rechargeAction ? 'recharge' : 'return'}

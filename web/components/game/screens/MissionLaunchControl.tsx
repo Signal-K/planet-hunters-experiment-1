@@ -12,7 +12,7 @@ import { agencyTier } from '@/lib/agency/construction-translation'
 import { asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { activeStagedRocket, landerPartId, stagedLoadout, vehicleReadiness } from '@/lib/launchpad/vehicle'
 import { rocketConfigForModel, rocketPadLevel } from '@/lib/data/rockets'
-import { rocketPrice } from '@/lib/rockets'
+import { rocketJobRoles, rocketPrice } from '@/lib/rockets'
 import { formatCurrency } from '@/lib/format'
 import { missionReviewRows } from '@/components/game/missions/mission-instance'
 import styles from './MissionLaunchControl.module.css'
@@ -56,6 +56,12 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
     return { model, availableVehicle, compatible, price, selected: model.id === jobVehicle?.rocketId }
   })
   if (!mission || !target) return null
+  const rocketRoles = rocketJobRoles(
+    rocketChoices.map(choice => choice.model),
+    mission,
+    model => rocketChoices.find(choice => choice.model.id === model.id)?.compatible ?? false,
+    target,
+  )
   const reviewRows = missionReviewRows(mission, { targetId: target.id, deliveryTargetId: game.deliveryTargetId, rocket: game.rocket }, game.catalog)
   const marketplaceOrders = marketplaceOrdersForPlan(mission.customPlan, player.stash)
   const marketplaceFee = marketplaceOrders.reduce((sum, order) => sum + order.fee, 0)
@@ -77,7 +83,7 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
   return (
     <main className={styles.scene} data-testid="mission-launch-control" data-kind={isOwnProgramMission(mission) ? 'agency' : 'client'}>
       <header className={styles.header}>
-        <button type="button" className="inst-key inst-key--ghost inst-key--compact" onClick={roverPlan ? returnToRoverSite : () => game.go('missions')}>{roverPlan ? `← ${target.name} site` : '← Map'}</button>
+        <button type="button" className="ln-btn ln-btn--ghost" onClick={roverPlan ? returnToRoverSite : () => game.go('missions')}>{roverPlan ? `← ${target.name} site` : '← Map'}</button>
         <p data-state={headerState}><i className="inst-lamp" data-state={headerState === 'ready' ? 'on' : headerState === 'hold' ? 'warn' : 'active'} aria-hidden="true" />{headerCopy}</p>
       </header>
       <div className={styles.preview}>
@@ -99,17 +105,28 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
           {marketplaceFee > 0 && <p className={styles.hold} data-testid="launch-marketplace-fee">Marketplace order at launch: {marketplaceOrders.map(order => `${order.missing} ${game.catalog.minerals[order.mineral]?.name ?? order.mineral}`).join(', ')} · {formatCurrency(marketplaceFee, { compact: true })}. Paid when you launch.</p>}
           {!roverDispatchReady && rocketChoices.length > 0 && <section className={styles.rocketChoices} aria-label="Choose launch rocket">
             <strong>{!staged && !rocketChoices.some(choice => choice.availableVehicle) ? 'Build your rocket' : 'Choose your rocket'}</strong>
-            {rocketChoices.map(({ model, availableVehicle, compatible, price, selected }) => <button key={model.id} type="button" className={`inst-key inst-key--compact ${styles.rocketKey}`} data-testid={`rocket-choice-${model.id}`} disabled={!compatible || selected} aria-pressed={selected} onClick={() => availableVehicle ? game.onMoveStagedRocket(availableVehicle.id) : game.onPurchaseRocket(model.id)}>
-              <span className="inst-key__lamp" aria-hidden="true" />{model.name} · {selected ? 'Selected' : !compatible ? 'Does not fit' : availableVehicle ? 'Choose stored rocket' : `Build · ${formatCurrency(price, { compact: true })}`}
-            </button>)}
-            {!staged && rocketChoices.some(choice => choice.compatible && !choice.availableVehicle) && <p className={styles.hold} data-testid="rocket-build-hint">Building charges Francs and moves the rocket to the pad.</p>}
+            {rocketChoices.map(({ model, availableVehicle, compatible, price, selected }) => {
+              const role = rocketRoles.get(model.id)
+              const roleNote = role?.kind === 'use' ? 'Fits this job · lowest build price' : role?.note
+              return <button key={model.id} type="button" className={`ln-btn ln-btn--secondary ${styles.rocketKey}`} data-testid={`rocket-choice-${model.id}`} data-fit={compatible ? 'yes' : 'no'} disabled={!compatible || selected} aria-pressed={selected} onClick={() => availableVehicle ? game.onMoveStagedRocket(availableVehicle.id) : game.onPurchaseRocket(model.id)}>
+                <span className={styles.rocketKeyBody}>
+                  <span className={styles.rocketKeyHead}>
+                    <strong>{model.name}</strong>
+                    <span className={styles.rocketKeyAction}>{selected ? 'Selected' : !compatible ? 'Does not fit' : availableVehicle ? 'Choose stored rocket' : `Build · ${formatCurrency(price, { compact: true })}`}</span>
+                  </span>
+                  <span className={styles.rocketKeyPurpose}>{model.purpose}</span>
+                  {roleNote && <span className={styles.rocketKeyRole} data-role={role?.kind}>{roleNote}</span>}
+                </span>
+              </button>
+            })}
+            {!staged && rocketChoices.some(choice => choice.compatible && !choice.availableVehicle) && <p className={styles.hold} data-testid="rocket-build-hint">Only rockets that fit this job can be built here. To build a custom rocket from scratch, use the Workshop.</p>}
           </section>}
           {interior && staged && rocketName && <details className={styles.interior}><summary>View inside {rocketName}</summary><img src={interior} alt={`${rocketName} interior cutaway`} /></details>}
           {blockedReason && !launched && <p className={styles.hold} role="status">{blockedReason}</p>}
           </div>
           <div className={styles.actions}>
-            {blockedReason?.startsWith('Scan this location') && <button type="button" className={`inst-key inst-key--ghost inst-key--compact ${styles.secondary}`} onClick={() => { requestMissionBoardSite('free', scanTarget); game.go('missions') }}>Scan location</button>}
-            <button type="button" className={`inst-key inst-key--primary ${styles.launch}`} data-testid="review-launch" disabled={actionDisabled} onClick={action}><span className="inst-key__lamp" aria-hidden="true" />{actionLabel}</button>
+            {blockedReason?.startsWith('Scan this location') && <button type="button" className={`ln-btn ln-btn--ghost ${styles.secondary}`} onClick={() => { requestMissionBoardSite('free', scanTarget); game.go('missions') }}>Scan location</button>}
+            <button type="button" className={`ln-btn ln-btn--primary ${styles.launch}`} data-testid="review-launch" disabled={actionDisabled} onClick={action}>{actionLabel}</button>
           </div>
         </section>
       </div>

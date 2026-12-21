@@ -52,8 +52,8 @@ export function OutpostConstructionPanel({ target, zone, guest, owner, receipts,
     onClose={() => setCargoOpen(false)} onSavePlan={onSavePlan} onAccept={onAccept} />, document.body)
   if (!site) return <section className={panelStyles.subpanel} aria-label="Outpost construction stock" data-testid="moon-construction-stock">
     <h3>Outpost site · {zone}</h3>
-    <p role="status">{error || 'Checking site stock…'} {error && <button type="button" onClick={() => setAttempt(n => n + 1)}>Retry</button>}</p>
-    {canAct && openLoader && !shipmentReady && <button type="button" data-testid="location-next-parts" onClick={openLoader}>Load the outpost rocket</button>}
+    <p role="status">{error || 'Checking site stock…'} {error && <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setAttempt(n => n + 1)}>Retry</button>}</p>
+    {canAct && openLoader && !shipmentReady && <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-parts" onClick={openLoader}>Load the outpost rocket</button>}
   </section>
   const { stock } = site
   const ready = shipmentReady && minerals.every(m => stock.shortages[m] === 0)
@@ -74,7 +74,7 @@ export function OutpostConstructionPanel({ target, zone, guest, owner, receipts,
       </div>
     </>}
     {canAct && (stock.habitat || stock.frame || ready
-      ? <button type="button" onClick={() => setBuilding(true)}>Open site construction</button>
-      : openLoader && <button type="button" data-testid="location-next-parts" onClick={openLoader}>Load the outpost rocket</button>)}
+      ? <button type="button" className="ln-btn ln-btn--primary" onClick={() => setBuilding(true)}>Open site construction</button>
+      : openLoader && <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-parts" onClick={openLoader}>Load the outpost rocket</button>)}
   </section>
 }

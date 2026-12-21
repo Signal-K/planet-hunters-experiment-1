@@ -23,16 +23,10 @@ function RatingQuestion({ question, value, onChange }: { question: SurveyQuestio
           <button
             key={n}
             type="button"
+            className="ln-btn ln-btn--secondary ln-btn--icon"
+            aria-pressed={value === n}
             data-testid={`survey-rating-${n}`}
             onClick={() => onChange(n)}
-            style={{
-              width: 48, height: 48, borderRadius: 12, border: 'none',
-              background: value === n ? 'var(--ln-cyan)' : 'var(--ln-surface-2)',
-              color: value === n ? 'var(--ln-text-on-cyan)' : 'var(--ln-text-dim)',
-              fontFamily: 'var(--ln-font-display)', fontSize: 15, fontWeight: 800,
-              cursor: 'pointer', transition: 'background 120ms, color 120ms',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2,
-            }}
           >
             {n}
           </button>
@@ -58,18 +52,12 @@ function MultipleChoiceQuestion({ question, value, onChange }: { question: Surve
           <button
             key={choice}
             type="button"
+            className="ln-btn ln-btn--secondary ln-btn--block"
+            aria-pressed={value === choice}
             data-testid="survey-choice"
             onClick={() => onChange(choice)}
-            style={{
-              padding: '10px 14px', minHeight: 44, borderRadius: 10, border: 'none', textAlign: 'left',
-              background: value === choice ? 'var(--ln-cyan-soft)' : 'var(--ln-surface)',
-              color: value === choice ? 'var(--ln-cyan-bright)' : 'var(--ln-text-dim)',
-              fontFamily: 'var(--ln-font-body)', fontSize: 14, cursor: 'pointer',
-              outline: value === choice ? '1px solid var(--ln-cyan-border)' : '1px solid var(--ln-hairline)',
-              transition: 'background 100ms, color 100ms',
-            }}
           >
-            {choice}
+            <span style={{ textAlign: 'left' }}>{choice}</span>
           </button>
         ))}
       </div>
@@ -215,8 +203,8 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
     <>
     {showSheet && !expanded && <aside data-testid="survey-prompt" className="survey-prompt" aria-label="Quick question">
       <span>Quick question</span>
-      <button type="button" onClick={() => setExpanded(true)}>Answer</button>
-      <button type="button" onClick={handleSkip}>Not now</button>
+      <button type="button" className="ln-btn ln-btn--primary" onClick={() => setExpanded(true)}>Answer</button>
+      <button type="button" className="ln-btn ln-btn--ghost" onClick={handleSkip}>Not now</button>
     </aside>}
     {showSheet && expanded && <aside data-testid="survey-sheet" className="survey-sheet" aria-label="Quick question" style={{
       pointerEvents: 'auto',
@@ -227,7 +215,7 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
           <div style={{ fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--ln-cyan)', textTransform: 'uppercase' }}>
             Quick question {survey.questions.length > 1 ? `${qIndex + 1} / ${survey.questions.length}` : ''}
           </div>
-          <button type="button" onClick={handleSkip} style={{ background: 'none', border: 'none', color: 'var(--ln-text-muted)', fontFamily: 'var(--ln-font-display)', fontSize: 14, letterSpacing: '0.08em', cursor: 'pointer', minWidth: 44, minHeight: 44, margin: '-12px -8px -12px 0', padding: '0 8px' }}>
+          <button type="button" className="ln-btn ln-btn--ghost" onClick={handleSkip} style={{ margin: '-12px -8px -12px 0' }}>
             SKIP
           </button>
         </div>
@@ -252,18 +240,11 @@ export default function SurveySheet({ blockWhile: screenBlocked }: { blockWhile?
 
             <button
               type="button"
+              className="ln-btn ln-btn--primary ln-btn--block"
               data-testid="survey-next"
               onClick={handleNext}
               disabled={!canAdvance}
-              style={{
-                marginTop: 16, width: '100%', minHeight: 44, padding: 13, borderRadius: 10, border: 'none',
-                background: canAdvance ? 'var(--ln-cyan)' : 'var(--ln-surface-2)',
-                color: canAdvance ? 'var(--ln-text-on-cyan)' : 'var(--ln-text-muted)',
-                fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800,
-                letterSpacing: '0.14em', textTransform: 'uppercase',
-                cursor: canAdvance ? 'pointer' : 'not-allowed',
-                transition: 'background 150ms, color 150ms',
-              }}
+              style={{ marginTop: 16 }}
             >
               {isLast ? 'Send' : 'Next'}
             </button>

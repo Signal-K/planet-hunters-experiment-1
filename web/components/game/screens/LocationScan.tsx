@@ -49,7 +49,7 @@ function HoldButton({ label, holdLabel, onComplete, testId }: {
     frame.current = requestAnimationFrame(tick)
   }, [tick])
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
-  return <button type="button" className={styles.scanHold} data-testid={testId} data-progress={Math.round(progress * 100)}
+  return <button type="button" className={`ln-btn ln-btn--primary ${styles.scanHold}`} data-testid={testId} data-progress={Math.round(progress * 100)}
     style={{ '--hold': progress } as CSSProperties}
     onPointerDown={event => { event.preventDefault(); event.currentTarget.focus(); try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* keyboard and synthetic pointers have no capture */ } start() }}
     onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onBlur={stop}
@@ -158,7 +158,7 @@ export default function LocationScan({ target, player, onStart, onAimScan, onCap
           : phase === 'aim' ? [`Aim the dish at ${target.name}`, feedback || 'Drag the reticle into the lit sector, or use the arrow keys.']
             : ['Signal locked · send to Earth', `Hold to transmit reading ${readingNumber} of 3 back to Earth.`]
   return <section className={styles.locationScan} data-screen="location-scan" data-testid="location-scan">
-    <header><button type="button" onClick={onClose}>← Map</button><div><span>Location scan</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : `${readings} / ${SCAN_READINGS}`}</strong></header>
+    <header><button type="button" className="ln-btn ln-btn--ghost" onClick={onClose}>← Map</button><div><span>Location scan</span><h1>{target.name}</h1></div><strong>{done ? 'Charted' : `${readings} / ${SCAN_READINGS}`}</strong></header>
     <div className={styles.scanStage} style={{ '--scan-band': `${bandWidth}%` } as CSSProperties} data-phase={phase} data-aligned={aligned} data-complete={done} data-testid="scan-stage">
       <svg className={styles.scanStars} viewBox="0 0 100 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         {SCAN_STARS.map((star, i) => <circle key={i} cx={star.x} cy={(star.y / 100) * 140} r={star.r * 0.62} opacity={star.o} />)}
@@ -231,12 +231,12 @@ export default function LocationScan({ target, player, onStart, onAimScan, onCap
     </div>
     <footer>
       <div aria-live="polite"><h2>{copy[0]}</h2><p>{copy[1]}</p></div>
-      {done ? <button type="button" onClick={onClose}>View missions →</button>
-                  : phase === 'inactive' ? !scanInstrumentLaunched(player) ? <button type="button" onClick={() => onLaunchSatellite?.(target.id)}>Launch scanning satellite</button> : <button type="button" disabled={!!other} onClick={() => { onStart?.(target.id); setFeedback('') }}>Begin scan</button>
+      {done ? <button type="button" className="ln-btn ln-btn--primary" onClick={onClose}>View missions →</button>
+                  : phase === 'inactive' ? !scanInstrumentLaunched(player) ? <button type="button" className="ln-btn ln-btn--primary" onClick={() => onLaunchSatellite?.(target.id)}>Launch scanning satellite</button> : <button type="button" className="ln-btn ln-btn--primary" disabled={!!other} onClick={() => { onStart?.(target.id); setFeedback('') }}>Begin scan</button>
           : phase === 'separate' ? <HoldButton testId="scan-separate" label="Separate payload" holdLabel="Separating…" onComplete={() => { setReleased(true); setFeedback('Satellite free. Point the dish at the lit sector.') }} />
             : phase === 'aim' ? <div className={styles.scanNudge}>
-              <button type="button" aria-label="Aim 8 degrees left" onClick={() => setAimTo(shownAim - SCAN_AIM_STEP, true)}>◀</button>
-              <button type="button" aria-label="Aim 8 degrees right" onClick={() => setAimTo(shownAim + SCAN_AIM_STEP, true)}>▶</button>
+              <button type="button" className="ln-btn ln-btn--secondary" aria-label="Aim 8 degrees left" onClick={() => setAimTo(shownAim - SCAN_AIM_STEP, true)}>◀</button>
+              <button type="button" className="ln-btn ln-btn--secondary" aria-label="Aim 8 degrees right" onClick={() => setAimTo(shownAim + SCAN_AIM_STEP, true)}>▶</button>
             </div>
               : <HoldButton key={`transmit-${readings}`} testId="scan-transmit" label={`Transmit to Earth · ${readingNumber}/3`} holdLabel="Transmitting…" onComplete={transmit} />}
     </footer>

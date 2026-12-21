@@ -95,10 +95,6 @@ export default class SceneErrorBoundary extends Component<Props, State> {
     const report = this.report()
     const missingCode = isStaleChunkError(error)
     const offline = typeof navigator !== 'undefined' && !navigator.onLine
-    const button = {
-      minHeight: 44, padding: '10px 20px', background: 'transparent', color: '#00e5ff',
-      border: '1px solid rgba(0, 229, 255, 0.5)', borderRadius: 4, fontSize: 14, cursor: 'pointer',
-    } as const
     return (
       <div role="alert" style={{
         position: 'fixed', inset: 0, zIndex: 50, overflow: 'auto', background: '#070b12',
@@ -115,14 +111,14 @@ export default class SceneErrorBoundary extends Component<Props, State> {
             : 'Your save is intact. Leave the scene, or discard the run if it crashes every time.'}
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-          <button type="button" style={button} onClick={() => game.go('hub')}>BACK TO BASE</button>
+          <button type="button" className="ln-btn ln-btn--primary" onClick={() => game.go('hub')}>BACK TO BASE</button>
           {game.player.activeMission && (
-            <button type="button" style={button} onClick={() => game.abandonMission({ confirmed: true, waivePenalty: true })}>
+            <button type="button" className="ln-btn ln-btn--danger" onClick={() => game.abandonMission({ confirmed: true, waivePenalty: true })}>
               DISCARD THIS RUN
             </button>
           )}
-          <button type="button" style={button} onClick={() => { void navigator.clipboard?.writeText(report).catch(() => {}) }}>COPY LOG</button>
-          <button type="button" style={button} onClick={() => window.location.reload()}>RELOAD</button>
+          <button type="button" className="ln-btn ln-btn--secondary" onClick={() => { void navigator.clipboard?.writeText(report).catch(() => {}) }}>COPY LOG</button>
+          <button type="button" className="ln-btn ln-btn--secondary" onClick={() => window.location.reload()}>RELOAD</button>
         </div>
         <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: 0, userSelect: 'text' }}>{report}</pre>
       </div>

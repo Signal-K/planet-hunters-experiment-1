@@ -51,26 +51,18 @@
   pointer-events: none;
 }
 
-.exit,
+.exit {
+  flex: 0 0 auto;
+  min-width: 44px;
+  pointer-events: auto;
+}
+
 .route {
   pointer-events: auto;
   border: 1px solid rgba(244, 239, 228, .4);
   border-radius: 999px;
   background: rgba(16, 24, 44, .84);
   color: var(--dusk-ink);
-}
-
-.exit {
-  flex: 0 0 auto;
-  min-width: 44px;
-  min-height: 48px;
-  padding: 0 18px;
-  border-width: 2px;
-  border-color: rgba(244, 239, 228, .6);
-  font: 800 14px var(--ln-font-display);
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  cursor: pointer;
 }
 
 .route {
@@ -143,16 +135,6 @@
   bottom: calc(28px + env(safe-area-inset-bottom));
   z-index: 6;
   min-width: 132px;
-  min-height: 56px;
-  padding: 0 24px;
-  border: 2px solid var(--dusk-ink);
-  border-radius: 999px;
-  background: var(--dusk-ink);
-  color: var(--dusk-deep);
-  font: 800 16px var(--ln-font-display);
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  cursor: pointer;
 }
 
 /* A narrow phone keeps the whole destination name; the bar gives way first. */

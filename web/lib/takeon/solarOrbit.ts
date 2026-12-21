@@ -1,4 +1,4 @@
-import { hasMatchingSolarCenter, loadSolarTransport, previewLandingRequest, type SolarLandingPreview } from './solarLandingPreview'
+import { hasMatchingSolarCenter, isMissingPlanetaryImagery, loadSolarTransport, marsLandingPreview, previewLandingRequest, type SolarLandingPreview } from './solarLandingPreview'
 import { missionZone, type MissionZone } from '@/lib/data/mission-zone'
 
 type Transport = (request: string) => string
@@ -33,7 +33,13 @@ export function loadOrbitPreview(targetId: string, zone?: MissionZone): Promise<
   const key = `${targetId}:${missionZone(zone)}`
   let orbit = orbitCache.get(key)
   if (!orbit) {
-    orbit = loadSolarTransport().then(transport => requestOrbitPreview(transport, targetId, zone)).catch(error => { orbitCache.delete(key); throw error })
+    orbit = loadSolarTransport().then(transport => {
+      try { return requestOrbitPreview(transport, targetId, zone) }
+      catch (error) {
+        if (targetId === 'mars' && isMissingPlanetaryImagery(error)) return marsLandingPreview(previewLandingRequest(targetId, zone), true)
+        throw error
+      }
+    }).catch(error => { orbitCache.delete(key); throw error })
     orbitCache.set(key, orbit)
   }
   return orbit

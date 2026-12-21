@@ -35,7 +35,7 @@ export default function HelpSheet({ topic, onClose, onShowMe, onReplayTraining }
         <header className={styles.head}>
           <span className={styles.badge} aria-hidden="true">OPS</span>
           <div className={styles.titleBlock}><span className={styles.kicker}>OPS BRIEFING</span><h2 className={styles.title}>{topic.title}</h2></div>
-          <button ref={closeRef} type="button" className={styles.close} data-testid="help-close" onClick={onClose}>Close</button>
+          <button ref={closeRef} type="button" className="ln-btn ln-btn--ghost" data-testid="help-close" onClick={onClose}>Close</button>
         </header>
         <div className={styles.body}>
           {topic.cards.map((card, index) => (
@@ -49,12 +49,12 @@ export default function HelpSheet({ topic, onClose, onShowMe, onReplayTraining }
         {(onShowMe || onReplayTraining) && (
           <footer className={styles.foot}>
             {onShowMe && (
-              <button type="button" className={`${styles.action} ${styles.primary}`} data-testid="help-show-me" onClick={onShowMe}>Show me</button>
+              <button type="button" className="ln-btn ln-btn--primary" data-testid="help-show-me" onClick={onShowMe}>Show me</button>
             )}
             {onReplayTraining && (
               <>
                 <p className={styles.note}>You can also replay this in Menu &gt; Training.</p>
-                <button type="button" className={styles.action} data-testid="help-replay-training" onClick={onReplayTraining}>Replay in Menu &gt; Training</button>
+                <button type="button" className="ln-btn ln-btn--secondary" data-testid="help-replay-training" onClick={onReplayTraining}>Replay in Menu &gt; Training</button>
               </>
             )}
           </footer>

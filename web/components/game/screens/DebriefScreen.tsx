@@ -139,7 +139,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
       <BoardFrame header={<div className={styles.navigation}>
       <div className={styles.hud}>
         <div className={styles.cluster}>
-          <button type="button" aria-label="Settings" onClick={openSettings}><Settings size={20} /></button>
+          <button type="button" className="ln-btn ln-btn--ghost ln-btn--icon" aria-label="Settings" onClick={openSettings}><Settings size={20} /></button>
           <HubClockWidget />
         </div>
         <div className={styles.cluster}>
@@ -249,7 +249,7 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
           {exits.some(exit => exit.id !== 'again' && exit.id !== 'probe') && (
             <details><summary>More activities</summary><nav className={styles.exits} aria-label="Other next activities" data-testid="debrief-exits">
               {exits.filter(exit => exit.id !== 'again' && exit.id !== 'probe').map(exit => (
-                <button key={exit.id} type="button" className={styles.exit} data-testid={`debrief-exit-${exit.id}`} disabled={collecting} onClick={() => collect(exit.id)}>{exit.label}</button>
+                <button key={exit.id} type="button" className={`ln-btn ln-btn--secondary ${styles.exit}`} data-testid={`debrief-exit-${exit.id}`} disabled={collecting} onClick={() => collect(exit.id)}>{exit.label}</button>
               ))}
             </nav></details>
           )}
@@ -312,7 +312,6 @@ export default function DebriefScreen({ mission, target, cargo, onDone, minerals
         )}
         <div className={styles.dock} data-ui-zone={UI_ZONES.bottomActions}>
         <PrimaryBtn
-          kind="cyan"
           full={false}
           testId="collect-reward-btn"
           disabled={collecting}

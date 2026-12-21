@@ -208,9 +208,9 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         <small className={styles.eyebrow}><i className="inst-lamp" data-state={saving ? 'active' : 'on'} aria-hidden="true" /> SURFACE · {target.name.toUpperCase()}</small>
         <h2 className={styles.title}>Outpost construction</h2>
       </div>
-      <button type="button" onClick={requestLeave} disabled={leaving} aria-busy={leaving || undefined} className={`inst-key inst-key--ghost inst-key--compact ${styles.backButton}`}>{leaving ? 'Saving, then leaving…' : fromDestination ? `Back to ${target.name}` : 'Back to mining'}</button>
+      <button type="button" onClick={requestLeave} disabled={leaving} aria-busy={leaving || undefined} className={`ln-btn ln-btn--ghost ${styles.backButton}`}>{leaving ? 'Saving, then leaving…' : fromDestination ? `Back to ${target.name}` : 'Back to mining'}</button>
     </header>
-    {!authenticatedField ? <div role="status" className={styles.notice}><h3>Connect your account to build an outpost</h3><p>This field must be saved to your signed-in Landnam account before it can unlock client contracts.</p><button type="button" className="inst-key inst-key--primary" onClick={onBack}>{fromDestination ? `Back to ${target.name}` : 'Back to mining'}</button></div> : <>
+    {!authenticatedField ? <div role="status" className={styles.notice}><h3>Connect your account to build an outpost</h3><p>This field must be saved to your signed-in Landnam account before it can unlock client contracts.</p><button type="button" className="ln-btn ln-btn--primary" onClick={onBack}>{fromDestination ? `Back to ${target.name}` : 'Back to mining'}</button></div> : <>
     <div className={styles.fieldWrap}>
       <TakeOnMount ref={ref} className={styles.fieldMount} adapter={adapter} missionId={fieldId} bodyId={takeonBodyForTarget(target)} target={target} rover={rover} startView="iso" requireSolarTerrain allowSolarFieldCreation
         onReady={mission => { setState(mission); void verifyAndPersistGate(mission) }}
@@ -245,7 +245,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
             <small>{stage.value}</small>
           </li>)}
         </ol>
-        <button ref={procedureButtonRef} type="button" className={`inst-key inst-key--ghost inst-key--compact ${styles.procedureButton}`} aria-haspopup="dialog" aria-expanded={procedureOpen} onClick={() => setProcedureOpen(true)}><span className="inst-key__lamp" aria-hidden="true" />Procedure</button>
+        <button ref={procedureButtonRef} type="button" className={`ln-btn ln-btn--secondary ${styles.procedureButton}`} aria-haspopup="dialog" aria-expanded={procedureOpen} onClick={() => setProcedureOpen(true)}>Procedure</button>
       </div>
       {habitatReady && marked.current && <div data-testid="outpost-built" className={styles.built}>
         <i className="inst-lamp" data-state="done" aria-hidden="true" /> Outpost built · Clients open
@@ -256,34 +256,34 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
           <span className={styles.bankLabel}>Drive</span>
           <div className={styles.driveCluster}>
             <div role="group" aria-label="Move rover" className={styles.movePad}>
-              <button type="button" aria-label="Move rover up" data-dir="up" className={`inst-key ${styles.padKey}`} onClick={() => ref.current?.move(3)}>↑</button>
-              <button type="button" aria-label="Move rover left" data-dir="left" className={`inst-key ${styles.padKey}`} onClick={() => ref.current?.move(2)}>←</button>
+              <button type="button" aria-label="Move rover up" data-dir="up" className={`ln-btn ln-btn--secondary ${styles.padKey}`} onClick={() => ref.current?.move(3)}>↑</button>
+              <button type="button" aria-label="Move rover left" data-dir="left" className={`ln-btn ln-btn--secondary ${styles.padKey}`} onClick={() => ref.current?.move(2)}>←</button>
               <span className={styles.padHub} aria-hidden="true" />
-              <button type="button" aria-label="Move rover right" data-dir="right" className={`inst-key ${styles.padKey}`} onClick={() => ref.current?.move(0)}>→</button>
-              <button type="button" aria-label="Move rover down" data-dir="down" className={`inst-key ${styles.padKey}`} onClick={() => ref.current?.move(1)}>↓</button>
+              <button type="button" aria-label="Move rover right" data-dir="right" className={`ln-btn ln-btn--secondary ${styles.padKey}`} onClick={() => ref.current?.move(0)}>→</button>
+              <button type="button" aria-label="Move rover down" data-dir="down" className={`ln-btn ln-btn--secondary ${styles.padKey}`} onClick={() => ref.current?.move(1)}>↓</button>
             </div>
             <div className={styles.bankKeys}>
-              {!fromDestination && !requireDeliveredParts && <button type="button" className="inst-key" data-testid="outpost-drill" onClick={() => { if (!ref.current?.mine()) { const rover = ref.current?.rover(); const cargo = ref.current?.currentState()?.rover.cargo; setStatus(outpostMiningFailureHint(rover && { used: rover.cargoUsed, capacity: rover.cargoCapacity, silica: cargo?.silica ?? 0 })) } }}>Drill</button>}
-              {!fromDestination && !requireDeliveredParts && !hasCache && <button type="button" className="inst-key" data-testid="outpost-build-cache" disabled={saving} onClick={() => build('cache', 'cargo cache')}>Build cache · 2 stone</button>}
-              {!fromDestination && !requireDeliveredParts && hasCache && <button type="button" className="inst-key" data-testid="outpost-deposit-cargo" disabled={saving || (ref.current?.rover()?.cargoUsed ?? 0) === 0} onClick={() => void depositCargo()}>Store cargo</button>}
-              <button type="button" className="inst-key" onClick={() => ref.current?.toggleView()}>Change view</button>
+              {!fromDestination && !requireDeliveredParts && <button type="button" className="ln-btn ln-btn--primary" data-testid="outpost-drill" onClick={() => { if (!ref.current?.mine()) { const rover = ref.current?.rover(); const cargo = ref.current?.currentState()?.rover.cargo; setStatus(outpostMiningFailureHint(rover && { used: rover.cargoUsed, capacity: rover.cargoCapacity, silica: cargo?.silica ?? 0 })) } }}>Drill</button>}
+              {!fromDestination && !requireDeliveredParts && !hasCache && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-build-cache" disabled={saving} onClick={() => build('cache', 'cargo cache')}>Build cache · 2 stone</button>}
+              {!fromDestination && !requireDeliveredParts && hasCache && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-deposit-cargo" disabled={saving || (ref.current?.rover()?.cargoUsed ?? 0) === 0} onClick={() => void depositCargo()}>Store cargo</button>}
+              <button type="button" className="ln-btn ln-btn--ghost" onClick={() => ref.current?.toggleView()}>Change view</button>
             </div>
           </div>
         </div>
         <div className={`${styles.bank} ${styles.fabricateBank}`}>
           <span className={styles.bankLabel}>Fabricate</span>
           <div className={styles.bankKeys}>
-            {!requireDeliveredParts && <button type="button" className="inst-key" data-testid="outpost-refine-plate" disabled={saving} onClick={() => craft('iron-plate', 'iron plate')}>Refine iron plate</button>}
-            <button type="button" className="inst-key" data-testid="outpost-refine-glass" disabled={saving || fusionLocked} onClick={() => craft('glass', 'glass')}>Fuse glass</button>
+            {!requireDeliveredParts && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-refine-plate" disabled={saving} onClick={() => craft('iron-plate', 'iron plate')}>Refine iron plate</button>}
+            <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-refine-glass" disabled={saving || fusionLocked} onClick={() => craft('glass', 'glass')}>Fuse glass</button>
           </div>
         </div>
         <div className={`${styles.bank} ${styles.bankWide}`}>
           <span className={styles.bankLabel}>Assemble</span>
           <div className={styles.bankKeys}>
-            <button type="button" className="inst-key" data-testid="outpost-build-foundation" disabled={saving || !foundationEnabled || hasFrame || habitatReady} onClick={() => build('habitat-frame', 'habitat foundation')}>{habitatReady ? 'Habitat complete' : hasFrame ? 'Foundation placed' : requireDeliveredParts && !partsDelivered ? 'Await parts delivery' : requireDeliveredParts && !deliveredFrameMaterialsReady ? 'Prepare materials' : 'Place foundation'}</button>
-            {habitatStep === 'choose-habitat' && <button type="button" className="inst-key" data-testid="outpost-choose-habitat" aria-pressed={habitatSelected} disabled={saving} onClick={() => { setHabitatSelected(true); setStatus(hasPower ? 'Habitat selected · completing' : 'Habitat selected · place solar power') }}>Choose Habitat</button>}
-            {habitatStep !== 'complete' && <button type="button" className="inst-key" data-testid="outpost-build-power" disabled={saving || habitatStep === 'foundation' || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat'} onClick={() => build('solar-array', 'solar array')}>{habitatStep === 'completing-habitat' ? 'Powering habitat…' : habitatStep === 'power-habitat' ? 'Power Habitat' : 'Foundation first'}</button>}
-            {habitatReady && !marked.current && <button type="button" className="inst-key inst-key--warm" data-testid="outpost-verify-save" disabled={saving} onClick={syncState}>Verify habitat</button>}
+            <button type="button" className="ln-btn ln-btn--primary" data-testid="outpost-build-foundation" disabled={saving || !foundationEnabled || hasFrame || habitatReady} onClick={() => build('habitat-frame', 'habitat foundation')}>{habitatReady ? 'Habitat complete' : hasFrame ? 'Foundation placed' : requireDeliveredParts && !partsDelivered ? 'Await parts delivery' : requireDeliveredParts && !deliveredFrameMaterialsReady ? 'Prepare materials' : 'Place foundation'}</button>
+            {habitatStep === 'choose-habitat' && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-choose-habitat" aria-pressed={habitatSelected} disabled={saving} onClick={() => { setHabitatSelected(true); setStatus(hasPower ? 'Habitat selected · completing' : 'Habitat selected · place solar power') }}>Choose Habitat</button>}
+            {habitatStep !== 'complete' && <button type="button" className="ln-btn ln-btn--secondary" data-testid="outpost-build-power" disabled={saving || habitatStep === 'foundation' || habitatStep === 'choose-habitat' || habitatStep === 'completing-habitat'} onClick={() => build('solar-array', 'solar array')}>{habitatStep === 'completing-habitat' ? 'Powering habitat…' : habitatStep === 'power-habitat' ? 'Power Habitat' : 'Foundation first'}</button>}
+            {habitatReady && !marked.current && <button type="button" className="ln-btn ln-btn--primary" data-testid="outpost-verify-save" disabled={saving} onClick={syncState}>Verify habitat</button>}
           </div>
         </div>
       </div>
@@ -294,7 +294,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       <section id="outpost-procedure" className={styles.procedureSheet} role="dialog" aria-modal="true" aria-label="Outpost construction procedure" onClick={event => event.stopPropagation()}>
         <header className={styles.procedureHead}>
           <span className={styles.procedureLabel}>Outpost procedure</span>
-          <button type="button" className="inst-key inst-key--ghost inst-key--compact" onClick={closeProcedure} autoFocus>Close</button>
+          <button type="button" className="ln-btn ln-btn--ghost" onClick={closeProcedure} autoFocus>Close</button>
         </header>
         <div className={styles.procedureBody}>
           <p>{proceduralCopy}</p>

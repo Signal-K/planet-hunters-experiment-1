@@ -42,7 +42,7 @@
 .mono { color: var(--inst-cyan); font: 700 15px/1 var(--ln-font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
 
 .actions { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: stretch; justify-content: flex-end; gap: 8px; }
-.primary { flex: 1 1 220px; min-height: 52px; padding: 0 16px; }
+.primary { flex: 1 1 220px; }
 .ghost { flex: 0 1 auto; }
 
 .rows { display: grid; gap: 3px; }

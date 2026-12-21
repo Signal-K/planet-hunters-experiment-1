@@ -182,7 +182,7 @@ export function LocationPanel({
           <span className={panel.statusPill} data-state={!selectedLocationScanned ? 'uncharted' : landingRecorded ? 'landed' : 'charted'} data-testid="location-progress-label">{explorationStatus}</span>
           <h2>{locationName ?? 'Choose a location'}</h2>
         </div>
-        {locationName && <button type="button" className={panel.back} aria-label="Back to map" onClick={onBackToMap}>← Map</button>}
+        {locationName && <button type="button" className={`ln-btn ln-btn--ghost ${panel.back}`} aria-label="Back to map" onClick={onBackToMap}>← Map</button>}
       </div>
       {locationName && picked && <div className={panel.telemetry} aria-label="Location data">
         <span className={panel.telemetryChip}><OrbitGlyph /><span>Orbit <b>{picked.orbit}</b></span></span>
@@ -192,9 +192,9 @@ export function LocationPanel({
     </header>
     {locationMoons.length > 0 && <div className={panel.moons} data-testid="location-moons">
       <span>Moons</span>
-      {locationMoons.map(moon => <button type="button" className={panel.moonChip} key={moon.id} data-testid={`location-moon-${moon.id}`} onClick={() => onChooseLocationTarget(moon)}>{shortName(moon.name)}</button>)}
+      {locationMoons.map(moon => <button type="button" className="ln-btn ln-btn--secondary" key={moon.id} data-testid={`location-moon-${moon.id}`} onClick={() => onChooseLocationTarget(moon)}>{shortName(moon.name)}</button>)}
     </div>}
-    {sourceMineralName && <p className={panel.filterNote}>Showing locations with {sourceMineralName}. <button type="button" onClick={onClearSourceMineral}>Show all locations</button></p>}
+    {sourceMineralName && <p className={panel.filterNote}>Showing locations with {sourceMineralName}. <button type="button" className="ln-btn ln-btn--ghost" onClick={onClearSourceMineral}>Show all locations</button></p>}
 
     {planner ? <div className={panel.planner}>{planner}</div> : locationName && picked && <div className={panel.body}>
       <section className={panel.hero} aria-label={`${locationName} progress`} data-testid="location-next-action">
@@ -236,27 +236,27 @@ export function LocationPanel({
             <strong className={panel.priceValue}>{workshopPrice}</strong>
           </div>}
           <div className={panel.actions}>
-            {resumeOtherMission ? <button type="button" data-testid="location-next-resume" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
+            {resumeOtherMission ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-resume" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
               : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked.id
-                ? <button type="button" data-testid="location-next-scan" onClick={() => onScanTarget(player.activeScan!.targetId)}>Resume scan · {catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? 'current location'}</button>
+                ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-scan" onClick={() => onScanTarget(player.activeScan!.targetId)}>Resume scan · {catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? 'current location'}</button>
                 : scanLaunched
-                  ? <button type="button" data-testid="location-next-scan" disabled={!pickedReachable && !scanInProgressHere} aria-describedby="location-next-summary" onClick={() => onScanTarget(picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button>
-                  : <button type="button" data-testid="location-next-scan-launch" disabled={!pickedReachable} aria-describedby="location-next-summary" onClick={() => onAccept('story-planet-scan-satellite-launch', picked.id)}>Launch scanning satellite</button>
+                  ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-scan" disabled={!pickedReachable && !scanInProgressHere} aria-describedby="location-next-summary" onClick={() => onScanTarget(picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button>
+                  : <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-scan-launch" disabled={!pickedReachable} aria-describedby="location-next-summary" onClick={() => onAccept('story-planet-scan-satellite-launch', picked.id)}>Launch scanning satellite</button>
               : !surfaceReady ? selectedFlybyStep && !flybyDone
-                ? <button type="button" data-testid="location-next-flyby" disabled={selectedFlybyStep.state === 'locked'} onClick={() => onAccept(selectedFlybyStep.id)}>{selectedFlybyStep.state === 'locked' ? 'Flyby locked' : `Fly by ${locationName}`}</button>
+                ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-flyby" disabled={selectedFlybyStep.state === 'locked'} onClick={() => onAccept(selectedFlybyStep.id)}>{selectedFlybyStep.state === 'locked' ? 'Flyby locked' : `Fly by ${locationName}`}</button>
                 : selectedOrbiterStep
-                  ? <button type="button" data-testid="location-next-orbiter" disabled={selectedOrbiterStep.state === 'locked'} onClick={() => onAccept(selectedOrbiterStep.id)}>{selectedOrbiterStep.state === 'locked' ? 'Orbiter locked' : `Insert orbiter · ${locationName}`}</button>
+                  ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-orbiter" disabled={selectedOrbiterStep.state === 'locked'} onClick={() => onAccept(selectedOrbiterStep.id)}>{selectedOrbiterStep.state === 'locked' ? 'Orbiter locked' : `Insert orbiter · ${locationName}`}</button>
                   : <span role="status">No orbital insertion mission is available here yet.</span>
               : surfaceUnsupported ? alternateLandingTarget
-                ? <button type="button" data-testid="location-next-alternate" onClick={() => onChooseLocationTarget(alternateLandingTarget)}>Next supported landing site · {alternateLandingTarget.name}</button>
+                ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-alternate" onClick={() => onChooseLocationTarget(alternateLandingTarget)}>Next supported landing site · {alternateLandingTarget.name}</button>
                 : <span role="status">No reachable supported landing site is available with the current rocket.</span>
-              : outpostHere ? <button type="button" data-testid="location-next-clients" onClick={() => onChooseTab('contracts')}>View client missions</button>
+              : outpostHere ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-clients" onClick={() => onChooseTab('contracts')}>View client missions</button>
               : siteLanding ? null
-              : !landerUnlocked ? <button type="button" data-testid="location-next-unlock" disabled>{`Complete flyby and orbital insertion · ${Math.min(2, player.missionsDone)}/2`}</button>
-              : !landerFitted ? <button type="button" data-testid="location-next-workshop" onClick={onOpenLanderWorkshop}>Fit lander</button>
-              : landedAtLocation ? <button type="button" data-testid="location-next-outpost" onClick={onResumeCurrentMission ?? onClose}>Resume rover field</button>
-              : <button type="button" data-testid="location-next-lander" onClick={() => selectedLanderStep ? onAccept(selectedLanderStep.id, picked.id) : onClose()}>Plan lander</button>}
-            {legacyLandingRecorded && surfaceReady && !surfaceUnsupported && landerUnlocked && landerFitted && !standaloneLandingRecorded && !landedAtLocation && !outpostBuilt && <button type="button" data-testid="location-next-outpost" onClick={onOpenOutpostPlan}>Reopen rover outpost site</button>}
+              : !landerUnlocked ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-unlock" disabled>{`Complete flyby and orbital insertion · ${Math.min(2, player.missionsDone)}/2`}</button>
+              : !landerFitted ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-workshop" onClick={onOpenLanderWorkshop}>Fit lander</button>
+              : landedAtLocation ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-outpost" onClick={onResumeCurrentMission ?? onClose}>Resume rover field</button>
+              : <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-lander" onClick={() => selectedLanderStep ? onAccept(selectedLanderStep.id, picked.id) : onClose()}>Plan lander</button>}
+            {legacyLandingRecorded && surfaceReady && !surfaceUnsupported && landerUnlocked && landerFitted && !standaloneLandingRecorded && !landedAtLocation && !outpostBuilt && <button type="button" className="ln-btn ln-btn--secondary" data-testid="location-next-outpost" onClick={onOpenOutpostPlan}>Reopen rover outpost site</button>}
           </div>
           {outpostQuote?.issues.length && surfaceReady && !surfaceUnsupported && landerFitted ? <p className={panel.requirement} data-testid="location-plan-requirement">Flight check: {outpostQuote.issues[0]}</p> : null}
         </div>
@@ -280,10 +280,12 @@ export function LocationPanel({
           })}
         </ul>
       </section>}
-      {canPlanFreeFlight && <button type="button" className={panel.planFree} data-testid="location-plan-free-flight" onClick={onPlanFreeFlight}>
-        <span className={panel.freeIcon} aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2" /><circle cx="18" cy="6" r="2" /><path d="M8 18c6 0 4-12 8-12" /></svg></span>
-        <span>Plan a free flight</span>
-        <span className={panel.freeArrow} aria-hidden="true">→</span>
+      {canPlanFreeFlight && <button type="button" className={`ln-btn ln-btn--secondary ln-btn--block ${panel.planFree}`} data-testid="location-plan-free-flight" onClick={onPlanFreeFlight}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left' }}>
+          <span className={panel.freeIcon} aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2" /><circle cx="18" cy="6" r="2" /><path d="M8 18c6 0 4-12 8-12" /></svg></span>
+          <span>Plan a free flight</span>
+          <span className={panel.freeArrow} aria-hidden="true">→</span>
+        </span>
       </button>}
       {completedProgramSteps.length > 0 && <details className={panel.more} data-testid="location-mission-history"><summary>Completed here · {completedProgramSteps.length}</summary><ul>{completedProgramSteps.map(step => <li key={step.id}>{step.title}</li>)}</ul></details>}
       {(otherMissionCount + blockedHere.length) > 0 && <section className={panel.more} data-testid="location-other-missions">
@@ -292,13 +294,13 @@ export function LocationPanel({
           {selectedLocationScanned && !selectedLocationSurveyed && <section className={panel.section} aria-label="Optional survey research">
             <span className={panel.sectionIcon} aria-hidden="true"><StageGlyph kind="scan" /></span>
             <h3>Research scan</h3>
-            <button type="button" onClick={() => onScanTarget(picked.id)}>Run survey scan</button>
+            <button type="button" className="ln-btn ln-btn--secondary" onClick={() => onScanTarget(picked.id)}>Run survey scan</button>
           </section>}
           <div className={panel.missionList}>
             {(selectedLocationScanned || player.explorationUnlocked) && programSteps.map(step => {
               const mission = catalog.missions.find(item => item.id === step.id)
               const iconKind = step.kind === 'instrument' ? 'exploration' : 'mining'
-              const actions = <button type="button" disabled={step.state === 'locked' || tutorialBlocked} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : 'Select'}</button>
+              const actions = <button type="button" className="ln-btn ln-btn--primary" disabled={step.state === 'locked' || tutorialBlocked} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : 'Select'}</button>
               const details = <><p>{step.brief}</p><p>{step.state === 'locked' ? step.lockLine : step.detail}</p></>
               if (!mission) return <article className={panel.mission} key={step.id} data-testid={`location-step-${step.id}`}>
                 <div className={panel.missionFallback}><ProgramStepFallback step={step} /></div>
@@ -319,7 +321,7 @@ export function LocationPanel({
                   {cargo.map(part => <span key={part.id} className={panel.statChip} data-kind="cargo"><span>Cargo</span><b>{part.text}</b></span>)}
                   {wswMark && <span className={panel.badgeChip} data-testid={`wsw-mark-${item.mission.id}`} title={wswMark.title}>{wswMark.label}</span>}
                 </>}
-                actions={<button type="button" disabled={!item.unlocked || tutorialBlocked || !!gate} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>}
+                actions={<button type="button" className="ln-btn ln-btn--primary" disabled={!item.unlocked || tutorialBlocked || !!gate} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>}
                 details={<><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{gate && <p>{gate.line}</p>}</>} />
             })}
             {displayedClientCards.map(({ item, count }) => {
@@ -333,8 +335,8 @@ export function LocationPanel({
                   {wswMark && <span className={panel.badgeChip} data-testid={`wsw-mark-${item.mission.id}`} title={wswMark.title}>{wswMark.label}</span>}
                 </>}
                 actions={<>
-                  <button type="button" disabled={!item.unlocked || tutorialBlocked || !!gate} data-testid={`location-accept-${item.mission.id}`} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
-                  {item.mission.deliveryTargetId && !locationScanned(player, item.mission.deliveryTargetId) && <button type="button" onClick={() => onScanTarget(item.mission.deliveryTargetId!)}>Scan delivery site</button>}
+                  <button type="button" className="ln-btn ln-btn--primary" disabled={!item.unlocked || tutorialBlocked || !!gate} data-testid={`location-accept-${item.mission.id}`} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
+                  {item.mission.deliveryTargetId && !locationScanned(player, item.mission.deliveryTargetId) && <button type="button" className="ln-btn ln-btn--secondary" onClick={() => onScanTarget(item.mission.deliveryTargetId!)}>Scan delivery site</button>}
                 </>}
                 details={<><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{gate && <p>{gate.line}</p>}</>} />
             })}
@@ -347,7 +349,7 @@ export function LocationPanel({
           {blockedHere.map(offer => <MissionTile key={offer.mission.id} testId={`blocked-offer-${offer.mission.id}`} locked icon={<MissionGlyph mission={offer.mission} />} iconKind={contractGroup(offer.mission)} title={offer.mission.title}
             client={catalog.clients[offer.mission.client ?? '']?.name ?? offer.mission.client ?? 'Client'}
             stats={<span className={panel.warningChip}>{shortBlockReason(offer.reason)}</span>}
-            actions={<button type="button" disabled>Unavailable</button>}
+            actions={<button type="button" className="ln-btn ln-btn--secondary" disabled>Unavailable</button>}
             details={<><p>{offer.mission.brief}</p><p>{offer.reason}</p></>} />)}
         </div>
       </section>}

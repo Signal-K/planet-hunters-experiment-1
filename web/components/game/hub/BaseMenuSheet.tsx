@@ -45,7 +45,7 @@ export function BaseMenuSheet({ items, onClose }: { items: readonly BaseMenuItem
   const rest = items.filter(item => !item.primary)
   const row = (item: BaseMenuItem) => (
     <li key={item.id}>
-      <button type="button" className={`${styles.row} ${item.primary ? styles.primary : ''}`} data-testid={`base-menu-${item.id}`} disabled={item.disabled} aria-disabled={item.disabled || undefined} style={item.disabled ? { opacity: 0.6 } : undefined} onClick={() => { if (item.disabled) return; onClose(); item.onSelect() }}>
+      <button type="button" className={`ln-btn ${item.primary ? 'ln-btn--primary' : 'ln-btn--secondary'} ln-btn--block`} data-testid={`base-menu-${item.id}`} disabled={item.disabled} aria-disabled={item.disabled || undefined} onClick={() => { if (item.disabled) return; onClose(); item.onSelect() }}>
         <MenuIcon name={item.icon} />
         <span className={styles.text}>
           <span className={styles.label}>{item.label}</span>
@@ -62,7 +62,7 @@ export function BaseMenuSheet({ items, onClose }: { items: readonly BaseMenuItem
             <span className={styles.eyebrow}>Flight operations</span>
             <span className={styles.title}>Command</span>
           </span>
-          <button type="button" className={styles.close} data-testid="base-menu-close" aria-label="Close menu" onClick={onClose}><span aria-hidden="true">×</span></button>
+          <button type="button" className="ln-btn ln-btn--icon ln-btn--ghost" data-testid="base-menu-close" aria-label="Close menu" onClick={onClose}><span aria-hidden="true">×</span></button>
         </div>
         <div className={styles.sectionLabel}>Actions</div>
         <ul className={`${styles.list} ${styles.mainList}`}>{primary.map(row)}</ul>

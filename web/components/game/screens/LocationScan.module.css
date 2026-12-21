@@ -7,12 +7,7 @@
 .locationScan h2 { margin: 0 0 8px; font: 600 22px/1.3 var(--ln-font-display); }
 .locationScan p, .locationScan header span, .locationScan header strong { margin: 0; font: 400 16px/1.5 var(--ln-font-body); }
 .locationScan header > strong { margin-left: auto; color: var(--ln-cyan); }
-.locationScan button { min-height: 48px; min-width: 48px; border: 1px solid var(--ln-text-muted); border-radius: 24px; padding: 12px 24px; color: var(--dusk-ink); background: transparent; font: 600 16px/1.3 var(--ln-font-body); cursor: pointer; }
-.locationScan button:focus-visible { outline: 3px solid var(--ln-cyan); outline-offset: 4px; }
-.locationScan button:disabled { opacity: .5; cursor: default; }
 .locationScan footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; padding: 16px 0; border-top: 1px solid var(--ln-text-muted); }
-.locationScan footer button { background: var(--ln-cyan); color: var(--dusk-deep); }
-.locationScan footer button[data-aligned='false'] { background: transparent; color: var(--dusk-ink); }
 .scanStage { --scan-band: 9.2%; --scan-track-height: 58px; position: relative; width: 100%; height: min(100%, 640px); min-height: 320px; justify-self: stretch; align-self: stretch; overflow: hidden; border-radius: 22px; background: radial-gradient(ellipse at 68% 6%, #17345e 0%, #0a1730 36%, #040814 100%); color: var(--ln-text-muted); isolation: isolate; box-shadow: inset 0 0 0 1px rgba(120, 190, 255, .16); }
 .scanStars { position: absolute; inset: 0; width: 100%; height: 100%; fill: #dff1ff; pointer-events: none; }
 .scanGlow { position: absolute; inset: 0; background: radial-gradient(circle at 8% 2%, rgba(255, 214, 150, .32), transparent 26%), radial-gradient(ellipse at 50% 102%, rgba(64, 160, 255, .22), transparent 56%); pointer-events: none; mix-blend-mode: screen; }
@@ -55,10 +50,9 @@
 .scanAimReticle::after { bottom: -7px; }
 .scanAimHint { position: absolute; right: 12px; top: -28px; font: 700 14px/1 var(--ln-font-mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(190, 228, 255, .85); }
 .scanAimTrack[data-aligned='true'] .scanAimHint { color: #9fe6ff; }
-.locationScan .scanHold { position: relative; overflow: hidden; min-width: 220px; min-height: 52px; border-radius: 26px; border-color: rgba(140, 220, 255, .55); background: rgba(8, 22, 40, .7); color: var(--dusk-ink); }
+.locationScan .scanHold { position: relative; overflow: hidden; min-width: 220px; }
 .scanHold i { position: absolute; inset: 0 auto 0 0; width: calc(var(--hold, 0) * 100%); background: linear-gradient(90deg, rgba(92, 200, 255, .55), rgba(160, 240, 255, .9)); pointer-events: none; }
 .scanHold span { position: relative; z-index: 1; }
-.scanHold[data-progress='100'] { border-color: #bff2ff; }
 .locationScan .scanNudge { display: flex; gap: 10px; }
 .locationScan .scanNudge button { min-width: 64px; }
 .scanLoading { position: absolute; inset: 45% 15% auto; text-align: center; }

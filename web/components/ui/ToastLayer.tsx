@@ -59,7 +59,7 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string)
       transition: 'opacity 0.25s, transform 0.25s',
     }} onClick={() => onDismiss(toast.id)}>
       <span>{toast.message}</span>
-      <button type="button" className="toast-dismiss" aria-label={`Dismiss ${toast.message}`} onClick={event => { event.stopPropagation(); onDismiss(toast.id) }}>×</button>
+      <button type="button" className="ln-btn ln-btn--ghost ln-btn--icon toast-dismiss" aria-label={`Dismiss ${toast.message}`} onClick={event => { event.stopPropagation(); onDismiss(toast.id) }}>×</button>
     </div>
   )
 }

@@ -22,8 +22,8 @@ export default function ActionConfirmBar({ eyebrow, title, description, confirmL
         <p>{description}</p>
       </div>
       <div className="ln-action-confirm__actions">
-        <button type="button" onClick={onDismiss} data-testid="confirm-action-dismiss">CANCEL</button>
-        <button type="button" className="is-primary" disabled={confirmDisabled} onClick={onConfirm} data-testid="confirm-action-confirm">{confirmLabel}</button>
+        <button type="button" className="ln-btn ln-btn--ghost" onClick={onDismiss} data-testid="confirm-action-dismiss">CANCEL</button>
+        <button type="button" className="ln-btn ln-btn--primary" disabled={confirmDisabled} onClick={onConfirm} data-testid="confirm-action-confirm">{confirmLabel}</button>
       </div>
     </aside>
   )

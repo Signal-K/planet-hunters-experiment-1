@@ -2,9 +2,6 @@
 
 import React from 'react'
 
-type ButtonKind = 'cyan' | 'amber' | 'green'
-type ButtonSize = 'sm' | 'md' | 'lg'
-
 interface ButtonProps {
   children: React.ReactNode
   onClick?: () => void
@@ -13,52 +10,21 @@ interface ButtonProps {
    * missing prerequisite, without claiming that it is currently operable. */
   ariaDisabled?: boolean
   full?: boolean
-  kind?: ButtonKind
-  size?: ButtonSize
-  variant?: 'primary' | 'secondary' | 'danger'
   testId?: string
   /** Physical target for the tutorial pointer. Kept on the actual button so
    *  the highlighted affordance remains directly operable. */
   coachId?: string
 }
 
-const KIND_TOKENS: Record<ButtonKind, { color: string; border: string }> = {
-  cyan: { color: 'var(--ln-cyan)', border: 'var(--ln-cyan-border)' },
-  amber: { color: 'var(--ln-amber)', border: 'var(--ln-amber-border)' },
-  green: { color: 'var(--ln-ok)', border: 'var(--ln-ok)' },
-}
-
-export function PrimaryBtn({ children, onClick, disabled, ariaDisabled = false, full = true, kind = 'cyan', testId, coachId }: ButtonProps) {
-  const { color, border } = KIND_TOKENS[kind]
-  const unavailable = disabled || ariaDisabled
+export function PrimaryBtn({ children, onClick, disabled, ariaDisabled = false, full = true, testId, coachId }: ButtonProps) {
   return (
     <button
+      className={`ln-btn ln-btn--primary${full ? ' ln-btn--block' : ''}`}
       data-testid={testId}
       data-beacon={coachId}
       onClick={!disabled ? onClick : undefined}
       disabled={disabled}
       aria-disabled={ariaDisabled || undefined}
-      style={{
-        width: full ? '100%' : 'auto',
-        minHeight: 44,
-        padding: '10px 16px',
-        background: 'transparent',
-        color,
-        fontFamily: 'var(--ln-font-display)',
-        fontWeight: 800,
-        fontSize: 14,
-        letterSpacing: '0.12em',
-        textTransform: 'uppercase',
-        border: `1px solid ${border}`,
-        borderRadius: 8,
-        boxShadow: 'none',
-        cursor: unavailable ? 'not-allowed' : 'pointer',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 10,
-        opacity: unavailable ? 0.7 : 1,
-      }}
     >
       {children}
     </button>
@@ -68,28 +34,10 @@ export function PrimaryBtn({ children, onClick, disabled, ariaDisabled = false, 
 export function GhostBtn({ children, onClick, disabled, full = true, testId }: ButtonProps) {
   return (
     <button
+      className={`ln-btn ln-btn--secondary${full ? ' ln-btn--block' : ''}`}
       data-testid={testId}
       onClick={!disabled ? onClick : undefined}
       disabled={disabled}
-      style={{
-        width: full ? '100%' : 'auto',
-        minHeight: 44, // touch-target floor (Apple HIG / WCAG 2.5.5)
-        padding: '12px 18px',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'var(--ln-surface-2)',
-        color: 'var(--ln-text-dim)',
-        fontFamily: 'var(--ln-font-display)',
-        fontWeight: 700,
-        fontSize: 14,
-        letterSpacing: '0.18em',
-        textTransform: 'uppercase',
-        border: '1px solid var(--ln-hairline)',
-        borderRadius: 10,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        opacity: disabled ? 0.7 : 1,
-      }}
     >
       {children}
     </button>

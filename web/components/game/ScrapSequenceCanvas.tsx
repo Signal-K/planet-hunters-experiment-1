@@ -100,15 +100,11 @@ export function ScrapSequenceCanvas({ rocketImageSrc, onComplete }: Props) {
           and blocks the ledger reveal on every early-onboarding debrief with
           no other affordance. */}
       <button
+        type="button"
+        className="ln-btn ln-btn--secondary"
         data-testid="scrap-sequence-skip-btn"
         onClick={() => completeRef.current()}
-        style={{
-          position: 'absolute', bottom: 24, right: 24, zIndex: 101,
-          padding: '8px 16px', minHeight: 44, borderRadius: 8, cursor: 'pointer',
-          background: 'var(--ln-bp-paper, #fff)', border: '2px solid var(--ln-bp-ink, #0f2436)',
-          color: 'var(--ln-bp-ink, #0f2436)', fontFamily: 'var(--ln-font-display)', fontWeight: 800, fontSize: 14,
-          letterSpacing: '0.12em', textTransform: 'uppercase',
-        }}
+        style={{ position: 'absolute', bottom: 24, right: 24, zIndex: 101 }}
       >
         Skip ▸
       </button>

@@ -203,6 +203,7 @@ function formatReviewField(
   const values = field.parameters.map(name => parameters[name])
   const locationName = (value: unknown) => {
     const id = String(value ?? '')
+    if (id === 'earth') return 'Earth'
     return catalog.targets.find(target => target.id === id)?.name ?? id
   }
   switch (field.format) {

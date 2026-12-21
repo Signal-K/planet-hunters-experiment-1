@@ -39,9 +39,9 @@ type Tab = 'friends' | 'requests' | 'find'
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <div style={{
-      fontFamily: 'var(--ln-font-display)', fontSize: 9, fontWeight: 800,
-      letterSpacing: '0.22em', color: 'var(--ln-text-muted)', textTransform: 'uppercase',
-      marginBottom: 10, marginTop: 24,
+      fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800,
+      letterSpacing: '0.12em', color: 'var(--ln-text-muted)', textTransform: 'uppercase',
+      marginBottom: 8, marginTop: 20,
     }}>
       {children}
     </div>
@@ -51,15 +51,11 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 function TabButton({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
-      style={{
-        flex: 1, padding: '8px 12px', borderRadius: 8, cursor: 'pointer',
-        background: active ? 'var(--ln-cyan-soft)' : 'transparent',
-        border: `1px solid ${active ? 'var(--ln-cyan-border)' : 'var(--ln-hairline)'}`,
-        color: active ? 'var(--ln-cyan-press)' : 'var(--ln-text-muted)',
-        fontFamily: 'var(--ln-font-display)', fontSize: 11, fontWeight: 800,
-        letterSpacing: '0.1em', textTransform: 'uppercase',
-      }}
+      className={`ln-btn ${active ? 'ln-btn--primary' : 'ln-btn--secondary'}`}
+      style={{ flex: 1 }}
     >
       {label}
     </button>
@@ -71,16 +67,10 @@ function SmallButton({
 }: { label: string; onClick: () => void; disabled?: boolean; tone?: 'default' | 'danger' }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       disabled={disabled}
-      style={{
-        padding: '6px 12px', borderRadius: 6, cursor: disabled ? 'not-allowed' : 'pointer',
-        background: tone === 'danger' ? 'var(--ln-crimson-soft)' : 'var(--ln-cyan-soft)',
-        border: `1px solid ${tone === 'danger' ? 'var(--ln-crimson-border)' : 'var(--ln-cyan-border)'}`,
-        color: tone === 'danger' ? 'var(--ln-crimson-press)' : 'var(--ln-cyan-press)',
-        fontFamily: 'var(--ln-font-display)', fontSize: 10, fontWeight: 800,
-        letterSpacing: '0.08em', textTransform: 'uppercase', opacity: disabled ? 0.5 : 1,
-      }}
+      className={`ln-btn ${tone === 'danger' ? 'ln-btn--danger' : 'ln-btn--secondary'}`}
     >
       {label}
     </button>
@@ -105,9 +95,9 @@ function FriendRow({
       display: 'flex', flexDirection: 'column', gap: 8,
       padding: '12px 0', borderBottom: '1px solid var(--ln-divider)',
     }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
         <FriendAvatar seed={entry.id} size={36} />
-        <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text)', flex: 1 }}>
+        <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text)', flex: '1 1 120px', minWidth: 0 }}>
           {entry.username}
           <span aria-label={entry.online ? 'Online' : 'Offline'} title={entry.online ? 'Online' : 'Offline'} style={{ width: 9, height: 9, borderRadius: '50%', background: entry.online ? 'var(--ln-cyan-press)' : 'var(--ln-text-muted)', display: 'inline-block', marginLeft: 8 }} />
         </div>
@@ -123,7 +113,7 @@ function FriendRow({
         <SmallButton label={removable ? 'Remove' : 'Cancel'} tone="danger" onClick={onRemove} />
       </div>
       {pickingGift && (
-        <div style={{ display: 'flex', gap: 8, paddingLeft: 46 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingLeft: 46 }}>
           {giftChoices.length === 0 && (
             <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-muted)' }}>
               Nothing to give yet. A gift is 3 of a common ore or 1 of a rare one, taken from your Surface Silo.
@@ -302,7 +292,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
     <PageSurface
       tray
       className="theme-deep"
-      zIndex={210}
+      zIndex={'var(--ln-z-friends, 210)' as unknown as number}
       contentTestId="friends-page"
       contentStyle={{
         background: 'transparent',
@@ -332,8 +322,8 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
         <div>
           <div style={{
-            fontFamily: 'var(--ln-font-display)', fontSize: 9, fontWeight: 800,
-            letterSpacing: '0.24em', color: 'var(--ln-text-muted)', textTransform: 'uppercase', marginBottom: 8,
+            fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800,
+            letterSpacing: '0.12em', color: 'var(--ln-text-muted)', textTransform: 'uppercase', marginBottom: 6,
           }}>
             Comms Network
           </div>
@@ -345,16 +335,13 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
           </div>
         </div>
         <button
+          type="button"
           data-testid="friends-close"
           onClick={onClose}
-          style={{
-            background: 'var(--ln-surface-2)', border: '1px solid var(--ln-hairline)',
-            borderRadius: 8, minHeight: 32, padding: '0 8px', cursor: 'pointer',
-            color: 'var(--ln-text-muted)', fontFamily: 'var(--ln-font-display)', fontSize: 10, fontWeight: 800,
-            letterSpacing: '0.08em',
-          }}
+          className="ln-btn ln-btn--secondary"
+          style={{ flex: '0 0 auto' }}
         >
-          CLOSE
+          Close
         </button>
       </div>
 
@@ -367,8 +354,8 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
                 value={usernameDraft}
                 onChange={e => setUsernameDraft(e.target.value)}
                 style={{
-                  fontFamily: 'var(--ln-font-body)', fontSize: 13, padding: '6px 10px',
-                  borderRadius: 6, border: '1px solid var(--ln-hairline)', background: 'var(--ln-surface-2)',
+                  fontFamily: 'var(--ln-font-body)', fontSize: 16, minHeight: 44, padding: '6px 10px',
+                  borderRadius: 8, border: '1px solid var(--ln-hairline)', background: 'var(--ln-surface-2)',
                   color: 'var(--ln-text)',
                 }}
               />
@@ -389,7 +376,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
         </div>
       )}
       {usernameError && (
-        <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 11, color: 'var(--ln-crimson-press)', marginTop: -12, marginBottom: 12 }}>
+        <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-crimson-press)', marginTop: -12, marginBottom: 12 }}>
           {usernameError}
         </div>
       )}
@@ -419,8 +406,8 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
             <TabButton active={tab === 'find'} label="Directory" onClick={() => setTab('find')} />
           </div>
 
-          {loading && <div style={{ padding: 20, color: 'var(--ln-text-muted)', fontFamily: 'var(--ln-font-body)', fontSize: 13 }}>Loading…</div>}
-          {error && <div style={{ padding: 20, color: 'var(--ln-crimson-press)', fontFamily: 'var(--ln-font-body)', fontSize: 13 }}>{error}</div>}
+          {loading && <div style={{ padding: 20, color: 'var(--ln-text-muted)', fontFamily: 'var(--ln-font-body)', fontSize: 14 }}>Loading…</div>}
+          {error && <div style={{ padding: 20, color: 'var(--ln-crimson-press)', fontFamily: 'var(--ln-font-body)', fontSize: 14 }}>{error}</div>}
 
           {!loading && !error && tab === 'friends' && (
             <>
@@ -432,7 +419,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                       padding: '10px 0', borderBottom: '1px solid var(--ln-divider)',
                     }}>
-                      <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text)' }}>
+                      <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text)' }}>
                         {gift.from} sent a {gift.kind} gift
                       </div>
                       <SmallButton
@@ -446,7 +433,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
               )}
               <SectionLabel>Friends{data ? ` (${data.friends.length})` : ''}</SectionLabel>
               {data?.friends.length === 0 && (
-                <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text-muted)' }}>
+                <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-muted)' }}>
                   No connections yet — browse crews in the Directory.
                 </div>
               )}
@@ -470,7 +457,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
             <>
               <SectionLabel>Incoming</SectionLabel>
               {data?.incoming.length === 0 && (
-                <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text-muted)' }}>No incoming requests.</div>
+                <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-muted)' }}>No incoming requests.</div>
               )}
               {data?.incoming.map(r => (
                 <div key={r.friendshipId} style={{
@@ -478,14 +465,14 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
                   padding: '10px 0', borderBottom: '1px solid var(--ln-divider)',
                 }}>
                   <FriendAvatar seed={r.id} size={32} />
-                  <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text)', flex: 1 }}>{r.username}</div>
+                  <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text)', flex: 1 }}>{r.username}</div>
                   <SmallButton label="Accept" onClick={() => handleRespond(r.friendshipId, true)} />
                   <SmallButton label="Decline" tone="danger" onClick={() => handleRespond(r.friendshipId, false)} />
                 </div>
               ))}
               <SectionLabel>Outgoing</SectionLabel>
               {data?.outgoing.length === 0 && (
-                <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text-muted)' }}>No outgoing requests.</div>
+                <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-muted)' }}>No outgoing requests.</div>
               )}
               {data?.outgoing.map(r => (
                 <div key={r.friendshipId} style={{
@@ -493,7 +480,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
                   padding: '10px 0', borderBottom: '1px solid var(--ln-divider)',
                 }}>
                   <FriendAvatar seed={r.id} size={32} />
-                  <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text)', flex: 1 }}>{r.username} — pending</div>
+                  <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text)', flex: 1 }}>{r.username} — pending</div>
                   <SmallButton label="Cancel" tone="danger" onClick={() => handleRemove(r.friendshipId)} />
                 </div>
               ))}
@@ -511,8 +498,8 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
                   onKeyDown={e => { if (e.key === 'Enter') void handleSearch() }}
                   placeholder="Exact callsign"
                   style={{
-                    flex: 1, fontFamily: 'var(--ln-font-body)', fontSize: 13, padding: '8px 10px',
-                    borderRadius: 6, border: '1px solid var(--ln-hairline)', background: 'var(--ln-surface-2)',
+                    flex: 1, fontFamily: 'var(--ln-font-body)', fontSize: 16, minHeight: 44, padding: '8px 10px',
+                    borderRadius: 8, border: '1px solid var(--ln-hairline)', background: 'var(--ln-surface-2)',
                     color: 'var(--ln-text)',
                   }}
                 />
@@ -524,7 +511,7 @@ export default function FriendsSheet({ onClose }: FriendsSheetProps) {
                   padding: '10px 0', borderBottom: '1px solid var(--ln-divider)',
                 }}>
                   <FriendAvatar seed={u.id} size={32} />
-                  <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text)', flex: 1 }}>{u.username}</div>
+                  <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text)', flex: 1 }}>{u.username}</div>
                   <SmallButton label="Add" onClick={() => handleSendRequest(u.username)} />
                 </div>
               ))}
@@ -548,7 +535,7 @@ function FriendWorldSummary({ world }: { world: FriendWorldSnapshot }) {
   const discovered = Object.values(world.discoveredExoplanetTargets ?? {})
   if (discovered.length === 0) {
     return (
-      <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text-muted)' }}>
+      <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-muted)' }}>
         No discoveries yet.
       </div>
     )
@@ -563,8 +550,8 @@ function FriendWorldSummary({ world }: { world: FriendWorldSnapshot }) {
 function StatRow({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ background: 'var(--ln-surface-2)', padding: '14px 16px', display: 'flex', justifyContent: 'space-between' }}>
-      <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 13, color: 'var(--ln-text-muted)' }}>{label}</div>
-      <div style={{ fontFamily: 'var(--ln-font-display)', fontSize: 13, fontWeight: 800, color: 'var(--ln-text)' }}>{value}</div>
+      <div style={{ fontFamily: 'var(--ln-font-body)', fontSize: 14, color: 'var(--ln-text-muted)' }}>{label}</div>
+      <div style={{ fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800, color: 'var(--ln-text)' }}>{value}</div>
     </div>
   )
 }

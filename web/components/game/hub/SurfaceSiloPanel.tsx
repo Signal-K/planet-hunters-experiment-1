@@ -30,7 +30,7 @@ export function SurfaceSiloPanel({ stash, agencyLevels, onClose }: SurfaceSiloPa
   return (
     <section className={styles.panel} data-testid="surface-silo-panel" aria-label="Surface Silo">
       <header className={styles.header}>
-        <button type="button" onClick={onClose} data-testid="surface-silo-close">‹ BACK</button>
+        <button type="button" className="ln-btn ln-btn--ghost" onClick={onClose} data-testid="surface-silo-close">‹ BACK</button>
         <div>
           <p className={styles.eyebrow}>{`Level ${level} · above ground${held >= capacity ? ' · full' : ''}`}</p>
           <h1>Surface Silo</h1>

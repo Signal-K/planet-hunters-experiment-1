@@ -114,10 +114,10 @@ export default function HomecomingScreen({ player, mission, cargo, minerals, cli
                             <span className={styles.choiceLabel}>{choice.key === 'client' ? 'Client' : choice.key === 'silo' ? 'Silo' : 'Sell'}</span>
                             <span className={styles.choiceNote}>{note}</span>
                             <div className={styles.stepper}>
-                              <button type="button" aria-label={`Fewer ${meta?.name ?? id} to ${choice.label}`} disabled={!canRemove}
+                              <button type="button" className="ln-btn ln-btn--secondary ln-btn--icon" aria-label={`Fewer ${meta?.name ?? id} to ${choice.label}`} disabled={!canRemove}
                                 onClick={() => setSplit(s => releaseUnit(s, id, choice.key))}>−</button>
                               <output data-testid={`split-${id}-${choice.key}`}>{row[choice.key] ?? 0}</output>
-                              <button type="button" aria-label={`More ${meta?.name ?? id} to ${choice.label}`} disabled={!canAdd}
+                              <button type="button" className="ln-btn ln-btn--secondary ln-btn--icon" aria-label={`More ${meta?.name ?? id} to ${choice.label}`} disabled={!canAdd}
                                 onClick={() => setSplit(s => shiftUnit(s, cargo, id, choice.key, demand, silo.free))}>+</button>
                             </div>
                           </div>
@@ -136,7 +136,7 @@ export default function HomecomingScreen({ player, mission, cargo, minerals, cli
                 {totals.market > 0 && <div><dt>Sell</dt><dd>{formatCurrency(marketPayout)}</dd></div>}
                 {leftUnits > 0 && <div><dt>Choose a destination</dt><dd data-testid="summary-left">{leftUnits} {leftUnits === 1 ? 'unit' : 'units'}</dd></div>}
               </dl>
-              <button type="button" className={styles.confirm} data-testid="delivery-confirm" onClick={settle} disabled={leftUnits > 0}>
+              <button type="button" className={`ln-btn ln-btn--primary ${styles.confirm}`} data-testid="delivery-confirm" onClick={settle} disabled={leftUnits > 0}>
                 Settle cargo
               </button>
             </footer>

@@ -25,7 +25,7 @@ export function PlannerTargetFields({
     <fieldset>
       <legend>Work</legend>
       <div className={styles.work}>
-        {(['mine', 'deliver'] as PlannedWork[]).map(item => <button key={item} data-testid={`planner-work-${item}`} aria-pressed={work === item} onClick={() => onChange({ work: item, amount: 3 })}>{item}</button>)}
+        {(['mine', 'deliver'] as PlannedWork[]).map(item => <button key={item} className="ln-btn ln-btn--secondary" data-testid={`planner-work-${item}`} aria-pressed={work === item} onClick={() => onChange({ work: item, amount: 3 })}>{item}</button>)}
       </div>
     </fieldset>
     <label>Destination

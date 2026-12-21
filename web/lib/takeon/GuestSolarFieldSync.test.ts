@@ -48,6 +48,18 @@ describe('guest solar construction deliveries', () => {
     expect(() => guestDeliveryRunId(undefined, 'self-plan-test')).toThrow('not saved yet')
   })
 
+  it('accepts the multi-part outpost kit and checks the combined hold', () => {
+    const kit = { aluminium: 4, silicon: 4, nickel: 2 }
+    const roomy = { ...state, rover: { ...state.rover, stats: { cargoCapacity: 12 } } } as unknown as MissionState
+    const updated = applyGuestParts(roomy, 'run-kit', kit)
+    expect(updated.rover.cargo).toEqual({ 'iron-plate': 4, silica: 4, titanium: 2 })
+    expect(updated.rover.cargoUsed).toBe(10)
+    expect(JSON.parse(updated.coreSnapshot!).rover).toMatchObject({ cargo: { 'iron-plate': 4, silica: 4, titanium: 2 }, cargoUsed: 10 })
+    expect(() => applyGuestParts({ ...roomy, rover: { ...roomy.rover, stats: { ...roomy.rover.stats, cargoCapacity: 9 } } }, 'run-small', kit)).toThrow('enough room')
+    expect(() => applyGuestParts(state, 'run-unknown', { aluminium: 1, gold: 1 })).toThrow('Invalid construction cargo')
+    expect(() => applyGuestParts(state, 'run-empty', {})).toThrow('at least one')
+  })
+
   it('does not change a mismatched site or a full hold', () => {
     expect(() => applyGuestParts({ ...state, id: 'solar:mars:east' }, 'run-2', { silicon: 4 })).toThrow('landing site')
     expect(() => applyGuestParts(state, 'run-2', { silicon: 9 })).toThrow('enough room')

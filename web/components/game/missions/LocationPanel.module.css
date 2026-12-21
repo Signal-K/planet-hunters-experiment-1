@@ -100,19 +100,8 @@
 
 .back {
   flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--map-border-strong);
-  border-radius: 4px;
-  background: var(--map-well);
-  color: var(--map-ink);
-  font: 700 14px/1 var(--ln-font-body, system-ui, sans-serif);
-  cursor: pointer;
   white-space: nowrap;
 }
-
-.back:hover { border-color: var(--map-accent); background: var(--map-accent-soft); }
-.back:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 .telemetry {
   position: relative;
@@ -159,19 +148,6 @@
   text-transform: uppercase;
 }
 
-.moonChip {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid var(--map-border-strong);
-  border-radius: 999px;
-  background: var(--map-surface-raised);
-  color: var(--map-ink);
-  font: 600 14px/1 var(--ln-font-body, system-ui, sans-serif);
-  cursor: pointer;
-}
-
-.moonChip:hover { border-color: var(--map-accent); background: var(--map-accent-soft); }
-.moonChip:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 .filterNote {
   margin: 10px 18px 0;
@@ -184,17 +160,6 @@
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-}
-
-.filterNote button {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 2px solid var(--map-warn);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--map-warn);
-  font: 700 14px/1 var(--ln-font-body, system-ui, sans-serif);
-  cursor: pointer;
 }
 
 .body {
@@ -381,22 +346,7 @@
 
 .actions button {
   flex: 1 1 auto;
-  min-height: 48px;
-  padding: 0 16px;
-  border: 2px solid var(--map-border-strong);
-  border-radius: 4px;
-  background: var(--map-accent-fill);
-  color: var(--map-bright-ink);
-  font: 800 15px/1.1 var(--ln-font-body, system-ui, sans-serif);
-  box-shadow: 0 3px 0 var(--map-shadow);
-  cursor: pointer;
 }
-
-.actions button:hover:not(:disabled) { background: var(--map-accent-fill-hover); border-color: var(--map-border-strong); }
-.actions button:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
-.actions button:disabled { border-color: var(--map-border); background: var(--map-surface-muted); color: var(--map-dim); box-shadow: none; cursor: default; }
-.actions button + button { border-color: var(--map-border-strong); background: transparent; color: var(--map-ink); }
-.actions button + button:hover:not(:disabled) { border-color: var(--map-accent); background: var(--map-accent-soft); }
 
 .requirement {
   margin: 0;
@@ -437,20 +387,7 @@
 
 .subpanel button {
   justify-self: start;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 2px solid var(--map-border-strong);
-  border-radius: 4px;
-  background: var(--map-accent-fill);
-  color: var(--map-bright-ink);
-  font: 800 14px/1.1 var(--ln-font-body, system-ui, sans-serif);
-  box-shadow: 0 3px 0 var(--map-shadow);
-  cursor: pointer;
 }
-
-.subpanel button:hover:not(:disabled) { background: var(--map-accent-fill-hover); border-color: var(--map-border-strong); }
-.subpanel button:disabled { border-color: var(--map-border); background: var(--map-surface-muted); color: var(--map-dim); box-shadow: none; cursor: default; }
-.subpanel button:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 .subpanel label {
   display: grid;
@@ -552,19 +489,6 @@
   text-transform: uppercase;
 }
 
-.section button {
-  min-height: 44px;
-  padding: 0 13px;
-  border: 2px solid var(--map-border-strong);
-  border-radius: 4px;
-  background: var(--map-sage-fill);
-  color: var(--map-bright-ink);
-  font: 700 14px/1 var(--ln-font-body, system-ui, sans-serif);
-  cursor: pointer;
-}
-
-.section button:hover { background: var(--map-sage-fill-hover); border-color: var(--map-border-strong); }
-.section button:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 /* Mission tiles. */
 .more {
@@ -748,20 +672,6 @@
   align-self: start;
 }
 
-.mission button {
-  min-height: 44px;
-  padding: 0 13px;
-  border: 2px solid var(--map-accent);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--map-accent);
-  font: 800 14px/1.05 var(--ln-font-body, system-ui, sans-serif);
-  cursor: pointer;
-}
-
-.mission button:hover:not(:disabled) { background: var(--map-accent-soft); }
-.mission button:disabled { border-color: var(--map-border); background: var(--map-surface-muted); color: var(--map-dim); cursor: default; }
-.mission button:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 .missionDetails {
   grid-column: 2 / -1;
@@ -807,19 +717,8 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 2px solid var(--map-border-strong);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--map-ink);
-  font: 800 14px/1 var(--ln-font-body, system-ui, sans-serif);
   text-align: left;
-  cursor: pointer;
 }
-
-.planFree:hover { border-color: var(--map-accent); background: var(--map-accent-soft); }
-.planFree:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 .freeIcon {
   display: grid;

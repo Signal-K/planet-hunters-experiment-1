@@ -84,8 +84,8 @@ export default function MiningTrip({ target, minerals, rocketImageSrc, capacity,
       {status !== 'ready' && <p className={styles.status} role="status">{status === 'failed' ? 'Could not load the mining site.' : 'Preparing mining site…'}</p>}
       <MiningFireButton charges={charges} max={maxCharges} charging={charging} firing={firing} disabled={status !== 'ready' || charges <= 0} onPress={startFire} onRelease={stopFire} onKeyFire={fire} />
     </div></div>
-    <button className={styles.menuButton} onClick={() => setMenu(value => !value)}>Menu</button>
-    <button className={styles.hold} onClick={returnHome}>Hold {mass}/{capacity} · Return home</button>
-    {menu && <div className={styles.menu}><strong>{target.name} mining trip</strong><p>Mine any deposit. Your ship returns when its hold is full or its laser runs out.</p><button onClick={returnHome}>Return home</button><button onClick={() => callbacks.current.onBack(cargoRef.current, chargesRef.current)}>Pause at base</button><button onClick={() => setMenu(false)}>Keep mining</button></div>}
+    <button type="button" className={`ln-btn ln-btn--secondary ${styles.menuButton}`} onClick={() => setMenu(value => !value)}>Menu</button>
+    <button type="button" className={`ln-btn ln-btn--primary ${styles.hold}`} onClick={returnHome}>Hold {mass}/{capacity} · Return home</button>
+    {menu && <div className={styles.menu}><strong>{target.name} mining trip</strong><p>Mine any deposit. Your ship returns when its hold is full or its laser runs out.</p><button type="button" className="ln-btn ln-btn--secondary" onClick={() => callbacks.current.onBack(cargoRef.current, chargesRef.current)}>Pause at base</button><button type="button" className="ln-btn ln-btn--primary" onClick={returnHome}>Return home</button><button type="button" className="ln-btn ln-btn--ghost" onClick={() => setMenu(false)}>Keep mining</button></div>}
   </div>
 }

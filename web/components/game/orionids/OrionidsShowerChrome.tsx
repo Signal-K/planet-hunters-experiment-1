@@ -145,11 +145,11 @@ export default function OrionidsShowerChrome() {
               <span className={styles.led} data-on={spotter ? 'true' : 'false'} aria-hidden="true" />
               <span className={styles.stripTitle}>FIREBALLS IN THE SKY</span>
               <span className={styles.stripMeta}>{spotter ? 'PASSED' : 'OPEN'}</span>
-              <button type="button" className={styles.close} onClick={abandon}>Close</button>
+              <button type="button" className="ln-btn ln-btn--ghost" onClick={abandon}>Close</button>
             </header>
             <div className={styles.tabs} role="tablist">
-              <button type="button" role="tab" aria-selected={tab === 'check'} data-on={tab === 'check' ? 'true' : 'false'} onClick={() => setTab('check')}>SIGHTING CHECK</button>
-              <button type="button" role="tab" aria-selected={tab === 'notes'} data-on={tab === 'notes' ? 'true' : 'false'} onClick={() => setTab('notes')}>FIELD NOTES</button>
+              <button type="button" className="ln-btn ln-btn--secondary" role="tab" aria-selected={tab === 'check'} onClick={() => setTab('check')}>SIGHTING CHECK</button>
+              <button type="button" className="ln-btn ln-btn--secondary" role="tab" aria-selected={tab === 'notes'} onClick={() => setTab('notes')}>FIELD NOTES</button>
             </div>
             <div className={styles.screen}>
               {tab === 'notes' ? (
@@ -169,8 +169,8 @@ export default function OrionidsShowerChrome() {
                       <button
                         key={choice}
                         type="button"
-                        className={styles.choice}
-                        data-on={answers[step] === choiceIndex ? 'true' : 'false'}
+                        className={`ln-btn ln-btn--secondary ln-btn--block ${styles.choice}`}
+                        aria-pressed={answers[step] === choiceIndex}
                         onClick={() => setAnswers(current => current.map((value, at) => at === step ? choiceIndex : value))}
                       >
                         <span className={styles.key} aria-hidden="true">{CHOICE_KEYS[choiceIndex]}</span>
@@ -195,20 +195,20 @@ export default function OrionidsShowerChrome() {
               <div className={styles.nav}>
                 {tab === 'notes' ? (
                   <>
-                    <button type="button" className={styles.ghost} disabled={entry === 0} onClick={() => setEntry(entry - 1)}>BACK</button>
+                    <button type="button" className="ln-btn ln-btn--ghost" disabled={entry === 0} onClick={() => setEntry(entry - 1)}>BACK</button>
                     {entry < FIREBALL_ARTICLE.length - 1 ? (
-                      <button type="button" onClick={() => setEntry(entry + 1)}>NEXT</button>
+                      <button type="button" className="ln-btn ln-btn--primary" onClick={() => setEntry(entry + 1)}>NEXT</button>
                     ) : (
-                      <button type="button" onClick={() => setTab('check')} data-testid="fireball-read">BACK TO THE CHECK</button>
+                      <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setTab('check')} data-testid="fireball-read">BACK TO THE CHECK</button>
                     )}
                   </>
                 ) : (
                   <>
-                    <button type="button" className={styles.ghost} disabled={step === 0} onClick={() => setStep(step - 1)}>BACK</button>
+                    <button type="button" className="ln-btn ln-btn--ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>BACK</button>
                     {step < FIREBALL_QUIZ.length - 1 ? (
-                      <button type="button" onClick={() => setStep(step + 1)}>NEXT</button>
+                      <button type="button" className="ln-btn ln-btn--primary" onClick={() => setStep(step + 1)}>NEXT</button>
                     ) : (
-                      <button type="button" onClick={finishCheck} data-testid="fireball-check">CHECK AND ENTER</button>
+                      <button type="button" className="ln-btn ln-btn--primary" onClick={finishCheck} data-testid="fireball-check">CHECK AND ENTER</button>
                     )}
                   </>
                 )}

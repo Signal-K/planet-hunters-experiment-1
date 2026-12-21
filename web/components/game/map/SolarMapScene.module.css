@@ -52,34 +52,7 @@
 
 .views button {
   min-width: 44px;
-  min-height: 44px;
-  padding: 0 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  background: transparent;
-  color: var(--map-muted);
-  font: 700 14px/1 var(--ln-font-body, system-ui, sans-serif);
   white-space: nowrap;
-  cursor: pointer;
-  text-shadow: 0 1px 2px rgba(2, 5, 13, .9);
-}
-
-.views button[aria-pressed='true'] {
-  color: var(--map-ink);
-  border-bottom-color: var(--map-accent);
-}
-
-.views button:hover:not(:disabled) { color: var(--map-ink); }
-
-.views button:disabled {
-  color: var(--map-dim);
-  cursor: not-allowed;
-}
-
-.views button:focus-visible {
-  outline: 2px solid var(--map-focus);
-  outline-offset: 3px;
 }
 
 .viewShort { display: none; }
@@ -113,6 +86,9 @@
   position: absolute;
   left: 50%;
   top: calc(50% + var(--label-offset, 30px));
+  z-index: 2;
+  /* The name plate belongs to its own node: it must never catch taps meant for a neighbour. */
+  pointer-events: none;
   transform: translateX(-50%);
   padding: 4px 9px;
   border: 1px solid var(--map-bg);
@@ -125,6 +101,10 @@
   transition: background .15s ease, color .15s ease, border-color .15s ease;
 }
 
+/* A hovered or selected node paints over its neighbours, so its name plate is never hidden under one. */
+.node:hover,
+.node:focus-visible,
+.node[data-selected] { z-index: 7; }
 .node:hover .nodeLabel,
 .node:focus-visible .nodeLabel {
   background: var(--map-plate-hover);
@@ -192,20 +172,9 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 0 14px 0 8px;
-  border: 1px solid var(--map-bg);
-  border-radius: 3px;
-  background: var(--map-plate);
-  color: var(--map-bright-ink);
-  font: 700 14px/1 var(--ln-font-body, system-ui, sans-serif);
-  cursor: pointer;
   pointer-events: auto;
-  box-shadow: 0 3px 0 var(--map-shadow);
 }
 
-.back:hover { border-color: var(--map-bright-ink); background: var(--map-accent); }
-.back:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 .back svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 .regionLabel {
@@ -323,7 +292,6 @@
 
 @media (max-width: 700px) {
   .views { top: 8px; left: 12px; gap: 12px; }
-  .views button { font-size: 14px; }
   .viewLong { display: none; }
   .viewShort { display: inline; }
   .back { top: 52px; left: 12px; }

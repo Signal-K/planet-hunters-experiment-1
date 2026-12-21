@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { Catalog } from '@/lib/catalog'
 import type { Target } from '@/lib/data'
 import type { MissionZone } from '@/lib/data/mission-zone'
@@ -9,8 +9,9 @@ import type { MissionPlan } from '@/lib/mission-planner'
 import { CONSTRUCTION_PARTS_REQUIREMENTS } from '@/lib/mission-planner'
 import { marketplaceOrder } from '@/lib/marketplace'
 import { formatCurrency } from '@/lib/format'
-import { ROCKET_MODELS } from '@/lib/data'
+import { MINERAL_META, ROCKET_MODELS, SURFACE_SILO_CAPACITY } from '@/lib/data'
 import { rocketPadLevel } from '@/lib/data/rockets'
+import { siloCapacityMultiplier } from '@/lib/data/building-levels'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { rocketPrice } from '@/lib/rockets'
 import { LaunchSiteScene } from './LaunchSiteScene'
@@ -24,6 +25,18 @@ const KIT = [
 
 type KitMineral = typeof KIT[number]['id']
 
+interface LoadFlight {
+  key: number
+  short: string
+  colour: string
+  fromX: number
+  fromY: number
+  midX: number
+  midY: number
+  toX: number
+  toY: number
+}
+
 /** Visual outpost cargo bay: buy each kit part and load it into the rocket hold. */
 export default function OutpostCargoLoader({ target, zone, player, catalog, onClose, onSavePlan, onAccept }: {
   target: Target
@@ -36,7 +49,11 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
 }) {
   const [loaded, setLoaded] = useState<Record<KitMineral, boolean>>({ aluminium: false, silicon: false, nickel: false })
   const [pendingPlanId, setPendingPlanId] = useState<string | null>(null)
+  const [flights, setFlights] = useState<LoadFlight[]>([])
   const started = useRef(false)
+  const flightSeq = useRef(0)
+  const flightTimers = useRef<number[]>([])
+  useEffect(() => () => { flightTimers.current.forEach(timer => window.clearTimeout(timer)) }, [])
   // The kit needs one hold slot per mineral type and only the target's orbit.
   // Pick the cheapest unlocked hull that fits (the Explorer for a fresh run),
   // not the agency's largest hull, because that price can block the launch.
@@ -57,6 +74,31 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
   const loadedCount = KIT.filter(part => loaded[part.id]).length
   const allLoaded = loadedCount === KIT.length
   const missingFrancs = Math.max(0, buildPrice + totalFee - player.francs)
+  const siloCapacity = SURFACE_SILO_CAPACITY * siloCapacityMultiplier(agencyTier(player, 'ore-storage'))
+  const silo = useMemo(() => {
+    const loadingFromSilo: Record<string, number> = {}
+    for (const order of orders) {
+      if (loaded[order.id] && order.fromSilo > 0) loadingFromSilo[order.id] = order.fromSilo
+    }
+    const rows = Object.entries(player.stash ?? {})
+      .filter(([, amount]) => amount > 0)
+      .map(([id, amount]) => {
+        const loading = loadingFromSilo[id] ?? 0
+        const meta = MINERAL_META[id]
+        return {
+          id, amount, loading,
+          remaining: Math.max(0, amount - loading),
+          name: meta?.name ?? id,
+          color: meta?.color ?? 'var(--ln-text-muted)',
+        }
+      })
+      .sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
+    return {
+      rows,
+      total: rows.reduce((sum, row) => sum + row.amount, 0),
+      remaining: rows.reduce((sum, row) => sum + row.remaining, 0),
+    }
+  }, [orders, loaded, player.stash])
 
   useEffect(() => {
     if (!pendingPlanId || started.current) return
@@ -65,8 +107,38 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
     onAccept(pendingPlanId, target.id)
   }, [onAccept, pendingPlanId, player.missionPlans, target.id])
 
-  const toggle = (id: KitMineral) => {
+  const toggle = (id: KitMineral, event: MouseEvent<HTMLButtonElement>) => {
     if (pendingPlanId) return
+    const willLoad = !loaded[id]
+    if (willLoad) {
+      const order = orders.find(candidate => candidate.id === id)
+      const source = event.currentTarget.getBoundingClientRect()
+      const target = document.querySelector<HTMLElement>(`[data-cargo-slot="${id}"]`)?.getBoundingClientRect()
+      if (order && source.width > 0 && target && target.width > 0) {
+        const crate = 38
+        const fromX = source.left + source.width / 2 - crate / 2
+        const fromY = source.top + source.height / 2 - crate / 2
+        const toX = target.left + target.width / 2 - crate / 2
+        const toY = target.top + target.height / 2 - crate / 2
+        const flight: LoadFlight = {
+          key: ++flightSeq.current,
+          short: order.short,
+          colour: order.colour,
+          fromX, fromY,
+          midX: (fromX + toX) / 2,
+          // Arc above the button so the crate stays visible even when the
+          // rocket hold is above the current scroll position.
+          midY: Math.max(8, fromY - 64),
+          toX, toY,
+        }
+        setFlights(prev => [...prev, flight])
+        const timer = window.setTimeout(() => {
+          setFlights(prev => prev.filter(candidate => candidate.key !== flight.key))
+          flightTimers.current = flightTimers.current.filter(candidate => candidate !== timer)
+        }, 900)
+        flightTimers.current.push(timer)
+      }
+    }
     setLoaded(prev => ({ ...prev, [id]: !prev[id] }))
   }
 
@@ -92,7 +164,7 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
         <small className={styles.eyebrow}>OUTPOST KIT · {target.name.toUpperCase()} · {zone.toUpperCase()} SITE</small>
         <h2>Load the outpost rocket</h2>
       </div>
-      <button type="button" className={`inst-key inst-key--ghost inst-key--compact ${styles.back}`} onClick={onClose} disabled={!!pendingPlanId}>← {target.name} site</button>
+      <button type="button" className={`ln-btn ln-btn--ghost ${styles.back}`} onClick={onClose} disabled={!!pendingPlanId}>← {target.name} site</button>
     </header>
 
     <div className={styles.layout}>
@@ -105,7 +177,7 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
         <div className={styles.hold} data-testid="rocket-hold" aria-label={`Rocket hold ${loadedCount} of ${KIT.length} loaded`}>
           <div className={styles.holdHead}><strong>Rocket hold</strong><span>{loadedCount}/{KIT.length} kits</span></div>
           <div className={styles.holdSlots}>
-            {orders.map(order => <div key={order.id} className={`${styles.slot} ${loaded[order.id] ? styles.slotFilled : ''}`} data-filled={loaded[order.id] ? 'true' : 'false'}>
+            {orders.map(order => <div key={order.id} className={`${styles.slot} ${loaded[order.id] ? styles.slotFilled : ''}`} data-cargo-slot={order.id} data-filled={loaded[order.id] ? 'true' : 'false'}>
               <span className={styles.crate} style={{ background: order.colour }} aria-hidden="true">{order.short}</span>
               <span className={styles.slotCopy}>
                 <b>{order.name}</b>
@@ -124,7 +196,7 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
         <div className={styles.kits}>
           {orders.map(order => {
             const isLoaded = loaded[order.id]
-            return <button key={order.id} type="button" className={`${styles.kit} ${isLoaded ? styles.kitLoaded : ''}`} data-testid={`cargo-load-${order.id}`} aria-pressed={isLoaded} disabled={!!pendingPlanId} onClick={() => toggle(order.id)}>
+            return <button key={order.id} type="button" className={`ln-btn ln-btn--secondary ln-btn--block ${styles.kit}`} data-testid={`cargo-load-${order.id}`} aria-pressed={isLoaded} disabled={!!pendingPlanId} onClick={event => toggle(order.id, event)}>
               <span className={styles.crate} style={{ background: order.colour }} aria-hidden="true">{order.short}</span>
               <span className={styles.kitCopy}>
                 <b>{order.name} · {order.amount} units</b>
@@ -134,6 +206,26 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
             </button>
           })}
         </div>
+
+        <section className={styles.silo} data-testid="silo-balance" aria-label="Surface Silo balance">
+          <div className={styles.siloHead}>
+            <strong>Surface Silo balance</strong>
+            <span data-testid="silo-balance-total">{silo.remaining} / {siloCapacity} U</span>
+          </div>
+          <div className={styles.siloMeterRow}><span>After this rocket loads</span><span>Level {agencyTier(player, 'ore-storage')}</span></div>
+          <meter className={styles.siloMeter} min={0} max={siloCapacity} value={Math.min(silo.remaining, siloCapacity)} aria-label="Surface Silo balance after loading" />
+          {silo.rows.length === 0
+            ? <p className={styles.siloEmpty}>Your Surface Silo is empty. Kits not in the silo are ordered from the marketplace.</p>
+            : <ul className={styles.siloList}>
+              {silo.rows.map(row => <li key={row.id} className={styles.siloRow} data-mineral={row.id} data-loading={row.loading > 0 ? 'true' : undefined}>
+                <span className={styles.siloSwatch} style={{ background: row.color }} aria-hidden="true" />
+                <span className={styles.siloName}>{row.name}</span>
+                <b>{row.remaining} U</b>
+                {row.loading > 0 && <small>−{row.loading} loading</small>}
+              </li>)}
+            </ul>}
+          {silo.remaining > siloCapacity && <p className={styles.siloNote}>{silo.remaining - siloCapacity} U is beyond silo capacity and is left behind when you next fly.</p>}
+        </section>
 
         <div className={`inst-dock ${styles.actionDeck}`}>
           <div className={styles.summary}>
@@ -145,13 +237,19 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
           {pendingPlanId && missingFrancs <= 0 && <p className={styles.note} role="status">Sending the loaded kit to the {rocket.name} pad…</p>}
 
           <div className={styles.actions}>
-            <button type="button" className={`inst-key inst-key--primary ${styles.primary}`} data-testid="cargo-build-rocket" disabled={!allLoaded || !!pendingPlanId || missingFrancs > 0} onClick={build}>
-              <span className="inst-key__lamp" aria-hidden="true" />{pendingPlanId ? 'Opening the pad…' : allLoaded ? `Send loaded kit to the ${rocket.name} pad` : `Load all kits to build · ${loadedCount}/${KIT.length}`}
+            <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="cargo-build-rocket" disabled={!allLoaded || !!pendingPlanId || missingFrancs > 0} onClick={build}>
+              {pendingPlanId ? 'Opening the pad…' : allLoaded ? `Send loaded kit to the ${rocket.name} pad` : `Load all kits to build · ${loadedCount}/${KIT.length}`}
             </button>
-            <button type="button" className={`inst-key inst-key--ghost ${styles.secondary}`} onClick={onClose} disabled={!!pendingPlanId}><span className="inst-key__lamp" aria-hidden="true" />Back to site</button>
+            <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} onClick={onClose} disabled={!!pendingPlanId}>Back to site</button>
           </div>
         </div>
       </section>
     </div>
+    {flights.map(flight => <span
+      key={flight.key}
+      className={`${styles.crate} ${styles.flyingCrate}`}
+      aria-hidden="true"
+      style={{ background: flight.colour, '--from-x': `${flight.fromX}px`, '--from-y': `${flight.fromY}px`, '--mid-x': `${flight.midX}px`, '--mid-y': `${flight.midY}px`, '--to-x': `${flight.toX}px`, '--to-y': `${flight.toY}px` } as CSSProperties}
+    >{flight.short}</span>)}
   </section>
 }

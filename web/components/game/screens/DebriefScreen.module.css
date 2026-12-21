@@ -60,8 +60,7 @@
   pointer-events: auto;
 }
 
-.cluster button,
-.cluster :global(.scene-chip) {
+.cluster :global(.scene-chip:not(.ln-btn)) {
   min-width: 44px;
   min-height: 44px;
   display: inline-flex;
@@ -235,18 +234,7 @@
 .card :global(button),
 .action :global(button) {
   width: 100%;
-  min-height: 48px;
-  border: 0 !important;
-  border-radius: 4px !important;
-  background: var(--db-paper) !important;
-  color: var(--db-ink) !important;
-  font: 800 14px/1 var(--ln-font-display) !important;
-  letter-spacing: .08em;
-  box-shadow: none !important;
 }
-
-.card :global(button:disabled),
-.action :global(button:disabled) { opacity: .5; }
 
 .bar {
   display: flex;
@@ -267,21 +255,6 @@
 
 .dock :global(button) {
   width: 100%;
-  min-height: 52px;
-  padding: 0 12px;
-  border: 2px solid rgba(244, 239, 228, .7) !important;
-  border-radius: 4px !important;
-  background: rgba(8, 16, 34, .25) !important;
-  color: var(--db-paper) !important;
-  font: 800 14px/1.15 var(--ln-font-display) !important;
-  letter-spacing: .08em;
-  box-shadow: none !important;
-}
-
-.dock :global([data-testid="collect-reward-btn"]) {
-  border-color: var(--db-paper) !important;
-  background: var(--db-paper) !important;
-  color: var(--db-ink) !important;
 }
 
 .dock :global([data-testid="collect-reward-btn"]):only-child { grid-column: 1 / -1; }
@@ -315,7 +288,7 @@
   .storyIcon { width: 48px; height: 48px; }
   .launchArt { width: 72px; height: 48px; }
   .settle > .dock { position: sticky; bottom: 0; z-index: 4; padding: 8px 0 2px; background: rgba(22, 104, 148, .94); }
-  .dock :global(button) { min-height: 48px; padding-left: 8px; padding-right: 8px; }
+
 }
 
 /* Phone portrait: the story on top, settling up below, one scrolling column. */
@@ -336,21 +309,7 @@
   gap: 10px;
   padding-top: 12px;
 }
-.exit {
-  flex: 1 1 0;
-  min-width: 120px;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 2px solid rgba(244, 239, 228, .7);
-  border-radius: 4px;
-  background: rgba(8, 16, 34, .25);
-  color: var(--db-paper);
-  font: 800 14px/1.15 var(--ln-font-display);
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.exit:disabled { opacity: .5; cursor: default; }
+.exit { flex: 1 1 0; min-width: 120px; }
 
 .navigation .hud { position:relative; inset:auto; min-height:52px; padding:8px 12px; background:#10182c; }
 .workspace .story, .workspace .settle { padding-top:16px; }

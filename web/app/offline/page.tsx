@@ -7,7 +7,7 @@ export default function OfflinePage() {
         <span className="offline-icon" aria-hidden="true">◈</span>
         <h1>DATA LINK SEVERED</h1>
         <p>No connection to mission control. Your progress is saved on this device.</p>
-        <button onClick={() => window.location.reload()} className="offline-retry">
+        <button onClick={() => window.location.reload()} className="ln-btn ln-btn--primary">
           RETRY CONNECTION
         </button>
       </div>
@@ -47,21 +47,6 @@ export default function OfflinePage() {
           color: rgba(255,255,255,0.5);
           margin: 0;
           line-height: 1.5;
-        }
-        .offline-retry {
-          margin-top: 8px;
-          padding: 10px 24px;
-          background: transparent;
-          border: 1px solid rgba(0, 229, 255, 0.35);
-          border-radius: 4px;
-          color: var(--ln-cyan, #00e5ff);
-          font-family: var(--ln-font-display, 'Oxanium', sans-serif);
-          font-size: 13px;
-          letter-spacing: 0.1em;
-          cursor: pointer;
-        }
-        .offline-retry:hover {
-          background: rgba(0, 229, 255, 0.08);
         }
       `}</style>
     </div>

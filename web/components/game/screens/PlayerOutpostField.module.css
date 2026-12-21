@@ -173,7 +173,7 @@
 .stage[data-state='done'] small { color: var(--inst-cyan); }
 .stage[data-state='active'] small { color: var(--inst-ink); }
 
-.procedureButton { gap: 6px; padding: 0 10px; font-size: 14px; align-self: start; justify-self: end; white-space: nowrap; }
+.procedureButton { align-self: start; justify-self: end; }
 
 .procedureBackdrop {
   position: fixed;
@@ -248,7 +248,7 @@
   flex: none;
 }
 
-.padKey { min-width: 46px; min-height: 46px; padding: 0; font-size: 18px; }
+.padKey { min-width: 46px; min-height: 46px; }
 .movePad [data-dir='up'] { grid-column: 2; grid-row: 1; }
 .movePad [data-dir='left'] { grid-column: 1; grid-row: 2; }
 .padHub { grid-column: 2; grid-row: 2; background: var(--inst-well); border: 1px solid rgba(244, 239, 228, .16); box-shadow: inset 0 1px 2px #040911; }
@@ -256,16 +256,6 @@
 .movePad [data-dir='down'] { grid-column: 2; grid-row: 3; }
 
 .bankKeys { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
-
-.bankKeys .inst-key,
-.driveCluster .inst-key {
-  min-height: 44px;
-  padding: 0 10px;
-  font-size: 14px;
-  line-height: 1.1;
-  letter-spacing: .04em;
-  white-space: normal;
-}
 
 .built {
   display: flex;
@@ -361,7 +351,6 @@
   .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .controls { max-height: clamp(200px, 32dvh, 300px); }
   .header { gap: 6px; }
-  .backButton { padding: 0 6px; letter-spacing: .03em; }
   .title { font-size: 15px; white-space: nowrap; }
 }
 

@@ -63,9 +63,7 @@
 .eventList { min-width: 0; min-height: 0; overflow: auto; padding: 68px 14px 20px; background: var(--map-well); border-right: 1px solid var(--map-border); }
 .eventList section + section { margin-top: 18px; }
 .eventList h3 { margin: 0 0 8px; color: var(--map-accent); font: 800 14px/1.3 var(--ln-font-body); letter-spacing: .08em; text-transform: uppercase; }
-.eventList button { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 54px; margin: 4px 0; padding: 12px; border: 2px solid transparent; border-radius: 4px; text-align: left; background: transparent; color: var(--map-ink); cursor: pointer; }
-.eventList button:hover { border-color: var(--map-accent); background: var(--map-accent-soft); }
-.eventList button[aria-pressed='true'] { background: var(--map-surface-raised); border-color: var(--map-border-strong); box-shadow: 0 3px 0 var(--map-shadow); }
+.eventList button { flex-direction: column; gap: 4px; width: 100%; margin: 4px 0; text-align: left; }
 .eventList strong { font: 700 16px/1.2 var(--ln-font-body); overflow-wrap: anywhere; }
 .eventList small { color: var(--map-muted); font: 600 14px/1.25 var(--ln-font-body); }
 .eventDetail { min-width: 0; min-height: 0; overflow: auto; padding: clamp(16px, 2.4vw, 28px) clamp(16px, 2.4vw, 28px) 28px; background: radial-gradient(circle at 86% 0%, var(--map-accent-soft), transparent 38%), var(--map-surface); color: var(--map-ink); }
@@ -93,10 +91,8 @@
 .eventSteps li[data-state='next']::before { background: var(--map-accent-fill); border-color: var(--map-border-strong); color: var(--map-bright-ink); }
 .eventSteps li[data-state='done'] { color: var(--map-sage); }
 .eventSteps li[data-state='done']::before { content: '✓'; background: var(--map-sage-fill); border-color: var(--map-sage); color: var(--map-bright-ink); }
-.eventAction { width: 100%; min-height: 48px; margin-top: 12px; padding: 0 16px; border: 2px solid var(--map-border-strong); border-radius: 4px; background: var(--map-accent-fill); color: var(--map-bright-ink); font: 800 15px/1.1 var(--ln-font-body); letter-spacing: .04em; box-shadow: 0 3px 0 var(--map-shadow); cursor: pointer; }
-.eventAction:hover:not(:disabled) { background: var(--map-accent-fill-hover); }
-.eventAction:disabled { border-color: var(--map-border); background: var(--map-surface-muted); color: var(--map-dim); box-shadow: none; cursor: default; }
-.eventDetail .eventAction { margin-top: 14px; flex: none; min-height: 52px; }
+.eventAction { width: 100%; margin-top: 12px; }
+.eventDetail .eventAction { margin-top: 14px; flex: none; }
 .eventDetail summary { min-height: 44px; padding: 10px 0; cursor: pointer; color: var(--map-ink); font: 700 14px/1.2 var(--ln-font-body); }
 .eventAtlas { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 2px solid var(--map-border-strong); border-radius: 4px; color: var(--map-ink); background: transparent; text-decoration: none; font: 800 14px/1 var(--ln-font-body); letter-spacing: .06em; text-transform: uppercase; }
 .eventAtlas:hover { border-color: var(--map-accent); background: var(--map-accent-soft); }
@@ -120,9 +116,7 @@
 .specials li[data-state='locked'] b { color: var(--map-dim); }
 .specials li[data-state='flown'] small { color: var(--map-sage); }
 .specials li[data-state='open'] { border-color: var(--map-accent); }
-.specials button { flex: none; min-height: 44px; padding: 0 16px; border: 2px solid var(--map-border-strong); border-radius: 4px; background: var(--map-accent-fill); color: var(--map-bright-ink); font: 800 14px/1 var(--ln-font-body); box-shadow: 0 3px 0 var(--map-shadow); cursor: pointer; }
-.specials button:hover:not(:disabled) { background: var(--map-accent-fill-hover); }
-.specials button:disabled { border-color: var(--map-border); background: var(--map-surface-muted); color: var(--map-dim); box-shadow: none; cursor: default; }
+.specials button { flex: none; }
 
 /* Contracts and storylines. */
 .sheet.indexSheet { overflow: auto; }
@@ -148,18 +142,11 @@
 .indexCard details summary { display: flex; align-items: center; min-height: 44px; color: var(--map-ink); font-weight: 700; cursor: pointer; }
 .indexCard details p { margin: 0 0 4px; }
 .indexActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-.indexActions button, .indexSheetBody > p button, .inlineButton { min-height: 44px; padding: 0 14px; border: 2px solid var(--map-border-strong); border-radius: 4px; background: transparent; color: var(--map-ink); font: 800 14px/1 var(--ln-font-body); cursor: pointer; }
 .indexActions button { flex: 1 1 0; }
-.indexActions button:last-child:not(:disabled) { background: var(--map-accent-fill); color: var(--map-bright-ink); box-shadow: 0 3px 0 var(--map-shadow); }
-.indexActions button:hover:not(:disabled), .indexSheetBody > p button:hover, .inlineButton:hover { border-color: var(--map-accent); background: var(--map-accent-soft); }
-.indexActions button:last-child:hover:not(:disabled) { border-color: var(--map-border-strong); background: var(--map-accent-fill-hover); }
-.indexActions button:disabled { border-color: var(--map-border); background: var(--map-surface-muted); color: var(--map-dim); box-shadow: none; cursor: default; }
 .indexSheetBody .eventBack { top: 14px; left: 18px; }
 .indexFilter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--map-border); border-left: 4px solid var(--map-accent); border-radius: 0 4px 4px 0; background: var(--map-well); }
 .indexFilter span { color: var(--map-muted); font-size: 14px; }
-.indexFilter button { min-height: 44px; padding: 0 12px; border: 2px solid var(--map-border-strong); border-radius: 4px; background: transparent; color: var(--map-ink); font: 800 14px/1 var(--ln-font-body); cursor: pointer; }
-.indexFilter button:hover { border-color: var(--map-accent); background: var(--map-accent-soft); }
-.sheet button:focus-visible, .sheet summary:focus-visible, .sheet a:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
+.sheet summary:focus-visible, .sheet a:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 /* Solar map stage: full-bleed star chart with a floating paper HUD console. */
 .mapLayout { position: absolute; inset: 0; display: block; overflow: hidden; background: var(--map-bg); color: var(--map-ink); --hud-height: clamp(340px, 46vh, 430px); }
@@ -191,10 +178,8 @@
 .mapLayout[data-mission-console='closed'] .missionConsole > article { height: auto; width: auto; overflow: visible; }
 .missionConsoleNav { flex: 0 0 auto; display: flex; align-items: center; gap: 18px; padding: 8px 20px; border-bottom: 1px solid var(--map-border); background: var(--map-well); overflow-x: auto; }
 .mapLayout[data-mission-console='closed'] .missionConsoleNav { flex-wrap: nowrap; gap: 14px; padding: 4px 0; border-bottom: 0; background: transparent; }
-.missionConsoleNavButton { min-height: 44px; padding: 0; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--map-ink); font: 700 14px/1 var(--ln-font-body); white-space: nowrap; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.missionConsoleNavButton { flex: 0 0 auto; white-space: nowrap; }
 .missionConsoleNavButton span { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; padding: 1px 6px; border: 1px solid var(--map-border-strong); border-radius: 999px; background: var(--map-accent-fill); color: var(--map-bright-ink); font-weight: 800; }
-.missionConsoleNavButton:hover { color: var(--map-ink); border-bottom-color: var(--map-accent); }
-.missionConsoleNavButton:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 .missionConsoleWelcome { padding: 14px 18px 18px; display: grid; gap: 6px; align-content: start; justify-items: start; }
 .mapLayout[data-mission-console='closed'] .missionConsoleWelcome { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 8px 0 8px 16px; border-left: 1px solid var(--map-border); }
 .mapLayout[data-mission-console='closed'] .missionConsoleWelcome::before,
@@ -206,9 +191,6 @@
 .missionConsoleWelcome h2 { margin: 0; color: var(--map-ink); font: 800 24px/1.1 var(--ln-font-display); letter-spacing: -.015em; }
 .missionConsoleWelcome p { margin: 0; color: var(--map-muted); font: 500 14px/1.5 var(--ln-font-body); }
 .mapStage .anomalyTrips { top: 62px; right: 20px; gap: 6px; max-width: 220px; }
-.mapStage .anomalyTrips button { min-height: 44px; padding: 7px 11px; border: 1px solid var(--map-warn); border-radius: 3px; background: var(--map-warn-fill); color: var(--map-bright-ink); font: 700 14px/1.2 var(--ln-font-body); box-shadow: 0 3px 0 var(--map-shadow); }
-.mapStage .anomalyTrips button:hover { border-color: var(--map-ink); }
-.mapStage .anomalyTrips button:focus-visible { outline: 2px solid var(--map-focus); outline-offset: 2px; }
 
 /* Shared mission board bits. */
 .locationIcon { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border: 2px solid var(--map-border-strong); border-radius: 50%; color: var(--map-bright-ink); background: var(--map-sage-fill); }
@@ -223,21 +205,19 @@
 
 /* Timed mining Takeon scene: controls occupy rows, never cover the field. */
 .anomalyTrips { position: absolute; right: 16px; top: 64px; display: flex; flex-direction: column; gap: 6px; z-index: 5; max-width: 220px; }
-.anomalyTrips button { min-height: 44px; padding: 8px 12px; border: 1px solid #cfc6b3; border-radius: 6px; background: #fffdf8; color: #24312b; font: 600 14px var(--ln-font-body); cursor: pointer; }
 .pocketScreen { position: absolute; inset: 0; display: grid; grid-template-rows: auto minmax(120px, 1fr) auto; overflow: auto; min-width: 0; color: var(--ln-board-ink); background: #f3efe6; font: 400 16px/1.4 var(--ln-font-body); }
 .pocketHeader { display: flex; align-items: center; gap: 12px; padding: 12px; flex-wrap: wrap; min-width: 0; }
 .pocketHeader > div { flex: 1; min-width: 120px; display: grid; gap: 2px; }
 .pocketHeader strong { font-size: 16px; overflow-wrap: anywhere; }
 .pocketHeader span { font-size: 14px; }
 .pocketCount { font-weight: 700; color: var(--ln-board-amber); }
-.pocketScreen button { min-width: 44px; min-height: 44px; padding: 10px 16px; color: var(--ln-board-ink); border: 1px solid #b9b09d; border-radius: 8px; background: #fffdf8; font: 700 14px var(--ln-font-body); cursor: pointer; }
-.pocketScreen button:focus-visible { outline: 3px solid #2f6b55; outline-offset: -3px; }
-.pocketScreen button:disabled { cursor: default; }
+.pocketScreen button:not(.ln-btn) { min-width: 44px; min-height: 44px; padding: 10px 16px; color: var(--ln-board-ink); border: 1px solid #b9b09d; border-radius: 8px; background: #fffdf8; font: 700 14px var(--ln-font-body); cursor: pointer; }
+.pocketScreen button:not(.ln-btn):focus-visible { outline: 3px solid #2f6b55; outline-offset: -3px; }
+.pocketScreen button:not(.ln-btn):disabled { cursor: default; }
 .pocketScreen button.pocketCanvas { display: block; position: relative; width: 100%; height: 100%; min-height: 120px; padding: 0; border: 0; overflow: hidden; touch-action: manipulation; }
 .pocketControls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; min-width: 0; }
 .pocketControls p { margin: 0; flex: 1 1 240px; font-size: 16px; overflow-wrap: anywhere; }
-.pocketControls button { flex: 0 1 auto; border-color: #2f6b55; }
-.pocketControls button:disabled { opacity: .5; }
+.pocketControls button { flex: 0 1 auto; }
 .pocketStage { position: relative; width: 100%; height: 100%; min-height: 120px; overflow: hidden; }
 .pocketHint { font-size: 14px; color: var(--ln-board-muted); }
 
@@ -261,11 +241,14 @@
   .mapLayout[data-mission-console='closed'] { --closed-safe-height: 118px; }
   .missionConsole { left: 0; right: 0; bottom: 0; transform: none; width: auto; height: var(--hud-height); max-height: none; border: 0; border-top: 3px solid var(--map-border-strong); border-radius: 18px 18px 0 0; box-shadow: 0 -10px 26px rgba(0, 0, 0, 0.42); }
   .missionConsoleNav { flex-wrap: nowrap; gap: 10px; padding: 6px 12px; overflow-x: auto; }
-  .missionConsoleNavButton { gap: 4px; }
+  .missionConsoleNavButton { padding-inline: 3px; }
   .missionConsoleNavButton span { min-width: 22px; padding: 1px 5px; }
+}
+@media (max-width: 520px) {
+  .missionConsoleNav { flex-wrap: wrap; gap: 0 1px; padding: 6px 3px; overflow-x: visible; }
   .mapLayout[data-mission-console='closed'] .missionConsole { left: 10px; right: 10px; bottom: 10px; transform: none; width: auto; max-height: calc(100% - 80px); padding: 0 10px; gap: 0; border: 3px solid var(--map-border-strong); border-radius: 4px; box-shadow: 0 0 0 2px var(--map-accent-fill), 6px 6px 0 2px rgba(0, 0, 0, 0.5); }
-  .mapLayout[data-mission-console='closed'] .missionConsoleNav { gap: 6px; padding: 4px 0; }
-  .mapLayout[data-mission-console='closed'] .missionConsoleNavButton { gap: 3px; }
+  .mapLayout[data-mission-console='closed'] .missionConsoleNav { flex-wrap: wrap; gap: 0 1px; padding: 4px 0; overflow: visible; }
+  .missionConsoleNavButton { padding-inline: 0; gap: 2px; }
   .mapLayout[data-mission-console='closed'] .missionConsoleNavButton span { min-width: 20px; padding: 1px 4px; }
   .mapLayout[data-mission-console='closed'] .missionConsoleWelcome { padding: 8px 0 10px; border-left: 0; border-top: 1px solid var(--map-border); }
   .missionConsoleWelcome { padding: 12px 16px 16px; }
@@ -273,6 +256,9 @@
   .mapStage .anomalyTrips { top: 52px; right: 12px; }
   .locationIcon { width: 36px; height: 36px; }
   .sheet.indexSheet, .sheet.eventSheet { top: 64px; bottom: 10px; width: calc(100% - 20px); border-radius: 4px; box-shadow: 0 0 0 2px var(--map-accent-fill), 5px 5px 0 2px rgba(0, 0, 0, 0.55); }
+}
+@media (max-width: 374px) {
+  .mapLayout[data-mission-console='closed'] .missionConsoleNav { max-width: 100%; }
 }
 @media (max-width: 700px) {
   .indexGrid { grid-template-columns: 1fr; }
@@ -285,7 +271,6 @@
 @media (max-width: 600px) {
   .sheet .events { grid-template-columns: minmax(112px, 34%) minmax(0, 1fr); }
   .eventList { padding: 68px 8px 12px; }
-  .eventList button { padding: 10px 8px; }
   .eventList strong { font-size: 14px; }
   .eventDetail { padding: 14px 12px 22px; }
   .eventDetail .eventArt { height: 84px; margin-bottom: 8px; }
@@ -295,7 +280,6 @@
   .eventDetail .eventBody p { margin: 0; }
   .eventDetail .eventSteps { padding: 4px 0; gap: 8px; }
   .eventDetail summary { padding: 8px 0; }
-  .eventDetail .eventAction { min-height: 48px; }
   .eventDetail .eventAtlas { margin-top: 8px; }
 }
 @media (max-width: 480px) {

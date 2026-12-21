@@ -26,18 +26,6 @@ export default function AppErrorRecovery({ error, reset }: { error: Error; reset
     window.location.href = '/game'
   }
 
-  const button = {
-    minHeight: 44,
-    padding: '10px 24px',
-    background: 'transparent',
-    border: '1px solid rgba(0, 229, 255, 0.35)',
-    borderRadius: 4,
-    color: '#00e5ff',
-    fontSize: 14,
-    letterSpacing: '0.1em',
-    cursor: 'pointer',
-  } as const
-
   return (
     <div style={{
       minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -48,9 +36,9 @@ export default function AppErrorRecovery({ error, reset }: { error: Error; reset
         <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.6)', margin: 0, lineHeight: 1.5 }}>
           This screen could not load. Your progress is saved on this device.
         </p>
-        <button style={button} onClick={() => (reset ? reset() : window.location.reload())}>TRY AGAIN</button>
-        <button style={button} onClick={() => window.location.reload()}>RELOAD</button>
-        <button style={button} onClick={resetOffline}>RESET OFFLINE DATA</button>
+        <button type="button" className="ln-btn ln-btn--primary" onClick={() => (reset ? reset() : window.location.reload())}>TRY AGAIN</button>
+        <button type="button" className="ln-btn ln-btn--secondary" onClick={() => window.location.reload()}>RELOAD</button>
+        <button type="button" className="ln-btn ln-btn--secondary" onClick={resetOffline}>RESET OFFLINE DATA</button>
       </div>
     </div>
   )

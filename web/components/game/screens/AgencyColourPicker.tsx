@@ -36,7 +36,7 @@ export function AgencyColourPicker({ value, onChange, player, targets = [] }: { 
       <label>Location<select aria-label="Colour location" value={location} onChange={e => setLocation(e.target.value)}><option value="">Choose a location</option>{targets.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       {target && <><div className={styles.gradient} style={{ background: `linear-gradient(90deg, ${locationPalette(target).join(',')})` }} aria-label={`${target.name} five-colour gradient`} />
         <div className={styles.locationSwatches}>{locationPalette(target).map((hex, index) => <button key={index} type="button" disabled={index >= count} aria-label={`${target.name} colour ${index + 1}${index >= count ? ', locked' : ''}`} aria-pressed={value === `${target.id}:${index}`} onClick={() => onChange(`${target.id}:${index}`)} style={{ '--swatch': hex } as CSSProperties}><span />{index < count ? 'Choose' : index === 0 ? 'Scan' : `${LOCATION_COLOUR_GOALS[index]} missions`}</button>)}</div>
-        <button type="button" disabled={count < 5} aria-pressed={value === `${target.id}:gradient`} onClick={() => onChange(`${target.id}:gradient`)}>{count === 5 ? 'Use location gradient' : 'Gradient · earn all five colours'}</button>
+        <button type="button" className="ln-btn ln-btn--secondary ln-btn--block" disabled={count < 5} aria-pressed={value === `${target.id}:gradient`} onClick={() => onChange(`${target.id}:gradient`)}>{count === 5 ? 'Use location gradient' : 'Gradient · earn all five colours'}</button>
         <p>{count} / 5 earned · Scan, then complete missions here.</p></>}
     </details>}
   </div>

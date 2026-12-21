@@ -92,7 +92,7 @@ export default function FlightPlan({ stepIndex, total, step, onSkip, hidden: per
     return (
       <button
         type="button"
-        className="flight-plan-chip"
+        className="ln-btn ln-btn--secondary ln-btn--icon flight-plan-chip"
         data-testid="flight-plan-chip"
         data-folded={folded ? 'true' : undefined}
         aria-label={`Show Ops guidance, training ${displayIndex + 1} of ${displayTotal}`}
@@ -100,7 +100,7 @@ export default function FlightPlan({ stepIndex, total, step, onSkip, hidden: per
         onClick={() => { if (folded) setSummoned(true); else { setHidden(false); onHiddenChange?.(false) } }}
       >
         {/* SSL-748: "OPS", not "?", so it never reads as a second help button beside the screen's own. */}
-        OPS
+        <span style={{ fontSize: 14 }}>OPS</span>
       </button>
     )
   }
@@ -110,25 +110,27 @@ export default function FlightPlan({ stepIndex, total, step, onSkip, hidden: per
       <div className="flight-plan-row">
         <button
           type="button"
-          className="flight-plan-line"
+          className="ln-btn ln-btn--ghost flight-plan-line"
           data-testid="flight-plan-objective"
           aria-expanded={expanded}
           onClick={() => setExpanded(v => !v)}
         >
-          <span className="ops-badge" data-state={doneStep ? 'done' : 'live'} data-testid="ops-badge" aria-hidden="true">OPS<span className="ops-bars"><i /><i /><i /></span></span>
-          <span className="flight-plan-text">
-          <span key={`${step.id}-kicker-${doneStep ?? 'live'}`} className="flight-plan-kicker" data-state={doneStep ? 'done' : 'live'} data-testid="flight-plan-kicker">{doneStep ? `Copy · Step ${doneStep} done` : `${isTryStep ? step.try : step.title} Ops · Step ${displayIndex + 1}/${displayTotal}`}</span>
-          <span key={`${step.id}-action-${doneStep ?? 'live'}`} className="flight-plan-action">{doneStep ? `+1 stitch · ${action}` : action}</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', whiteSpace: 'normal' }}>
+            <span className="ops-badge" data-state={doneStep ? 'done' : 'live'} data-testid="ops-badge" aria-hidden="true">OPS<span className="ops-bars"><i /><i /><i /></span></span>
+            <span className="flight-plan-text">
+            <span key={`${step.id}-kicker-${doneStep ?? 'live'}`} className="flight-plan-kicker" data-state={doneStep ? 'done' : 'live'} data-testid="flight-plan-kicker">{doneStep ? `Copy · Step ${doneStep} done` : `${isTryStep ? step.try : step.title} Ops · Step ${displayIndex + 1}/${displayTotal}`}</span>
+            <span key={`${step.id}-action-${doneStep ?? 'live'}`} className="flight-plan-action">{doneStep ? `+1 stitch · ${action}` : action}</span>
+            </span>
           </span>
         </button>
-        {go && <button type="button" className="flight-plan-go" data-testid="flight-plan-go" data-coach-id="flight-plan-go" onClick={go.run}>{go.label}</button>}
-        <button type="button" className="flight-plan-btn" data-testid="flight-plan-hide" aria-label="Hide Ops guidance" onClick={() => { if (offPath) setSummoned(false); else { setHidden(true); onHiddenChange?.(true) } }}>
+        {go && <button type="button" className="ln-btn ln-btn--primary flight-plan-go" data-testid="flight-plan-go" data-coach-id="flight-plan-go" onClick={go.run}>{go.label}</button>}
+        <button type="button" className="ln-btn ln-btn--ghost ln-btn--icon flight-plan-btn" data-testid="flight-plan-hide" aria-label="Hide Ops guidance" onClick={() => { if (offPath) setSummoned(false); else { setHidden(true); onHiddenChange?.(true) } }}>
           ×
         </button>
       </div>
       {hint && (
         <p className="flight-plan-hint-dock" data-testid="flight-plan-show-me">
-          <button type="button" onClick={() => setExpanded(open => !open)} aria-expanded={expanded}>Show me</button>
+          <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setExpanded(open => !open)} aria-expanded={expanded}>Show me</button>
           <span>{hint}</span>
         </p>
       )}
@@ -137,7 +139,7 @@ export default function FlightPlan({ stepIndex, total, step, onSkip, hidden: per
           <span className="flight-plan-kicker">{isTryStep ? step.try : step.title} · Ops radio</span>
           {body && <p>{body}</p>}
           {hint && <p className="flight-plan-hint">Hint: {hint}</p>}
-          <button type="button" className="flight-plan-skip" data-testid="flight-plan-skip" onClick={onSkip}>
+          <button type="button" className="ln-btn ln-btn--ghost flight-plan-skip" data-testid="flight-plan-skip" onClick={onSkip}>
             Skip training
           </button>
         </div>

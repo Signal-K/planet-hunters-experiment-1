@@ -266,6 +266,8 @@ export interface RocketModel {
   missionsRequired: number
   locked: boolean
   stats: { cargo: number; maxOrbit: number; drillTier: number }
+  /** One-line explanation of what this rocket is for. */
+  purpose: string
   img: string
   unlockHint: string
 }

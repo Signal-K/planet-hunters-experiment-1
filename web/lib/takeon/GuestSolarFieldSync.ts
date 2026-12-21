@@ -28,19 +28,27 @@ export function applyGuestParts(state: GuestField, runId: string, cargo: Record<
   }
   const snapshot = JSON.parse(state.coreSnapshot)
   const entries = Object.entries(cargo)
-  if (entries.length !== 1) throw new Error('Select one construction material')
-  const [mineral, amount] = entries[0]
-  const resource = Object.hasOwn(resources, mineral) ? resources[mineral] : undefined
-  if (!resource || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1000) throw new Error('Invalid construction cargo')
+  if (entries.length < 1) throw new Error('Select at least one construction material')
+  const additions: Record<string, number> = {}
+  const stored: Record<string, number> = {}
+  let added = 0
+  for (const [mineral, amount] of entries) {
+    const resource = Object.hasOwn(resources, mineral) ? resources[mineral] : undefined
+    if (!resource || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1000) throw new Error('Invalid construction cargo')
+    additions[resource] = (additions[resource] ?? 0) + amount
+    stored[mineral] = amount
+    added += amount
+  }
   const used = Object.values(state.rover.cargo).reduce<number>((sum, n) => sum + (n ?? 0), 0)
   const capacity = state.rover.stats.cargoCapacity
   if (!snapshot.rover || !Number.isSafeInteger(used) || used !== state.rover.cargoUsed ||
-      !Number.isSafeInteger(capacity) || used + amount > capacity) throw new Error('The landing-site rover does not have enough room for these parts')
-  const roverCargo = { ...state.rover.cargo, [resource]: (state.rover.cargo[resource] ?? 0) + amount }
-  const cargoUsed = used + amount
+      !Number.isSafeInteger(capacity) || used + added > capacity) throw new Error('The landing-site rover does not have enough room for these parts')
+  const roverCargo = { ...state.rover.cargo }
+  for (const [resource, amount] of Object.entries(additions)) roverCargo[resource] = (roverCargo[resource] ?? 0) + amount
+  const cargoUsed = used + added
   return {
     ...state,
-    landnamPartsRuns: { ...state.landnamPartsRuns, [receipt]: { ...cargo } },
+    landnamPartsRuns: { ...state.landnamPartsRuns, [receipt]: stored },
     rover: { ...state.rover, cargo: roverCargo, cargoUsed },
     coreSnapshot: JSON.stringify({ ...snapshot, rover: { ...snapshot.rover, cargo: roverCargo, cargoUsed } }),
   }

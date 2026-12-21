@@ -294,11 +294,14 @@ export function vehiclePurchaseBlock(input: {
   modelId: string
   player: Pick<Player, 'missionsDone' | 'unlockedBlueprints' | 'agencyLevels' | 'communityBonus' | 'placed' | 'controlBuilt' | 'shipCustomizerParts'>
   catalog: Pick<Catalog, 'parts'>
+  /** Custom Workshop builds still need unlock and pad level, but not mission fit. */
+  allowUnfit?: boolean
 }): string | null {
   const model = ROCKET_MODELS.find(candidate => candidate.id === input.modelId)
   if (!model) return 'That rocket blueprint is no longer available.'
   if (!rocketUnlocked(model, input.player)) return 'That rocket is not unlocked yet.'
   if (rocketPadLevel(model) > agencyTier(input.player, 'launch')) return `That rocket needs Launchpad level ${rocketPadLevel(model)}.`
+  if (input.allowUnfit) return null
   const rocket = rocketConfigForModel(model)
   if (input.mission.payload?.type === 'rover') rocket.drill = 'cargo-module-t1'
   const readiness = vehicleReadiness({

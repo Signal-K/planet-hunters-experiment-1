@@ -92,15 +92,7 @@
 
 .fireballCard button {
   width: 100%;
-  min-width: 44px;
-  min-height: 44px;
   margin-top: 12px;
-  background: #10182c;
-  color: #f4efe4;
-  border: 2px solid #9fd6e4;
-  font: 800 14px/1 var(--ln-font-display);
-  letter-spacing: 0.1em;
-  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

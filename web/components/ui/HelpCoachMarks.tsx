@@ -120,10 +120,6 @@ export default function HelpCoachMarks({ step, index, total, onNext, onStop }: {
   const holeBottom = hole.top + hole.height
   const holeRight = hole.left + hole.width
   const last = index + 1 >= total
-  const buttonStyle = {
-    minHeight: 44, minWidth: 44, padding: '0 var(--ln-s-4)', borderRadius: 'var(--ln-r-md)', cursor: 'pointer',
-    fontFamily: 'var(--ln-font-display)', fontSize: 14, fontWeight: 800,
-  }
 
   const dock = (
     <div
@@ -147,11 +143,11 @@ export default function HelpCoachMarks({ step, index, total, onNext, onStop }: {
         {step.hint}
       </div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-        <button type="button" data-testid="help-coach-stop" onClick={onStop} style={{ ...buttonStyle, border: '2px solid var(--ln-cyan-border)', background: 'var(--dusk-panel)', color: 'var(--dusk-ink)' }}>
+        <button type="button" className="ln-btn ln-btn--ghost" data-testid="help-coach-stop" onClick={onStop}>
           Skip
         </button>
         {/* A step that waits for the player's own action has no Next: doing it is how the run moves on. */}
-        {!step.completeOn && <button type="button" data-testid="help-coach-next" onClick={onNext} style={{ ...buttonStyle, border: '2px solid var(--ln-cyan-border)', background: 'var(--dusk-info)', color: 'var(--dusk-deep)' }}>
+        {!step.completeOn && <button type="button" className="ln-btn ln-btn--primary" data-testid="help-coach-next" onClick={onNext}>
           {last ? 'Done' : 'Next'}
         </button>}
       </div>
@@ -159,7 +155,7 @@ export default function HelpCoachMarks({ step, index, total, onNext, onStop }: {
   )
 
   return (
-    <div data-testid="help-coach" data-coach-step={step.id} style={{ position: 'fixed', inset: 0, zIndex: 80, pointerEvents: 'none' }}>
+    <div data-testid="help-coach" data-coach-step={step.id} style={{ position: 'fixed', inset: 0, zIndex: 'var(--ln-z-coach, 80)' as unknown as number, pointerEvents: 'none' }}>
       <div style={{ ...shade, top: 0, left: 0, right: 0, height: Math.max(0, hole.top) }} />
       <div style={{ ...shade, top: holeBottom, left: 0, right: 0, bottom: 0 }} />
       <div style={{ ...shade, top: Math.max(0, hole.top), left: 0, width: Math.max(0, hole.left), height: hole.height }} />

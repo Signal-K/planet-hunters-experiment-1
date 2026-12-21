@@ -139,10 +139,6 @@ function MissionRunUnavailable({ game }: { game: Game }) {
     }
   }, [])
 
-  const button = {
-    minHeight: 44, padding: '10px 24px', background: 'transparent', color: 'var(--ln-cyan, #00e5ff)',
-    border: '1px solid rgba(0, 229, 255, 0.4)', borderRadius: 4, fontSize: 14, cursor: 'pointer',
-  } as const
   return (
     <div className="game-screen" role="status" style={{
       display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -161,8 +157,8 @@ function MissionRunUnavailable({ game }: { game: Game }) {
                 : 'This run is saved, but its mission has not loaded. Try again, or return to the Base. Your run and cargo are kept.'}
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <button type="button" style={button} onClick={() => window.location.reload()}>TRY AGAIN</button>
-            <button type="button" style={button} onClick={() => {
+            <button type="button" className="ln-btn ln-btn--primary" onClick={() => window.location.reload()}>TRY AGAIN</button>
+            <button type="button" className="ln-btn ln-btn--secondary" onClick={() => {
               // A run that cannot be flown is cleared on the way out, or the Base keeps showing it as a craft.
               if (unrecoverable && online) abandonMission({ confirmed: true, waivePenalty: true })
               else game.go('hub')

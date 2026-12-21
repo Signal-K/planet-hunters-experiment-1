@@ -148,7 +148,7 @@ export default function SolarMiningPreview({ target, zone, persistent = false, s
           setDrillStatus(mineral ? `Collected ${event.payload.amount} ${mineral}.` : 'Surface cleared. Drill again to reach ore, or explore another spot.')
         }
       }} onError={err => setError(err.message)} className={styles.field} /></div>}
-    <button type="button" className={styles.menuButton} aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>MENU</button>
+    <button type="button" className={`ln-btn ln-btn--secondary ${styles.menuButton}`} aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}>MENU</button>
     {menuOpen && <div className={styles.menu}>
       <strong>{target.name} · {zone}</strong>
       <p>{cargo.length ? cargo.join(' · ') : 'Hold empty'} · {edits} terrain edits</p>
@@ -158,11 +158,11 @@ export default function SolarMiningPreview({ target, zone, persistent = false, s
       {persistent && error && <SolarFieldConflictRecovery site={solarFieldId(target.id, zone)}
       onBeforeResolve={async () => { await ref.current?.stopSaving(); setMounted(false) }}
       onResolved={() => { setError(''); setState(null); setMountKey(key => key + 1); setMounted(true) }} />}
-      {onComplete && <button type="button" disabled={busy || !state} onClick={() => void returnWithCargo()}>RETURN TO SHIP</button>}
-      <button type="button" disabled={saving || (checkingReceipt && !!state) || (!state && !persistent)} onClick={() => { if (!state && persistent) onPause?.(); else void pause() }}>
+      {onComplete && <button type="button" className="ln-btn ln-btn--primary ln-btn--block" disabled={busy || !state} onClick={() => void returnWithCargo()}>RETURN TO SHIP</button>}
+      <button type="button" className="ln-btn ln-btn--secondary ln-btn--block" disabled={saving || (checkingReceipt && !!state) || (!state && !persistent)} onClick={() => { if (!state && persistent) onPause?.(); else void pause() }}>
         {checkingReceipt && state ? 'CHECKING RETURN…' : saving ? 'SAVING…' : persistent ? state ? 'SAVE & RETURN TO BASE' : 'RETURN TO BASE' : 'SAVE & LEAVE'}
       </button>
-      <button type="button" onClick={() => setMenuOpen(false)}>CONTINUE MINING</button>
+      <button type="button" className="ln-btn ln-btn--ghost ln-btn--block" onClick={() => setMenuOpen(false)}>CONTINUE MINING</button>
     </div>}
     {!state && !error && !menuOpen && <p className={styles.status} role="status">Preparing landing site…</p>}
     {error && !menuOpen && <p className={styles.error} role="alert">{error}</p>}
@@ -170,17 +170,17 @@ export default function SolarMiningPreview({ target, zone, persistent = false, s
     {!menuOpen && <div className={styles.controls}>
       {mounted ? <>
         <div className={styles.dpad} aria-label="Move rover" inert={busy}>
-          <button type="button" aria-label="Move up" onClick={() => ref.current?.move(3)}>↑</button>
-          <button type="button" aria-label="Move left" onClick={() => ref.current?.move(2)}>←</button>
-          <button type="button" aria-label="Move right" onClick={() => ref.current?.move(0)}>→</button>
-          <button type="button" aria-label="Move down" onClick={() => ref.current?.move(1)}>↓</button>
+          <button type="button" className="ln-btn ln-btn--secondary ln-btn--icon" aria-label="Move up" onClick={() => ref.current?.move(3)}>↑</button>
+          <button type="button" className="ln-btn ln-btn--secondary ln-btn--icon" aria-label="Move left" onClick={() => ref.current?.move(2)}>←</button>
+          <button type="button" className="ln-btn ln-btn--secondary ln-btn--icon" aria-label="Move right" onClick={() => ref.current?.move(0)}>→</button>
+          <button type="button" className="ln-btn ln-btn--secondary ln-btn--icon" aria-label="Move down" onClick={() => ref.current?.move(1)}>↓</button>
         </div>
-        <button type="button" disabled={busy || !state} onClick={() => {
+        <button type="button" className="ln-btn ln-btn--primary" disabled={busy || !state} onClick={() => {
           if (!ref.current?.mine()) setDrillStatus('Cannot drill here. Move the rover and try another spot.')
         }}>DRILL</button>
-      {(persistent || stageGuestMode) && !hasHabitat && <button type="button" disabled={busy || (!state && !error)} onClick={() => void openOutpost()}>Open site construction</button>}
+      {(persistent || stageGuestMode) && !hasHabitat && <button type="button" className="ln-btn ln-btn--secondary" disabled={busy || (!state && !error)} onClick={() => void openOutpost()}>Open site construction</button>}
 
-      </> : <button type="button" onClick={() => { setState(null); setMounted(true) }}>RETURN TO FIELD</button>}
+      </> : <button type="button" className="ln-btn ln-btn--primary" onClick={() => { setState(null); setMounted(true) }}>RETURN TO FIELD</button>}
     </div>}
     {drillStatus && !menuOpen && <p className={styles.status} role="status">{drillStatus}</p>}
 

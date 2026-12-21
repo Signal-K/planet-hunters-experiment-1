@@ -53,7 +53,7 @@ export default function SyncTray({ state, outbox, box, solarBox, lastUpload, onl
         <header className={styles.head}>
           <span className={styles.dot} aria-hidden="true" />
           <strong>{copy.title}</strong>
-          <button type="button" className={styles.close} data-testid="sync-tray-close" onClick={onClose}>Close</button>
+          <button type="button" className={`ln-btn ln-btn--ghost ${styles.close}`} data-testid="sync-tray-close" onClick={onClose}>Close</button>
         </header>
         <p className={styles.body}>{copy.body}</p>
         {items.length > 0 && (
@@ -70,7 +70,7 @@ export default function SyncTray({ state, outbox, box, solarBox, lastUpload, onl
         {lastUpload !== null && <p className={styles.meta}>Last upload {ageLabel(lastUpload, now)}</p>}
         {problem && outbox.waiting > 0 && <p className={styles.meta} data-testid="sync-tray-unreachable">{problem}</p>}
         {canUpload && (
-          <button type="button" className={styles.upload} data-testid="sync-tray-upload" disabled={trying} onClick={async () => {
+          <button type="button" className={`ln-btn ln-btn--primary ln-btn--block ${styles.upload}`} data-testid="sync-tray-upload" disabled={trying} onClick={async () => {
             setProblem(null)
             setTrying(true)
             // A request to an unreachable server can hang; give it a few seconds, then say so.
@@ -83,7 +83,7 @@ export default function SyncTray({ state, outbox, box, solarBox, lastUpload, onl
           }}>{trying ? 'Trying…' : 'Upload now'}</button>
         )}
         {state === 'problem' && onReport && <div className={styles.report}>
-          <button type="button" className={styles.upload} data-testid="sync-report-issue" onClick={() => {
+          <button type="button" className={`ln-btn ln-btn--secondary ln-btn--block ${styles.upload}`} data-testid="sync-report-issue" onClick={() => {
             setReportStatus(onReport() ? 'Report sent. Thanks for helping us investigate.' : 'Reporting is unavailable in this build. Please try again later.')
           }}>Send error report</button>
           {reportStatus && <p className={styles.meta} role="status">{reportStatus}</p>}

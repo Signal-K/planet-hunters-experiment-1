@@ -208,7 +208,7 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
       <ul>
         {specials.map(special => <li key={special.id} data-state={special.state} data-testid={`special-${special.id}`}>
           <span><b>{special.title}</b><small>{special.state === 'locked' ? special.needs : special.state === 'flown' ? 'Flown' : special.key === 'gold' ? 'Gold unlock' : special.key === 'badge' ? 'Badge unlock' : special.key === 'mastery' ? 'Mastery unlock' : 'Voucher unlock'}</small></span>
-          {special.state === 'open' && <button type="button" data-testid={`special-start-${special.id}`} onClick={() => onStart(special)}>Start</button>}
+          {special.state === 'open' && <button type="button" className="ln-btn ln-btn--primary" data-testid={`special-start-${special.id}`} onClick={() => onStart(special)}>Start</button>}
         </li>)}
       </ul>
     </details>
@@ -598,14 +598,14 @@ export default function MissionBoard({
     .sort(([left], [right]) => (left === 'any' ? 1 : 0) - (right === 'any' ? 1 : 0) || targetOrder(left) - targetOrder(right) || left.localeCompare(right))
 
   if (mapEventOpen && liveMapEvent) return <article className={`${discoveryStyles.workspace} ${discoveryStyles.discoveryScene}`} data-testid="map-event-readout">
-    <nav className={discoveryStyles.rail}><button type="button" aria-label="Back to map" onClick={() => setMapEventOpen(false)}>‹</button></nav>
+    <nav className={discoveryStyles.rail}><button type="button" className="ln-btn ln-btn--ghost ln-btn--icon" aria-label="Back to map" onClick={() => setMapEventOpen(false)}>‹</button></nav>
     <div className={discoveryStyles.discoverySpace}><div className={styles.eventWorld}><MapGlobe /></div></div>
     <section className={discoveryStyles.discoveryCopy} aria-live="polite">
       <span>Live · Earth orbit</span>
       <h1>{liveMapEvent.name}</h1>
       <p data-testid="map-event-objective">{liveMapEvent.steps?.find(step => step.state === 'next')?.label ?? liveMapEvent.blurb}</p>
       <p data-testid="map-event-result">{liveMapEvent.steps?.filter(step => step.state === 'done').length ?? 0} / {liveMapEvent.steps?.length ?? 1} activities complete · {liveMapEvent.rewardLabel}</p>
-      <button type="button" disabled={liveMapEvent.paused && !getShowerChain(liveMapEvent.id)} className={discoveryStyles.discoveryAction} data-testid="map-event-start" onClick={() => openEvent(liveMapEvent)}>{liveMapEvent.actionLabel}</button>
+      <button type="button" disabled={liveMapEvent.paused && !getShowerChain(liveMapEvent.id)} className="ln-btn ln-btn--primary" data-testid="map-event-start" onClick={() => openEvent(liveMapEvent)}>{liveMapEvent.actionLabel}</button>
     </section>
   </article>
 
@@ -633,7 +633,7 @@ export default function MissionBoard({
       : 'Target out of range.'
     return <section className={styles.pocketScreen} data-screen="timed-mining" aria-label="Timed mining">
       <header className={styles.pocketHeader}>
-        <button type="button" onClick={()=>{setAnomalyId(null);setAnomalyError('')}}>← Map</button>
+        <button type="button" className="ln-btn ln-btn--ghost" onClick={()=>{setAnomalyId(null);setAnomalyError('')}}>← Map</button>
         <div><strong>{selectedKind === 'comet' ? 'Comet' : 'Near-Earth asteroid'}</strong><span>{pocketFixture ? 'Isolated preview' : selectedAnomaly ? `${remaining(selectedAnomaly.expires-anomalyNow)} left · ${selectedAnomaly.left} shares left` : 'Target out of range'}</span></div>
         <span className={styles.pocketCount} aria-label={`${striking||ready ? hits : scanHits} of 3`}>{striking||ready ? hits : scanHits}/3</span>
       </header>
@@ -649,11 +649,11 @@ export default function MissionBoard({
       <footer className={styles.pocketControls}>
         <p id="pocket-instruction" aria-live="polite" data-testid="timed-mining-status">{status}</p>
         {anomalyError && <p role="alert">{anomalyError}</p>}
-        {selectedClaim ? selectedClaim.collected ? <button type="button" onClick={()=>setAnomalyId(null)}>Return to map</button>
-          : ready ? <button disabled={anomalyBusy} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`,{samples})}>Collect {payout} francs</button>
+        {selectedClaim ? selectedClaim.collected ? <button type="button" className="ln-btn ln-btn--secondary" onClick={()=>setAnomalyId(null)}>Return to map</button>
+          : ready ? <button className="ln-btn ln-btn--primary" disabled={anomalyBusy} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/collect`,{samples})}>Collect {payout} francs</button>
           : working ? <span className={styles.pocketHint}>Tap target · Space / Enter when focused</span>
-          : <button disabled={anomalyBusy || !pocketReady} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/strike`)}>Begin mining</button>
-          : <button disabled={anomalyBusy || !selectedAnomaly || !scanned || !pocketReady} onClick={()=>void actOnAnomaly(`${anomalyId}/send`)}>Send ship</button>}
+          : <button className="ln-btn ln-btn--primary" disabled={anomalyBusy || !pocketReady} onClick={()=>void actOnAnomaly(`${selectedClaim.id}/strike`)}>Begin mining</button>
+          : <button className="ln-btn ln-btn--primary" disabled={anomalyBusy || !selectedAnomaly || !scanned || !pocketReady} onClick={()=>void actOnAnomaly(`${anomalyId}/send`)}>Send ship</button>}
       </footer>
     </section>
   }
@@ -677,15 +677,15 @@ export default function MissionBoard({
           else { setPlannerOpen(false); setPickedId(id); setRunId(null) }
         }} />
       {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Active trips and scans">
-        {player.activeScan && (isTrackedScan(player.activeScan.targetId) ? <button type="button" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume location scan · {player.activeScan.readings ?? 0}/3</button> : <button type="button" onClick={onCancelScan}>Clear expired target scan</button>)}
-        {claims.filter(c=>!c.collected).map(c=><button key={c.id} onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):(c.hits ?? 0)>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
+        {player.activeScan && (isTrackedScan(player.activeScan.targetId) ? <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume location scan · {player.activeScan.readings ?? 0}/3</button> : <button type="button" className="ln-btn ln-btn--secondary" onClick={onCancelScan}>Clear expired target scan</button>)}
+        {claims.filter(c=>!c.collected).map(c=><button key={c.id} className="ln-btn ln-btn--secondary" onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):(c.hits ?? 0)>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
       </aside>}
         </div>
         <aside className={`${styles.missionConsole} mission-paper`} aria-label="Mission console">
           <nav className={styles.missionConsoleNav} aria-label="Mission board views" data-testid="mission-board-tools">
-            <button type="button" className={styles.missionConsoleNavButton} data-testid="mission-board-contracts" onClick={() => chooseTab('contracts')}>All contracts <span aria-hidden="true">{visibleCards.length}</span></button>
-            <button type="button" className={styles.missionConsoleNavButton} data-testid="mission-board-storylines" onClick={() => chooseTab('program')}>Storylines <span aria-hidden="true">{storylineSteps.length}</span></button>
-            {player.explorationUnlocked && <button type="button" className={styles.missionConsoleNavButton} data-testid="mission-board-special-events" onClick={() => chooseTab('events')}>Special events <span aria-hidden="true">{eventCards.length}</span></button>}
+            <button type="button" className={`ln-btn ln-btn--ghost ln-btn--compact ${styles.missionConsoleNavButton}`} data-testid="mission-board-contracts" onClick={() => chooseTab('contracts')}>All contracts <span aria-hidden="true">{visibleCards.length}</span></button>
+            <button type="button" className={`ln-btn ln-btn--ghost ln-btn--compact ${styles.missionConsoleNavButton}`} data-testid="mission-board-storylines" onClick={() => chooseTab('program')}>Storylines <span aria-hidden="true">{storylineSteps.length}</span></button>
+            {player.explorationUnlocked && <button type="button" className={`ln-btn ln-btn--ghost ln-btn--compact ${styles.missionConsoleNavButton}`} data-testid="mission-board-special-events" onClick={() => chooseTab('events')}>Special events <span aria-hidden="true">{eventCards.length}</span></button>}
           </nav>
           {locationName ? <LocationPanel
         player={player}
@@ -768,13 +768,15 @@ export default function MissionBoard({
           <GalaxyMap targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode="ambient" view="inner" onView={() => {}} />
         </div>
         <div className={`${styles.sheet} ${tab === 'events' ? styles.eventSheet : styles.indexSheet} mission-paper`}>
-          {tab === 'events' && <button type="button" className={styles.eventBack} data-testid="events-back-map" autoFocus onClick={() => chooseTab('free')}>‹ Back to map</button>}
+          {tab === 'events' && <button type="button" className={`ln-btn ln-btn--ghost ${styles.eventBack}`} data-testid="events-back-map" autoFocus onClick={() => chooseTab('free')}>‹ Back to map</button>}
           {tab === 'events' && <div className={styles.events} data-testid="mission-board-events">
             <nav className={styles.eventList} aria-label="Choose an event">
               {events.groups.map(group => <section key={group.status} aria-label={group.title} data-testid={`events-group-${group.status}`}>
                 <h3>{group.title}</h3>
-                {group.cards.map(item => <button type="button" key={item.id} aria-pressed={item.id === event?.id} data-testid={`event-select-${item.id}`} onClick={() => setFocusedEventId(item.id)}>
-                  <strong>{item.name}</strong><small>{item.earnedTier ? `${item.earnedTier} badge earned` : item.status === 'live' ? 'Live now' : item.status === 'upcoming' ? 'Coming soon' : 'Replay & rewards'}</small>
+                {group.cards.map(item => <button type="button" key={item.id} className="ln-btn ln-btn--secondary" aria-pressed={item.id === event?.id} data-testid={`event-select-${item.id}`} onClick={() => setFocusedEventId(item.id)}>
+                  <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4, width: '100%', whiteSpace: 'normal' }}>
+                    <strong>{item.name}</strong><small>{item.earnedTier ? `${item.earnedTier} badge earned` : item.status === 'live' ? 'Live now' : item.status === 'upcoming' ? 'Coming soon' : 'Replay & rewards'}</small>
+                  </span>
                 </button>)}
               </section>)}
             </nav>
@@ -796,7 +798,7 @@ export default function MissionBoard({
                     }} />
                     {event.id === 'orionids-2026' && <p className={styles.eventReward} data-testid="orionids-local-window">{localOrionids.location.city ?? localOrionids.location.timeZone}: best {formatViewingWindow(localOrionids.best, localOrionids.location.timeZone)} · moon-free {formatViewingWindow(localOrionids.moonFree, localOrionids.location.timeZone)}</p>}
                     {eventNotice === event.id && <p className={styles.eventNotice} role="status" data-testid="event-notice">{event.status === 'ended' ? `${event.name} has ended. Its event window is closed.` : event.id === 'leonids-2026' || event.id === 'geminids-2026' ? `${event.name}: ${event.actionLabel}. You can still watch the sky and browse past event rewards.` : `${event.name}: ${event.actionLabel}.`}</p>}
-                    <button type="button" disabled={event.paused || event.status === 'upcoming' || (event.id === 'orionids-2026' && event.status === 'ended' && !orionidsRunAvailable(player, orionidsNow))} className={styles.eventAction} data-testid={`event-action-${event.id}`} onClick={() => openEvent(event)}>{event.paused ? event.actionLabel : event.status === 'upcoming' ? 'Opens soon' : event.actionLabel}</button>
+                    <button type="button" disabled={event.paused || event.status === 'upcoming' || (event.id === 'orionids-2026' && event.status === 'ended' && !orionidsRunAvailable(player, orionidsNow))} className={`ln-btn ln-btn--primary ${styles.eventAction}`} data-testid={`event-action-${event.id}`} onClick={() => openEvent(event)}>{event.paused ? event.actionLabel : event.status === 'upcoming' ? 'Opens soon' : event.actionLabel}</button>
                   </div>
                 </article>}
             {event?.id === 'orionids-2026' && (isOrionidsWindow(orionidsNow) || orionidsArchiveUnlocked(player) || heldFragments(player.stash) > 0 || (player.orionidsFragments?.caught ?? 0) > 0) && (
@@ -805,9 +807,9 @@ export default function MissionBoard({
                 {player.badges?.['orionids-looked-up'] && <p data-testid="orionids-looked-up">LOOKED UP · {player.badges['orionids-looked-up'].tier.toUpperCase()}</p>}
                 <p data-testid="orionids-fireball-progress">FIREBALL {heldFragments(player.stash)} / {FRAGMENTS_PER_FIREBALL}</p>
                 <div className={styles.fragmentActions}>
-                  <button type="button" className={styles.eventAction} data-testid="orionids-redeem" disabled={heldFragments(player.stash) < FRAGMENT_REDEEM_BATCH} onClick={onRedeemFragments}>REDEEM {FRAGMENT_REDEEM_BATCH}</button>
+                  <button type="button" className={`ln-btn ln-btn--secondary ${styles.eventAction}`} data-testid="orionids-redeem" disabled={heldFragments(player.stash) < FRAGMENT_REDEEM_BATCH} onClick={onRedeemFragments}>REDEEM {FRAGMENT_REDEEM_BATCH}</button>
                   {heldFragments(player.stash) >= FRAGMENTS_PER_FIREBALL && (
-                    <button type="button" className={styles.eventAction} data-testid="orionids-combine" onClick={onCombineFragments}>MAKE FIREBALL</button>
+                    <button type="button" className={`ln-btn ln-btn--secondary ${styles.eventAction}`} data-testid="orionids-combine" onClick={onCombineFragments}>MAKE FIREBALL</button>
                   )}
                 </div>
               </details>
@@ -816,7 +818,7 @@ export default function MissionBoard({
             </div>
           </div>}
           {tab !== 'events' && <div className={styles.indexSheetBody} data-testid={tab === 'contracts' ? 'mission-board-contracts' : 'mission-board-storylines'}>
-            <button type="button" className={styles.eventBack} data-testid="index-back-map" autoFocus onClick={() => chooseTab('free')}>‹ Back to map</button>
+            <button type="button" className={`ln-btn ln-btn--ghost ${styles.eventBack}`} data-testid="index-back-map" autoFocus onClick={() => chooseTab('free')}>‹ Back to map</button>
             {tab === 'contracts' ? <>
               <div className={styles.consoleHead}>
                 <div><span className={styles.consoleKicker}>Mission console</span><h1>All contracts</h1></div>
@@ -826,9 +828,9 @@ export default function MissionBoard({
               {contractEventFilter && <div className={styles.indexFilter} data-testid={`event-contract-filter-${contractEventFilter}`} role="status">
                 <strong>{eventFilterName} · silver badge missions</strong>
                 <span>Fly a matching mission to earn the badge.</span>
-                <button type="button" onClick={() => setContractEventFilter(null)}>Show all contracts</button>
+                <button type="button" className="ln-btn ln-btn--ghost" onClick={() => setContractEventFilter(null)}>Show all contracts</button>
               </div>}
-              {contractGroupIds.length === 0 && <p className={styles.consoleNote}>No contracts match this view today.{canPlanFreeFlight && <> <button type="button" className={styles.inlineButton} onClick={openPlannerFromIndex}>Plan a free flight</button></>}</p>}
+              {contractGroupIds.length === 0 && <p className={styles.consoleNote}>No contracts match this view today.{canPlanFreeFlight && <> <button type="button" className="ln-btn ln-btn--secondary" onClick={openPlannerFromIndex}>Plan a free flight</button></>}</p>}
               {contractGroupIds.map(targetId => {
                 const targetName = targetId === 'any' ? 'Any location' : catalog.targets.find(target => target.id === targetId)?.name ?? targetId
                 const groupCards = contractCards.filter(item => (item.targetIds[0] ?? 'any') === targetId)
@@ -847,8 +849,8 @@ export default function MissionBoard({
                           {cargo && <span className={styles.cargoChip}>{cargo}</span>}
                         </div>
                         <div className={styles.indexActions}>
-                          {targetId !== 'earth' && targetId !== 'any' && <button type="button" data-testid={`contract-open-${item.mission.id}`} onClick={() => openLocationFromIndex(targetId)}>Open</button>}
-                          <button type="button" data-testid={`contract-select-${item.mission.id}`} disabled={!item.unlocked || tutorialBlocked} onClick={() => { onAccept(item.mission.id); if (item.targetIds[0]) onPickTarget?.(item.targetIds[0]) }}>{item.unlocked ? 'Select' : 'Locked'}</button>
+                          {targetId !== 'earth' && targetId !== 'any' && <button type="button" className="ln-btn ln-btn--secondary" data-testid={`contract-open-${item.mission.id}`} onClick={() => openLocationFromIndex(targetId)}>Open</button>}
+                          <button type="button" className="ln-btn ln-btn--primary" data-testid={`contract-select-${item.mission.id}`} disabled={!item.unlocked || tutorialBlocked} onClick={() => { onAccept(item.mission.id); if (item.targetIds[0]) onPickTarget?.(item.targetIds[0]) }}>{item.unlocked ? 'Select' : 'Locked'}</button>
                         </div>
                         <details><summary>Details</summary><p>{item.mission.brief}</p>{!item.unlocked && item.lockedDetail && <p>{item.lockedDetail}</p>}</details>
                       </article>
@@ -860,7 +862,7 @@ export default function MissionBoard({
                         <small>{catalog.clients[offer.mission.client ?? '']?.name ?? offer.mission.client ?? 'Client'}</small>
                         <span className={styles.cargoChip}>{offer.reason}</span>
                       </div>
-                      <div className={styles.indexActions}><button type="button" disabled>Unavailable</button></div>
+                      <div className={styles.indexActions}><button type="button" className="ln-btn ln-btn--secondary" disabled>Unavailable</button></div>
                       <details><summary>Details</summary><p>{offer.mission.brief}</p><p>{offer.reason}</p></details>
                     </article>)}
                   </div>
@@ -882,9 +884,9 @@ export default function MissionBoard({
                         <span className={styles.locationIcon} data-kind={step.kind === 'instrument' ? 'exploration' : 'mining'}><StepGlyph kind={step.kind} /></span>
                         <div className={styles.indexCopy}><strong>{step.title}</strong><small>{STEP_STATE_LABEL[step.state]}</small></div>
                         <div className={styles.indexActions}>
-                          {locationId !== 'any' && locationId !== 'earth' && <button type="button" data-testid={`storyline-open-${step.id}`} onClick={() => openLocationFromIndex(locationId)}>Open</button>}
-                          {step.kind === 'instrument' && !done && <button type="button" data-testid={`storyline-select-${step.id}`} disabled={step.state === 'locked' || tutorialBlocked} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : 'Select'}</button>}
-                          {step.kind !== 'instrument' && <button type="button" data-testid={`storyline-plan-${step.id}`} onClick={openPlannerFromIndex}>Plan</button>}
+                          {locationId !== 'any' && locationId !== 'earth' && <button type="button" className="ln-btn ln-btn--secondary" data-testid={`storyline-open-${step.id}`} onClick={() => openLocationFromIndex(locationId)}>Open</button>}
+                          {step.kind === 'instrument' && !done && <button type="button" className="ln-btn ln-btn--primary" data-testid={`storyline-select-${step.id}`} disabled={step.state === 'locked' || tutorialBlocked} onClick={() => startStep(step)}>{step.state === 'locked' ? 'Locked' : 'Select'}</button>}
+                          {step.kind !== 'instrument' && <button type="button" className="ln-btn ln-btn--primary" data-testid={`storyline-plan-${step.id}`} onClick={openPlannerFromIndex}>Plan</button>}
                         </div>
                       </article>
                     })}

@@ -77,8 +77,8 @@ export default function SolarFieldConflictRecovery({ site, onBeforeResolve, onRe
     <p>This field changed on another device. Both copies are different, so they cannot be combined automatically.</p>
     <p>Download this device’s changes first. Choosing the account copy removes the downloaded changes from this device’s upload queue; it does not add them to your account.</p>
     <div className={styles.actions}>
-      <button type="button" onClick={download} disabled={busy}>Download local backup</button>
-      <button type="button" onClick={() => void useAccount()} disabled={busy || !backedUp.length}>{busy ? 'Checking account…' : 'Use account copy'}</button>
+      <button type="button" className="ln-btn ln-btn--secondary" onClick={download} disabled={busy}>Download local backup</button>
+      <button type="button" className="ln-btn ln-btn--primary" onClick={() => void useAccount()} disabled={busy || !backedUp.length}>{busy ? 'Checking account…' : 'Use account copy'}</button>
     </div>
     {message && <p>{message}</p>}
   </section>

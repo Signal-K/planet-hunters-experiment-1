@@ -178,6 +178,24 @@
   --ln-glass-panel-2:  rgba(48, 48, 54, 0.96);
   --ln-glass-border:   rgba(112, 217, 234, 0.48);
   --ln-glass-blur:     blur(8px);
+  /* One layer order for every overlay (see notes/decisions/Overlays share one layer order (2026-12-20).md).
+     Higher wins. Use a token; do not hand-pick a new z-index in a component. */
+  --ln-z-flight-plan: 30;     /* Flight Plan strip in the stage */
+  --ln-z-flight-chip: 40;     /* folded Flight Plan pill */
+  --ln-z-hub-callout: 50;     /* first-contract card on the Hub */
+  --ln-z-toast: 60;           /* toasts: above the screen, below every dialog */
+  --ln-z-sync-chip: 65;       /* floating sync chip: above content, below dialogs */
+  --ln-z-help: 70;            /* help sheet scrim + panel */
+  --ln-z-coach: 80;           /* "Show me" coach marks; 81 for the brackets and hint dock */
+  --ln-z-action: 88;          /* non-blocking confirmation bars */
+  --ln-z-popup: 90;           /* unlock popup */
+  --ln-z-gate: 92;            /* auth gate */
+  --ln-z-survey: 94;          /* survey prompt and sheet */
+  --ln-z-survey-thanks: 96;   /* survey thank-you flash */
+  --ln-z-notifications: 100;  /* notification panel */
+  --ln-z-sync-tray: 120;      /* sync outbox tray */
+  --ln-z-settings: 130;       /* settings sheet: above the sync tray */
+  --ln-z-friends: 210;        /* friends sheet: top menu layer */
 }
 
 .ln-glass-panel {
@@ -840,13 +858,17 @@ body[data-pwa="standalone"]::before {
   top: 72px;
   left: 12px;
   right: auto;
-  z-index: 85;
+  z-index: var(--ln-z-toast, 60);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
   width: min(280px, calc(100% - 96px));
   pointer-events: none;
+}
+/* Narrow screens keep the Flight Plan chip/strip at top 68px; toasts queue under it so neither covers the other. */
+@media (max-width: 599px) {
+  .toast-stack { top: 128px; }
 }
 .portrait-canvas:has(.transit-screen) .toast-stack,
 .portrait-canvas:has([data-testid="transit-screen"]) .toast-stack,
@@ -873,7 +895,7 @@ body[data-pwa="standalone"]::before {
 }
 .survey-prompt {
   position: fixed;
-  z-index: 94;
+  z-index: var(--ln-z-survey, 94);
   right: 16px;
   /* The Hub's action dock occupies the bottom edge; keep the opt-in chip
      above it, clear of the scene's primary controls. */
@@ -889,19 +911,9 @@ body[data-pwa="standalone"]::before {
   box-shadow: var(--ln-shadow-panel);
   font: 650 14px/1.25 var(--ln-font-display);
 }
-.survey-prompt button {
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 10px;
-  color: var(--ln-cyan-bright);
-  background: transparent;
-  border: 1px solid var(--ln-cyan-border);
-  font: 700 14px/1 var(--ln-font-display);
-  cursor: pointer;
-}
 .survey-sheet {
   position: fixed;
-  z-index: 94;
+  z-index: var(--ln-z-survey, 94);
   top: 50%;
   left: 50%;
   width: min(380px, calc(100% - 32px));
@@ -926,7 +938,7 @@ body[data-pwa="standalone"]::before {
 }
 .survey-thanks {
   position: fixed;
-  z-index: 98;
+  z-index: var(--ln-z-survey-thanks, 96);
   top: 50%;
   left: 50%;
   max-width: calc(100% - 32px);
@@ -956,19 +968,10 @@ body[data-pwa="standalone"]::before {
 }
 .toast-item > span { min-width: 0; }
 .toast-dismiss {
-  --toast-ring: var(--ln-hairline);
   flex: none;
-  /* 44px tap target around a 22px ring. The margins pull the extra size into the toast's own 8px 12px padding. */
-  width: 44px;
-  height: 44px;
+  /* Pull the 44px icon button into the toast's own 8px 12px padding. */
   margin: -8px -12px -8px -11px;
-  padding: 0;
-  color: var(--ln-text-dim);
-  background: radial-gradient(circle, transparent 10px, var(--toast-ring) 10px 11px, transparent 11px);
-  border: 0;
-  font: 700 16px/1 var(--ln-font-body);
 }
-.toast-dismiss:hover { --toast-ring: var(--ln-cyan-border); color: var(--ln-text); }
 
 @media (max-width: 1023px) {
 }
@@ -1017,7 +1020,7 @@ body[data-pwa="standalone"]::before {
 
 .ln-action-confirm {
   position: fixed;
-  z-index: 88;
+  z-index: var(--ln-z-action, 88);
   right: var(--ln-s-3);
   bottom: calc(var(--ln-nav-h, 64px) + var(--ln-s-3));
   left: var(--ln-s-3);
@@ -1031,6 +1034,9 @@ body[data-pwa="standalone"]::before {
   box-shadow: var(--ln-shadow-panel);
 }
 
+/* While a confirmation bar is up it owns the bottom band; the Hub's own dock steps aside so the two never stack. */
+body:has(.ln-action-confirm) [data-screen="hub"] footer.inst-dock { visibility: hidden; }
+
 /* Keep the event affordance below Base telemetry. Its previous upper-left
    anchor sat directly over the Francs rail on a real phone viewport. */
 .ln-action-confirm__copy { min-width: 0; }
@@ -1038,8 +1044,6 @@ body[data-pwa="standalone"]::before {
 .ln-action-confirm__copy > strong { display: block; margin-top: 2px; color: var(--ln-text); font: 800 16px var(--ln-font-display); text-transform: uppercase; }
 .ln-action-confirm__copy > p { margin: 4px 0 0; color: var(--ln-text-dim); font: var(--ln-fs-micro)/1.4 var(--ln-font-body); }
 .ln-action-confirm__actions { display: flex; align-items: center; gap: var(--ln-s-2); flex: 0 0 auto; }
-.ln-action-confirm__actions button { min-height: 44px; min-width: 44px; padding: 0 var(--ln-s-3); border: 1px solid var(--ln-hairline); background: var(--ln-surface-2); color: var(--ln-text-dim); font: 800 var(--ln-fs-micro) var(--ln-font-display); letter-spacing: .08em; cursor: pointer; }
-.ln-action-confirm__actions button.is-primary { border-color: var(--ln-cyan); background: var(--ln-cyan); color: var(--ln-text-on-cyan); }
 @media (max-width: 640px) {
   .ln-action-confirm { align-items: stretch; flex-direction: column; }
   .ln-action-confirm__actions { width: 100%; }
@@ -1071,7 +1075,7 @@ body[data-pwa="standalone"]::before {
 .auth-gate {
   position: absolute;
   inset: 0;
-  z-index: 92;
+  z-index: var(--ln-z-gate, 92);
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -1156,7 +1160,6 @@ body[data-pwa="standalone"]::before {
   .auth-gate__tabs { margin-bottom: var(--ln-s-2); }
   .auth-gate__form { gap: var(--ln-s-2); }
   .auth-gate__input { padding: var(--ln-s-3); }
-  .auth-gate__primary { padding: var(--ln-s-3); }
 }
 .auth-gate__eyebrow{ font: 700 14px var(--ln-font-display); letter-spacing: .12em; text-transform: uppercase; }
 .auth-gate__eyebrow { color: var(--ln-bp-blue); }
@@ -1164,20 +1167,15 @@ body[data-pwa="standalone"]::before {
 .auth-gate__heading { margin-top: var(--ln-s-2); color: var(--ln-text); font: 700 34px var(--ln-font-display); letter-spacing: -.02em; }
 .auth-gate__intro { margin: var(--ln-s-3) 0 var(--ln-s-5); color: var(--ln-text-dim); font: 400 14px/1.5 var(--ln-font-body); }
 .auth-gate__tabs { display: flex; gap: var(--ln-s-2); margin-bottom: var(--ln-s-5); }
-.auth-gate__tab { flex: 1; min-height: 44px; padding: var(--ln-s-3); color: var(--ln-bp-ink-dim); background: var(--ln-bp-paper); border: 1.5px solid var(--ln-bp-line-strong); border-radius: 8px; cursor: pointer; font: 700 14px var(--ln-font-display); letter-spacing: .1em; text-transform: uppercase; }
-.auth-gate__tab.is-active { color: var(--ln-bp-ink); background: var(--ln-bp-paper-2); border: 2px solid var(--ln-bp-blue); box-shadow: none; }
+.auth-gate__tab { flex: 1; }
 .auth-gate__form { display: flex; flex-direction: column; gap: var(--ln-s-3); }
 .auth-gate__input { width: 100%; min-height: 48px; box-sizing: border-box; padding: var(--ln-s-4); color: var(--ln-bp-ink); background: var(--ln-bp-paper); border: 1.5px solid var(--ln-bp-line-strong); border-radius: 8px; outline: none; font: 400 16px var(--ln-font-body); }
 .auth-gate__input:focus { border-color: var(--ln-cyan); box-shadow: 0 0 0 2px rgba(63,169,255,.14), 0 0 18px rgba(63,169,255,.12); }
 .auth-gate__input::placeholder { color: var(--ln-text-muted); }
-.auth-gate__reset-link { align-self: flex-end; min-height: 44px; padding: var(--ln-s-1) 0; color: var(--ln-bp-blue); background: transparent; border: 0; cursor: pointer; font: 700 14px var(--ln-font-display); letter-spacing: .06em; text-decoration: underline; text-underline-offset: 3px; }
-.auth-gate__reset-link:focus-visible { outline: 2px solid var(--ln-cyan); outline-offset: 3px; }
-.auth-gate__reset-link:disabled { cursor: not-allowed; opacity: .6; }
+.auth-gate__reset-link { align-self: flex-end; }
 .auth-gate__error { padding: var(--ln-s-3); color: var(--ln-crit); background: rgba(255,90,106,.1); border: 1px solid rgba(255,90,106,.36); border-radius: var(--ln-r-md); font: 400 14px/1.4 var(--ln-font-body); }
 .auth-gate__notice { padding: var(--ln-s-3); color: var(--ln-bp-ink); background: var(--ln-bp-paper-2); border: 1px solid var(--ln-bp-blue); border-radius: var(--ln-r-md); font: 400 14px/1.4 var(--ln-font-body); }
-.auth-gate__primary { width: 100%; min-height: 48px; padding: var(--ln-s-4); margin-top: var(--ln-s-1); color: white; background: var(--ln-bp-blue); border: 2px solid var(--ln-bp-ink); border-radius: 8px; cursor: pointer; font: 800 14px var(--ln-font-display); letter-spacing: .12em; text-transform: uppercase; box-shadow: none; }
-.auth-gate__primary:hover { background: var(--ln-cyan-bright); }
-.auth-gate__primary:disabled { cursor: not-allowed; color: var(--ln-bp-ink); background: var(--ln-bp-paper-2); opacity: 1; box-shadow: none; }
+.auth-gate__primary { margin-top: var(--ln-s-1); }
 
 /* After the base auth-gate rules so compact-landscape stretch/scroll wins
    over `.auth-gate__content { align-self: center }` and the 520px scene
@@ -1208,12 +1206,10 @@ body[data-pwa="standalone"]::before {
   .auth-gate__heading { margin-top: 0; font-size: 20px; }
   .auth-gate__intro { display: none; }
   .auth-gate__tabs { margin-bottom: var(--ln-s-2); }
-  .auth-gate__tab { padding: var(--ln-s-2); }
   .auth-gate__form {
     flex: 0 1 auto;
   }
   .auth-gate__input { padding: var(--ln-s-2) var(--ln-s-3); }
-  .auth-gate__primary { padding: var(--ln-s-2) var(--ln-s-3); }
   .auth-gate__quick {
     flex: 0 0 auto;
     padding-top: var(--ln-s-2);
@@ -1245,9 +1241,7 @@ body[data-pwa="standalone"]::before {
 }
 .auth-gate__content { padding: var(--ln-s-6); }
 .auth-gate__quick { margin-top: var(--ln-s-3); }
-.auth-gate__quick-btn { width: 100%; min-height: 44px; color: var(--ln-bp-ink-dim); background: transparent; border: 1.5px dashed var(--ln-bp-line-strong); border-radius: 8px; cursor: pointer; font: 700 14px var(--ln-font-display); letter-spacing: .1em; text-transform: uppercase; }
-.auth-gate__quick-btn:hover:not(:disabled) { color: var(--ln-bp-ink); border-color: var(--ln-bp-blue); }
-.auth-gate__quick-btn:disabled { cursor: not-allowed; opacity: .6; }
+
 .auth-gate__heading { font-size: 28px; }
 @media (max-width: 899px) { .auth-gate__brand { display: none; } .auth-gate { gap: 0; } }
 @media (max-height: 500px) { .auth-gate__brand { display: grid; } .auth-gate__brand-line { display: none; } .auth-gate__brand-title { font-size: 28px; } }
@@ -1743,7 +1737,6 @@ body[data-pwa="standalone"]::before {
 }
 .mining-guide-dock button {
   position: static;
-  min-height: 44px;
 }
 /* Phone portrait: the halves stack, purple over teal. */
 @media (orientation: portrait) {
@@ -1789,15 +1782,6 @@ body[data-pwa="standalone"]::before {
   color: var(--ln-text);
   font: 700 var(--ln-fs-micro)/1.4 var(--ln-font-mono);
   letter-spacing: .08em;
-}
-.mining-scene-status__retry {
-  min-height: 36px;
-  border: 1px solid var(--ln-cyan-border);
-  background: var(--ln-cyan-soft);
-  color: var(--ln-cyan);
-  font: 800 var(--ln-fs-micro)/1 var(--ln-font-display);
-  letter-spacing: var(--ln-tr-label);
-  cursor: pointer;
 }
 .game-canvas-loading {
   position: absolute; inset: 0; display: grid; place-items: center;
@@ -1882,120 +1866,21 @@ body[data-pwa="standalone"]::before {
   pointer-events: none;
 }
 .theme-blueprint.mining-screen .mining-success-overlay > * { pointer-events: auto; }
-.theme-blueprint.mining-screen .mining-success-secondary,
-.theme-blueprint.mining-screen .mining-success-primary {
-  font: 800 14px var(--ln-font-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.theme-blueprint.mining-screen .mining-guide-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 16px;
-  border: 2px solid rgba(244, 239, 228, .6);
-  border-radius: 14px;
-  background: rgba(8, 16, 34, .28);
-  color: #f4efe4;
-  box-shadow: none;
-  font: 800 15px/1.2 var(--ln-font-display), system-ui, sans-serif;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  text-align: center;
-  white-space: normal;
-  cursor: pointer;
-}
-.theme-blueprint.mining-screen .mining-guide-close:hover:not(:disabled),
-.theme-blueprint.mining-screen .mining-guide-close:focus-visible {
-  border-color: #58d0ea;
-  background: rgba(88, 208, 234, .18);
-  outline: none;
-}
-/* Resume is the primary action in the mining menu. */
-.theme-blueprint.mining-screen .mining-guide-actions [data-testid="mining-resume-btn"] {
-  border-color: #9de7ef;
-  background: #9de7ef;
-  color: #142840;
-}
-.theme-blueprint.mining-screen .mining-guide-close:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-.theme-blueprint.mining-screen .mining-guide-scrub {
-  border-color: rgba(255, 128, 140, .8);
-  color: #ffb3bb;
-}
+.theme-blueprint.mining-screen .mining-guide-close { width: 100%; }
 .theme-blueprint.mining-screen .mining-success-panel {
   background: var(--ln-mining-control-fill-strong) !important;
   border-color: var(--ln-cyan) !important;
   box-shadow: var(--ln-shadow-modal);
 }
-.theme-blueprint.mining-screen .mining-success-secondary,
-.theme-blueprint.mining-screen .mining-success-primary {
-  padding: 11px 10px;
-  border-radius: var(--ln-r-md);
-}
-.theme-blueprint.mining-screen .mining-success-secondary {
-  border: 1px solid var(--ln-cyan);
-  background: var(--ln-cyan-soft);
-  color: var(--ln-text);
-}
-.theme-blueprint.mining-screen .mining-success-primary {
-  border: 0;
-  background: var(--ln-cyan);
-  color: var(--dusk-deep);
-}
 .theme-blueprint.mining-screen .mining-failure-overlay {
   background: color-mix(in srgb, var(--dusk-deep) 94%, transparent);
 }
-.theme-blueprint.mining-screen .mining-failure-retry,
-.theme-blueprint.mining-screen .mining-failure-abandon {
-  width: 100%;
-  padding: var(--ln-s-3) 0;
-  border-radius: var(--ln-r-md);
-  font: 800 var(--ln-fs-micro) var(--ln-font-display);
-  letter-spacing: var(--ln-tr-label);
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.theme-blueprint.mining-screen .mining-failure-retry {
-  border: 0;
-  background: var(--ln-cyan);
-  color: var(--dusk-deep);
-}
-.theme-blueprint.mining-screen .mining-failure-abandon {
-  border: 1px solid var(--ln-crimson-border);
-  background: transparent;
-  color: var(--ln-crimson);
-}
+.mining-failure-retry, .mining-failure-abandon { width: 100%; }
 /* SSL-413: MiningScreen renders under theme-deep, so the blueprint-only rules
    above never styled the recovery overlay. Scrim and buttons for the deep theme. */
 .theme-deep.mining-screen .mining-failure-overlay {
   background: rgba(6, 10, 18, 0.9);
   overflow-y: auto;
-}
-.theme-deep.mining-screen .mining-failure-retry,
-.theme-deep.mining-screen .mining-failure-abandon {
-  width: 100%;
-  padding: var(--ln-s-3) 0;
-  border-radius: var(--ln-r-md);
-  font: 800 var(--ln-fs-micro) var(--ln-font-display);
-  letter-spacing: var(--ln-tr-label);
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.theme-deep.mining-screen .mining-failure-retry {
-  border: 0;
-  background: var(--ln-cyan);
-  color: var(--ln-text-on-cyan);
-}
-.theme-deep.mining-screen .mining-failure-abandon {
-  border: 1px solid var(--ln-crimson-border);
-  background: transparent;
-  color: var(--ln-text-dim);
 }
 .theme-blueprint.mining-screen .mining-charge-warning > div {
   margin: var(--ln-s-2) var(--ln-s-4);
@@ -2354,10 +2239,11 @@ html[data-flight-target]:not([data-flight-target~="hub-build-btn"]) [data-testid
 }
 
 /* SSL-395 Flight Plan: in-flow strip between the screen and the nav. */
-.flight-plan, .flight-plan-chip { position: relative; z-index: 30; font-family: var(--ln-font-body); }
+.flight-plan { position: relative; z-index: var(--ln-z-flight-plan, 30); font-family: var(--ln-font-body); }
+.flight-plan-chip { position: relative; z-index: var(--ln-z-flight-plan, 30); }
 .flight-plan-slot {
   position: absolute;
-  z-index: 30;
+  z-index: var(--ln-z-flight-plan, 30);
   top: calc(env(safe-area-inset-top, 0px) + 68px);
   right: 8px;
   left: 8px;
@@ -2407,8 +2293,8 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 .flight-plan:has(> .help-coach-dock) { gap: 0; z-index: 81; }
 .flight-plan-row { display: flex; align-items: center; gap: 8px; min-height: 44px; }
 .flight-plan-line {
-  flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: row; align-items: center; gap: 10px;
-  text-align: left; background: transparent; border: 0; padding: 0 4px; color: inherit; cursor: pointer;
+  flex: 1; min-width: 0; flex-direction: row; gap: 10px;
+  text-align: left; padding: 0 4px;
 }
 .flight-plan-text { display: flex; flex-direction: column; min-width: 0; }
 .flight-plan-kicker { font: 800 14px/1.2 var(--ln-font-display); letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--ln-bp-blue, #1f78c1) 85%, var(--ln-bp-ink, #0f2436)); }
@@ -2424,18 +2310,12 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 .flight-plan-kicker, .flight-plan-action { animation: ops-text-in 200ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .ops-bars i, .flight-plan-kicker, .flight-plan-action { animation: none; } }
 .flight-plan-action { font-size: 14px; line-height: 1.3; }
-.flight-plan-go { min-width: 44px; min-height: 44px; padding: 0 14px; border-radius: 8px; cursor: pointer; background: var(--ln-bp-blue, #1f78c1); color: var(--ln-bp-paper, #fff); border: 1px solid var(--ln-bp-blue, #1f78c1); font: 800 14px/1 var(--ln-font-display); letter-spacing: 0.06em; text-transform: uppercase; }
-.flight-plan-btn, .flight-plan-skip, .flight-plan-chip {
-  min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; cursor: pointer;
-  background: transparent; color: color-mix(in srgb, var(--ln-bp-blue, #1f78c1) 85%, var(--ln-bp-ink, #0f2436)); border: 1px solid var(--ln-bp-blue, #1f78c1);
-  font: 800 14px/1 var(--ln-font-display); letter-spacing: 0.06em; text-transform: uppercase;
-}
-.flight-plan-btn.is-primary { background: var(--ln-cyan, #70d9ea); color: #06121a; }
+.flight-plan-go, .flight-plan-btn, .flight-plan-skip, .flight-plan-chip { min-width: 44px; }
 .flight-plan-radio { padding: 0 4px 6px; display: flex; flex-direction: column; gap: 4px; }
 .flight-plan-radio p { margin: 0; font-size: 14px; line-height: 1.4; color: var(--ln-bp-ink-dim, #48596a); max-width: 760px; }
 .flight-plan-radio .flight-plan-hint { color: color-mix(in srgb, var(--ln-bp-blue, #1f78c1) 85%, var(--ln-bp-ink, #0f2436)); }
 .flight-plan-hint-dock { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; }
-.flight-plan-hint-dock button { flex: none; min-width: 44px; min-height: 44px; padding: 0 12px; border: 2px solid var(--ln-bp-blue, #1f78c1); border-radius: 8px; background: var(--ln-bp-paper, #fff); color: color-mix(in srgb, var(--ln-bp-blue, #1f78c1) 85%, var(--ln-bp-ink, #0f2436)); font: 800 14px/1 var(--ln-font-display); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.flight-plan-hint-dock button { flex: none; min-width: 44px; }
 .flight-plan-hint-dock span { font-size: 14px; line-height: 1.3; color: var(--ln-bp-ink, #0f2436); }
 .help-coach-dock { box-sizing: border-box; width: min(340px, calc(100vw - 32px)); max-height: min(220px, calc(100dvh - 32px)); overflow: auto; }
 .help-coach-dock-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -2448,7 +2328,6 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 .base-biome-move-grid .base-biome-option { min-height: 68px; font-size: 14px; }
 @media (max-width: 420px) { .base-biome-move-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .flight-plan-skip { align-self: flex-start; margin-top: 4px; }
-.flight-plan-chip { background: var(--ln-bp-paper, #fff); }
 .game-chrome-bottom__training-chip { margin-left: 4px; font-size: var(--ln-fs-micro); color: var(--ln-cyan); }
 /* Phone widths: MENU + dot + "0/3" is wider than its slot and spilled past the
    bar edge. The chip already carries the state, so drop the dot there. */
@@ -2751,14 +2630,13 @@ body:has([data-testid^="plan-sheet-"]) .flight-plan-slot > .flight-plan { displa
 /* SSL-430: the mining loading status sits on a light panel, so its eyebrow and
    retry text use blueprint ink/blue instead of the old cyan (1.5:1). */
 .mining-scene-status .mining-scene-status__eyebrow { color: var(--ln-bp-blue) !important; }
-.mining-scene-status__retry { color: var(--ln-bp-ink, #0f2436); min-height: 44px; }
 
 /* SSL-429: the hidden Flight Plan chip used to float over the bottom-right of the
    screen (mining overflow, build confirm). It now takes its own row, so no
    guidance element can sit on the control it points at. */
 .flight-plan-chip { position: relative; right: auto; bottom: auto; align-self: flex-end; margin: 0; }
 /* The "?" chip sits in the top-left corner under the gear/clock cluster: empty sky, clear of buildings, labels and the dock. */
-.flight-plan-slot > .flight-plan-chip { position: fixed; left: 8px; right: auto; top: calc(env(safe-area-inset-top, 0px) + 68px); bottom: auto; width: 44px; padding: 0; border-radius: 999px; font-size: 14px; letter-spacing: 0.04em; z-index: 40; }
+.flight-plan-slot > .flight-plan-chip { position: fixed; left: 8px; right: auto; top: calc(env(safe-area-inset-top, 0px) + 68px); bottom: auto; width: 44px; z-index: var(--ln-z-flight-chip, 40); }
 /* SSL-748: one "?" per screen. A coach folded away off its path stays out of sight while the screen shows its own help button; that sheet replays training. */
 body:has([data-testid="help-button"]) .flight-plan-slot > .flight-plan-chip[data-folded] { display: none; }
 /* SSL-749: on instrument consoles left 8 / top 68 is the OPTICS plate label. Ride in the top bar row beside Back instead. */
@@ -2908,8 +2786,7 @@ body:has([data-screen="hub"]) [data-screen="hub"].theme-blueprint,
   border-top-color: color-mix(in srgb, var(--ln-world-outline) 35%, transparent);
 }
 .portrait-canvas:has([data-screen="hub"]) .flight-plan-kicker,
-.portrait-canvas:has([data-screen="hub"]) .flight-plan-action,
-.portrait-canvas:has([data-screen="hub"]) .flight-plan-line {
+.portrait-canvas:has([data-screen="hub"]) .flight-plan-action {
   color: var(--ln-world-outline);
 }
 .scene-dock-arrow:active:not(:disabled),
@@ -2922,7 +2799,7 @@ body:has([data-screen="hub"]) [data-screen="hub"].theme-blueprint,
    to the document. */
 .hub-callout--clear {
   position: fixed;
-  z-index: 80;
+  z-index: var(--ln-z-hub-callout, 50);
   top: 96px;
   left: 38%;
   right: auto;
@@ -3053,11 +2930,14 @@ body:has([data-screen="hub"]) [data-screen="hub"].theme-blueprint,
 
 /* Shared with the base dock and the top chips. Mining must not restyle these. */
 .scene-chip {
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.scene-chip:not(.ln-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  box-sizing: border-box;
   min-width: 44px;
   min-height: 36px;
   padding: 0 8px;
@@ -3068,7 +2948,6 @@ body:has([data-screen="hub"]) [data-screen="hub"].theme-blueprint,
   font-family: var(--ln-font-mono);
   font-size: 14px;
   font-weight: 700;
-  flex-shrink: 0;
 }
 .scene-dock {
   display: flex;
@@ -3190,6 +3069,8 @@ body:has([data-screen="hub"]) [data-screen="hub"].theme-blueprint,
 }
 .laser-chrome__chips .scene-chip {
   pointer-events: auto;
+}
+.laser-chrome__chips .scene-chip:not(.ln-btn) {
   min-height: 44px;
   height: 44px;
 }
@@ -3271,17 +3152,6 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
   left: 8px;
   z-index: 26;
   min-width: 44px;
-  min-height: 44px;
-  padding: 0 12px;
-  background: var(--ln-world-hull-lit);
-  border: 1px solid var(--ln-world-outline);
-  border-radius: 4px;
-  color: var(--ln-world-outline);
-  font-family: var(--ln-font-mono);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  cursor: pointer;
 }
 .mining-screen .mining-charge-warning {
   top: 52px;
@@ -3307,22 +3177,6 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 }
 .ln-set-segment > button {
   flex: 1 1 0;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 16px;
-  border: 2px solid var(--set-ink);
-  border-radius: 999px;
-  background: var(--set-card);
-  color: var(--set-ink);
-  box-shadow: none;
-  font: 800 14px/1 var(--ln-font-display);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.ln-set-segment > button[aria-pressed="true"] {
-  background: var(--set-ink);
-  color: var(--set-card);
 }
 /* SSL-556: Settings owns a full utility page between the persistent HUD and dock. */
 .ops-settings {
@@ -3385,17 +3239,9 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .ops-settings__card .ops-settings__stack > section { min-width: 0; }
 .ops-settings__card .ops-settings__stack > section:first-child { grid-column: 1 / -1; }
 .ops-settings__card .ops-settings__panel { box-shadow: none; }
-.ops-settings .ln-set-segment > button { border-radius: 2px; }
-.ops-settings .ln-set-segment > button[aria-pressed="true"] {
-  background: var(--ln-blueprint-blue);
-  color: var(--ln-blueprint-paper);
-  border-color: var(--set-ink);
-}
-.ops-settings__card .ops-settings__btn { color: var(--ln-blueprint-blue); }
 .ops-settings .base-biome-option img { filter: grayscale(1); }
 @media (max-height: 500px) {
   .ops-settings__card .ops-settings__head { padding: 0 12px; min-height: 44px; }
-  .ops-settings__close { width: 44px; height: 44px; }
   .ops-settings__card .ops-settings__stack { padding: 8px 16px 16px; gap: 12px; }
   .ops-settings__label { margin-bottom: 4px; }
   .ops-settings__panel { padding: 8px 12px; gap: 8px; }
@@ -3423,19 +3269,6 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--set-ink);
-}
-.ops-settings__close {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 2px solid var(--set-ink);
-  border-radius: var(--set-radius);
-  background: var(--set-card);
-  color: var(--set-ink);
-  box-shadow: none;
-  cursor: pointer;
 }
 .ops-settings__stack {
   display: flex;
@@ -3517,47 +3350,8 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .ops-settings__btn,
 .ops-settings__preset {
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
   margin-left: auto;
-  min-height: 52px;
-  min-width: 52px;
   max-width: 100%;
-  padding: 12px 20px;
-  border: 2px solid var(--set-ink);
-  border-radius: var(--set-radius);
-  background: var(--set-card);
-  color: var(--set-ink);
-  box-shadow: none;
-  font: 800 16px/1.2 var(--ln-font-display), system-ui, sans-serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-align: center;
-  white-space: normal;
-  cursor: pointer;
-}
-.ops-settings__btn::before {
-  content: "";
-  flex: 0 0 auto;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  border-width: 6px 0 6px 10px;
-  border-color: transparent transparent transparent currentColor;
-}
-.ops-settings__btn:focus-visible,
-.ops-settings__close:focus-visible,
-.ops-settings__preset:focus-visible,
-.ln-set-segment > button:focus-visible {
-  outline: 2px solid var(--set-ink);
-  outline-offset: 2px;
-}
-.ops-settings__card .ops-settings__btn--danger {
-  border-color: var(--set-danger);
-  color: var(--set-danger);
-  background: var(--set-card);
 }
 .ops-settings__name {
   overflow: hidden;
@@ -3578,10 +3372,6 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .ops-settings .ops-settings__choices > button {
   width: 100%;
   min-width: 0;
-  min-height: 52px;
-  padding: 12px 16px;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
 }
 .ops-settings__choices--three {
   grid-template-columns: 1fr;
@@ -3593,37 +3383,11 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 }
 @media (max-height: 500px) {
   .ops-settings__choices--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ops-settings .ops-settings__choices > button {
-    min-height: 48px;
-    padding: 8px 10px;
-    letter-spacing: 0.02em;
-  }
 }
 .ops-settings__notes-link {
   justify-self: center;
   align-self: center;
-  min-height: 48px;
-  min-width: 48px;
   margin-top: 8px;
-  padding: 12px 16px;
-  border: 0;
-  background: transparent;
-  color: var(--ln-blueprint-blue);
-  font: 700 16px/1.2 var(--ln-font-display), system-ui, sans-serif;
-  letter-spacing: 0.04em;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
-}
-.ops-settings__notes-link:focus-visible {
-  outline: 2px solid var(--set-ink);
-  outline-offset: 2px;
-}
-.ops-settings__alerts button {
-  min-height: 52px !important;
-  min-width: 52px;
-  padding: 12px 16px !important;
-  font-size: 14px !important;
 }
 .ops-settings__note h3 {
   margin: 0 0 8px;
@@ -3676,10 +3440,6 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
   box-shadow: none;
 }
 .ops-settings__page { color: var(--dusk-ink); font-size: 16px; letter-spacing: .2em; }
-.ops-settings__close {
-  border: 1px solid color-mix(in srgb, var(--dusk-ink) 35%, transparent);
-  border-radius: 50%; background: color-mix(in srgb, var(--dusk-panel) 76%, transparent); color: var(--dusk-ink);
-}
 .ops-settings__card .ops-settings__stack {
   width: min(1120px, 100%); padding: clamp(20px, 4vw, 48px); gap: 32px;
 }
@@ -3693,21 +3453,7 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .ops-settings__sub{ color: var(--set-muted); }
 .ops-settings .patch { padding: 10px 4px; border-bottom: 1px solid color-mix(in srgb, var(--dusk-ink) 12%, transparent); }
 .ops-settings .patch:last-child { border-bottom: 0; }
-.ops-settings__btn, .ops-settings__preset {
-  min-height: 44px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--dusk-ink) 36%, transparent);
-  border-radius: 8px; background: color-mix(in srgb, var(--dusk-deep) 62%, transparent); color: var(--dusk-ink);
-}
-.ops-settings__card .ops-settings__btn { color: var(--dusk-ink); }
-.ops-settings__btn::before { display: none; }
-.ops-settings .ln-set-segment > button {
-  min-height: 44px; border: 1px solid color-mix(in srgb, var(--dusk-ink) 28%, transparent); border-radius: 8px;
-  background: color-mix(in srgb, var(--dusk-deep) 56%, transparent); color: var(--dusk-ink);
-}
-.ops-settings .ln-set-segment > button[aria-pressed="true"] {
-  background: var(--ln-teal, #0e6f66); border-color: var(--ln-teal, #0e6f66); color: var(--dusk-ink);
-}
 .ops-settings__field input, .ops-settings__field select { border-color: color-mix(in srgb, var(--dusk-ink) 28%, transparent); border-radius: 8px; background: var(--dusk-deep); color: var(--dusk-ink); }
-.ops-settings__notes-link { color: var(--dusk-ink); }
 .ops-settings__note h3, .ops-settings__note li { color: var(--dusk-ink); }
 @media (max-width: 639px) { .ops-settings__card .ops-settings__stack { padding: 20px 16px 32px; gap: 24px; } }
 
@@ -3730,7 +3476,8 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 }
 
 /* SSL-559: sync chip lives in the top-right chip row (left of francs) in every layout; no amber. */
-.scene-chip.sync-chip { gap: 5px; min-height: 44px; font: 700 14px var(--ln-font-display); letter-spacing: var(--ln-tr-label); text-transform: uppercase; white-space: nowrap; cursor: pointer; pointer-events: auto; }
+.scene-chip.sync-chip { pointer-events: auto; }
+.scene-chip.sync-chip:not(.ln-btn) { gap: 5px; min-height: 44px; font: 700 14px var(--ln-font-display); letter-spacing: var(--ln-tr-label); text-transform: uppercase; white-space: nowrap; cursor: pointer; }
 /* SSL-729: the chip is the sync tray's button; synced shows cyan, waiting blue, offline or a problem red. */
 .sync-chip[data-state='synced'] .sync-chip__dot { background: #2fb7c4; }
 .sync-chip[data-state='problem'] .sync-chip__dot { background: #9b3b32; }
@@ -3742,10 +3489,10 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 /* A phone's top row has no room for the 14px words beside the balance: keep the dot (the label stays in aria-label and the tooltip). */
 @media (max-width: 600px), (orientation: landscape) and (max-height: 640px) {
   .scene-chip.sync-chip:not(.sync-chip--floating) { min-width: 44px; justify-content: center; padding-left: 0; padding-right: 0; }
-  .scene-chip.sync-chip:not(.sync-chip--floating) .sync-chip__label { display: none !important; }
+  .scene-chip.sync-chip:not(.sync-chip--floating) .sync-chip__label { display: none; }
   .scene-chip.sync-chip:not(.sync-chip--floating) .sync-chip__dot { width: 12px; height: 12px; }
 }
-.sync-chip--floating { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); z-index: 96; }
+.sync-chip--floating { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); right: calc(env(safe-area-inset-right, 0px) + 12px); z-index: var(--ln-z-sync-chip, 65); }
 
 /* Keep the mission board coach below the header and above the first orbit, away from Menu. */
 .game-stage-main:has([data-screen="missions"]) .flight-plan-slot > .flight-plan-chip { top: calc(env(safe-area-inset-top, 0px) + 68px); bottom: auto; }
@@ -3756,4 +3503,36 @@ html[data-flight-target~="mining-fire-laser"] .mining-screen [data-beacon="minin
 .mining-menu-options[open] { display:flex; flex-direction:column; gap:10px; }
 .mining-guide-dock .mining-guide-top { padding-top:20px; }
 .mining-guide-scroll .mining-guide-column { gap:8px; }
-.mining-guide-actions [data-testid="mining-resume-btn"] { background:#9de7ef; color:#142840; border-color:#9de7ef; }
+
+/* Shared buttons: one shape and one set of states for menu, sheet, scene and panel actions.
+   Use .ln-btn plus one variant (primary, secondary, ghost, danger); add --icon, --block or --compact when needed. */
+.ln-btn {
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 16px;
+  border: 1px solid var(--ln-blueprint-line-strong); border-radius: var(--ln-r-lg);
+  background: transparent; color: var(--ln-blueprint-ink);
+  font: 800 14px/1.2 var(--ln-font-display); letter-spacing: .04em; white-space: normal; text-align: center;
+  text-decoration: none; text-shadow: none; box-shadow: none;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.ln-btn:focus-visible { outline: 3px solid var(--ln-blueprint-blue); outline-offset: 2px; }
+.ln-btn:disabled, .ln-btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+.ln-btn--primary { background: var(--ln-blueprint-blue); border-color: var(--ln-cyan-bright); color: #0d2338; }
+.ln-btn--primary:hover:not(:disabled) { background: var(--ln-cyan-bright); }
+.ln-btn--secondary { background: color-mix(in srgb, var(--ln-blueprint-paper) 88%, transparent); border-color: var(--ln-blueprint-line-strong); color: var(--ln-blueprint-ink); }
+.ln-btn--secondary:hover:not(:disabled) { border-color: var(--ln-blueprint-blue); }
+.ln-btn--ghost { border-color: transparent; background: transparent; color: inherit; }
+.ln-btn--ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--ln-blueprint-paper) 55%, transparent); color: var(--ln-blueprint-ink); }
+.ln-btn--danger { border-color: color-mix(in srgb, var(--ln-crimson-bright) 70%, transparent); background: color-mix(in srgb, var(--ln-crimson) 30%, transparent); color: #ffe3de; }
+.ln-btn--danger:hover:not(:disabled) { background: color-mix(in srgb, var(--ln-crimson) 48%, transparent); }
+.ln-btn--icon { width: 44px; min-width: 44px; height: 44px; padding: 0; font-size: 20px; }
+.ln-btn--block { width: 100%; }
+.ln-btn--compact { gap: 4px; padding: 0 6px; }
+.ln-btn[aria-pressed="true"], .ln-btn[aria-selected="true"], .ln-btn[data-selected="true"] {
+  background: var(--ln-blueprint-blue); border-color: var(--ln-cyan-bright); color: #0d2338;
+}
+.ln-btn[aria-pressed="true"]:hover:not(:disabled), .ln-btn[aria-selected="true"]:hover:not(:disabled) {
+  background: var(--ln-cyan-bright); border-color: var(--ln-cyan-bright); color: #0d2338;
+}

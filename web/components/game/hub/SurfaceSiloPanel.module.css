@@ -9,8 +9,7 @@
 .header { display: flex; align-items: center; gap: 24px; padding-bottom: 24px; }
 .header h1 { margin: 0; font: 800 28px/1.2 var(--ln-font-display); }
 .eyebrow { margin: 0 0 4px; color: var(--ln-text-dim); font-size: 14px; text-transform: uppercase; letter-spacing: .08em; }
-.panel button { min-height: 48px; padding: 8px 16px; flex-shrink: 0; border: 2px solid var(--ln-text-dim); border-radius: 14px; color: var(--ln-text); background: transparent; font: 800 14px/1.2 var(--ln-font-display); letter-spacing: .08em; cursor: pointer; }
-.panel button:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.header > button { flex-shrink: 0; }
 .contents { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 16px; }
 .capacity { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 16px 0 24px; color: var(--ln-text-dim); }
 .capacity span { font: 800 14px/1.5 var(--ln-font-display); letter-spacing: .08em; }

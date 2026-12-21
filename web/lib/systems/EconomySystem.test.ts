@@ -67,4 +67,21 @@ describe('paid rocket build for every mission type', () => {
     expect(refusal).toContain('more francs to build this rocket')
     expect(applyPurchaseRocket(state, explorer, mission)).toBe(state)
   })
+
+  it('refuses to charge for a rocket that cannot fly the job, unless it is a custom build', () => {
+    const base = runtimeMission('satellite', 'Heavy cargo run')
+    const mission: Mission = { ...base, requires: { ...base.requires, cargo_min: 12 } }
+    const target = { orbit: 3 }
+    const state = stateFor(mission)
+
+    const refusal = rocketPurchaseRefusal(state, explorer, mission, { target })
+    expect(refusal).toContain('holds 6U')
+    expect(refusal).toContain('needs 12U')
+    expect(applyPurchaseRocket(state, explorer, mission, { target })).toBe(state)
+    expect(state.player.francs).toBe(30_000_000)
+
+    const custom = applyPurchaseRocket(state, explorer, mission, { target, allowUnfit: true })
+    expect(custom.player.francs).toBeLessThan(state.player.francs)
+    expect(custom.player.stagedRockets?.at(-1)?.rocketId).toBe(ROCKET_IDS.explorer)
+  })
 })

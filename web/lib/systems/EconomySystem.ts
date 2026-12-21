@@ -3,7 +3,7 @@ import { weeklyRocketPartById } from '@/lib/data/weeklyRocketParts'
 import { earnedRocketParts, workshopPartPrice } from '@/lib/launchpad/workshop'
 import { asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { MISSIONS } from '@/lib/data'
-import { rocketPrice } from '@/lib/rockets'
+import { rocketPrice, rocketUnfitReason } from '@/lib/rockets'
 // Pure state-transition functions for the economy system.
 // Covers: sell minerals, refinery queue, launchpad upgrade.
 
@@ -11,7 +11,7 @@ import type { GameState, Player } from '@/lib/game-types'
 import { writeResearchStamp } from '@/lib/game-state-write'
 import { STRUCTURE_PRICES } from '@/lib/data/economy'
 import { nextGroundTelescopeId } from './InstrumentFeedSystem'
-import type { ShipRoomKind, RocketModel, Mission } from '@/lib/data'
+import type { ShipRoomKind, RocketModel, Mission, Target } from '@/lib/data'
 import { rocketConfigForModel } from '@/lib/data'
 import { recipeIsAffordable, rocketCompositionForId, rocketStageRecoveryForId } from '@/lib/data/rocket-composition'
 import { MINERAL_META, isArtifactMineralId, CLIENT_SLOTS, OPEN_MARKET_SELL_RATE, SURFACE_SILO_CAPACITY, customizerPartById, } from '@/lib/data'
@@ -183,8 +183,16 @@ function purchaseMission(s: GameState, missionOverride?: Mission | null): Missio
     ?? null
 }
 
-export function applyPurchaseRocket(s: GameState, rocket: RocketModel, missionOverride?: Mission | null): GameState {
+export interface PurchaseRocketOptions {
+  /** Custom builds in the Workshop are allowed even when they do not fit the current job yet. */
+  allowUnfit?: boolean
+  /** The real destination, so the orbit check matches the launch pad. */
+  target?: Pick<Target, 'orbit'> | null
+}
+
+export function applyPurchaseRocket(s: GameState, rocket: RocketModel, missionOverride?: Mission | null, options?: PurchaseRocketOptions): GameState {
   const mission = purchaseMission(s, missionOverride)
+  if (mission && options?.target && !options.allowUnfit && rocketUnfitReason(rocket, mission, options.target)) return s
   const price = rocketPrice(rocket, s.player, { payloadType: mission?.payload?.type })
   if (s.player.francs < price) return s
   if (firstOutpostPurchaseRefusal({ player: s.player, cost: price, advance: firstOutpostRocketAdvance(s.player, mission, s.targetId) })) return s
@@ -231,11 +239,13 @@ export function applyPurchaseRocket(s: GameState, rocket: RocketModel, missionOv
  * blueprint screen is allowed to be optimistic while saves hydrate, but it
  * must never turn a rejected build into an unexplained no-op.
  */
-export function rocketPurchaseRefusal(s: GameState, rocket: RocketModel, missionOverride?: Mission | null): string | null {
+export function rocketPurchaseRefusal(s: GameState, rocket: RocketModel, missionOverride?: Mission | null, options?: PurchaseRocketOptions): string | null {
   // SSL-450: the launch review (screen 'fab') is where a vehicle is prepared.
   if (s.screen !== 'rocket-buy' && s.screen !== 'fab' && s.screen !== 'targets' && s.screen !== 'hangar') return 'Return to the launch review before building.'
   if (!s.missionId || !s.targetId) return 'Choose a contract destination before building a rocket.'
   const mission = purchaseMission(s, missionOverride)
+  const unfit = mission && options?.target && !options.allowUnfit ? rocketUnfitReason(rocket, mission, options.target) : null
+  if (unfit) return `${unfit}. Choose a rocket that fits this job.`
   const price = rocketPrice(rocket, s.player, { payloadType: mission?.payload?.type })
   // Never charge twice for the same job: a vehicle of this model already staged for this contract is the one that flies.
   const alreadyStaged = (s.player.stagedRockets ?? []).some(v => v.rocketId === rocket.id && v.missionId === s.missionId

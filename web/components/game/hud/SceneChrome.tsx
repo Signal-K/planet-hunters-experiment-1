@@ -10,7 +10,7 @@ import styles from './SceneChrome.module.css'
 export function SceneTop({ onBack, children, testId }: { onBack: () => void; children?: ReactNode; testId?: string }) {
   return (
     <div className={styles.top}>
-      <button type="button" className={`inst-key inst-key--ghost inst-key--compact ${styles.back}`} data-testid={testId} onClick={onBack}>BACK</button>
+      <button type="button" className={`ln-btn ln-btn--ghost ${styles.back}`} data-testid={testId} onClick={onBack}>BACK</button>
       {children}
     </div>
   )
@@ -43,11 +43,11 @@ export function SceneActions({ children, className }: { children: ReactNode; cla
 }
 
 export function ScenePrimary({ children, disabled, onClick, testId }: { children: ReactNode; disabled?: boolean; onClick?: () => void; testId?: string }) {
-  return <button type="button" className={`inst-key inst-key--primary ${styles.primary}`} data-testid={testId} disabled={disabled} onClick={onClick}><span className="inst-key__lamp" aria-hidden="true" />{children}</button>
+  return <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid={testId} disabled={disabled} onClick={onClick}>{children}</button>
 }
 
 export function SceneGhost({ children, onClick, testId }: { children: ReactNode; onClick?: () => void; testId?: string }) {
-  return <button type="button" className={`inst-key inst-key--ghost ${styles.ghost}`} data-testid={testId} onClick={onClick}><span className="inst-key__lamp" aria-hidden="true" />{children}</button>
+  return <button type="button" className={`ln-btn ln-btn--ghost ${styles.ghost}`} data-testid={testId} onClick={onClick}>{children}</button>
 }
 
 /** Dark edge shading shared by every full-bleed scene. */

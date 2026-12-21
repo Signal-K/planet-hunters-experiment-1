@@ -37,7 +37,7 @@ const PATCH_NOTES: { title: string; lines: string[] }[] = [
 
 function CloseButton({ onClick, label = 'Close' }: { onClick: () => void; label?: string }) {
   return (
-    <button type="button" className="ops-settings__close" onClick={onClick} aria-label={label} data-testid="settings-close">
+    <button type="button" className="ops-settings__close ln-btn ln-btn--ghost ln-btn--icon" onClick={onClick} aria-label={label} data-testid="settings-close">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
         <path d="M6 6l12 12M18 6L6 18" />
       </svg>
@@ -119,7 +119,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
       tray
       className="ops-settings"
       contentClassName="ops-settings__card"
-      style={{ inset: 0, position: 'fixed', zIndex: 110 }}
+      style={{ inset: 0, position: 'fixed', zIndex: 'var(--ln-z-settings, 130)' as unknown as number }}
       testId="settings-sheet"
       ariaLabel="Settings"
     >
@@ -163,6 +163,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                       <button
                         key={choice.id}
                         type="button"
+                        className="ln-btn ln-btn--secondary"
                         aria-pressed={orientation === choice.id}
                         onClick={() => chooseOrientation(choice.id)}
                       >
@@ -177,7 +178,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                       <div className="ops-settings__name">Fullscreen</div>
                       <div className="ops-settings__sub">Use the whole screen</div>
                     </div>
-                    <button type="button" className="ops-settings__btn" onClick={() => { enterFullscreen().catch(() => {}) }}>
+                    <button type="button" className="ops-settings__btn ln-btn ln-btn--secondary" onClick={() => { enterFullscreen().catch(() => {}) }}>
                       Enter
                     </button>
                   </Row>
@@ -195,7 +196,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                 </div>
                 <Row>
                   <div className="ops-settings__copy"><div className="ops-settings__name">Move base</div><div className="ops-settings__sub">Available once</div></div>
-                  <button type="button" className="ops-settings__btn" onClick={() => {
+                  <button type="button" className={`ops-settings__btn ln-btn ${confirmMoveBase ? 'ln-btn--primary' : 'ln-btn--secondary'}`} onClick={() => {
                     if (!confirmMoveBase) { setConfirmMoveBase(true); return }
                     game.setPlayer(current => ({ ...current, earthBiome: moveBiome, earthBiomeChosenAt: Date.now(), earthBiomeMoveUsed: true }))
                     setConfirmMoveBase(false)
@@ -216,11 +217,11 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                 <label className="ops-settings__field"><span>Timezone</span><input value={skyTimeZone} onChange={event => { setSkyCity(''); setSkyTimeZone(event.target.value) }} placeholder="Europe/Tallinn" /></label>
                 <p className="ops-settings__sub">Only the city, latitude rounded to 1°, and timezone are saved. No longitude or GPS.</p>
                 <div className="ops-settings__actions">
-                  <button type="button" className="ops-settings__btn" data-testid="save-sky-event-location" onClick={() => {
+                  <button type="button" className="ops-settings__btn ln-btn ln-btn--primary" data-testid="save-sky-event-location" onClick={() => {
                     const next = sanitizePlayerLocation({ city: skyCity || undefined, latitude: Number(skyLatitude), timeZone: skyTimeZone })
                     if (next) game.setPlayer(player => ({ ...player, skyEventLocation: next }))
                   }}>Save</button>
-                  <button type="button" className="ops-settings__btn" data-testid="clear-sky-event-location" onClick={() => game.setPlayer(player => ({ ...player, skyEventLocation: null }))}>Clear</button>
+                  <button type="button" className="ops-settings__btn ln-btn ln-btn--secondary" data-testid="clear-sky-event-location" onClick={() => game.setPlayer(player => ({ ...player, skyEventLocation: null }))}>Clear</button>
                 </div>
               </div>
             </section>
@@ -233,7 +234,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                     <div className="ops-settings__name">Orionids in the sky</div>
                     <p className="ops-settings__sub">The Orionids shower falls over your base at night. Cosmetic only.</p>
                   </div>
-                  <button type="button" role="switch" aria-checked={orionidsSkyOn(game.player)} className="ops-settings__btn" data-testid="orionids-sky-toggle"
+                  <button type="button" role="switch" aria-checked={orionidsSkyOn(game.player)} className="ops-settings__btn ln-btn ln-btn--secondary" data-testid="orionids-sky-toggle"
                     onClick={() => game.setPlayer(player => ({ ...player, orionidsSkyEffect: !orionidsSkyOn(player) }))}>
                     {orionidsSkyOn(game.player) ? 'On' : 'Off'}
                   </button>
@@ -262,7 +263,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                   <div className="ops-settings__copy">
                     <div className="ops-settings__name">{email ?? 'Signed in'}</div>
                   </div>
-                  <button type="button" className="ops-settings__btn" onClick={handleSignOut}>Sign out</button>
+                  <button type="button" className="ops-settings__btn ln-btn ln-btn--secondary" onClick={handleSignOut}>Sign out</button>
                 </Row>
                 <LandnamSyncStatus settings />
               </div>
@@ -275,7 +276,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                     <div className="ops-settings__name">Reset progress</div>
                     <div className="ops-settings__sub">{confirmReset ? 'This cannot be undone' : 'Erases the saved game'}</div>
                   </div>
-                  <button type="button" className="ops-settings__btn ops-settings__btn--danger" data-testid="reset-progress" onClick={handleReset}>
+                  <button type="button" className="ops-settings__btn ops-settings__btn--danger ln-btn ln-btn--danger" data-testid="reset-progress" onClick={handleReset}>
                     {confirmReset ? 'Confirm: erase all progress' : 'Reset progress'}
                   </button>
                 </Row>
@@ -292,14 +293,14 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
                       <div className="ops-settings__name">My game</div>
                       <div className="ops-settings__sub">Leave the stage preset</div>
                     </div>
-                    <button type="button" className="ops-settings__btn" onClick={() => { onClose(); window.location.href = '/game' }}>Open</button>
+                    <button type="button" className="ops-settings__btn ln-btn ln-btn--secondary" onClick={() => { onClose(); window.location.href = '/game' }}>Open</button>
                   </Row>
                   {devGroups.map(group => (
                     <div key={group.label} className="ops-settings__presets">
                       <h4 className="ops-settings__label">{group.label}</h4>
                       <div className="ops-settings__preset-row">
                         {group.shots.map(shot => (
-                          <button key={shot.key} type="button" className="ops-settings__preset" onClick={() => jumpPreset(shot.key)} title={shot.hint}>
+                          <button key={shot.key} type="button" className="ops-settings__preset ln-btn ln-btn--secondary" onClick={() => jumpPreset(shot.key)} title={shot.hint}>
                             {shot.label}
                           </button>
                         ))}
@@ -310,7 +311,7 @@ export default function SettingsSheet({ onClose }: SettingsSheetProps) {
               </section>
             )}
 
-            <button type="button" className="ops-settings__notes-link" data-testid="patch-notes-button" onClick={() => setShowPatchNotes(true)}>
+            <button type="button" className="ops-settings__notes-link ln-btn ln-btn--ghost" data-testid="patch-notes-button" onClick={() => setShowPatchNotes(true)}>
               Patch notes
             </button>
           </div>

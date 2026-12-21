@@ -89,6 +89,9 @@ describe('one assembled vehicle', () => {
       mission, target, modelId: 'explorer', player: { ...player, shipCustomizerParts: { engine: 'ion-thruster-t1' } }, catalog,
     })
     expect(block).toMatch(/lander/i)
+    expect(vehiclePurchaseBlock({
+      mission, target, modelId: 'explorer', player: { ...player, shipCustomizerParts: { engine: 'ion-thruster-t1' } }, catalog, allowUnfit: true,
+    })).toBeNull()
     expect(player.francs).toBe(30_000_000)
   })
 

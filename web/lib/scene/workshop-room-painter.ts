@@ -6,7 +6,6 @@ import {
   ROOM_OBJECT_ID,
   roomObjectX,
   siteFacilities,
-  siteFittedSlots,
   siteRocket,
   type TakeOnSiteData,
 } from '@/lib/scene/takeon-site'
@@ -351,7 +350,7 @@ function rackPartHeight(width: number, H: number): number {
   return Math.min(width * 0.95, H * 0.28)
 }
 
-function drawTrolley(ctx: CanvasRenderingContext2D, cx: number, floorY: number, width: number, H: number, part: TakeOnSiteData) {
+function drawTrolley(ctx: CanvasRenderingContext2D, cx: number, floorY: number, width: number, H: number, part: TakeOnSiteData, motion?: WorkshopFitMotion) {
   const baseH = Math.max(14, width * 0.14)
   const topY = floorY - baseH
   ctx.fillStyle = 'rgba(8,14,22,.28)'
@@ -407,8 +406,29 @@ function drawTrolley(ctx: CanvasRenderingContext2D, cx: number, floorY: number, 
   ctx.restore()
 
   const partHeight = rackPartHeight(width, H)
-  if (!part.fitted && part.attachSlot) {
-    drawSlotPart(ctx, part.attachSlot, cx, topY - 2, partHeight)
+  let partVisible = !part.fitted
+  let partAlpha = 1
+  let partScale = 1
+  if (motion && part.attachSlot) {
+    if (motion.fitted) {
+      const leaving = Math.min(1, motion.progress / 0.28)
+      partVisible = leaving < 1
+      partAlpha = 1 - leaving
+      partScale = 1 - 0.12 * leaving
+    } else {
+      const arriving = Math.max(0, Math.min(1, (motion.progress - 0.58) / 0.42))
+      partVisible = arriving > 0
+      partAlpha = arriving
+      partScale = 0.84 + 0.16 * arriving
+    }
+  }
+  if (partVisible && part.attachSlot) {
+    ctx.save()
+    ctx.globalAlpha = partAlpha
+    ctx.translate(cx, topY - 2)
+    ctx.scale(partScale, partScale)
+    drawSlotPart(ctx, part.attachSlot, 0, 0, partHeight)
+    ctx.restore()
   } else {
     ctx.save()
     ctx.strokeStyle = part.fitted ? 'rgba(210,230,245,.24)' : 'rgba(210,230,245,.12)'
@@ -470,6 +490,22 @@ function drawRocketCradle(ctx: CanvasRenderingContext2D, x: number, baseY: numbe
   ctx.fillRect(x + platformW * 0.18, top + platformH * 0.28, platformW * 0.16, platformH * 0.44)
 }
 
+export interface WorkshopFitMotion {
+  /** The fit state the part is moving to. */
+  fitted: boolean
+  /** Eased transition progress, 0..1. */
+  progress: number
+}
+
+export interface WorkshopRoomMotion {
+  /** Hull refresh sweep, 0..1. Omitted when the hull is settled. */
+  hull?: number
+  /** Per-slot fit or remove animation. */
+  fits?: Partial<Record<string, WorkshopFitMotion>>
+  /** Roll-out lift toward the launchpad, 0..1. */
+  rollout?: number
+}
+
 export interface WorkshopRoomPaintOptions {
   width: number
   height: number
@@ -477,56 +513,210 @@ export interface WorkshopRoomPaintOptions {
   portrait: boolean
   site: BaseSite
   assets: Record<string, HTMLImageElement | undefined>
+  motion?: WorkshopRoomMotion
 }
 
-/** Draw the Workshop interior, its site window and the rocket/parts read from the site. */
-export function drawWorkshopRoom(ctx: CanvasRenderingContext2D, { width: W, height: H, dpr, portrait, site, assets }: WorkshopRoomPaintOptions): void {
-  const floorY = H * (portrait ? 0.7 : 0.76)
-  const windowRect = portrait
-    ? { x: W * 0.06, y: H * 0.05, w: W * 0.88, h: H * 0.28 }
-    : { x: W * 0.045, y: H * 0.08, w: W * 0.46, h: H * 0.56 }
-  const bayRect = portrait
-    ? { x: W * 0.1, y: H * 0.43, w: W * 0.82, h: floorY - H * 0.43 - 4 }
-    : { x: W * 0.6, y: H * 0.06, w: W * 0.37, h: floorY - H * 0.06 - 4 }
+interface RoomGeometry {
+  floorY: number
+  windowRect: { x: number; y: number; w: number; h: number }
+  bayRect: { x: number; y: number; w: number; h: number }
+  rackWidth: number
+  rackFloorY: number
+}
 
+function roomGeometry(W: number, H: number, portrait: boolean): RoomGeometry {
+  const floorY = H * (portrait ? 0.7 : 0.76)
+  return {
+    floorY,
+    windowRect: portrait
+      ? { x: W * 0.06, y: H * 0.05, w: W * 0.88, h: H * 0.28 }
+      : { x: W * 0.045, y: H * 0.08, w: W * 0.46, h: H * 0.56 },
+    bayRect: portrait
+      ? { x: W * 0.1, y: H * 0.43, w: W * 0.82, h: floorY - H * 0.43 - 4 }
+      : { x: W * 0.6, y: H * 0.06, w: W * 0.37, h: floorY - H * 0.06 - 4 },
+    rackWidth: Math.min(W * (portrait ? 0.085 : 0.072), portrait ? 52 : 110),
+    rackFloorY: H * (portrait ? 0.78 : 0.84),
+  }
+}
+
+function roomParts(site: BaseSite): TakeOnSiteData[] {
+  const room = site.get(ROOM_OBJECT_ID) as TakeOnSiteData | undefined
+  const roomId = room?.id ?? ROOM_OBJECT_ID
+  return site.list()
+    .map(object => object as TakeOnSiteData)
+    .filter(part => part.kind === 'rocket-part' && part.roomPlacement?.roomId === roomId)
+}
+
+/** Static room, window and floor. Cached by the canvas so animation frames stay cheap. */
+export function drawWorkshopBackdrop(ctx: CanvasRenderingContext2D, { width: W, height: H, dpr, portrait, site, assets }: WorkshopRoomPaintOptions): void {
+  const geometry = roomGeometry(W, H, portrait)
+  const { floorY, windowRect, bayRect } = geometry
   drawWorkshopWall(ctx, W, H, floorY, windowRect, !portrait)
   drawCeiling(ctx, W, H)
   drawBayAlcove(ctx, bayRect, W)
   drawWindow(ctx, windowRect, W, dpr, site, assets)
 
-  const room = site.get(ROOM_OBJECT_ID) as TakeOnSiteData | undefined
   const rocket = siteRocket(site)
   const rocketX = roomObjectX(rocket?.roomPlacement, portrait, W)
   const rocketBaseY = H * (portrait ? 0.78 : 0.87)
   const rocketHeight = H * (portrait ? 0.36 : 0.68)
   drawWorkshopFloor(ctx, W, H, floorY, rocketX, rocketBaseY, rocketHeight)
-
   if (!portrait) drawWorkbench(ctx, W * 0.02, floorY + H * 0.015, Math.min(W * 0.085, 140))
 
-  const parts = site.list()
-    .map(object => object as TakeOnSiteData)
-    .filter(part => part.kind === 'rocket-part' && part.roomPlacement?.roomId === (room?.id ?? ROOM_OBJECT_ID))
-  const rackWidth = Math.min(W * (portrait ? 0.085 : 0.072), portrait ? 52 : 110)
-  const rackFloorY = H * (portrait ? 0.78 : 0.84)
+  for (const part of roomParts(site)) {
+    if (!portrait && part.attachSlot) {
+      const rackCx = roomObjectX(part.roomPlacement, portrait, W)
+      drawRackLabel(ctx, SLOT_LABEL[part.attachSlot] ?? part.attachSlot.toUpperCase(), rackCx, geometry.rackFloorY + H * 0.055, W)
+    }
+  }
+}
+
+function rackSpot(part: TakeOnSiteData, portrait: boolean, W: number, H: number, geometry: RoomGeometry) {
+  const baseH = Math.max(14, geometry.rackWidth * 0.14)
+  return {
+    x: roomObjectX(part.roomPlacement, portrait, W),
+    y: geometry.rackFloorY - baseH - 2,
+    size: rackPartHeight(geometry.rackWidth, H),
+  }
+}
+
+const ROCKET_PART_SPOT: Record<string, { x: number; lift: number; size: number }> = {
+  engine: { x: 0, lift: 0, size: 0.19 },
+  'fuel-tank': { x: 0, lift: 0.43, size: 0.2 },
+  'cargo-hold': { x: 0, lift: 0.29, size: 0.17 },
+  'mining-laser': { x: 0, lift: 0.2, size: 0.15 },
+  booster: { x: 0.12, lift: 0, size: 0.25 },
+  lander: { x: 0, lift: 0.58, size: 0.19 },
+}
+
+function rocketSpot(slot: string, rocketX: number, rocketBaseY: number, rocketHeight: number) {
+  const spot = ROCKET_PART_SPOT[slot] ?? { x: 0, lift: 0.3, size: 0.16 }
+  return { x: rocketX + rocketHeight * spot.x, y: rocketBaseY - rocketHeight * spot.lift, size: rocketHeight * spot.size }
+}
+
+/** Trolleys, rocket, cradle, lamps and every moving part of the assembly bay. */
+export function drawWorkshopActors(ctx: CanvasRenderingContext2D, { width: W, height: H, portrait, site, motion }: WorkshopRoomPaintOptions): void {
+  const geometry = roomGeometry(W, H, portrait)
+  const { windowRect, rackWidth, rackFloorY } = geometry
+  const rocket = siteRocket(site)
+  const rocketX = roomObjectX(rocket?.roomPlacement, portrait, W)
+  const rocketBaseY = H * (portrait ? 0.78 : 0.87)
+  const rocketHeight = H * (portrait ? 0.36 : 0.68)
+  const parts = roomParts(site)
+  const fits = motion?.fits
+
   for (const part of parts) {
     const rackCx = roomObjectX(part.roomPlacement, portrait, W)
-    drawTrolley(ctx, rackCx, rackFloorY, rackWidth, H, part)
-    if (!portrait && part.attachSlot) drawRackLabel(ctx, SLOT_LABEL[part.attachSlot] ?? part.attachSlot.toUpperCase(), rackCx, rackFloorY + H * 0.055, W)
+    const fit = part.attachSlot ? fits?.[part.attachSlot] : undefined
+    drawTrolley(ctx, rackCx, rackFloorY, rackWidth, H, part, fit)
   }
 
   if (rocket) {
     drawRocketCradle(ctx, rocketX, rocketBaseY, rocketHeight)
-    drawRocket(ctx, {
-      x: rocketX,
-      y: rocketBaseY,
-      height: rocketHeight,
-      fitted: siteFittedSlots(site),
-      orientation: rocket.orientation,
-    })
+    const rollout = Math.max(0, Math.min(1, motion?.rollout ?? 0))
+    if (rollout > 0) {
+      const glow = Math.sin(Math.PI * Math.min(1, rollout * 1.15)) * 0.5
+      ctx.save()
+      ctx.fillStyle = `rgba(255,205,120,${glow})`
+      ctx.beginPath()
+      ctx.ellipse(rocketX, rocketBaseY + rocketHeight * 0.01, rocketHeight * 0.24, rocketHeight * 0.065, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+
+    const visualFitted: string[] = []
+    for (const part of parts) {
+      if (!part.attachSlot) continue
+      const fit = fits?.[part.attachSlot]
+      const fittedNow = fit ? (fit.fitted ? fit.progress >= 0.58 : fit.progress < 0.42) : !!part.fitted
+      if (fittedNow) visualFitted.push(part.attachSlot)
+    }
+
+    ctx.save()
+    if (rollout > 0) {
+      const step = rollout < 0.5 ? 2 * rollout * rollout : 1 - Math.pow(-2 * rollout + 2, 2) / 2
+      const windowCenterX = windowRect.x + windowRect.w / 2
+      const tx = (windowCenterX - rocketX) * 0.38 * step
+      const ty = -rocketHeight * (0.04 + 0.12 * step)
+      const scale = 1 - 0.15 * step
+      ctx.globalAlpha = 1 - Math.max(0, Math.min(1, (rollout - 0.74) / 0.26))
+      ctx.translate(rocketX + tx, rocketBaseY + ty)
+      ctx.scale(scale, scale)
+      drawRocket(ctx, { x: 0, y: 0, height: rocketHeight, fitted: visualFitted, orientation: rocket.orientation })
+    } else {
+      const hull = motion?.hull
+      const settle = hull === undefined ? 0 : Math.sin(Math.PI * hull)
+      ctx.translate(rocketX, rocketBaseY)
+      const scale = 1 - settle * 0.025
+      ctx.scale(scale, scale)
+      drawRocket(ctx, { x: 0, y: 0, height: rocketHeight, fitted: visualFitted, orientation: rocket.orientation })
+    }
+    ctx.restore()
+
+    const hull = motion?.hull
+    if (rollout === 0 && hull !== undefined) {
+      const edge = 0.5 - 0.5 * Math.cos(Math.PI * hull)
+      const scanY = rocketBaseY - rocketHeight * (1 - edge * 0.92)
+      const alpha = Math.sin(Math.PI * hull)
+      ctx.save()
+      const band = ctx.createLinearGradient(0, scanY - rocketHeight * 0.08, 0, scanY + rocketHeight * 0.08)
+      band.addColorStop(0, 'rgba(157,231,239,0)')
+      band.addColorStop(0.5, `rgba(157,231,239,${0.22 * alpha})`)
+      band.addColorStop(1, 'rgba(157,231,239,0)')
+      ctx.fillStyle = band
+      ctx.fillRect(rocketX - rocketHeight * 0.32, scanY - rocketHeight * 0.08, rocketHeight * 0.64, rocketHeight * 0.16)
+      ctx.strokeStyle = `rgba(210,248,252,${0.8 * alpha})`
+      ctx.lineWidth = Math.max(1.5, W * 0.0018)
+      ctx.beginPath()
+      ctx.moveTo(rocketX - rocketHeight * 0.26, scanY)
+      ctx.lineTo(rocketX + rocketHeight * 0.26, scanY)
+      ctx.stroke()
+      ctx.restore()
+    }
+
+    for (const [slot, fit] of Object.entries(fits ?? {})) {
+      if (!fit) continue
+      const part = parts.find(candidate => candidate.attachSlot === slot)
+      if (!part) continue
+      const rack = rackSpot(part, portrait, W, H, geometry)
+      const target = rocketSpot(slot, rocketX, rocketBaseY, rocketHeight)
+      if (fit.progress < 0.6) {
+        const flight = Math.min(1, fit.progress / 0.6)
+        const from = fit.fitted ? rack : target
+        const to = fit.fitted ? target : rack
+        const x = from.x + (to.x - from.x) * flight
+        const arc = Math.sin(Math.PI * flight) * Math.min(H * 0.14, 64)
+        const y = from.y + (to.y - from.y) * flight - arc
+        const size = from.size + (to.size - from.size) * flight
+        const alpha = flight < 0.15 ? flight / 0.15 : flight > 0.85 ? (1 - flight) / 0.15 : 1
+        ctx.save()
+        ctx.globalAlpha = Math.max(0, Math.min(1, alpha))
+        drawSlotPart(ctx, slot, x, y, size)
+        ctx.restore()
+      }
+      if (fit.fitted && fit.progress >= 0.56) {
+        const pulse = Math.max(0, Math.min(1, (fit.progress - 0.56) / 0.44))
+        const radius = target.size * (0.35 + 0.5 * pulse)
+        ctx.save()
+        ctx.globalAlpha = (1 - pulse) * 0.85
+        ctx.strokeStyle = '#9df4c8'
+        ctx.lineWidth = 2.5
+        ctx.beginPath()
+        ctx.arc(target.x, target.y - target.size * 0.4, radius, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.restore()
+      }
+    }
   }
 
   if (!portrait) {
     drawLamp(ctx, W * 0.64, H * 0.14, W)
     drawLamp(ctx, W * 0.9, H * 0.19, W)
   }
+}
+
+/** Draw the Workshop interior, its site window and the rocket/parts read from the site. */
+export function drawWorkshopRoom(ctx: CanvasRenderingContext2D, options: WorkshopRoomPaintOptions): void {
+  drawWorkshopBackdrop(ctx, options)
+  drawWorkshopActors(ctx, options)
 }

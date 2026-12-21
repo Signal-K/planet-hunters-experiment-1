@@ -52,15 +52,15 @@ export default function MissionHistoryScreen({ records, targets = [], missions =
   return (
     <section className={styles.screen} data-testid="mission-history-screen">
       <BoardFrame header={<div className={styles.header}>
-        <button type="button" onClick={onBack} aria-label="Back to base">Back</button>
+        <button type="button" className="ln-btn ln-btn--ghost" onClick={onBack} aria-label="Back to base">Back</button>
         <h1>Agency Hub</h1>
       </div>} scene={{ kind: 'planet-surface', locationId: 'earth', structureIds: player?.placed ?? [] }}>
       <div className={styles.shell}>
       <aside className={styles.overview}>
         <h2>{player?.activeMission ? 'Your flight is in progress' : 'Start your next mission'}</h2>
         <p>{player?.activeMission?.label ?? 'Choose a client contract or plan a flight for your agency.'}</p>
-        {onResumeMission && <button type="button" className={styles.primary} data-testid="agency-resume-mission" onClick={onResumeMission}>Resume mission</button>}
-        <button type="button" className={onResumeMission ? styles.secondary : styles.primary} data-testid="agency-new-mission" onClick={onNewMission}>New mission</button>
+        {onResumeMission && <button type="button" className="ln-btn ln-btn--primary" data-testid="agency-resume-mission" onClick={onResumeMission}>Resume mission</button>}
+        <button type="button" className={`ln-btn ${onResumeMission ? 'ln-btn--secondary' : 'ln-btn--primary'}`} data-testid="agency-new-mission" onClick={onNewMission}>New mission</button>
         <div className={styles.stats}>
           <p className={styles.stat}><span className={styles.count}>{lifetimeCompleted}</span><strong>MISSIONS COMPLETED</strong></p>
           <p className={styles.stat}><span className={styles.count}>{clientRuns}</span><strong>CLIENT RUNS</strong></p>

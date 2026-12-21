@@ -114,7 +114,7 @@ export default function LandnamSyncStatus({ preview = false, settings = false }:
         <div className="ops-settings__name">Game sync</div>
         <p className="ops-settings__sub" data-state={state}>{state === 'synced' ? 'All progress is synced to your account.' : state === 'problem' ? 'Some progress has not reached your account yet.' : label}</p>
       </div>
-      <button type="button" className="ops-settings__btn" onClick={openTray}>Details</button>
+      <button type="button" className="ops-settings__btn ln-btn ln-btn--secondary" onClick={openTray}>Details</button>
       {trayOpen && <SyncTray state={state} outbox={outbox} box={getOutbox()} solarBox={getSolarFieldOutbox()} lastUpload={lastUpload} online={online} anchor={anchor} onClose={() => setTrayOpen(false)} onReport={reportIssue} />}
     </section>
   )
@@ -126,7 +126,7 @@ export default function LandnamSyncStatus({ preview = false, settings = false }:
       type="button"
       data-ui-zone={UI_ZONES.statusUtility}
       data-testid="sync-chip"
-      className={host ? 'scene-chip sync-chip' : 'scene-chip sync-chip sync-chip--floating'}
+      className={`ln-btn ln-btn--secondary ${host ? 'scene-chip sync-chip' : 'scene-chip sync-chip sync-chip--floating'}`}
       data-offline={online ? undefined : 'true'}
       data-state={state}
       aria-expanded={trayOpen}

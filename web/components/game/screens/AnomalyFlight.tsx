@@ -41,7 +41,7 @@ export default function AnomalyFlight({ kind, anomalyId, sentAt, finish, now, sa
     <div className={styles.screen} data-screen="timed-mining-flight" data-testid="anomaly-flight" data-phase={snapshot?.phase ?? 'departure'} aria-label="Flight to target">
       <TakeOnFlight ref={flightRef} className={styles.canvas} testId="anomaly-flight-canvas" config={config} destination={destination} craft={craft} livery={livery} progress={exact} onEvent={onEvent} onSnapshot={setSnapshot} />
       <div className={styles.top}>
-        <button type="button" className={styles.exit} onClick={onBack}>← Map</button>
+        <button type="button" className={`ln-btn ln-btn--ghost ${styles.exit}`} onClick={onBack}>← Map</button>
         <div className={styles.route}>
           <span className={styles.routeName}>{kind === 'comet' ? 'To the comet' : 'To the asteroid'} · samples {samples}/{sampleMax}</span>
           <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(exact * 100)} aria-label="Flight progress"><span style={{ width: `${exact * 100}%` }} /></div>

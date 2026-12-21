@@ -15,8 +15,8 @@ function BellIcon() {
 
 function BellButton({ count, onClick }: { count: number; onClick: () => void }) {
   // SSL-740: same chip as the clock and stash (scene-chip), icon centred in a 44px square, no fixed offset.
-  return <button type="button" className="scene-chip notification-bell" data-testid="hub-notification-bell" onClick={onClick} aria-label={`Notifications${count ? `, ${count} unread` : ''}`} style={{
-    position: 'relative', display: 'grid', placeItems: 'center', width: 44, height: 44, minHeight: 44, padding: 0, lineHeight: 0, cursor: 'pointer', pointerEvents: 'auto',
+  return <button type="button" className="ln-btn ln-btn--secondary ln-btn--icon scene-chip notification-bell" data-testid="hub-notification-bell" onClick={onClick} aria-label={`Notifications${count ? `, ${count} unread` : ''}`} style={{
+    position: 'relative', pointerEvents: 'auto',
   }}>
     <BellIcon />
     {count > 0 && <span style={{ position: 'absolute', top: -7, right: -7, minWidth: 20, height: 20, borderRadius: 10, padding: '0 5px', boxSizing: 'border-box', display: 'grid', placeItems: 'center', background: 'var(--ln-crimson-press)', color: 'var(--ln-world-hull-lit)', border: '1px solid var(--ln-world-outline)', fontFamily: 'var(--ln-font-mono)', fontSize: 14, lineHeight: 1, fontWeight: 800 }}>{count > 9 ? '9+' : count}</span>}
@@ -62,17 +62,15 @@ export default function NotificationBell({ baseNotices = [] }: { baseNotices?: A
 
   return <>
     {slot && createPortal(<BellButton count={items.length + baseNotices.length} onClick={() => { setOpen(true); void load() }} />, slot)}
-    {open && <div aria-label="Notifications" style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(2, 8, 18, .65)', display: 'grid', placeItems: 'start end', padding: 16 }} onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false) }}>
-      <section style={{ width: 'min(390px, 100%)', maxHeight: 'min(620px, calc(100vh - 32px))', overflow: 'auto', marginTop: 48, padding: 18, border: '1px solid var(--ln-cyan-border)', borderRadius: 10, background: 'var(--ln-panel)', boxShadow: '0 20px 50px rgba(0,0,0,.45)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><h2 style={{ margin: 0, fontFamily: 'var(--ln-font-display)', fontSize: 15, letterSpacing: '.12em' }}>NOTIFICATIONS</h2><button type="button" onClick={() => setOpen(false)} style={{ minWidth: 44, minHeight: 44, border: 0, background: 'transparent', color: 'var(--ln-text)', fontSize: 20, cursor: 'pointer' }} aria-label="Close notifications">×</button></div>
+    {open && <div aria-label="Notifications" style={{ position: 'fixed', inset: 0, zIndex: 'var(--ln-z-notifications, 100)' as unknown as number, background: 'rgba(2, 8, 18, .65)', display: 'grid', placeItems: 'start end', padding: 16 }} onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false) }}>
+      <section style={{ width: 'min(390px, 100%)', maxHeight: 'min(620px, calc(100dvh - 112px))', overflow: 'auto', marginTop: 48, padding: 18, border: '1px solid var(--ln-cyan-border)', borderRadius: 10, background: 'var(--ln-panel)', boxShadow: '0 20px 50px rgba(0,0,0,.45)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><h2 style={{ margin: 0, fontFamily: 'var(--ln-font-display)', fontSize: 15, letterSpacing: '.12em' }}>NOTIFICATIONS</h2><button type="button" onClick={() => setOpen(false)} className="ln-btn ln-btn--ghost ln-btn--icon" aria-label="Close notifications">×</button></div>
         {error && <p style={{ color: 'var(--ln-crimson-press)', fontSize: 14 }}>{error}</p>}
         {items.length === 0 && baseNotices.length === 0 ? <p style={{ color: 'var(--ln-text-muted)', fontSize: 14 }}>No new notifications.</p> : <>
           {baseNotices.map(item => <article key={item.id} style={{ padding: '14px 0', borderTop: '1px solid var(--ln-divider)' }}><strong style={{ fontSize: 14 }}>{item.title}</strong><p style={{ margin: '6px 0 0', color: 'var(--ln-text-muted)', fontSize: 14 }}>{item.body}</p></article>)}
-          {items.map(item => <article key={item.id} style={{ padding: '14px 0', borderTop: '1px solid var(--ln-divider)' }}><strong style={{ fontSize: 14 }}>{item.title}</strong><p style={{ margin: '6px 0 12px', color: 'var(--ln-text-muted)', fontSize: 14 }}>{item.body}</p><div style={{ display: 'flex', gap: 8 }}><button type="button" disabled={busy === item.id} onClick={() => void respond(item, true)} style={actionStyle}>ACCEPT</button><button type="button" disabled={busy === item.id} onClick={() => void respond(item, false)} style={{ ...actionStyle, background: 'var(--ln-crimson-soft)', borderColor: 'var(--ln-crimson-border)', color: 'var(--ln-crimson-press)' }}>DECLINE</button></div></article>)}
+          {items.map(item => <article key={item.id} style={{ padding: '14px 0', borderTop: '1px solid var(--ln-divider)' }}><strong style={{ fontSize: 14 }}>{item.title}</strong><p style={{ margin: '6px 0 12px', color: 'var(--ln-text-muted)', fontSize: 14 }}>{item.body}</p><div style={{ display: 'flex', gap: 8 }}><button type="button" disabled={busy === item.id} onClick={() => void respond(item, true)} className="ln-btn ln-btn--secondary">Accept</button><button type="button" disabled={busy === item.id} onClick={() => void respond(item, false)} className="ln-btn ln-btn--danger">Decline</button></div></article>)}
         </>}
       </section>
     </div>}
   </>
 }
-
-const actionStyle = { minHeight: 44, padding: '0 13px', borderRadius: 6, border: '1px solid var(--ln-cyan-border)', background: 'var(--ln-cyan-soft)', color: 'var(--ln-cyan-press)', fontFamily: 'var(--ln-font-display)', fontWeight: 800, fontSize: 11, letterSpacing: '.08em', cursor: 'pointer' } as const

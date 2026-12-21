@@ -252,7 +252,7 @@ export default function TransitScreen({
       </div>
 
       <div className={styles.top}>
-        <button type="button" className={styles.exit} data-testid="transit-base-btn" onClick={onBack}>View Base</button>
+        <button type="button" className={`ln-btn ln-btn--ghost ${styles.exit}`} data-testid="transit-base-btn" onClick={onBack}>View Base</button>
         <div className={styles.route}>
           <span className={styles.routeName} data-testid="transit-destination">{returning ? 'Returning to Earth' : target.type === 'event-field' ? `${target.name} · near Earth` : `To ${target.name}`}</span>
           <div
@@ -287,7 +287,7 @@ export default function TransitScreen({
       {arrived ? (
         <>
           {requiresOrbitInsertion && <p className={styles.goal} role="status" data-testid="orbit-insertion-status">{insertionMissed ? 'Insertion window missed. Reacquire the window to try again.' : insertionWindowOpen ? 'Insertion window open · confirm orbital insertion now.' : 'Insertion ready · align the probe before the window closes.'}</p>}
-          <button type="button" className={styles.arrive} data-testid="transit-boost-btn" data-arrived="true" onClick={onArrivalAction}>{requiresOrbitInsertion ? insertionWindowOpen ? 'Insert into orbit' : insertionMissed ? 'Retry insertion' : 'Open insertion window' : 'Arrive'}</button>
+          <button type="button" className={`ln-btn ln-btn--primary ${styles.arrive}`} data-testid="transit-boost-btn" data-arrived="true" onClick={onArrivalAction}>{requiresOrbitInsertion ? insertionWindowOpen ? 'Insert into orbit' : insertionMissed ? 'Retry insertion' : 'Open insertion window' : 'Arrive'}</button>
         </>
       ) : (
         <MiningFireButton

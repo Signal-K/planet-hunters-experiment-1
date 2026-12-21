@@ -860,17 +860,17 @@ export function GalaxyMap({
       {view !== 'system' && scene.regionLabel && <span className={styles.regionLabel} style={{ left: '50%', top: scene.regionTop }}>{scene.regionLabel}</span>}
     </div>
     {pickable && <nav className={styles.views} aria-label="Solar system map views">
-      {views.map(({ id, unlocked }) => <button key={id} type="button" data-testid={`map-view-${id}`} aria-pressed={view === id} disabled={!unlocked} onClick={() => onView(id)}>
+      {views.map(({ id, unlocked }) => <button key={id} type="button" className="ln-btn ln-btn--ghost" data-testid={`map-view-${id}`} aria-pressed={view === id} disabled={!unlocked} onClick={() => onView(id)}>
         <span className={styles.viewLong}>{id === 'inner' ? 'Inner system' : id === 'outer' ? 'Outer system' : 'Asteroid belt'}</span>
         <span className={styles.viewShort}>{id === 'inner' ? 'Inner system' : id === 'outer' ? 'Outer' : 'Belt'}</span>
         {!unlocked ? ' · Locked' : ''}
       </button>)}
     </nav>}
     {view === 'system' && anomalies.length > 0 && <span className={styles.anomalyCount} data-testid="map-live-targets" role="status">{anomalies.length} live {anomalies.length === 1 ? 'target' : 'targets'}</span>}
-    {view === 'moons' && <button type="button" className={styles.back} onClick={() => onView(scene.backTo)} data-testid="map-back" aria-label="Back to system map">
+    {view === 'moons' && <button type="button" className={`ln-btn ln-btn--secondary ${styles.back}`} onClick={() => onView(scene.backTo)} data-testid="map-back" aria-label="Back to system map">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg><span className={styles.backLabel}>System map</span>
     </button>}
-    {view === 'belt' && mode !== 'ambient' && <button type="button" className={styles.back} onClick={() => onView('inner')} data-testid="map-back" aria-label="Back to system map">
+    {view === 'belt' && mode !== 'ambient' && <button type="button" className={`ln-btn ln-btn--secondary ${styles.back}`} onClick={() => onView('inner')} data-testid="map-back" aria-label="Back to system map">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6 9 12l6 6" /></svg><span className={styles.backLabel}>System map</span>
     </button>}
     {view !== 'moons' && view !== 'belt' && <aside className={styles.telemetry} aria-label="Account and local time">

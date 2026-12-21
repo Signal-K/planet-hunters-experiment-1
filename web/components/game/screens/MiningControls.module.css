@@ -25,20 +25,9 @@
   -webkit-touch-callout: none;
   min-width: 56px;
   min-height: 56px;
-  padding: 0;
-  border: 2px solid rgba(244, 239, 228, 0.6);
-  border-radius: 14px;
-  background: rgba(8, 16, 34, 0.72);
-  color: #f4efe4;
   display: grid;
   place-items: center;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(4, 10, 20, 0.35);
 }
-.pad:active { background: rgba(88, 208, 234, 0.35); border-color: #58d0ea; color: #fff; transform: translateY(1px); box-shadow: none; }
-.pad:disabled { opacity: 0.45; cursor: default; }
-.pad:focus-visible { outline: 2px solid #2f6fa8; outline-offset: 2px; }
-.obstacleAhead { background: rgba(47, 111, 168, 0.8); border-color: #9fd6e4; box-shadow: 0 0 0 3px rgba(159, 214, 228, 0.35); }
 .up { grid-area: up; }
 .left { grid-area: left; }
 .right { grid-area: right; }
@@ -89,19 +78,9 @@
   position: absolute;
   left: max(12px, env(safe-area-inset-left));
   top: calc(12px + env(safe-area-inset-top));
-  z-index: 8;
-  min-height: 44px;
-  padding: 0 14px 0 8px;
-  display: inline-flex; align-items: center; gap: 4px;
-  border: 1.5px solid var(--ln-bp-paper);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--ln-bp-ink) 88%, transparent);
-  color: var(--ln-bp-paper);
-  font: 800 14px/1 var(--ln-font-display, system-ui);
-  letter-spacing: 0.1em; text-transform: uppercase;
-  cursor: pointer;
+  /* Above the laser-depleted (80) and first-haul (75) overlays: the mission menu stays reachable in every state. */
+  z-index: 81;
 }
-.back:focus-visible { outline: 2px solid var(--ln-cyan); outline-offset: 2px; }
 
 .fire {
   position: absolute;
@@ -187,23 +166,11 @@
   transform: translateX(-50%);
   z-index: 6;
   max-width: calc(100% - 2 * 190px);
-  min-height: 44px;
-  padding: 6px 14px;
-  display: grid; justify-items: center; gap: 2px;
-  border: 2px solid rgba(244, 239, 228, 0.5);
-  border-radius: 16px;
-  background: rgba(8, 16, 34, 0.74);
-  color: #f4efe4;
-  box-shadow: 0 4px 12px rgba(4, 10, 20, 0.35);
-  font: 800 14px/1.15 var(--ln-font-display, system-ui);
-  letter-spacing: 0.08em; text-transform: uppercase;
-  cursor: pointer;
+  flex-direction: column;
+  gap: 2px;
 }
-/* Ready to go home: the cream contract button, the two-tone call to action. */
-.progress[data-ready] { border-color: #f4efe4; background: #f4efe4; color: #142840; }
-.progressCue { font-size: 14px; color: #9de7ef; }
-.progress[data-ready] .progressCue { color: #142840; }
-.progress:focus-visible { outline: 2px solid var(--ln-cyan); outline-offset: 2px; }
+.progress > span { white-space: normal; text-align: center; color: inherit; }
+.progressCue { font-size: 14px; }
 
 /* Phones: d-pad and FIRE sit in the bottom corners; progress stacks just above FIRE when there is no room between. */
 @media (max-width: 600px) {
@@ -228,17 +195,13 @@
     box-shadow: 0 -10px 24px rgba(2, 6, 14, 0.45);
   }
   .dpad { bottom: calc(16px + env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); }
-  .pad { background: rgba(244, 239, 228, 0.14); border-color: rgba(244, 239, 228, 0.75); box-shadow: none; }
-  .pad:active { background: rgba(88, 208, 234, 0.4); }
   .fire { bottom: calc(22px + env(safe-area-inset-bottom)); right: max(16px, env(safe-area-inset-right)); }
   .progress {
     left: auto; right: max(8px, env(safe-area-inset-right)); transform: none;
     bottom: calc(120px + env(safe-area-inset-bottom));
     width: 190px; max-width: 190px; min-height: 64px;
-    padding: 6px 8px; align-content: center;
-    white-space: normal; text-align: center; letter-spacing: 0.03em;
   }
-  .progressCue { letter-spacing: 0.02em; text-wrap: balance; }
+  .progressCue { text-wrap: balance; }
   .action { right: max(16px, env(safe-area-inset-right)); bottom: calc(220px + env(safe-area-inset-bottom)); }
 }
 @media (max-height: 520px) {

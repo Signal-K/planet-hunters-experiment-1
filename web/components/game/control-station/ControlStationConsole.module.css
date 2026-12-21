@@ -366,9 +366,8 @@
 
 /* A discovery is one object and one optional next action. The equipment desk is a separate view. */
 .discoveryScene { display:flex; flex-direction:column; align-items:center; overflow-y:auto; background:var(--ln-world-dusk-top); padding:76px 20px 24px; }
-.discoverySpace { position:relative; isolation:isolate; flex:1 0 200px; width:100%; max-width:680px; display:grid; place-items:center; min-height:200px; } .discoveryAction:focus-visible{ outline:3px solid var(--ln-cyan); outline-offset:5px; }
+.discoverySpace { position:relative; isolation:isolate; flex:1 0 200px; width:100%; max-width:680px; display:grid; place-items:center; min-height:200px; }
 .discoveryCopy { flex:none; width:100%; max-width:440px; display:flex; flex-direction:column; gap:12px; padding:20px 0; }
 .discoveryCopy h1 { margin:0; font:600 clamp(22px,3vw,28px)/1.25 var(--ln-font-display); overflow-wrap:anywhere; }
 .discoveryCopy p { margin:0; font:16px/1.5 var(--ln-font-body); }
-.discoveryAction { min-height:48px; border:0; border-radius:24px; padding:12px 20px; color:var(--ln-world-dusk-top); background:var(--dusk-ink); font:600 16px/1.4 var(--ln-font-body); cursor:pointer; }
 @media (orientation:landscape) and (max-height:600px) { .discoveryScene { display:grid; grid-template-columns:minmax(160px,1fr) minmax(0,1fr); gap:24px; padding-top:68px; align-content:start; } .discoverySpace { min-height:200px; } .discoveryCopy { min-width:0; } }

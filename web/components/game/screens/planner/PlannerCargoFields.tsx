@@ -38,9 +38,9 @@ export function PlannerCargoFields({
     </label>}
     {work !== 'mine' && <label>Pieces
       <div className={styles.amount}>
-        <button aria-label="Decrease amount" onClick={() => onChange({ amount: Math.max(1, amount - 1) })}>−</button>
+        <button className="ln-btn ln-btn--secondary ln-btn--icon" aria-label="Decrease amount" onClick={() => onChange({ amount: Math.max(1, amount - 1) })}>−</button>
         <input aria-label="Amount" type="number" min="1" max={requiredAmount ?? 999} step="1" value={amount} onChange={event => onChange({ amount: Number(event.target.value) })} />
-        <button aria-label="Increase amount" disabled={requiredAmount !== undefined && amount >= requiredAmount} onClick={() => onChange({ amount: amount + 1 })}>+</button>
+        <button className="ln-btn ln-btn--secondary ln-btn--icon" aria-label="Increase amount" disabled={requiredAmount !== undefined && amount >= requiredAmount} onClick={() => onChange({ amount: amount + 1 })}>+</button>
       </div>
       {requiredAmount !== undefined && requiredAmount > 0 && <span className={styles.amountHint} data-testid="planner-required-amount">Needs {requiredAmount} {catalog.minerals[mineral]?.name ?? mineral}</span>}
     </label>}

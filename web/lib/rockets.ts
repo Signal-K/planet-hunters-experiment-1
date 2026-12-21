@@ -114,6 +114,25 @@ export function rocketCompatibleWithMission(rocket: RocketModel, mission: Missio
   return rocketMissionFit(rocket, mission).every(check => check.ok)
 }
 
+/** The same three checks against the actual destination orbit, matching the launch pad rule. */
+export function rocketTargetFit(rocket: RocketModel, mission: Mission, target: Pick<Target, 'orbit'>): RocketFitCheck[] {
+  const needCargo = missionCargoNeed(mission)
+  return [
+    { key: 'cargo', label: 'Cargo', have: `${rocket.stats.cargo}U`, need: needCargo === 0 ? 'NONE' : `${needCargo}U`, ok: rocket.stats.cargo >= needCargo },
+    { key: 'orbit', label: 'Orbit', have: `ORB ${rocket.stats.maxOrbit}`, need: `ORB ${target.orbit}`, ok: rocket.stats.maxOrbit >= target.orbit },
+    { key: 'drill', label: 'Laser', have: `T${rocket.stats.drillTier}`, need: `T${mission.requires.drill_tier}`, ok: rocket.stats.drillTier >= mission.requires.drill_tier },
+  ]
+}
+
+/** A short reason why this model cannot fly the job, or null when it fits. */
+export function rocketUnfitReason(rocket: RocketModel, mission: Mission, target: Pick<Target, 'orbit'>): string | null {
+  const miss = rocketTargetFit(rocket, mission, target).find(check => !check.ok)
+  if (!miss) return null
+  if (miss.key === 'cargo') return `${rocket.name} holds ${rocket.stats.cargo}U, this job needs ${missionCargoNeed(mission)}U`
+  if (miss.key === 'orbit') return `${rocket.name} reaches orbit ${rocket.stats.maxOrbit}, this job needs orbit ${target.orbit}`
+  return `${rocket.name} has a T${rocket.stats.drillTier} laser, this job needs T${mission.requires.drill_tier}`
+}
+
 function cheapestRocket(rockets: RocketModel[]): RocketModel | undefined {
   return [...rockets].sort((a, b) => a.costFrancs - b.costFrancs || a.tier - b.tier)[0]
 }
@@ -139,13 +158,14 @@ export type RocketJobRole =
   | { kind: 'too-small'; note: string }
 
 /** `fits` is the caller's full check (mission plus destination); rockets it rejects are told why from the mission fit. */
-export function rocketJobRoles(rockets: readonly RocketModel[], mission: Mission, fits: (rocket: RocketModel) => boolean): Map<string, RocketJobRole> {
+export function rocketJobRoles(rockets: readonly RocketModel[], mission: Mission, fits: (rocket: RocketModel) => boolean, target?: Pick<Target, 'orbit'>): Map<string, RocketJobRole> {
   const fitting = rockets.filter(fits)
   const use = cheapestRocket(fitting)
   const roles = new Map<string, RocketJobRole>()
   for (const rocket of rockets) {
     if (!fitting.includes(rocket)) {
-      const miss = rocketMissionFit(rocket, mission).find(check => !check.ok)
+      const checks = target ? rocketTargetFit(rocket, mission, target) : rocketMissionFit(rocket, mission)
+      const miss = checks.find(check => !check.ok)
       const note = !miss ? 'Cannot reach this destination'
         : miss.key === 'cargo' ? `Too small: this job carries ${miss.need}`
         : miss.key === 'orbit' ? `Cannot reach ${miss.need}`

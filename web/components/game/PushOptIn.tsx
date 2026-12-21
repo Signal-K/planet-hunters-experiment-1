@@ -19,18 +19,10 @@ export function PushOptIn({ userId }: PushOptInProps) {
   if (state === 'granted') {
     return (
       <button
+        type="button"
+        className="ln-btn ln-btn--secondary"
         onClick={unsubscribe}
         disabled={loading}
-        style={{
-          padding: '8px 16px',
-          background: 'var(--ln-surface)',
-          border: '1px solid var(--ln-hairline)',
-          borderRadius: 4,
-          color: 'var(--ln-text-dim)',
-          fontSize: 11,
-          letterSpacing: '0.08em',
-          cursor: 'pointer',
-        }}
       >
         {loading ? 'WORKING…' : 'NOTIFICATIONS ON — TAP TO DISABLE'}
       </button>
@@ -39,18 +31,10 @@ export function PushOptIn({ userId }: PushOptInProps) {
 
   return (
     <button
+      type="button"
+      className="ln-btn ln-btn--primary"
       onClick={subscribe}
       disabled={loading}
-      style={{
-        padding: '8px 16px',
-        background: 'var(--ln-cyan-soft)',
-        border: '1px solid var(--ln-cyan-border)',
-        borderRadius: 4,
-        color: 'var(--ln-cyan)',
-        fontSize: 11,
-        letterSpacing: '0.08em',
-        cursor: 'pointer',
-      }}
     >
       {loading ? 'WORKING…' : 'ENABLE MISSION ALERTS'}
     </button>

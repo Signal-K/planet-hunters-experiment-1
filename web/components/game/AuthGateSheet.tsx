@@ -218,7 +218,7 @@ function AuthGateSheetPanel({ error, entry = null, allowStageGuest = false, onPl
 
           {!resetToken && (mode === 'signin' || mode === 'signup') && <div className="auth-gate__tabs" role="tablist" aria-label="Account access mode">
             {(['signin', 'signup'] as const).map(m => (
-              <button key={m} className={`auth-gate__tab${mode === m ? ' is-active' : ''}`} onClick={() => setMode(m)} role="tab" aria-selected={mode === m}>
+              <button key={m} type="button" className="auth-gate__tab ln-btn ln-btn--secondary" onClick={() => setMode(m)} role="tab" aria-selected={mode === m}>
                 {m === 'signin' ? 'Sign In' : 'Sign Up'}
               </button>
             ))}
@@ -277,7 +277,7 @@ function AuthGateSheetPanel({ error, entry = null, allowStageGuest = false, onPl
           {mode === 'signin' && !resetToken && (
             <button
               type="button"
-              className="auth-gate__reset-link"
+              className="auth-gate__reset-link ln-btn ln-btn--ghost"
               data-testid="auth-gate-forgot-password"
               disabled={submitting}
               onClick={openPasswordReset}
@@ -288,7 +288,7 @@ function AuthGateSheetPanel({ error, entry = null, allowStageGuest = false, onPl
           {(mode === 'reset' || awaitingCode) && !resetToken && (
             <button
               type="button"
-              className="auth-gate__reset-link"
+              className="auth-gate__reset-link ln-btn ln-btn--ghost"
               data-testid="auth-gate-back-to-signin"
               disabled={submitting}
               onClick={() => { setValidationError(null); setCode(''); setMode('signin') }}
@@ -319,7 +319,7 @@ function AuthGateSheetPanel({ error, entry = null, allowStageGuest = false, onPl
             type="submit"
             disabled={submitting || (needsEmail && !email.trim()) || (needsPassword && !password) || (awaitingCode && !code.trim())}
             data-testid="auth-gate-submit"
-            className="auth-gate__primary"
+            className="auth-gate__primary ln-btn ln-btn--primary ln-btn--block"
           >
             {submitting
               ? (settingPassword ? 'Saving…' : mode === 'verify' ? 'Checking…' : mode === 'reset' ? 'Sending…' : mode === 'signin' ? 'Opening program…' : 'Starting program…')
@@ -337,7 +337,7 @@ function AuthGateSheetPanel({ error, entry = null, allowStageGuest = false, onPl
 
         {isLocal && (
           <div className="auth-gate__quick">
-            <button type="button" className="auth-gate__quick-btn" data-testid="auth-gate-quick-account" disabled={submitting} onClick={handleQuickAccount}>
+            <button type="button" className="auth-gate__quick-btn ln-btn ln-btn--secondary ln-btn--block" data-testid="auth-gate-quick-account" disabled={submitting} onClick={handleQuickAccount}>
               Local: create test account
             </button>
           </div>
@@ -347,7 +347,7 @@ function AuthGateSheetPanel({ error, entry = null, allowStageGuest = false, onPl
           <div className="auth-gate__quick" data-testid="stage-guest-entry">
             <button
               type="button"
-              className="auth-gate__quick-btn"
+              className="auth-gate__quick-btn ln-btn ln-btn--secondary ln-btn--block"
               data-testid="auth-gate-play-as-guest"
               disabled={submitting}
               onClick={() => {

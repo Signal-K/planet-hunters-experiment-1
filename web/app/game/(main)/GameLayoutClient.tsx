@@ -37,6 +37,7 @@ import { useCoreLoopAnalytics } from '@/lib/hooks/useCoreLoopAnalytics'
 import { OPEN_FRIENDS_EVENT, OPEN_SETTINGS_EVENT } from '@/lib/mining/openChrome'
 import { heartbeatFriendPresence } from '@/lib/friends/client'
 import OrionidsShowerChrome from '@/components/game/orionids/OrionidsShowerChrome'
+import { useHelpOpen } from '@/lib/help/open-state'
 
 
 function GameChrome({ children }: { children: ReactNode }) {
@@ -48,6 +49,7 @@ function GameChrome({ children }: { children: ReactNode }) {
   const [orionidsEntryActive, setOrionidsEntryActive] = useState(false)
   const [devShortcuts, setDevShortcuts] = useState(false)
   const { phase: backdropSkyPhase } = useTimeOfDay()
+  const helpOpen = useHelpOpen()
 
   useEffect(() => {
     setDevShortcuts(isDevLauncherEnabled() && new URLSearchParams(window.location.search).get('dev') === '1')
@@ -366,7 +368,7 @@ function GameChrome({ children }: { children: ReactNode }) {
           {children}
 
           <ToastLayer toasts={game.toasts} onDismiss={game.dismissToast} />
-          <SurveySheet blockWhile={!!game.popup || !!coach || !!game.pendingTerritoryClaimFor || !!game.authGateOpen || settingsOpen || friendsOpen || !!game.subsurfaceView || !isSurveySafeScreen(currentScreen)} />
+          <SurveySheet blockWhile={!!game.popup || !!coach || !!game.pendingTerritoryClaimFor || !!game.authGateOpen || settingsOpen || friendsOpen || helpOpen || !!game.subsurfaceView || !isSurveySafeScreen(currentScreen)} />
 
         </div>
 

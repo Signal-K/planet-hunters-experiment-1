@@ -579,9 +579,10 @@ export interface GameActions {
   setSubsurfaceView: (v: boolean) => void
   onPickMission: (id: string, destinationId?: string, next?: 'workshop') => void
   onPickTarget: (id: string) => void
-  onPurchaseRocket: (rocketId: string) => void
+  /** `allowUnfit` lets a custom Workshop build roll out before it fits the selected job. */
+  onPurchaseRocket: (rocketId: string, options?: { allowUnfit?: boolean }) => void
   /** `pinLoadout` re-pins the current Workshop fit when the bay rolls this vehicle out again. */
-  onMoveStagedRocket: (stagedRocketId: string, options?: { pinLoadout?: boolean }) => void
+  onMoveStagedRocket: (stagedRocketId: string, options?: { pinLoadout?: boolean; allowUnfit?: boolean }) => void
   onFabricateRocketPart: (rocketId: string, componentId: string) => void
   onAssembleFabricatedRocket: (rocketId: string) => void
   onTransferToLaunchpad: () => void

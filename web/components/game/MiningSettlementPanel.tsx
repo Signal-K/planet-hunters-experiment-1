@@ -56,9 +56,9 @@ export function MiningSettlementPanel({ target, zone, siteId, player, canAct, on
           <option value="">Select a loaded rover</option>
           {loadedRovers.map((vehicle, index) => <option key={vehicle.id} value={vehicle.id}>{roverDispatchVehicleLabel(vehicle, index, loadedRovers.length)}</option>)}
         </select></label>
-        <button type="button" data-testid="establish-mining-settlement" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { if (!roverId) return; onStartRoverDispatch?.(roverId); setRoverId('') }}>Station rover · {zone} site</button>
+        <button type="button" className="ln-btn ln-btn--primary" data-testid="establish-mining-settlement" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { if (!roverId) return; onStartRoverDispatch?.(roverId); setRoverId('') }}>Station rover · {zone} site</button>
       </> : <>
-        {canAct && onLoadRover && <button type="button" onClick={onLoadRover}>Load a rover payload</button>}
+        {canAct && onLoadRover && <button type="button" className="ln-btn ln-btn--primary" onClick={onLoadRover}>Load a rover payload</button>}
       </>}
     </>}
   </section>

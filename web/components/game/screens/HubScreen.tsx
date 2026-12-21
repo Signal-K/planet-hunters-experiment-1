@@ -257,7 +257,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         })}
       </div>
       <header className={styles.hud} aria-label="Base controls">
-        <button className={styles.menuButton} type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog">Menu</button>
+        <button className={`ln-btn ln-btn--secondary ${styles.menuButton}`} type="button" onClick={() => setMenuOpen(true)} aria-haspopup="dialog">Menu</button>
         <span className={styles.balance} aria-label={`Balance ${formatCurrency(player.francs)}`}>{formatCurrency(player.francs, { compact: true })}</span>
         <div className={styles.clock}><HubClockWidget /></div>
         <div id="hub-top-right" className={styles.notifications}><NotificationBell baseNotices={statusNotices} /></div>
@@ -281,12 +281,8 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         </ol>}
       </section>
       <div className={styles.hubKeys}>
-        <button type="button" className={`inst-key inst-key--primary ${styles.hubKey}`} data-testid={sameAction ? 'base-launch-btn' : 'hub-next-cta'} onClick={openGuide}>
-          <span className="inst-key__lamp" aria-hidden="true" />{guide.cta}
-        </button>
-        {!sameAction && <button className={`inst-key ${styles.hubKey}`} type="button" data-testid="base-launch-btn" aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'} onClick={launchAction}>
-          <span className="inst-key__lamp" aria-hidden="true" />{launchLabel}
-        </button>}
+        <button type="button" className={`ln-btn ln-btn--primary ${styles.hubKey}`} data-testid={sameAction ? 'base-launch-btn' : 'hub-next-cta'} onClick={openGuide}>{guide.cta}</button>
+        {!sameAction && <button className={`ln-btn ln-btn--secondary ${styles.hubKey}`} type="button" data-testid="base-launch-btn" aria-label={player.activeMission ? 'Resume active flight' : player.pendingLaunch ? 'Continue preparing rocket' : 'Open map to plan a launch'} onClick={launchAction}>{launchLabel}</button>}
       </div>
     </footer>}
 
@@ -302,7 +298,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         </div>
       </div>
       <dl className={`inst-readout ${styles.transitEta}`}><dt>ETA</dt><dd>{transitTimeLabel}</dd></dl>
-      <button type="button" className={`inst-key inst-key--primary ${styles.transitResume}`} onClick={onResumeFlight ?? (() => onOpenScene('flight'))}><span className="inst-key__lamp" aria-hidden="true" />Jump in</button>
+      <button type="button" className={`ln-btn ln-btn--primary ${styles.transitResume}`} onClick={onResumeFlight ?? (() => onOpenScene('flight'))}>Jump in</button>
     </footer>}
 
     {help.layer}
@@ -311,9 +307,9 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         <header className={styles.agencyHeader}>
           <div className={styles.agencyHeading}><span>CONTROL STATION · AGENCY HUB</span><h2>Operations overview</h2></div>
           <nav className={styles.agencyActions} aria-label="Agency Hub destinations">
-            <button type="button" onClick={() => { setAgencyOverviewOpen(false); onOpenScene('mission-history') }}>Mission log</button>
-            <button type="button" className={styles.agencyPrimary} onClick={() => { setAgencyOverviewOpen(false); onOpenScene('missions') }}>Plan a mission</button>
-            <button type="button" onClick={() => setAgencyOverviewOpen(false)} aria-label="Close Agency Hub">Close</button>
+            <button type="button" className="ln-btn ln-btn--secondary" onClick={() => { setAgencyOverviewOpen(false); onOpenScene('mission-history') }}>Mission log</button>
+            <button type="button" className="ln-btn ln-btn--primary" onClick={() => { setAgencyOverviewOpen(false); onOpenScene('missions') }}>Plan a mission</button>
+            <button type="button" className="ln-btn ln-btn--ghost" onClick={() => setAgencyOverviewOpen(false)} aria-label="Close Agency Hub">Close</button>
           </nav>
         </header>
         <div className={styles.agencyBody}>
@@ -388,19 +384,19 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
         </div>
       </div>
       <div className={styles.launchpadActions}>
-        <button className={styles.launchpadClose} type="button" onClick={() => setLaunchpadOpen(false)} aria-label="Close launchpad details">Close</button>
-        {player.pendingLaunch && !padWorn && <button className={styles.launchpadClose} type="button" data-testid="launchpad-new-mission" onClick={() => { setLaunchpadOpen(false); onOpenScene('missions') }}>New mission</button>}
+        <button className="ln-btn ln-btn--ghost" type="button" onClick={() => setLaunchpadOpen(false)} aria-label="Close launchpad details">Close</button>
+        {player.pendingLaunch && !padWorn && <button className="ln-btn ln-btn--secondary" type="button" data-testid="launchpad-new-mission" onClick={() => { setLaunchpadOpen(false); onOpenScene('missions') }}>New mission</button>}
         {padWorn && onServiceLaunchpad
-          ? <button className={styles.launchpadPrimary} type="button" onClick={() => { setLaunchpadOpen(false); setServicingPad(true) }}>Service launchpad</button>
-          : <button className={styles.launchpadPrimary} type="button" onClick={() => { setLaunchpadOpen(false); launchAction() }}>{player.pendingLaunch ? 'Continue preparation' : player.activeMission ? 'Resume flight' : 'Plan a launch'}</button>}
+          ? <button className="ln-btn ln-btn--primary" type="button" onClick={() => { setLaunchpadOpen(false); setServicingPad(true) }}>Service launchpad</button>
+          : <button className="ln-btn ln-btn--primary" type="button" onClick={() => { setLaunchpadOpen(false); launchAction() }}>{player.pendingLaunch ? 'Continue preparation' : player.activeMission ? 'Resume flight' : 'Plan a launch'}</button>}
       </div>
     </section>}
     {menuOpen && <BaseMenuSheet onClose={() => setMenuOpen(false)} items={menuItems} />}
     {agencyTray && onUpdatePlayer && <div className={styles.choiceBackdrop}><section className={styles.choiceTray} role="dialog" aria-modal="true" aria-label="Your agency">
-      <header><h2>Your agency</h2><button onClick={() => setAgencyTray(false)}>Close</button></header>
-      <nav aria-label="Agency choices"><button aria-pressed={choiceTab === 'colour'} onClick={() => setChoiceTab('colour')}>Colours</button><button aria-pressed={choiceTab === 'landscape'} onClick={() => setChoiceTab('landscape')}>Base landscape</button></nav>
-      {choiceTab === 'colour' ? <AgencyColourPicker value={accent} onChange={setAccent} player={player} targets={targets} /> : <div className={styles.biomeChoices}>{EARTH_BIOMES.map(id => <button key={id} aria-pressed={baseBiome === id} onClick={() => setBaseBiome(id)}>{BIOME_PITCH[id].label}<small>{BIOME_PITCH[id].tagline}</small></button>)}<p>{BIOME_PITCH[baseBiome].trait} · Your first choice is free.</p></div>}
-      <button onClick={() => { onUpdatePlayer(current => choiceTab === 'colour' ? { ...current, agencyAccent: { id: accent, updatedAt: Date.now() } } : { ...current, earthBiome: baseBiome, earthBiomeChosenAt: Date.now() }); setAgencyTray(false) }}>Save {choiceTab === 'colour' ? 'agency colour' : 'base landscape'}</button>
+      <header><h2>Your agency</h2><button type="button" className="ln-btn ln-btn--ghost" onClick={() => setAgencyTray(false)}>Close</button></header>
+      <nav aria-label="Agency choices"><button type="button" className="ln-btn ln-btn--secondary" aria-pressed={choiceTab === 'colour'} onClick={() => setChoiceTab('colour')}>Colours</button><button type="button" className="ln-btn ln-btn--secondary" aria-pressed={choiceTab === 'landscape'} onClick={() => setChoiceTab('landscape')}>Base landscape</button></nav>
+      {choiceTab === 'colour' ? <AgencyColourPicker value={accent} onChange={setAccent} player={player} targets={targets} /> : <div className={styles.biomeChoices}>{EARTH_BIOMES.map(id => <button key={id} type="button" className="ln-btn ln-btn--secondary" style={{ flexDirection: 'column' }} aria-pressed={baseBiome === id} onClick={() => setBaseBiome(id)}>{BIOME_PITCH[id].label}<small>{BIOME_PITCH[id].tagline}</small></button>)}<p>{BIOME_PITCH[baseBiome].trait} · Your first choice is free.</p></div>}
+      <button type="button" className="ln-btn ln-btn--primary ln-btn--block" onClick={() => { onUpdatePlayer(current => choiceTab === 'colour' ? { ...current, agencyAccent: { id: accent, updatedAt: Date.now() } } : { ...current, earthBiome: baseBiome, earthBiomeChosenAt: Date.now() }); setAgencyTray(false) }}>Save {choiceTab === 'colour' ? 'agency colour' : 'base landscape'}</button>
     </section></div>}
     {servicingPad && onServiceLaunchpad && <ActionConfirmBar eyebrow={`Level ${agencyTier(player, 'launch')} launchpad`} title="Service the launchpad" description={`It has flown ${PAD_LAUNCHES_BETWEEN_SERVICE[agencyTier(player, 'launch') - 1]} launches since its last service and holds new ones until it is serviced. ${player.francs < PAD_SERVICE_COST ? `Needs ${formatCurrency(PAD_SERVICE_COST - player.francs)} more. ` : ''}`} confirmLabel={`Service (${formatCurrency(PAD_SERVICE_COST, { compact: true })})`} confirmDisabled={player.francs < PAD_SERVICE_COST} onConfirm={() => { onServiceLaunchpad(); setServicingPad(false) }} onDismiss={() => setServicingPad(false)} />}
   </main>

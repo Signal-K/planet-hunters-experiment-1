@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { BaseFacility, BaseFacilityLayout } from '@takeon/base-scene'
 import type { EarthBiomeId, WorldTimeGrade } from '@/lib/scene/base-world'
 import { ASSET_ROOT, skyGrade, structureSprite } from '@/lib/scene/base-site'
@@ -467,46 +467,68 @@ function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, layout: 
   }
 }
 
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
+
 /** Rebuilt Earth Base scene: animated sky, layered v7 terrain, new ground texture, structures and rocket on one canvas. */
 export function HubTerrainScene({ facilities, layout, biome, time, rocketOnPad = false, debugCoordinates = false }: HubTerrainSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const propsRef = useRef({ facilities, layout, biome, time, rocketOnPad, debugCoordinates })
   propsRef.current = { facilities, layout, biome, time, rocketOnPad, debugCoordinates }
+  const drawNowRef = useRef<((now: number) => void) | null>(null)
+  const reduceMotionRef = useRef(false)
 
-  useEffect(() => {
+  // One continuous clock for the scene: prop updates (fit changes, selection)
+  // redraw on the next frame without restarting the sky, clouds or drift.
+  useIsomorphicLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
-    let cancelled = false
     const reduceMotion = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    reduceMotionRef.current = reduceMotion
+    let cancelled = false
     let raf = 0
     const start = performance.now()
-    const frame = (now: number) => {
+    const draw = (now: number) => {
       const p = propsRef.current
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = canvas.clientWidth
       const h = canvas.clientHeight
-      if (w > 0 && h > 0) {
-        if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-          canvas.width = Math.round(w * dpr)
-          canvas.height = Math.round(h * dpr)
-        }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-        const t = reduceMotion ? 0 : (now - start) / 1000
-        drawScene(ctx, w, h, p.layout, p.facilities, p.biome, p.time, p.rocketOnPad, t, p.debugCoordinates)
+      if (w <= 0 || h <= 0) return
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr)
+        canvas.height = Math.round(h * dpr)
       }
-      if (!reduceMotion) raf = window.requestAnimationFrame(frame)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const t = reduceMotion ? 0 : (now - start) / 1000
+      drawScene(ctx, w, h, p.layout, p.facilities, p.biome, p.time, p.rocketOnPad, t, p.debugCoordinates)
     }
-    raf = window.requestAnimationFrame(frame)
+    drawNowRef.current = draw
+    // Paint the measured size in the same frame as the mount, before the browser paints.
+    draw(start)
+    const frame = (now: number) => {
+      draw(now)
+      if (!cancelled) raf = window.requestAnimationFrame(frame)
+    }
+    if (!reduceMotion) raf = window.requestAnimationFrame(frame)
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(raf)
+      drawNowRef.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
     void preload(sceneSources(biome, facilities)).then(() => {
-      if (!cancelled && reduceMotion) {
-        window.cancelAnimationFrame(raf)
-        raf = window.requestAnimationFrame(frame)
-      }
+      if (!cancelled && reduceMotionRef.current) drawNowRef.current?.(performance.now())
     })
-    return () => { cancelled = true; window.cancelAnimationFrame(raf) }
+    return () => { cancelled = true }
   }, [biome, facilities])
+
+  useEffect(() => {
+    if (reduceMotionRef.current) drawNowRef.current?.(performance.now())
+  }, [facilities, layout, biome, time, rocketOnPad, debugCoordinates])
 
   return <canvas ref={canvasRef} className={styles.canvas} data-testid="hub-terrain-canvas" data-biome={biome} data-time={time} aria-hidden="true" />
 }

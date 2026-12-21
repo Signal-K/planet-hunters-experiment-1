@@ -6,7 +6,7 @@
   inset: 0;
   /* Installed app: the desktop side panel starts below the iOS status bar. */
   padding-top: env(safe-area-inset-top, 0px);
-  z-index: 70;
+  z-index: var(--ln-z-help, 70);
   background: rgba(15, 36, 54, 0.32);
   display: flex;
   align-items: flex-end;
@@ -61,30 +61,6 @@
   line-height: 1.2;
 }
 
-.close,
-.action {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 16px;
-  cursor: pointer;
-  border-radius: 999px;
-  border: 2px solid var(--ln-cyan-border);
-  background: transparent;
-  color: var(--ln-text);
-  font-family: var(--ln-font-display);
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.close { background: var(--hs-ink); border-color: var(--hs-ink); color: var(--hs-navy); }
-
-.primary {
-  background: var(--hs-ink);
-  border-color: var(--hs-ink);
-  color: var(--hs-navy);
-}
 
 .body {
   flex: 1 1 auto;

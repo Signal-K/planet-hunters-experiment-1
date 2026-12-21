@@ -27,9 +27,9 @@ export function PlannerActionBar({
     {activeMission && <p role="status">Your current flight stays active while you plan. Reviewing this saved plan parks that flight so you can resume it later.</p>}
     <div className={styles.actionBar}>
       <footer className={styles.actions}>
-        <button data-testid="planner-save" disabled={!!issues.length} onClick={onSave}>{preparingRover ? 'Save rover plan' : 'Save plan'}</button>
+        <button className="ln-btn ln-btn--secondary" data-testid="planner-save" disabled={!!issues.length} onClick={onSave}>{preparingRover ? 'Save rover plan' : 'Save plan'}</button>
         <button
-          className={styles.primary}
+          className="ln-btn ln-btn--primary"
           data-testid="planner-review"
           aria-describedby="planner-review-status"
           disabled={!reviewReady}
