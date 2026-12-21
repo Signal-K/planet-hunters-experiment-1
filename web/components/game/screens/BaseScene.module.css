@@ -38,7 +38,7 @@
 .launchpadUpgrade span { font-weight: 500; }
 .launchpadActions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; }
 .launchpadPaused { display: grid; gap: 6px; margin-top: 10px; }
-.launchpadPaused > strong { color: #18334a; font: 800 14px var(--ln-font-display); letter-spacing: .06em; text-transform: uppercase; }
+.launchpadPaused > strong { color: #e3edf1; font: 800 14px var(--ln-font-display); letter-spacing: .06em; text-transform: uppercase; }
 .launchpadPausedActions { display: flex; flex-wrap: wrap; gap: 8px; }
 .agencyResume { min-height: 44px; padding: 0 12px; }
 .agencyBackdrop { position:absolute; z-index:80; inset:0; display:grid; place-items:center; padding:14px; background:rgba(31,43,36,.48); backdrop-filter:blur(2px); }
