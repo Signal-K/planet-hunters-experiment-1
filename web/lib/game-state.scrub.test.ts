@@ -36,6 +36,49 @@ describe('parked runs during preparation', () => {
     expect(merged.missionId).toBe('new-trip')
     expect(merged.player.pausedMissionRuns?.some(run => run.missionRunId === 'parked-run')).toBe(true)
   })
+
+  it('does not resurrect a resumed run from a stale paused copy', () => {
+    const remote = normalizeAndRepair({
+      ...DEFAULT_STATE,
+      screen: 'hub',
+      player: {
+        ...DEFAULT_STATE.player,
+        placed: ['launchpad'],
+        missionsDone: 3,
+        explorationUnlocked: true,
+        pausedMissionRuns: [{
+          key: 'parked-run',
+          activeMission: { id: mission.id, label: `Run → ${target.name}` },
+          missionId: mission.id,
+          targetId: target.id,
+          rocket: DEFAULT_STATE.rocket,
+          lastCargo: { iron: 3 },
+          missionRunId: 'parked-run',
+          missionPhase: 'delivery',
+        }],
+      },
+    })
+    const resumed = normalizeAndRepair({
+      ...remote,
+      screen: 'delivery',
+      missionId: mission.id,
+      targetId: target.id,
+      lastCargo: { iron: 3 },
+      player: {
+        ...remote.player,
+        activeMission: { id: mission.id, label: `Run → ${target.name}` },
+        missionRunId: 'parked-run',
+        missionPhase: 'delivery',
+        pausedMissionRuns: [],
+      },
+    })
+    const merged = mergeRemoteState(resumed, remote)
+    expect(merged.player.activeMission?.id).toBe(mission.id)
+    expect(merged.player.pausedMissionRuns).toEqual([])
+
+    const repaired = normalizeAndRepair({ ...resumed, player: { ...resumed.player, pausedMissionRuns: remote.player.pausedMissionRuns } })
+    expect(repaired.player.pausedMissionRuns).toEqual([])
+  })
 })
 
 describe('scrubbed runs stay scrubbed', () => {

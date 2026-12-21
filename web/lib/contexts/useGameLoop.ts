@@ -33,7 +33,7 @@ import { applyConstructionCompletion } from '@/lib/systems/ConstructionSystem'
 import { enqueueSurvey, isRepeatSurveyEligible, getMilestoneSurveyVariant } from '@/lib/surveys'
 import { captureExplorationUnlocked, captureGameEvent } from '@/lib/posthog'
 import type { Catalog } from '@/lib/catalog'
-import { missionPhaseScreen } from '@/lib/mission-resume'
+import { missionResumeScreen } from '@/lib/mission-resume'
 import type { GameState, Player, MissionRunSnapshot, StagedRocket } from '@/lib/game-types'
 import { placeProbe } from '@/lib/probes/survey-probe'
 import { completeChainRun, getShowerChain } from '@/lib/orionids/chain'
@@ -242,7 +242,7 @@ function parkOrDropActiveRun(state: GameState): GameState {
 function restoreMissionSnapshot(state: GameState, snapshot: MissionRunSnapshot): GameState {
   return {
     ...state,
-    screen: (snapshot.missionPhase as string) === 'survey' ? 'mining' : missionPhaseScreen(snapshot.missionPhase),
+    screen: missionResumeScreen(snapshot),
     missionId: snapshot.missionId,
     targetId: snapshot.targetId,
     deliveryTargetId: snapshot.deliveryTargetId,
@@ -250,7 +250,7 @@ function restoreMissionSnapshot(state: GameState, snapshot: MissionRunSnapshot):
     lastCargo: snapshot.lastCargo,
     deliveredCargo: snapshot.deliveredCargo,
     player: {
-      ...state.player,
+      ...clearActiveRunPlayer(state.player),
       activeMission: snapshot.activeMission,
       missionRunId: snapshot.missionRunId,
       missionStartedAt: snapshot.missionStartedAt,
@@ -331,7 +331,14 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     setState(s => {
       const selected = s.player.pausedMissionRuns?.find(run => run.key === key)
       if (!selected) return s
-      const current = snapshotActiveMission(s)
+      const currentRun = snapshotActiveMission(s)
+      const currentSettled = !!currentRun && isSettledMissionRun(s.player, {
+        runId: currentRun.missionRunId,
+        missionId: currentRun.missionId,
+        targetId: currentRun.targetId,
+        launchedAt: currentRun.transitStartedAt,
+      })
+      const current = currentSettled ? null : currentRun
       const pausedMissionRuns = [
         ...(s.player.pausedMissionRuns ?? []).filter(run => run.key !== key),
         ...(current ? [current] : []),

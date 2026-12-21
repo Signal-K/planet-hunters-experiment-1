@@ -88,6 +88,9 @@ export function ScreenContent(props: ScreenContentProps) {
   const missionInstance = props.game.mission
     ? missionInstanceDefinition(props.game.mission, { targetId: props.game.targetId, deliveryTargetId: props.game.deliveryTargetId, rocket: props.game.rocket })
     : null
+  // A mission only mounts in the scenes its definition allows. While a run is
+  // parked or in the background, Base and menu screens do not host it.
+  const hostsMission = !!missionInstance && missionInstance.frontmatter.scenes.includes(parentScene.kind)
   return (
     <SceneTransition sceneKey={scene.kind}>
       {/* `data-scene-rendered` is set only when the requested screen is the one the
@@ -101,7 +104,7 @@ export function ScreenContent(props: ScreenContentProps) {
         {/* SSL-35 / SSL-452: every screen renders inside the shared frame,
             labelled with the layout type its route maps to in GAME_ROUTES. */}
         <SurfaceLayout scene={parentScene}>
-          {missionInstance
+          {missionInstance && hostsMission
             ? <MissionBody definition={missionInstance.frontmatter} sceneKind={parentScene.kind} parameters={missionInstance.parameters}><ScreenBody {...props} onMapSceneChange={updateMapScene} /></MissionBody>
             : <ScreenBody {...props} onMapSceneChange={updateMapScene} />}
         </SurfaceLayout>
@@ -285,6 +288,7 @@ function ScreenBody({
           rocket={game.rocket}
           onUpdatePlayer={game.setPlayer}
           onResumeFlight={() => game.go(missionResumeScreen(game.player))}
+          onResumeRun={game.resumeMissionRun}
           onAbandonMission={game.abandonMission}
           targets={game.catalog.targets}
           rocketVariant={rocketModelForConfig(game.rocket).tier >= 2 ? 'prospector' : 'explorer'}

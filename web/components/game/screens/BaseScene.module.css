@@ -37,6 +37,10 @@
 .launchpadUpgrade p { margin-top: 4px; font-weight: 700; }
 .launchpadUpgrade span { font-weight: 500; }
 .launchpadActions { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 8px; }
+.launchpadPaused { display: grid; gap: 6px; margin-top: 10px; }
+.launchpadPaused > strong { color: #18334a; font: 800 14px var(--ln-font-display); letter-spacing: .06em; text-transform: uppercase; }
+.launchpadPausedActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.agencyResume { min-height: 44px; padding: 0 12px; }
 .agencyBackdrop { position:absolute; z-index:80; inset:0; display:grid; place-items:center; padding:14px; background:rgba(31,43,36,.48); backdrop-filter:blur(2px); }
 .agencyConsole { --agency-paper:#f0eddf; --agency-panel:#e6e2d2; --agency-ink:#263a31; --agency-green:#527461; --agency-line:#9ba995; width:min(1020px,100%); height:min(740px,calc(100dvh - 28px)); min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden; border:2px solid #657b6d; border-radius:14px; background:var(--agency-paper); color:var(--agency-ink); box-shadow:4px 4px 0 rgba(29,44,34,.35); }
 .agencyHeader { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:64px; padding:10px 16px; border-bottom:1px solid var(--agency-line); background:#d8decf; }

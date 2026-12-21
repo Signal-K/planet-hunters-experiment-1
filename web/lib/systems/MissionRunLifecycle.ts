@@ -87,6 +87,12 @@ function pausedRunKeys(run: MissionRunSnapshot): string[] {
   return [run.missionRunId, run.key].filter((key): key is string => !!key)
 }
 
+/** A run cannot be active and paused at the same time. */
+export function withoutActivePausedRuns(player: Pick<Player, 'activeMission' | 'missionRunId' | 'transitStartedAt' | 'pausedMissionRuns'>): MissionRunSnapshot[] {
+  const active = new Set(activeRunKeys(player))
+  return (player.pausedMissionRuns ?? []).filter(run => !pausedRunKeys(run).some(key => active.has(key)))
+}
+
 /** Record that a run was scrubbed, so a stale server copy cannot resurrect it. */
 export function withScrubbedRun(player: Player, keys: string[]): Player {
   const known = new Set(player.scrubbedRuns ?? [])

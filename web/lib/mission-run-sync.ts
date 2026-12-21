@@ -98,6 +98,9 @@ export function restoreInProgressRun(input: {
         queueUpdate('mission_runs', run.id, { status: 'abandoned', completed_at: new Date().toISOString() })
         return
       }
+      // A parked run stays in the save's paused list with this receipt open.
+      // Do not attach it as a second active run while it waits to be resumed.
+      if ((current.player.pausedMissionRuns ?? []).some(parked => parked.missionRunId === run.id || parked.key === run.id)) return
       const launchedAt = typeof run.launched_at === 'string' ? new Date(run.launched_at).getTime() : NaN
       const phase = run.phase === 'survey'
         ? 'mining'

@@ -51,6 +51,7 @@ interface HubScreenProps {
   onFocusBuilding: (building: string) => void
   onOpenScene: (scene: Screen) => void
   onResumeFlight?: () => void
+  onResumeRun?: (key: string) => void
   onAbandonMission?: (opts?: { confirmed?: boolean; waivePenalty?: boolean }) => void
   onPointTelescope?: (instrument: { id: string }) => void
   onDismissHubPrompt?: (key: HubPromptKey) => void
@@ -80,6 +81,7 @@ interface AgencyOrbitUnit {
   destination: string
   status: string
   image?: string
+  runKey?: string
 }
 
 function AgencyEarth() {
@@ -92,7 +94,7 @@ function AgencyEarth() {
   </span>
 }
 
-export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onResumeFlight, onAbandonMission, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
+export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdatePlayer, targets = [], onFocusBuilding, onOpenScene, onResumeFlight, onResumeRun, onAbandonMission, onServiceLaunchpad, padLanding = false, homecoming = false, homecomingRocketImage }: HubScreenProps) {
   const sceneRef = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 1, height: 1 })
   const [debugCoordinates, setDebugCoordinates] = useState(false)
@@ -200,7 +202,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
     }] : []),
     ...(player.pausedMissionRuns ?? []).map((run, index) => {
       const model = rocketModelForConfig(run.rocket)
-      return { id: run.key || `paused-flight-${index}`, name: model.name, destination: targets.find(target => target.id === run.targetId)?.name ?? run.targetId, status: run.missionPhase === 'transit' ? 'IN TRANSIT' : 'PAUSED', image: model.img }
+      return { id: run.key || `paused-flight-${index}`, name: model.name, destination: targets.find(target => target.id === run.targetId)?.name ?? run.targetId, status: run.missionPhase === 'transit' ? 'IN TRANSIT' : 'PAUSED', image: model.img, runKey: run.key }
     }),
   ]
   const instrumentUnits: AgencyOrbitUnit[] = [
@@ -340,7 +342,9 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
               {agencyOrbitUnits.map(unit => <div key={unit.id} className={styles.agencyUnitRow}>
                 {unit.image ? <img src={unit.image} alt="" /> : <span className={styles.agencyInstrumentMark} aria-hidden="true">◇</span>}
                 <span><strong>{unit.name}</strong><small>{unit.destination}</small></span>
-                <b>{unit.status}</b>
+                {unit.runKey && onResumeRun
+                  ? <button type="button" className={`ln-btn ln-btn--secondary ${styles.agencyResume}`} data-testid={`agency-resume-run-${unit.runKey}`} aria-label={`Resume paused flight to ${unit.destination}`} onClick={() => { setAgencyOverviewOpen(false); onResumeRun(unit.runKey!) }}>Resume</button>
+                  : <b>{unit.status}</b>}
               </div>)}
             </div>}
           </section>
@@ -390,6 +394,16 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
             ? <p>Level {nextPadUpgrade.level} · {nextPadUpgrade.title} · {formatCurrency(nextPadUpgrade.cost, { compact: true })}<br /><span>{nextPadUpgrade.effects}</span></p>
             : <p>Level 3 · Maximum launchpad level reached.</p>}
         </div>
+        {(player.pausedMissionRuns ?? []).length > 0 && <div className={styles.launchpadPaused} data-testid="launchpad-paused-runs">
+          <strong>Paused flights</strong>
+          <div className={styles.launchpadPausedActions}>
+            {(player.pausedMissionRuns ?? []).map(run => {
+              const destination = targets.find(target => target.id === run.targetId)?.name ?? run.targetId
+              const label = run.activeMission?.label ?? `flight to ${destination}`
+              return <button key={run.key} type="button" className="ln-btn ln-btn--secondary" data-testid={`launchpad-resume-run-${run.key}`} aria-label={`Resume paused flight: ${label}`} onClick={() => { if (!onResumeRun) return; setLaunchpadOpen(false); onResumeRun(run.key) }} disabled={!onResumeRun}>Resume {label}</button>
+            })}
+          </div>
+        </div>}
       </div>
       <div className={styles.launchpadActions}>
         <button className="ln-btn ln-btn--ghost" type="button" onClick={() => setLaunchpadOpen(false)} aria-label="Close launchpad details">Close</button>

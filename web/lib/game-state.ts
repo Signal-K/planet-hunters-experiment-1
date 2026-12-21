@@ -33,7 +33,7 @@ import { resolveConstructionState } from '@/lib/systems/ConstructionSystem'
 import { EARTH_BASE_SCOPE } from '@/lib/scene-scope'
 import { aestDateKey, type ClientBuildCompletionEvent } from '@/lib/systems/DailyEconomySystem'
 import { EMPTY_FLIGHT_PLAN } from '@/lib/systems/FlightPlanSystem'
-import { dropScrubbedRuns, dropSettledMissionRuns } from '@/lib/systems/MissionRunLifecycle'
+import { dropScrubbedRuns, dropSettledMissionRuns, withoutActivePausedRuns } from '@/lib/systems/MissionRunLifecycle'
 import { GAME_SCREENS, migrateScreenId } from '@/lib/game-screens'
 import { migrateSimplifiedSave } from '@/lib/save-migrations'
 import { sanitizeEarthBiome } from '@/lib/scene/base-world'
@@ -385,6 +385,12 @@ export function normalizeState(input: PartialSave): GameState {
       earthBiome: sanitizeEarthBiome(player.earthBiome),
       earthBiomeMoveUsed: player.earthBiomeMoveUsed === true,
       skyEventLocation: sanitizePlayerLocation(player.skyEventLocation),
+      pausedMissionRuns: withoutActivePausedRuns({
+        activeMission: normalizedPlayer.activeMission ?? null,
+        missionRunId: normalizedPlayer.missionRunId,
+        transitStartedAt: normalizedPlayer.transitStartedAt,
+        pausedMissionRuns: normalizedPlayer.pausedMissionRuns,
+      }),
   }
   return {
     ...DEFAULT_STATE,
