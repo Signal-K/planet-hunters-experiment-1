@@ -17,23 +17,22 @@ import {
   type BuilderLoadout,
   type BuilderSlotId,
 } from '@/lib/launchpad/rocketBuilder'
-import { activeVehicleFor, stagedLoadout } from '@/lib/launchpad/vehicle'
+import { activeVehicleFor } from '@/lib/launchpad/vehicle'
 import { agencyRocket } from '@/lib/rockets'
 import { structureSprite } from '@/lib/scene/base-site'
 
-/** One persistent Earth base site shared by the Workshop and the Launchpad. */
+/** One persistent Earth base site for the Workshop room and its launchpad window. */
 export const EARTH_BASE_SITE_ID = 'earth-base'
 export const EARTH_BASE_SEED = 12612
 
 /** Rocket socket inside the 672×592 gantry sprite. */
 const PAD_SOCKET = Object.freeze({ x: 360 / 672, y: 476 / 592 })
-export const ROCKET_TO_PAD = 0.73
 
 const PAD = BASE_WORLD_COORDINATES.launchpad
 const ROOM = BASE_WORLD_COORDINATES.workshop
 const PAD_PART = BASE_SCENE_PARTS.launchpad
 /** Height of the pad facility in world units, from the scene's own width/ratio. */
-export const PAD_HEIGHT_UNITS = PAD_PART.worldWidth / PAD_PART.w
+const PAD_HEIGHT_UNITS = PAD_PART.worldWidth / PAD_PART.w
 
 /** The rocket's persistent pad seat, in site world coordinates. */
 export const PAD_SEAT = Object.freeze({
@@ -213,19 +212,6 @@ export function siteFacilities(site: BaseSite): BaseFacility[] {
   return facilities
 }
 
-/** Rocket identity and pad seat for the current site. */
-export function rocketSeat(site: BaseSite): { rocketId: string; orientation: string; worldX: number; worldZ: number; elevation: number; label?: string } {
-  const rocket = siteRocket(site)
-  return {
-    rocketId: rocket?.rocketId ?? ROCKET_MODELS[0].id,
-    orientation: rocket?.orientation ?? 'east',
-    worldX: rocket?.worldX ?? PAD_SEAT.worldX,
-    worldZ: rocket?.worldZ ?? PAD_SEAT.worldZ,
-    elevation: rocket?.elevation ?? PAD_SEAT.elevation,
-    label: rocket?.label,
-  }
-}
-
 export function roomObjectX(placement: { x: number } | undefined, portrait: boolean, width: number): number {
   const frame = portrait ? ROOM_FRAME.portrait : ROOM_FRAME.landscape
   const x = placement?.x ?? ROCKET_ROOM_X
@@ -300,39 +286,6 @@ export function syncSiteVehicle(site: BaseSite, rocketId?: string, loadout?: Bui
   if (rocketId && setSiteRocket(site, rocketId, label)) changed = true
   if (loadout && syncSiteLoadout(site, loadout)) changed = true
   return changed
-}
-
-export interface LaunchSiteVehicle {
-  rocketId: string
-  loadout: BuilderLoadout
-  staged: boolean
-}
-
-/**
- * The vehicle the pad must show: the staged rocket for this mission/target
- * when one exists, otherwise the active vehicle and then the bench fit.
- */
-export function launchSiteVehicle(
-  player: Player,
-  missionId: string | null | undefined,
-  targetId: string | null | undefined,
-  fallbackModelId?: string,
-): LaunchSiteVehicle {
-  const stagedForJob = missionId && targetId
-    ? (player.stagedRockets ?? []).filter(vehicle => vehicle.missionId === missionId && vehicle.targetId === targetId)
-    : []
-  const active = activeVehicleFor(player)
-  // Prefer the staged rocket the player has selected for this job, then the
-  // active vehicle when it is one of this job's staged rockets, then the first.
-  const staged = stagedForJob.find(vehicle => vehicle.id === player.selectedStagedRocketId)
-    ?? (active ? stagedForJob.find(vehicle => vehicle.id === active.id) : undefined)
-    ?? stagedForJob[0]
-  const vehicle = staged ?? active
-  return {
-    rocketId: vehicle?.rocketId ?? fallbackModelId ?? agencyRocket(player).id,
-    loadout: staged ? stagedLoadout(staged, player) : vehicle?.loadout ?? asLoadout(player.shipCustomizerParts),
-    staged: !!staged,
-  }
 }
 
 /** Level-specific structure sprites like HubScreen, with the base manifest as fallback. */

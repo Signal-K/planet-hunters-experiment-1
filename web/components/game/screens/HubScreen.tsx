@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { layoutBaseFacilities, type BaseFacility, type BaseFacilityLayout } from '@takeon/base-scene'
+import type { BaseFacility, BaseFacilityLayout } from '@takeon/base-scene'
 import { CLIENTS, CLIENT_AFFINITY_MISSION_THRESHOLD, ROCKET_MODELS, rocketModelForConfig, type Client, type RocketConfig, type Target } from '@/lib/data'
 import { rocketPadLevel } from '@/lib/data/rockets'
 import type { Player, Screen } from '@/game-context'
@@ -15,7 +15,8 @@ import { useHelp } from '@/components/ui/useHelp'
 import { padNeedsService } from '@/lib/data/building-levels'
 import ActionConfirmBar from '@/components/game/ActionConfirmBar'
 import { PAD_LAUNCHES_BETWEEN_SERVICE, PAD_SERVICE_COST } from '@/lib/data/building-levels'
-import { agencyTier, type AgencyLevelId } from '@/lib/agency/construction-translation'
+import { agencyTier } from '@/lib/agency/construction-translation'
+import { baseFacilitiesFor, baseLayoutFor } from '@/lib/scene/base-environment'
 import styles from './BaseScene.module.css'
 import { AgencyColourPicker } from './AgencyColourPicker'
 import { BIOME_PITCH } from '@/lib/scene/biome-pitch'
@@ -61,15 +62,6 @@ interface HubScreenProps {
   homecomingRocketImage?: string
 }
 
-const BASE_FACILITY_TYPES: Record<string, string> = {
-  launchpad: 'launchpad', hangar: 'workshop', 'control-station': 'control', 'surface-silo': 'storage',
-}
-const KIND_LEVEL: Record<string, AgencyLevelId | undefined> = {
-  launchpad: 'launch', hangar: 'rocket-discounts', 'control-station': 'data-hub', 'surface-silo': 'ore-storage',
-}
-const FACILITY_LABEL: Record<string, string> = {
-  launchpad: 'Launchpad', hangar: 'Workshop', 'control-station': 'Agency hub', 'surface-silo': 'Surface storage',
-}
 const PHASES = [
   { id: 'scan', label: 'Scan' },
   { id: 'flyby', label: 'Flyby' },
@@ -127,14 +119,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
     setDebugCoordinates(new URLSearchParams(window.location.search).get('terrainDebug') === '1')
   }, [])
 
-  const facilities = useMemo<BaseFacility[]>(() => {
-    const placed = new Set(player.placed ?? [])
-    // The agency landmark is part of the starter composition, while ownership remains unchanged.
-    if (placed.has('launchpad')) placed.add('control-station')
-    return Object.entries(BASE_FACILITY_TYPES)
-      .filter(([kind]) => placed.has(kind))
-      .map(([id, type]) => ({ id, type, level: KIND_LEVEL[id] ? agencyTier(player, KIND_LEVEL[id]!) : 1, label: FACILITY_LABEL[id] }))
-  }, [player])
+  const facilities = useMemo<BaseFacility[]>(() => baseFacilitiesFor(player), [player])
 
   useEffect(() => {
     const element = sceneRef.current
@@ -154,7 +139,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
     return () => observer.disconnect()
   }, [])
 
-  const layout = useMemo<BaseFacilityLayout[]>(() => layoutBaseFacilities(size.width, size.height, facilities, { seed: 12612 }), [facilities, size.width, size.height])
+  const layout = useMemo<BaseFacilityLayout[]>(() => baseLayoutFor(size.width, size.height, facilities), [facilities, size.width, size.height])
   const selectedRocketForPad = player.stagedRockets?.find(rocket => rocket.id === player.selectedStagedRocketId)
   const rocketOnPad = !homecoming && selectedRocketForPad?.location === 'launchpad'
 

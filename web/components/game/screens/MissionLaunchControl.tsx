@@ -1,9 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
-import { LaunchPadView } from '@/components/game/LaunchPadView'
-import { useTakeOnSite } from '@/components/game/TakeOnSiteProvider'
-import { launchSiteVehicle } from '@/lib/scene/takeon-site'
+import { LaunchSiteScene } from '@/components/game/LaunchSiteScene'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { requestMissionBoardSite } from '@/lib/mission-board-nav'
@@ -31,16 +28,10 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
   primaryLabel: string
   primaryDisabled?: boolean
   rocketImage: string
-  rocketName: string
+  rocketName?: string
   modelId?: string
 }) {
   const { mission, target, player } = game
-  const takeon = useTakeOnSite()
-  const padVehicle = launchSiteVehicle(player, game.missionId, game.targetId, modelId)
-  const padLoadoutKey = JSON.stringify(padVehicle.loadout)
-  useEffect(() => {
-    takeon.syncVehicle(padVehicle.rocketId, padVehicle.loadout)
-  }, [padVehicle.rocketId, padLoadoutKey, takeon.syncVehicle]) // eslint-disable-line react-hooks/exhaustive-deps
   const jobVehicle = activeStagedRocket(player, mission?.id, target?.id)
   const staged = jobVehicle?.location === 'launchpad'
   const roverPlan = isRoverSetupPlan(mission?.customPlan, target?.id ?? '', player)
@@ -89,11 +80,12 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
         <button type="button" className="inst-key inst-key--ghost inst-key--compact" onClick={roverPlan ? returnToRoverSite : () => game.go('missions')}>{roverPlan ? `← ${target.name} site` : '← Map'}</button>
         <p data-state={headerState}><i className="inst-lamp" data-state={headerState === 'ready' ? 'on' : headerState === 'hold' ? 'warn' : 'active'} aria-hidden="true" />{headerCopy}</p>
       </header>
+      <div className={styles.preview}>
+        <LaunchSiteScene player={player} modelId={modelId} rocketImage={staged ? rocketImage : undefined} showRocket={staged} />
+      </div>
+      <div className={styles.sceneShade} aria-hidden="true" />
+      <div className={styles.siteLabel}><span>Launch site</span><strong>{staged ? rocketName : 'Empty pad'}</strong>{staged && <span>On the pad</span>}</div>
       <div className={styles.layout}>
-        <div className={styles.preview}>
-          <LaunchPadView modelId={modelId} rocketImage={staged ? rocketImage : undefined} />
-          <div className={styles.siteLabel}><span>Launch site</span><strong>{rocketName}</strong><span>{staged ? 'On the pad' : 'Not built yet'}</span></div>
-        </div>
         <section className={styles.mission} aria-label="Mission briefing">
           <div className={styles.missionBody}>
           <p className={styles.kicker}>Your trip</p>
@@ -112,7 +104,7 @@ export default function MissionLaunchControl({ game, blockedReason, launched, pr
             </button>)}
             {!staged && rocketChoices.some(choice => choice.compatible && !choice.availableVehicle) && <p className={styles.hold} data-testid="rocket-build-hint">Building charges Francs and moves the rocket to the pad.</p>}
           </section>}
-          {interior && <details className={styles.interior}><summary>View inside {rocketName}</summary><img src={interior} alt={`${rocketName} interior cutaway`} /></details>}
+          {interior && staged && rocketName && <details className={styles.interior}><summary>View inside {rocketName}</summary><img src={interior} alt={`${rocketName} interior cutaway`} /></details>}
           {blockedReason && !launched && <p className={styles.hold} role="status">{blockedReason}</p>}
           </div>
           <div className={styles.actions}>

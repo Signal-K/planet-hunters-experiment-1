@@ -9,7 +9,7 @@ import type { Player } from '@/lib/game-types'
 import { clearMissionBoardTab, pendingMissionBoardSite } from '@/lib/mission-board-nav'
 import MissionLaunchControl from './MissionLaunchControl'
 
-vi.mock('@/components/game/LaunchPadView', () => ({ LaunchPadView: () => null }))
+vi.mock('@/components/game/LaunchSiteScene', () => ({ LaunchSiteScene: () => null }))
 
 describe('Moon rover assembly handoff', () => {
   let element: HTMLDivElement | undefined

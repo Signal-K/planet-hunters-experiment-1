@@ -2,30 +2,45 @@
   position: absolute;
   z-index: 28;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
   color: var(--inst-ink);
   background-color: #0b1524;
-  background-image: repeating-linear-gradient(90deg, rgba(244, 239, 228, .035) 0, rgba(244, 239, 228, .035) 1px, transparent 1px, transparent 28px);
+}
+/* The launch site is the whole screen. The controls and briefing panel sit on top of it. */
+.preview { position: static; pointer-events: none; }
+.sceneShade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5, 11, 20, .58) 0%, rgba(5, 11, 20, 0) 15%, rgba(5, 11, 20, 0) 74%, rgba(5, 11, 20, .5) 100%),
+    linear-gradient(90deg, rgba(5, 11, 20, 0) 50%, rgba(5, 11, 20, .6) 100%);
 }
 .header {
-  position: relative;
-  z-index: 1;
-  flex: none;
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  right: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px clamp(14px, 3vw, 32px);
-  border-bottom: 1px solid var(--inst-edge);
-  background-color: var(--inst-bg);
+  padding: 12px clamp(14px, 3vw, 32px);
+  pointer-events: none;
 }
+.header > * { pointer-events: auto; }
 .header p {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--inst-edge);
+  border-radius: 2px;
+  background-color: rgba(12, 23, 39, .9);
+  box-shadow: 0 2px 0 var(--inst-shadow);
   color: var(--inst-ink);
   font: 700 14px/1.1 var(--ln-font-display);
   letter-spacing: .1em;
@@ -33,39 +48,34 @@
 }
 .header p[data-state='idle'] { color: var(--inst-dim); }
 .layout {
-  position: relative;
-  z-index: 1;
-  flex: 1 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 460px);
-  align-items: start;
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   gap: 16px;
-  padding: 12px clamp(14px, 3vw, 32px) 16px;
-}
-.preview {
-  height: clamp(300px, 58vh, 660px);
-  position: relative;
-  isolation: isolate;
+  padding: 64px clamp(14px, 3vw, 32px) clamp(16px, 3vh, 28px);
   overflow: hidden;
-  border: 1px solid var(--inst-edge);
-  border-radius: 2px;
-  background: var(--inst-well);
-  box-shadow: 0 4px 0 var(--inst-shadow);
+  pointer-events: none;
 }
+.layout > * { pointer-events: auto; }
 .siteLabel {
   position: absolute;
-  bottom: 0;
-  left: 0;
+  z-index: 3;
+  bottom: clamp(16px, 3vh, 28px);
+  left: clamp(14px, 3vw, 32px);
   display: grid;
   justify-items: start;
   gap: 2px;
   width: fit-content;
-  margin: 10px;
+  max-width: calc(100% - 2 * clamp(14px, 3vw, 32px));
   padding: 8px 10px;
   border: 1px solid var(--inst-edge);
   border-left: 3px solid var(--inst-cyan);
-  background-color: var(--inst-bg);
+  background-color: rgba(12, 23, 39, .92);
   box-shadow: 0 3px 0 var(--inst-shadow);
+  pointer-events: none;
 }
 .siteLabel span,
 .kicker {
@@ -81,18 +91,23 @@
 .mission {
   display: flex;
   flex-direction: column;
-  align-self: start;
+  width: min(100%, clamp(340px, 36vw, 430px));
+  max-height: 100%;
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   padding: 14px;
   background-color: var(--inst-panel);
   border: 1px solid var(--inst-edge);
   border-top: 2px solid var(--inst-edge-strong);
   border-radius: 3px;
-  box-shadow: 0 4px 0 var(--inst-shadow);
+  box-shadow: 0 8px 28px rgba(2, 6, 12, .5), 0 4px 0 var(--inst-shadow);
   color: var(--inst-ink);
   font-size: 14px;
 }
-.missionBody { display: flex; flex-direction: column; min-width: 0; }
+.missionBody { display: flex; flex-direction: column; flex: 0 1 auto; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(139, 232, 250, .35) transparent; }
+.missionBody::-webkit-scrollbar { width: 6px; }
+.missionBody::-webkit-scrollbar-thumb { background: rgba(139, 232, 250, .3); border-radius: 3px; }
 .kicker { display: inline-flex; align-items: center; gap: 7px; letter-spacing: .12em; }
 .mission h1 {
   margin: 8px 0 12px;
@@ -205,56 +220,35 @@
 .interior img { display: block; width: 100%; max-height: 160px; object-fit: contain; margin-top: 6px; border: 1px solid var(--inst-edge); background-color: var(--inst-well); }
 
 @media (max-width: 900px) and (orientation: portrait) {
-  .layout { grid-template-columns: 1fr; gap: 10px; align-content: start; padding: 10px 14px 14px; }
-  .preview { width: 100%; height: clamp(260px, 32vh, 420px); }
-  .mission { padding: 12px; }
+  .layout { align-items: flex-end; justify-content: stretch; gap: 0; padding: 56px 12px max(12px, env(safe-area-inset-bottom)); }
+  .mission { width: 100%; max-height: min(48vh, 560px); padding: 12px; }
   .mission dl { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .siteLabel { top: 64px; bottom: auto; left: 12px; }
 }
 @media (max-width: 700px) and (orientation: portrait) {
-  .header { padding: 8px 12px; }
-  .layout { gap: 10px; padding: 10px 12px 0; }
-  .preview { height: clamp(220px, 34vh, 420px); }
-  .mission { padding: 12px; }
+  .header { padding: 10px 12px; }
+  .header p { padding: 5px 8px; }
+  .layout { padding: 54px 12px max(10px, env(safe-area-inset-bottom)); }
+  .mission { padding: 12px; max-height: min(48vh, 560px); }
   .mission h1 { margin: 6px 0 8px; font-size: 24px; }
   .destination { padding: 6px 8px; }
   .mission dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
   .rocketChoices { margin-top: 8px; padding-top: 8px; }
   .hold { margin-top: 6px; }
-  .actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 3;
-    margin: 10px -12px 0;
-    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
-    background-color: var(--inst-panel);
-    border-top: 1px solid var(--inst-edge);
-  }
+  .siteLabel { top: 58px; left: 12px; padding: 6px 8px; }
+  .siteLabel strong { font-size: 16px; }
 }
 @media (max-height: 540px) and (orientation: landscape) {
-  .scene { overflow: hidden; }
-  .header { padding-block: 6px; }
-  .layout {
-    flex: 1 1 0;
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 46%);
-    align-items: stretch;
-    gap: 10px;
-    padding: 8px 14px 10px;
-    overflow: hidden;
-  }
-  .preview { height: auto; min-height: 0; }
-  .mission { align-self: stretch; min-height: 0; max-height: 100%; padding: 10px 12px; overflow: hidden; }
-  .missionBody { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 2px; }
+  .header { padding: 8px 14px; }
+  .header p { padding: 4px 8px; }
+  .layout { align-items: center; padding: 46px 14px 10px; }
+  .mission { width: min(46%, 430px); padding: 10px 12px; }
   .mission h1 { margin: 4px 0 6px; font-size: 22px; }
   .destination { padding: 5px 8px; }
   .mission dl { margin-top: 6px; }
   .rocketChoices { margin-top: 6px; padding-top: 6px; }
   .hold { margin-top: 5px; }
-  .actions {
-    position: static;
-    margin: 8px 0 0;
-    padding: 8px 0 0;
-    background-color: transparent;
-    border-top: 1px solid rgba(244, 239, 228, .22);
-  }
+  .actions { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(244, 239, 228, .22); }
+  .siteLabel { bottom: 10px; left: 14px; padding: 6px 8px; }
+  .siteLabel strong { font-size: 16px; }
 }

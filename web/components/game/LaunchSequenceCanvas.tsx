@@ -1,10 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import type { BuilderLoadout } from '@/lib/launchpad/rocketBuilder'
+import type { BaseEnvironmentPlayer } from '@/lib/scene/base-environment'
 import { launchArtFor, type VehicleStage } from '@/lib/launchpad/vehicle'
-import { useTakeOnSite } from '@/components/game/TakeOnSiteProvider'
-import { LaunchPadView } from './LaunchPadView'
+import { LaunchSiteScene } from './LaunchSiteScene'
 import styles from './LaunchSequence.module.css'
 
 interface Props {
@@ -12,8 +11,8 @@ interface Props {
   rocketImage: string
   /** The assembled hull. Explorer has measured stage art; other hulls use their own exterior. */
   modelId?: string
-  /** The pad vehicle's pinned fit; the launch pad reads the same site state. */
-  loadout?: BuilderLoadout
+  /** The Base that holds the launchpad. The launch site uses the Hub layout. */
+  player?: BaseEnvironmentPlayer | null
   vehicleStage?: VehicleStage
   targetName: string
   onComplete: () => void
@@ -24,12 +23,7 @@ const FADE_FROM_MS = 4_000
 export const BOOSTER_SEPARATION_MS = 2_000
 
 /** Launch is an action the player holds through the full ascent. Releasing early resets ignition. */
-export function LaunchSequenceCanvas({ rocketName, rocketImage, modelId, loadout, vehicleStage = 'stack', targetName, onComplete }: Props) {
-  const takeon = useTakeOnSite()
-  const loadoutKey = loadout ? JSON.stringify(loadout) : ''
-  useEffect(() => {
-    takeon.syncVehicle(modelId, loadout)
-  }, [modelId, loadoutKey, takeon.syncVehicle]) // eslint-disable-line react-hooks/exhaustive-deps
+export function LaunchSequenceCanvas({ rocketName, rocketImage, modelId, player, vehicleStage = 'stack', targetName, onComplete }: Props) {
   const [elapsed, setElapsed] = useState(0)
   const [holding, setHolding] = useState(false)
   const completeRef = useRef(onComplete)
@@ -93,12 +87,9 @@ export function LaunchSequenceCanvas({ rocketName, rocketImage, modelId, loadout
 
   return (
     <div className={styles.layer} data-testid="launch-sequence-stage" data-phase={elapsed < 900 ? 'countdown' : 'ascent'}>
+      <LaunchSiteScene player={player} modelId={modelId} rocketImage={rocketImage} upper={separated} burning={holding && elapsed >= 900} ascent={ascent} />
       <div aria-hidden="true" className={styles.fade} data-testid="launch-fade" style={{ opacity: fade }} />
-      <div className={styles.starfield} data-testid="launch-starfield" aria-hidden="true" />
-      <div className={styles.horizon} aria-hidden="true" />
-      <div className={styles.ignitionViewport}>
-        <LaunchPadView modelId={modelId} rocketImage={rocketImage} upper={separated} burning={holding && elapsed >= 900} ascent={ascent} />
-      </div>
+      <div className={styles.starfield} data-testid="launch-starfield" aria-hidden="true" style={{ opacity: fade * 0.85 }} />
       <p className={styles.caption} role="status"><span>{rocketName}</span><span>{phase}</span></p>
       <p className={styles.route}>Orbit → {targetName}</p>
       <button

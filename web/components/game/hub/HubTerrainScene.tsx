@@ -23,6 +23,9 @@ const CLOUDS = ['base/v7/sky/cloud-0.png', 'base/v7/sky/cloud-1.png', 'base/v7/s
 const ROCKET = 'base/kit/pad-rocket.png'
 const BALLOON = 'base/v7/world/balloon.png'
 
+/** Where the staged rocket stands on the launchpad, as fractions of the facility box. */
+export const HUB_ROCKET_BOX = { left: 0.35, top: 0.06, width: 0.30, height: 0.91 } as const
+
 const BIOME_SPRITES: Record<EarthBiomeId, { far: string[]; mid: string[]; detail: string[] }> = {
   mountains: {
     far: ['base/v7/world/escarpment-a-far.png', 'base/v7/world/escarpment-b-far.png', 'base/v7/world/escarpment-c-far.png', 'base/v7/world/escarpment-butte-far.png'],
@@ -386,10 +389,10 @@ function drawStructures(ctx: CanvasRenderingContext2D, w: number, h: number, lay
     if (item.id === 'launchpad' && rocketOnPad) {
       const rocket = image(ROCKET)
       if (rocket) {
-        const rx = item.x + item.width * 0.35
-        const ry = item.y + item.height * 0.06
-        const rw = item.width * 0.30
-        const rh = item.height * 0.91
+        const rx = item.x + item.width * HUB_ROCKET_BOX.left
+        const ry = item.y + item.height * HUB_ROCKET_BOX.top
+        const rw = item.width * HUB_ROCKET_BOX.width
+        const rh = item.height * HUB_ROCKET_BOX.height
         ctx.save()
         ctx.shadowColor = 'rgba(255,190,90,.28)'; ctx.shadowBlur = 18
         ctx.drawImage(rocket, rx, ry, rw, rh)

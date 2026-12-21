@@ -143,6 +143,23 @@ export function drawRocket(ctx: CanvasRenderingContext2D, { x, y, height, fitted
       ctx.lineTo(dx, -1.5)
       ctx.stroke()
     }
+  } else {
+    // A hull without an engine upgrade still ends in a service skirt, so it sits on its mount instead of hovering above it.
+    ctx.fillStyle = ROCKET_ART.steelDark
+    ctx.strokeStyle = ROCKET_ART.outline
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(-12, -11)
+    ctx.lineTo(-9, 0)
+    ctx.lineTo(9, 0)
+    ctx.lineTo(12, -11)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.fillStyle = ROCKET_ART.steel
+    ctx.beginPath()
+    ctx.ellipse(0, -0.8, 7.5, 1.6, 0, 0, Math.PI * 2)
+    ctx.fill()
   }
 
   const hullGrad = ctx.createLinearGradient(-12, 0, 12, 0)

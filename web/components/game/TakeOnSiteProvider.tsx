@@ -46,7 +46,7 @@ function decodeAll(images: HTMLImageElement[]): Promise<unknown> {
 
 /**
  * Holds the one Earth base site for the game session. Mounted once in the game
- * shell; the Workshop and Launchpad only read and update this instance.
+ * shell; the Workshop reads and updates this instance.
  */
 export function TakeOnSiteProvider({ children }: { children: ReactNode }) {
   const game = useGame()

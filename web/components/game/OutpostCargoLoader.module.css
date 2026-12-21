@@ -19,7 +19,7 @@
 .back { flex: none; }
 .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, .85fr); gap: clamp(14px, 2.4vw, 28px); min-height: 0; align-items: stretch; }
 .bay { position: relative; min-height: 420px; overflow: hidden; border: 1px solid #d8d0bf; border-radius: 12px; background: #e6dfd1; isolation: isolate; }
-.bay > :global([data-testid='launch-pad-closeup']) { position: absolute; inset: 0; }
+.bay > :global([data-testid='launch-site-scene']) { position: absolute; inset: 0; }
 .bayLabel { position: absolute; left: 14px; top: 14px; display: grid; gap: 2px; padding: 8px 12px; border: 1px solid #d8d0bf; border-radius: 8px; background: rgba(255, 253, 248, .92); color: #24312b; }
 .bayLabel span { color: #4b6656; font: 700 14px/1.2 var(--ln-font-body); letter-spacing: .08em; text-transform: uppercase; }
 .bayLabel strong { font: 700 16px/1.2 var(--ln-font-display); }
@@ -90,7 +90,7 @@
 @media (max-width: 860px) {
   .layout { display: block; }
   .bay { min-height: 0; margin-bottom: 18px; display: flex; flex-direction: column; }
-  .bay > :global([data-testid='launch-pad-closeup']) { position: relative; inset: auto; height: clamp(220px, 42vw, 320px); flex: none; }
+  .bay > :global([data-testid='launch-site-scene']) { position: relative; inset: auto; height: clamp(220px, 42vw, 320px); flex: none; }
   .hold { position: static; margin: 10px; background: #fffdf8; }
   .holdSlots { grid-template-columns: 1fr; }
 }
@@ -98,7 +98,7 @@
   .loader { padding: 10px 12px 16px; }
   .header { flex-wrap: wrap; }
   .bay { min-height: 0; }
-  .bay > :global([data-testid='launch-pad-closeup']) { height: 220px; }
+  .bay > :global([data-testid='launch-site-scene']) { height: 220px; }
   .kit { align-items: flex-start; flex-wrap: wrap; }
   .kitAction { margin-left: 50px; }
   .actionDeck .actions { flex-direction: column; }

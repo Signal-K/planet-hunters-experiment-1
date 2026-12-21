@@ -7,7 +7,6 @@ import {
   PART_RACK_X,
   ROOM_OBJECT_ID,
   createEarthBaseSite,
-  launchSiteVehicle,
   partObjectId,
   resetSessionEarthBaseSiteForTests,
   rocketObjectId,
@@ -23,9 +22,7 @@ import {
   type TakeOnSiteData,
 } from './takeon-site'
 import { asLoadout, BUILDER_SLOTS, installSlot } from '@/lib/launchpad/rocketBuilder'
-import { DEFAULT_STATE } from '@/lib/game-state'
 import { ROCKET_MODELS } from '@/lib/data'
-import type { Player } from '@/lib/game-types'
 
 describe('Earth base site', () => {
   it('builds one room, pad, rocket and part rack objects from the loadout', () => {
@@ -137,49 +134,4 @@ describe('Earth base site', () => {
     resetSessionEarthBaseSiteForTests()
   })
 
-  it('uses the staged rocket and its pinned loadout for the pad when one exists', () => {
-    const base = structuredClone(DEFAULT_STATE.player) as Player
-    const player: Player = {
-      ...base,
-      shipCustomizerParts: { engine: 'ion-thruster-t1' },
-      stagedRockets: [{
-        id: 'staged-1', rocketId: 'prospector', rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-        location: 'launchpad', source: 'company', missionId: 'mission-a', targetId: 'moon',
-        loadout: { engine: 'pulse-thruster-t1', booster: 'vulcan-booster-t1' },
-      }],
-      selectedStagedRocketId: 'staged-1',
-    }
-    const staged = launchSiteVehicle(player, 'mission-a', 'moon', 'explorer')
-    expect(staged.rocketId).toBe('prospector')
-    expect(staged.staged).toBe(true)
-    expect(staged.loadout).toEqual({ engine: 'pulse-thruster-t1', booster: 'vulcan-booster-t1' })
-    const fallback = launchSiteVehicle({ ...player, stagedRockets: [], selectedStagedRocketId: undefined }, 'mission-a', 'moon', 'explorer')
-    expect(fallback.rocketId).toBe('explorer')
-    expect(fallback.loadout).toEqual({ engine: 'ion-thruster-t1' })
-  })
-
-  it('uses the selected staged rocket when several are staged for the same job', () => {
-    const base = structuredClone(DEFAULT_STATE.player) as Player
-    const player: Player = {
-      ...base,
-      shipCustomizerParts: { engine: 'ion-thruster-t1' },
-      stagedRockets: [
-        {
-          id: 'staged-old', rocketId: 'explorer', rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
-          location: 'launchpad', source: 'company', missionId: 'mission-a', targetId: 'moon',
-          loadout: { engine: 'ion-thruster-t1' },
-        },
-        {
-          id: 'staged-selected', rocketId: 'prospector', rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
-          location: 'launchpad', source: 'company', missionId: 'mission-a', targetId: 'moon',
-          loadout: { engine: 'pulse-thruster-t1', booster: 'vulcan-booster-t1' },
-        },
-      ],
-      selectedStagedRocketId: 'staged-selected',
-    }
-    const selected = launchSiteVehicle(player, 'mission-a', 'moon', 'explorer')
-    expect(selected.rocketId).toBe('prospector')
-    expect(selected.loadout).toEqual({ engine: 'pulse-thruster-t1', booster: 'vulcan-booster-t1' })
-    expect(selected.staged).toBe(true)
-  })
 })

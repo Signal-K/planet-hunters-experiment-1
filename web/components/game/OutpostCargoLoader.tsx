@@ -13,7 +13,7 @@ import { ROCKET_MODELS } from '@/lib/data'
 import { rocketPadLevel } from '@/lib/data/rockets'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { rocketPrice } from '@/lib/rockets'
-import { LaunchPadView } from './LaunchPadView'
+import { LaunchSiteScene } from './LaunchSiteScene'
 import styles from './OutpostCargoLoader.module.css'
 
 const KIT = [
@@ -97,7 +97,7 @@ export default function OutpostCargoLoader({ target, zone, player, catalog, onCl
 
     <div className={styles.layout}>
       <section className={styles.bay} aria-label="TakeOn launch pad loading bay">
-        <LaunchPadView modelId={rocket.id} />
+        <LaunchSiteScene player={player} modelId={rocket.id} />
         <div className={styles.bayLabel}>
           <span>TakeOn launch pad</span>
           <strong>{rocket.name}</strong>
