@@ -187,6 +187,7 @@ export default function MissionOperationRoutes({
   const fittedLoadout = vehicle?.loadout ?? asLoadout(game.player.shipCustomizerParts)
   const landerFitted = vehicle?.landerFitted ?? !!game.player.shipCustomizerParts?.lander
   const landerName = vehicle?.landerFitted ? customizerPartById(landerPartId(vehicle.loadout) ?? '')?.name ?? 'Lander module' : undefined
+  const landerImage = landerFitted ? customizerPartById(landerPartId(fittedLoadout) ?? '')?.img : undefined
   const debriefCargo = game.deliveredCargo ?? game.lastCargo ?? {}
   const debriefIsFreeHaul = game.mission ? isFreeHaulMission(game.mission, debriefCargo) && !game.player.cargoSettledOffworld : false
   // SSL-651: a filled shower run pays its francs and keeps the fragments, so the debrief shows both and leaves them out of the sale.
@@ -312,6 +313,8 @@ export default function MissionOperationRoutes({
           mode={mode}
           landerFitted={landerFitted}
           landerName={landerName}
+          landerImage={landerImage}
+          rocketId={vehicle?.rocketId}
           startedAt={mode === 'ascend' ? game.player.landingReturnStartedAt : game.player.landingStartedAt}
           onBack={() => game.go('hub')}
           onContinue={() => {

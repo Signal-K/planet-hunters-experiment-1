@@ -20,6 +20,8 @@ interface Props {
   zone?: MissionZone
   /** Only the vehicle's fitted lander detaches. A run without one must not draw a substitute. */
   landerFitted?: boolean
+  landerImage?: string
+  rocketId?: string
   onReady?: (ready: boolean) => void
 }
 
@@ -45,7 +47,7 @@ function rng(seed0: number) {
  * No rover is passed, so Takeon draws none: a landing has no vehicle on the
  * ground yet.
  */
-export default function LandingScene({ target, progress, mode, realism = 0, zone,   landerFitted = false, onReady }: Props) {
+export default function LandingScene({ target, progress, mode, realism = 0, zone, landerFitted = false, landerImage, rocketId, onReady }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 160, h: 100 })
   const [tick, setTick] = useState(0)
@@ -118,7 +120,7 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
   const glowRim = atmo === 'none' ? 0 : lerp(1, 0.25, t)
 
   return (
-    <div ref={ref} data-target={target.id} data-lander={landerFitted ? 'fitted' : 'missing'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#02040b' }}>
+    <div ref={ref} data-target={target.id} data-rocket={rocketId ?? 'unknown'} data-lander={landerFitted ? 'fitted' : 'missing'} style={{ position: 'absolute', inset: 0, overflow: 'hidden', background: '#02040b' }}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
         {stars.map((s, i) => <circle key={i} cx={s.x * W} cy={s.y * H} r={s.s * starK} fill="#fff" opacity={s.o} />)}
       </svg>
@@ -201,53 +203,13 @@ export default function LandingScene({ target, progress, mode, realism = 0, zone
 
         <ellipse cx={padX + 2} cy={padY + 3} rx={lerp(1, 5, low)} ry={lerp(0.2, 0.9, low)} fill="#000" opacity={0.35 * low} />
 
-        {landerFitted && <g transform={`translate(${padX} ${landerY}) scale(${scale})`} data-testid="landing-lander">
+        {landerFitted && landerImage && <g transform={`translate(${padX} ${landerY}) scale(${scale})`} data-testid="landing-lander" data-rocket={rocketId ?? 'unknown'}>
           {burning && <>
             <ellipse cx={0} cy={6.5} rx={4.2 * flick} ry={6.4 * flick} fill="url(#ls-glow)" />
-            {/* Layered flame from the shared engine burn: sheath, body, hot core, each licking on its own phase. */}
-            {[['#ff5a1f', 1, 1, 0.8], ['#ff9a2e', 0.7, 0.8, 0.9], ['#ffd35c', 0.46, 0.6, 0.95], ['#fff6df', 0.24, 0.4, 1]].map(([color, w, l, opacity], layer) => (
-              <path key={layer} transform="translate(0 4.25)" d={flamePathData({ length: 9 * (0.7 + 0.3 * low), width: 4.2, time: tick * 0.04, seed: layer * 0.9 }, w as number, l as number)} fill={color as string} opacity={opacity as number} />
-            ))}
+            <path transform="translate(0 4.25)" d={flamePathData({ length: 9 * (0.7 + 0.3 * low), width: 4.2, time: tick * 0.04, seed: 0 }, 0.7, 0.8)} fill="#ff9a2e" />
           </>}
-          {/* Rear legs sit behind the hull and the descent engine. */}
-          {[-1, 1].map((d) => {
-            const ex = d * (1.8 + 2.2 * legs)
-            const ey = 4.4 + 0.6 * legs
-            return (
-              <g key={`rear-${d}`} opacity={0.55 + 0.45 * legs}>
-                <line x1={d * 1.5} y1={1.2} x2={ex} y2={ey} stroke="#4f5f74" strokeWidth="0.5" strokeLinecap="round" />
-                <ellipse cx={ex} cy={ey + 0.1} rx={0.85} ry={0.26} fill="#3c4a5c" stroke="#68788d" strokeWidth="0.18" />
-              </g>
-            )
-          })}
-          {/* Descent engine. */}
-          <path d="M-1.2 2.6L-1.9 4.2Q0 4.9 1.9 4.2L1.2 2.6Z" fill="url(#ls-hull)" stroke="#47576b" strokeWidth="0.25" />
-          <ellipse cx={0} cy={4.2} rx={1.95} ry={0.5} fill="#1a2433" stroke="#47576b" strokeWidth="0.2" />
-          {/* Lander Module T1: the Workshop part's capsule, hatch and legs. No nose cone or fins. */}
-          <path d="M-2.8 0.9C-2.8 -3.1 -1.6 -5.5 0 -5.9C1.6 -5.5 2.8 -3.1 2.8 0.9L2.8 2.4Q0 3.15 -2.8 2.4Z" fill="url(#ls-hull)" stroke="#6b7a90" strokeWidth="0.3" strokeLinejoin="round" />
-          <path d="M-2.8 0.8L-2.8 2.4Q0 3.15 2.8 2.4L2.8 0.8Q0 1.6 -2.8 0.8Z" fill="#2c3d52" />
-          <path d="M-2.8 0.8Q0 1.6 2.8 0.8" fill="none" stroke="#8fa0b4" strokeWidth="0.18" opacity="0.8" />
-          <path d="M-2.8 0.9C-2.8 -3.1 -1.6 -5.5 0 -5.9C1.6 -5.5 2.8 -3.1 2.8 0.9L2.8 2.4Q0 3.15 -2.8 2.4Z" fill="url(#ls-shade)" />
-          <path d="M-1.1 -5.1Q-1.4 -2.4 -1.1 0.7" fill="none" stroke="#6b7a90" strokeWidth="0.14" opacity="0.7" />
-          <path d="M1.4 -5.0Q1.6 -2.2 1.4 0.8" fill="none" stroke="#6b7a90" strokeWidth="0.14" opacity="0.7" />
-          <ellipse cx={0} cy={-5.1} rx={0.95} ry={0.34} fill="#31445a" stroke="#8fa0b4" strokeWidth="0.18" />
-          <path d="M-2.2 -3.4Q-1.9 -5.1 -0.6 -5.7" fill="none" stroke="#fff" strokeWidth="0.3" strokeLinecap="round" opacity="0.5" />
-          <rect x={0.95} y={-1.15} width={1.05} height={1.5} rx={0.18} fill="#2c3d52" stroke="#6b7a90" strokeWidth="0.16" />
-          <circle cx={-0.5} cy={-2.05} r={1.15} fill="#7d8da3" stroke="#47576b" strokeWidth="0.25" />
-          <circle cx={-0.5} cy={-2.05} r={0.85} fill="url(#ls-glass)" />
-          <ellipse cx={-0.85} cy={-2.35} rx={0.28} ry={0.18} fill="#fff" opacity="0.75" transform="rotate(-35 -0.85 -2.35)" />
-          {/* Front legs and foot pads, swung out as the ground nears. */}
-          {[-1, 1].map((d) => {
-            const ex = d * (2.4 + 3.2 * legs)
-            const ey = 4.7 + 0.7 * legs
-            return (
-              <g key={d} opacity={0.5 + 0.5 * legs}>
-                <line x1={d * 2.2} y1={0.6} x2={ex} y2={ey} stroke="#8fa0b4" strokeWidth="0.55" strokeLinecap="round" />
-                <line x1={d * 2.2} y1={1.1} x2={d * 2.2 + (ex - d * 2.2) * 0.62} y2={1.1 + (ey - 1.1) * 0.72} stroke="#5f6e84" strokeWidth="0.26" strokeLinecap="round" />
-                <ellipse cx={ex} cy={ey + 0.1} rx={1.15} ry={0.32} fill="#47576b" stroke="#8fa0b4" strokeWidth="0.2" />
-              </g>
-            )
-          })}
+          <ellipse cx={2} cy={8} rx={lerp(2, 5, low)} ry={lerp(0.35, 1, low)} fill="#000" opacity="0.38" />
+          <image href={landerImage} x={-8} y={-8} width={16} height={16} preserveAspectRatio="xMidYMid meet" />
         </g>}
 
         {[5, W - 5].map((gx, gi) => (

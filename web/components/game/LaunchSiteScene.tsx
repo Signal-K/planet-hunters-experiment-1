@@ -6,6 +6,7 @@ import { launchArtFor, EXPLORER_UPPER_STAGE_FRAME } from '@/lib/launchpad/vehicl
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { baseBiomeFor, baseFacilitiesFor, baseLayoutFor, type BaseEnvironmentPlayer } from '@/lib/scene/base-environment'
 import FlameCanvas from '@/components/fx/FlameCanvas'
+import { ExplorerLaunchStack } from './ExplorerLaunchStack'
 import { HUB_ROCKET_BOX, HubTerrainScene } from './hub/HubTerrainScene'
 import styles from './LaunchSiteScene.module.css'
 
@@ -82,7 +83,9 @@ export function LaunchSiteScene({ player, modelId, rocketImage, upper = false, b
         </div>}
         {upperStage
           ? <div className={styles.upperStage}><img src={art.src} alt="" className={styles.upperStageImage} /></div>
-          : <img src={art.src} alt="" className={art.rotated ? styles.rotated : styles.stacked} draggable={false} />}
+          : art.stacked
+            ? <ExplorerLaunchStack />
+            : <img src={art.src} alt="" className={art.rotated ? styles.rotated : styles.stacked} draggable={false} />}
       </div>}
     </div>
   </div>
