@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { capDpr } from '@/lib/engine/pixiDisplay'
 import { Application } from 'pixi.js'
 import { buildScrapScene, SCRAP_W, SCRAP_H } from '@/lib/pixi/scrapScene'
+import { installProvokingVertexWorkaround } from '@/lib/pixi/provokingVertexWorkaround'
 import { useIsDesktop } from '@/lib/hooks/useIsDesktop'
 import SequenceDesktopFrame from '@/components/game/SequenceDesktopFrame'
 
@@ -33,6 +34,7 @@ export function ScrapSequenceCanvas({ rocketImageSrc, onComplete }: Props) {
     canvas.style.cssText = 'display:block;width:100%;height:100%;'
     div.appendChild(canvas)
 
+    installProvokingVertexWorkaround()
     const app = new Application()
     let initialized = false
     let destroyed = false

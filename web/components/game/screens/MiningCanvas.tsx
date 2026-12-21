@@ -12,6 +12,7 @@ import { loadLandingPreview } from '@/lib/takeon/solarLandingPreview'
 import { solarMiningPalette } from '@/lib/mining/solarMiningPalette'
 import type { PlayerLocation } from '@/lib/game-types'
 import { prefersReducedMotion } from '@/lib/pixi/launchSpriteAnim'
+import { installProvokingVertexWorkaround } from '@/lib/pixi/provokingVertexWorkaround'
 import { recoilOffset } from '@/lib/engine/miningJuice'
 import { miningDebrisSpawn } from '@/lib/mining/debrisSpawn'
 import { activeDebrisPreset, DEBRIS_RESOURCE_IDS, type DebrisEventPreset } from '@/lib/data/sky-events'
@@ -137,6 +138,7 @@ export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketI
     canvas.style.cssText = 'display:block;position:absolute;inset:0;'
     parent.appendChild(canvas)
 
+    installProvokingVertexWorkaround()
     const app = new Application()
     let loop: GameLoop | null = null
     let input: InputManager | null = null

@@ -37,6 +37,7 @@ import {
   type TakeonHostEvent,
 } from '@/lib/takeon/events'
 import { scheduleLandnamPush } from '@/lib/takeon/push'
+import { installProvokingVertexWorkaround } from '@/lib/pixi/provokingVertexWorkaround'
 import styles from './TakeOnMount.module.css'
 
 export interface TakeOnFieldOrder {
@@ -446,6 +447,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
 
     async function init() {
       try {
+        installProvokingVertexWorkaround()
         const PIXI = await import('pixi.js')
         const { mountRoverGame } = await import('@takeon/pixi')
         const engine = await import('@takeon/engine')
