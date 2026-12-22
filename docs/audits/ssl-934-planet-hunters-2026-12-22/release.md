@@ -1,0 +1,100 @@
+# SSL-934 / Community Research V1 — release note (2026-12-22)
+
+Branch: `106336206/ssl-934-restore-planet-hunters-as-a-standalone` (base `cycle/12` at `daa2079a`).
+Implementation commit: `79f2ef21d6e7684b39ebd2e16876eada1f282ff5` (`79f2ef21`; this release note and its screenshots are a docs/evidence follow-up commit on the same branch).
+Hosted staging URL: **not deployed in this session** — no staging credentials or deployment authorization. All hosted staging checks below are **unverified**; local evidence is noted separately.
+
+## Short changelog
+
+- Restored **Planet Hunters** as a standalone mission: Hub menu entry after the first outpost (or legacy telescope ownership), restored `tess-discovery` screen/route/help/back handling, retired generic systems stay retired, legacy `galaxy` screen maps to `tess-discovery`.
+- Outpost → telescope launch: the Mission Board Storylines chain offers **“Launch Planet Hunters telescope”** once an outpost is placed and no telescope is owned; an existing/legacy owned or in-flight telescope keeps the mission recovered without a duplicate launch.
+- New **Planet Hunters screen**: live shared TESS subjects (`subjects` via the authenticated shared PocketBase pipeline), SVG light-curve transit marking (pointer drag and keyboard), `Possible planet` / `No transit` / `Unsure` answers, two-step confirmation, accepted / pending / rejected receipts (pending cards update when the receipt settles), history with preserved legacy records, and a “This week” research tab.
+- Practice mode is labelled **Practice · no science credit**; `training-*` answers stay on the device and never create a receipt, shared write, stamp or XP.
+- Research receipts framework (`web/lib/research/weekly.ts`, `web/lib/planet-hunters.ts`): Monday 00:00 UTC weeks, separate Game research (0/2) and Citizen science (0/2) quotas, distinct mission IDs only (repetitions/replays never fill extra slots), canonical mission ID/version/receipt ID/track/provenance, deterministic shared record ID, monotonic receipt merge, previous weeks and explicit reward blockers.
+- Offline/reconnect recovery: shared classification writes go through the existing outbox as `shared-create` (deterministic record ID); unique-constraint conflicts for `(id, user, subject)` are treated as already applied; pending receipts reconcile on sign-in, online, foreground and a 30 s timer.
+- Persistence: `player.researchRecords` added to the save schema with sanitize + remote merge; dev-only `visualFixture` is no longer persisted by `normalizeState` (so seeded/reloaded accounts always use the live feed).
+- Tests and fixtures: new unit/component tests (weekly rules, Planet Hunters rules, outbox unique replay, save merge, screen behaviour) and dev presets/scene `ui-planet-hunters` (+ `-launch`, `-locked`).
+- Honest scope limits: full Community Research V1 is **not** complete (see matrix). The weekly full reward stays **locked** with blockers shown, no Quicksilver was invented or paid, and Daily Minor Planet is labelled **Pilot · not validated**.
+
+## Checks run (local)
+
+| Check | Result |
+| --- | --- |
+| `cd web && npm run typecheck` (`next typegen && tsc --noEmit`) | pass (exit 0) |
+| Focused Vitest: `planet-hunters`, `research/weekly`, `game-state.research`, `offline/sharedCreate`, `game-screens`, `help/topics`, `mission-board-view`, `screen-layouts`, `runtimeCatalog`, `PlanetHuntersScreen`, `InstrumentFeedSystem` | 11 files / 86 tests passed |
+| `node scripts/authoring.mjs check` | 0 errors, 0 warnings, 0 stale |
+| `go version` / `go build` / `go test` preflight | **not run** in this session (no Go changes; hosted/WASM QA not attempted) |
+| GitHub Actions workflow run | **not run / unverified** (workflow not triggered per instructions) |
+
+## Local QA evidence (not hosted staging)
+
+Environment: local stack only — Next dev `:3001`, shared PocketBase `:8090`, Landnam PocketBase `:8096`; browser through the Freebuff preview origin (Playwright-backed cloud browser), viewport 432 × 693 (phone portrait).
+Account: local seed `dev-preset-ui-planet-hunters@example.com` via `web/scripts/seed-dev-presets.ts ui-planet-hunters`; its persisted state has no `visualFixture`, so the screen used the live shared feed.
+Data: three local-only QA subjects created in the local shared `subjects` collection (`QA934000001`/TOI 934.01, `QA934000002`/TOI 934.02, `QA934000003`/TOI 934.03) with synthetic light curves shaped like TESS subjects. **These are local QA rows, not production or live TESS ingest.** No production test submissions were made.
+Network fault injection: to exercise the offline path without stopping the local stack, client `fetch` for `subject_classifications` was rejected, `navigator.onLine` was set false and the `offline` event was dispatched; reconnection restored `fetch`, set `onLine` true and dispatched `online`. This is a client-edge failure simulation, not a physical network disconnect.
+
+Observed results:
+
+1. **Rendered scenes (stage presets):** `ui-planet-hunters` (classify card with visual fixture and legacy history), `ui-planet-hunters-launch` (outpost operating, telescope not launched), `ui-planet-hunters-locked` (build an outpost first) all rendered without app errors. Scene `planet-hunters` is registered in `shared/authoring/qa/scenes.json` and the generated registry. Screenshots: [stage-classify.png](stage-classify.png), [stage-launch.png](stage-launch.png), [stage-locked.png](stage-locked.png).
+2. **Signed-in live submission (accepted):** signed in through the real auth sheet; live feed showed `TOI 934.01` (2 of 2 after a prior classification); keyboard-marked one dip (13.76–16.30 d), answered `Possible planet`, confirmed. UI showed **ACCEPTED — Classification accepted**. Server check: shared `subject_classifications` row `wa7wfv6pdote5c5` (`user=3oqqu28psh7wthi`, `subject=a8x3etlcejtxuiz`, `verdict=planet`, `dip_markers=[15.03]`); Landnam save held receipt `planet-hunters:v1:a8x3etlcejtxuiz` as `accepted` with `sharedRecordId`. Screenshot: [live-classify.png](live-classify.png).
+3. **History + legacy preservation:** history showed `TOI 934.01` accepted, seeded accepted `answered-subject-002`, and `legacy-subject-001` as **Legacy record · preserved** (count 3). Screenshot: [live-history.png](live-history.png).
+4. **Offline pending → reconnect accepted:** with the client-edge offline simulation, answered `No transit` on `TOI 934.02`. UI showed **PENDING CONFIRMATION**, outbox held one `shared-create` op (`id=3qlntsmb1ga93mc`), shared server had no row for that subject, and the Landnam receipt was `pending`. After restoring the network and dispatching `online`, the outbox drained (0 items), shared row `3qlntsmb1ga93mc` was created once, the receipt became `accepted`, and history showed accepted. Screenshot pending: [live-pending-offline.png](live-pending-offline.png). A second repeat on `TOI 934.03` confirmed the pending result card itself flips to **ACCEPTED** when the receipt settles (no reload). Screenshot: [live-recovered.png](live-recovered.png).
+5. **Duplicate / exactly-once check:** after three live submissions the shared collection held exactly 3 rows (one per subject; no duplicate per retry/reconnect) and the save held 4 accepted receipts (1 seeded + 3 new) with no duplicate receipt IDs. The seeded + new Planet Hunters records dedupe to **1/2 Citizen science** for the week (distinct mission IDs; repeat observations stay in history without filling a second slot).
+6. **Practice:** answered the simulated practice curve (`Unsure`). UI showed **PRACTICE · NO SCIENCE CREDIT — Practice complete**. Saved locally as `training-tess-toi-7001`; no receipt, no shared row, weekly counter stayed 0/2 · 1/2.
+7. **“This week” tab:** shows week of 2026-12-21, reset countdown, Game research 0/2, Citizen science 1/2 (accepted `planet-hunters`), pending/rejected lines when present, reward **locked** with specific blockers (game missions not open, Daily Minor Planet pilot, Quicksilver rules not approved), opportunity cards with “why it matters”, and previous weeks. Screenshot: [live-week.png](live-week.png).
+
+Not exercised locally:
+
+- Rejection shown live in the browser (reconcile rule “shared read succeeds with no row and nothing queued → rejected” is covered by unit tests; no real pipeline rejection was staged).
+- Mission Board Storylines UI click-through of “Launch Planet Hunters telescope” and the actual launch flight (program chain offer is unit-tested; launch card and router target the Storylines tab; the live launch flight was not replayed in this session).
+- Desktop and landscape layouts, touch drag marking (keyboard marking and phone-portrait rendering were exercised; pointer handler is implemented).
+- Real TESS subject rows, real review-pipeline acceptance/rejection, and multi-device overlap.
+
+## Acceptance matrix
+
+| Area | Requirement | Status | Evidence / notes |
+| --- | --- | --- | --- |
+| SSL-934 Planet Hunters | Outpost → launch telescope in Earth orbit; standalone mission; Hubble-free flow | Implemented; local unit + stage render; launch flight **unverified** | `runtimeCatalog.ts`, `mission-board-view.ts` (`programChain`), `mission-board-view.test.ts`; stage launch card |
+| SSL-934 | Real TESS light-curve access, transit marking, no-transit, unsure | Implemented; local stage + live-feed QA with local TESS-shaped rows; real TESS rows **unverified** | `PlanetHuntersScreen.tsx`, `tess-subjects.ts` |
+| SSL-934 | Accepted / pending / rejected receipts, offline/reconnect recovery, previous classifications preserved | Implemented; local browser verified accepted and pending→accepted (injected network fault); rejection **unit-tested only** | `usePlanetHunterActions.ts`, `pbOutbox.ts`, `live-*.png`; hosted staging **unverified** |
+| SSL-934 | Training/practice labelled, no science credit; candidate ≠ confirmed exoplanet | Implemented; local verified | Practice QA; `planet-hunters.ts`, `InstrumentFeedSystem.ts` |
+| Weekly counter | Monday–Sunday UTC; separate 2/2 game + 2/2 science; distinct missions only; history kept | Implemented; unit-tested; live local week tab verified | `research/weekly.ts`, `weekly.test.ts` |
+| Receipts/passport data | Canonical mission ID/version/receipt ID/timestamp/track/agency/provenance; exactly-once merge; legacy non-destructive | Implemented (data + history list); passport UI **not implemented** | `weekly.ts`, `planet-hunters.ts`, `game-state.ts` |
+| Weekly reward / Quicksilver | Full reward requires 2+2; one Quicksilver per agency/week exactly once; ledger/pricing | **Blocked** on product decision; no payout invented; gate shows blockers | No approved Quicksilver weekly rules, ledger or pricing exist in repo; full reward stays locked |
+| Mission Board + debrief counters | Show 0/2 + 0/2, remaining opportunities, pending vs accepted, reset, previous weeks, why it matters | **Partial**: Planet Hunters “This week” tab does this; Mission Board/debrief integration **not implemented** | Blocked by missing open 2+2 missions for full display |
+| Expeditions (SSL-965/981/986/988/991) | Site survey + supply traverse on real terrain, manifests, shared discoveries, engine validation | **Not implemented** | Opportunity cards labelled “Not open yet”; needs terrain/manifest/replay work |
+| Second science mission (SSL-966/946/979) | Daily Minor Planet with real image sequences, verified source/licence/protocol | **Blocked / pilot only** | Explicit pilot card; full weekly reward gated until validated |
+| Events & replays (SSL-968/939/993) | Orionids/Geminids research links, preview/live/ended/replay, approved replay pricing | **Not implemented** | Needs approved pricing/exclusive reward/compensation rules and event-window audit |
+| Community weekly question & aggregate | One meaningful weekly question with real aggregates | **Not implemented** | No fabricated totals shown |
+| Retirement protections (SSL-933/953) | Keep generic Data Hub, Community Site, Spaceport, retired instruments retired; keep legacy data readable | Implemented; tests pass | `game-screens.ts`, `GameScreenRouter.tsx`, `game-screens.test.ts`, `help/topics.test.ts` |
+| Hosted staging acceptance (all 7 journeys) | Deploy to authorized staging, real browser journeys, isolated QA data, screenshots | **Unverified** | No staging credentials/deployment authorization; local evidence only |
+| Go 1.27.x / WASM preflight | Version/build/test preflight and matching `wasm_exec.js` | **Not run** | No Go changes; no hosted build attempted |
+
+## Specific remaining product/data/access decisions
+
+1. **Hosted staging access:** staging deploy authorization/credentials and isolated staging QA accounts + shared data (TESS-shaped subjects, acceptance/rejection fixtures) so the 7 acceptance journeys can be run on hosted staging.
+2. **Second science mission (Daily Minor Planet):** approve the genuine image-sequence source, licence, attribution, recipient/acceptance protocol, quality checks and continuing supply. Until then it stays a labelled pilot and the 2/2 citizen-science gate (and full weekly reward) remains closed.
+3. **Quicksilver weekly reward:** approve the exact rule/value, currency ledger and payout/reconciliation mechanism for “one Quicksilver per agency per week” (including late acceptance and rollover handling). No payout is currently configured.
+4. **Event replays (SSL-941/761):** approve replay pricing, exclusive reward rule and compensation policy for missed-badge cases; confirm Orionids/Geminids UTC windows and which existing Phaethon flyby content is reusable.
+5. **Expedition scope:** confirm first expedition body (Titan shoreline vs Moon fallback), versioned manifest fields (seed, zone, terrain fingerprint, engine build, sampling, vehicle/payload) and who owns controlled engine replay validation.
+6. **Passport UI (SSL-967):** approve illustration assets and private-still storage rules for dated seals (optional, no auto-upload), plus where weekly stamps surface in Mission Log/debrief.
+
+## Ticket mapping for later Linear updates
+
+| Ticket | What this branch delivers | What remains |
+| --- | --- | --- |
+| SSL-934 | Standalone Planet Hunters restored; outpost-gated telescope offer; live shared TESS feed; marking/verdicts; receipts; practice; history; local rendered + live/recovery QA | Hosted staging QA; real TESS review rows; live launch flight click-through; rejection live check |
+| SSL-974 | Telescope launch step in Storylines after first outpost; launch state helpers; local stage render of unlaunched state | End-to-end deploy/recover actual TESS result on hosted staging |
+| SSL-945 / SSL-964 | Canonical receipt schema + IDs, monotonic merge, exactly-once shared create and weekly summary data | Dated passport seals/graphics, private stills and Mission Log integration |
+| SSL-967 | Planet Hunters history and weekly tab as interim record view | Approved paper passport UI and seal illustrations |
+| SSL-966 / SSL-946 / SSL-979 | Daily Minor Planet pilot card and gated 2/2 reward | Verified data source/protocol; actual moving-object workflow |
+| SSL-941 / SSL-761 | Weekly quotas, distinct-mission rule, reward blocker display, repeat-safe history | Quicksilver ledger/payout; event replays and approved pricing |
+| SSL-968 / SSL-939 / SSL-993 | Weekly reset/rollover logic and previous-week grouping in data layer | Event research integration; full 2+2 week rehearsal; hosted QA |
+| SSL-965 / SSL-981 / SSL-986 / SSL-988 / SSL-991 | Not started (labelled not open in weekly tab) | Expeditions, manifests, shared discoveries, replay validation |
+| SSL-928 | Weekly summary data available to debrief | Debrief UI counters/passport presentation |
+| SSL-933 / SSL-953 | Retired systems remain retired; legacy classifications/screens preserved; `galaxy` → `tess-discovery`; tests cover retirement | Validate on hosted staging |
+
+## Evidence files
+
+All screenshots in this folder are unedited captures of the local app/preview browser:
+`stage-classify.png`, `stage-launch.png`, `stage-locked.png`, `live-classify.png`, `live-history.png`, `live-pending-offline.png`, `live-recovered.png`, `live-week.png`.
