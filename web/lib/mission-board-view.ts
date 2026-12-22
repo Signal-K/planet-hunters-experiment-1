@@ -27,6 +27,8 @@ import { isOwnProgramMission } from '@/lib/data/mission-primers'
 import { formatCurrency } from '@/lib/format'
 import { hasFlybyMission, missionLocationGate } from '@/lib/mission-order'
 import { WSW_EVENT_IDS, WSW_RANGE_LABEL, isWorldSpaceWeekUpcoming, wswBanner, wswChipsForMission } from '@/lib/wsw'
+import { TRANSIT_TELESCOPE_MISSION_ID } from '@/lib/runtimeCatalog'
+import { planetHuntersTelescopeOwned } from '@/lib/planet-hunters'
 
 export type ProgramStepState = 'done' | 'current' | 'available' | 'locked'
 export type ProgramStepKind = 'instrument' | 'mining' | 'prospecting' | 'focus'
@@ -126,6 +128,23 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
       id: mission.id, title: mission.title, detail: mission.programReward?.outcome ?? mission.brief,
       brief: mission.brief, lockLine: gateLine,
       state: completed ? 'done' : gateLine ? 'locked' : 'available', kind: 'instrument',
+    })
+  }
+
+  // SSL-934: once an outpost is placed, offer the Planet Hunters telescope launch
+  // until the agency owns a telescope (or already has that flight in progress).
+  const transitTelescope = missionById(catalog, TRANSIT_TELESCOPE_MISSION_ID)
+  const telescopeFlightOpen = player.activeMission?.id === TRANSIT_TELESCOPE_MISSION_ID
+    || (player.pausedMissionRuns ?? []).some(run => run.missionId === TRANSIT_TELESCOPE_MISSION_ID)
+  if (transitTelescope && player.firstOutpostPlacedAt && !planetHuntersTelescopeOwned(player) && !telescopeFlightOpen) {
+    steps.push({
+      id: transitTelescope.id,
+      title: transitTelescope.title,
+      detail: transitTelescope.programReward?.outcome ?? transitTelescope.brief,
+      brief: transitTelescope.brief,
+      lockLine: free ? null : (transitTelescope.unlockAt ?? 'Build an outpost'),
+      state: free ? 'available' : 'locked',
+      kind: 'instrument',
     })
   }
 

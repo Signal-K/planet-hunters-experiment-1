@@ -8,6 +8,7 @@ import type { SceneScope } from './scene-scope'
 import type { ClientBuildCompletionEvent, DailyEconomySnapshot } from './systems/DailyEconomySystem'
 import type { FlightPlanProgress } from './systems/FlightPlanSystem'
 import type { FlightPlanEvent, TrainingTryId } from './systems/FlightPlanSystem'
+import type { PlanetHunterSubmitResult } from '@/lib/planet-hunters'
 
 /** SSL-751: the Homecoming split, as the debrief ledger reads it. The silo share is already settled. */
 export interface HomeSettlement {
@@ -107,6 +108,7 @@ export type Screen =
   | 'rocket-buy'
   | 'launchpad'
   | 'mission-history'
+  | 'tess-discovery'
 
 // Screens that render a physical place in the game world (or a step in a
 // mission run through one) get the full, edge-to-edge viewport on desktop —
@@ -131,6 +133,7 @@ export const LOCATION_SCREENS: ReadonlySet<Screen> = new Set<Screen>([
   // Mission Log is a tray over the still-mounted Base (SSL-347), so the Base
   // must keep its full-viewport frame while the tray is open.
   'mission-history',
+  'tess-discovery',
 ])
 
 export type MissionPhase = 'transit' | 'landing' | 'mining' | 'delivery' | 'scanning' | 'debrief'
@@ -433,6 +436,8 @@ export interface Player {
   researchStampProjects?: Record<string, Partial<Record<import('@/lib/research/stamps').StampKind, string>>>
   researchFirstStamps?: Record<string, { kind: import('@/lib/research/stamps').StampKind; at: number }>
   researchPassportWeeks?: Record<string, import('@/lib/research/passport').PassportWeek>
+  /** Community Research V1 receipts: one dated record per completion, keyed by receipt id. */
+  researchRecords?: Record<string, import('@/lib/research/weekly').ResearchRecord>
   researchStamps?: Record<string, ('classification' | 'survey' | 'discovery-mission' | 'event' | 'exchange-sale' | 'contract-run' | 'price-alert' | 'gift' | 'review' | 'probe-observation' | 'launch')[]>
   /** Community research path locked for one UTC week (SSL-694). Resets when the week changes. */
   /** Where each launched telescope was pointed this week (the sky asks again every Monday). */
@@ -633,6 +638,10 @@ export interface GameActions {
   sendFriendGift: (recipientId: string, mineral: string) => Promise<void>
   unlockBlueprint: (blueprintId: string, costFrancs?: number, costXP?: number, costMaterials?: Record<string, number>) => void
   researchLanding: () => void
+  /** SSL-934: save one Planet Hunters verdict, queue it for the shared pipeline and return its receipt status. */
+  classifyPlanetHunter: (subjectId: string, verdict: TessVerdict, ranges?: TransitRange[]) => Promise<PlanetHunterSubmitResult>
+  /** SSL-934: match pending Planet Hunters receipts against the shared pipeline and the outbox. */
+  reconcilePlanetHunterReceipts: () => Promise<void>
   toasts: Toast[]
   addToast: (message: string, kind?: Toast['kind'], options?: { sticky?: boolean }) => void
   dismissToast: (id: string) => void

@@ -19,6 +19,7 @@ export const LOGICAL_BACK: Record<Screen, Screen> = {
   'rocket-buy': 'targets',
   fab: 'hub',
   'mission-history': 'hub',
+  'tess-discovery': 'hub',
   flight: 'hub',
   landing: 'hub',
   mining: 'hub',

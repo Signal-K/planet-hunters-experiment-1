@@ -80,6 +80,7 @@ export const GAME_ROUTES = [
   { path: '/game/hangar', screen: 'hangar', surface: 'planet-surface' },
   { path: '/game/launchpad', screen: 'launchpad', surface: 'planet-surface' },
   { path: '/game/mission-history', screen: 'mission-history', surface: 'planet-surface' },
+  { path: '/game/tess-discovery', screen: 'tess-discovery', surface: 'planet-surface' },
 
   // Dev-only
   { path: '/game/launcher', surface: 'dev', dev: true },

@@ -1,0 +1,288 @@
+import type { Player } from '@/lib/game-types'
+import type { TessCandidate, TessClassification, TessVerdict, TransitRange } from '@/lib/data'
+import { TRAINING_ID_PREFIX } from '@/lib/visual-fixtures'
+import {
+  PLANET_HUNTERS_MISSION_ID as RESEARCH_PLANET_HUNTERS_ID,
+  researchWeekKey,
+  sanitizeResearchRecords,
+  upsertResearchRecord,
+  type ResearchReceiptStatus,
+  type ResearchRecord,
+} from '@/lib/research/weekly'
+
+/** Canonical mission identity for the standalone Planet Hunters citizen-science mission. */
+export const PLANET_HUNTERS_MISSION_ID = RESEARCH_PLANET_HUNTERS_ID
+export const PLANET_HUNTERS_MISSION_VERSION = 1
+export const PLANET_HUNTERS_TRACK = 'science' as const
+export const PLANET_HUNTERS_PROVENANCE = 'planet-hunters:tess'
+
+export type PlanetHunterSubmitStatus = 'accepted' | 'pending' | 'rejected' | 'practice' | 'existing' | 'error'
+
+export interface PlanetHunterSubmitResult {
+  ok: boolean
+  status: PlanetHunterSubmitStatus
+  receiptId: string | null
+  message: string
+}
+
+type TelescopePlayer = Pick<Player, 'transitSatelliteLaunchedAt' | 'deepSpaceTelescopeLaunchedAt' | 'deepSpaceTelescopeBuilt'>
+type AccessPlayer = Partial<TelescopePlayer> & Pick<Player, 'firstOutpostPlacedAt'>
+
+/** True once the player owns an orbiting space telescope (new or legacy saves). */
+export function planetHuntersTelescopeOwned(player: Partial<TelescopePlayer>): boolean {
+  return !!(player.transitSatelliteLaunchedAt || player.deepSpaceTelescopeLaunchedAt || player.deepSpaceTelescopeBuilt)
+}
+
+/**
+ * Planet Hunters opens after the first outpost is placed. A returning player who
+ * already launched a telescope keeps access even when the old outpost timestamp
+ * is missing, so legacy work is never locked away.
+ */
+export function planetHuntersUnlocked(player: AccessPlayer): boolean {
+  return !!player.firstOutpostPlacedAt || planetHuntersTelescopeOwned(player)
+}
+
+export function isPracticeSubjectId(subjectId: string): boolean {
+  return subjectId.startsWith(TRAINING_ID_PREFIX)
+}
+
+/** One receipt per subject: retries and multiple devices resolve to the same id. */
+export function planetHuntersReceiptId(subjectId: string): string {
+  return `${PLANET_HUNTERS_MISSION_ID}:v${PLANET_HUNTERS_MISSION_VERSION}:${subjectId}`
+}
+
+/** Previously classified subjects are never offered again, including after sync. */
+export function planetHunterCandidates(
+  candidates: TessCandidate[],
+  player: Pick<Player, 'tessClassifications'>,
+): TessCandidate[] {
+  return candidates.filter(candidate => !player.tessClassifications?.[candidate.id])
+}
+
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+/** Normalizes [x1, x2] transit marks to sorted, rounded, non-empty ranges. */
+export function cleanTransitRanges(ranges: readonly TransitRange[] | undefined): TransitRange[] {
+  if (!Array.isArray(ranges)) return []
+  return ranges
+    .map(range => {
+      const a = Number(range?.x1)
+      const b = Number(range?.x2)
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return null
+      const x1 = round3(Math.min(a, b))
+      const x2 = round3(Math.max(a, b))
+      return x2 > x1 ? { x1, x2 } : null
+    })
+    .filter((range): range is TransitRange => !!range)
+    .sort((a, b) => a.x1 - b.x1)
+}
+
+/**
+ * subject_classifications.dip_markers is a JSON array of single x positions, so
+ * each marked range is submitted as its rounded midpoint.
+ */
+export function dipMarkersForRanges(ranges: readonly TransitRange[] | undefined): number[] {
+  return cleanTransitRanges(ranges).map(range => round3((range.x1 + range.x2) / 2))
+}
+
+export function verdictRequiresMarks(verdict: TessVerdict): boolean {
+  return verdict === 'planet'
+}
+
+export function validatePlanetHunterVerdict(
+  verdict: TessVerdict,
+  ranges: readonly TransitRange[] | undefined,
+): { ok: true; ranges: TransitRange[] } | { ok: false; error: string } {
+  if (verdict !== 'planet' && verdict !== 'not_planet' && verdict !== 'unsure') {
+    return { ok: false, error: 'Choose possible planet, no transit or unsure.' }
+  }
+  const cleaned = cleanTransitRanges(ranges)
+  if (verdict === 'planet' && cleaned.length === 0) {
+    return { ok: false, error: 'Mark at least one dip before answering Possible planet.' }
+  }
+  return { ok: true, ranges: cleaned }
+}
+
+/** Deterministic PocketBase record id (15 lowercase alphanumerics) for one user's verdict on one subject. */
+export function classificationRecordId(userId: string, subjectId: string): string {
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  let out = ''
+  for (const seed of [`${userId}:${subjectId}`, `${subjectId}:${userId}`]) {
+    let hash = 2166136261
+    for (let i = 0; i < seed.length; i += 1) {
+      hash ^= seed.charCodeAt(i)
+      hash = Math.imul(hash, 16777619)
+    }
+    for (let i = 0; i < 10 && out.length < 15; i += 1) {
+      hash ^= hash >>> 13
+      hash = Math.imul(hash, 0x5bd1e995)
+      hash ^= hash >>> 15
+      out += alphabet[(hash >>> 0) % alphabet.length]
+    }
+  }
+  return out.slice(0, 15).padEnd(15, 'a')
+}
+
+/**
+ * Saves the first verdict for a subject. A later verdict never replaces the
+ * first one and never grants duplicate rewards.
+ */
+export function recordPlanetHunterClassification<T extends Pick<Player, 'tessClassifications' | 'satelliteTargetId'>>(
+  player: T,
+  subjectId: string,
+  verdict: TessVerdict,
+  ranges: readonly TransitRange[] | undefined,
+  submittedAt: number,
+): { player: T; first: boolean } {
+  if (!subjectId || !Number.isFinite(submittedAt) || player.tessClassifications?.[subjectId]) {
+    return { player, first: false }
+  }
+  const record: TessClassification = {
+    subjectId,
+    verdict,
+    ranges: cleanTransitRanges(ranges),
+    submittedAt,
+  }
+  return {
+    player: {
+      ...player,
+      tessClassifications: { ...(player.tessClassifications ?? {}), [subjectId]: record },
+      ...(player.satelliteTargetId === subjectId ? { satelliteTargetId: null } : {}),
+    },
+    first: true,
+  }
+}
+
+/** Adds the pending research receipt for a real (non-practice) Planet Hunters verdict. */
+export function addPlanetHunterReceipt<T extends Pick<Player, 'researchRecords'>>(
+  player: T,
+  input: { subjectId: string; verdict: TessVerdict; completedAt: number; sharedRecordId?: string | null },
+): { player: T; receiptId: string } {
+  const receiptId = planetHuntersReceiptId(input.subjectId)
+  const record: ResearchRecord = {
+    receiptId,
+    missionId: PLANET_HUNTERS_MISSION_ID,
+    missionVersion: PLANET_HUNTERS_MISSION_VERSION,
+    track: PLANET_HUNTERS_TRACK,
+    completedAt: input.completedAt,
+    weekKey: researchWeekKey(input.completedAt),
+    status: 'pending',
+    title: 'Planet Hunters',
+    subjectId: input.subjectId,
+    verdict: input.verdict,
+    provenance: PLANET_HUNTERS_PROVENANCE,
+    ...(input.sharedRecordId ? { sharedRecordId: input.sharedRecordId } : {}),
+  }
+  return { player: upsertResearchRecord(player, record), receiptId }
+}
+
+export function planetHunterReceipt(
+  player: Pick<Player, 'researchRecords'>,
+  subjectId: string,
+): ResearchRecord | null {
+  return sanitizeResearchRecords(player.researchRecords)[planetHuntersReceiptId(subjectId)] ?? null
+}
+
+/** True while any real Planet Hunters verdict is waiting for shared-pipeline confirmation. */
+export function hasPendingPlanetHunterReceipts(player: Pick<Player, 'researchRecords'>): boolean {
+  return Object.values(sanitizeResearchRecords(player.researchRecords)).some(record =>
+    record.missionId === PLANET_HUNTERS_MISSION_ID && record.status === 'pending' && !!record.subjectId && !isPracticeSubjectId(record.subjectId))
+}
+
+/** Moves one Planet Hunters receipt to a new status; accepted can never be downgraded. */
+export function setPlanetHunterReceiptStatus<T extends Pick<Player, 'researchRecords'>>(
+  player: T,
+  subjectId: string,
+  status: ResearchReceiptStatus,
+  options: { at?: number; reason?: string } = {},
+): T {
+  const receiptId = planetHuntersReceiptId(subjectId)
+  const existing = sanitizeResearchRecords(player.researchRecords)[receiptId]
+  if (!existing) return player
+  if (existing.status === status && (status === 'pending' || existing.resolvedAt)) return player
+  if (existing.status === 'accepted' && status !== 'accepted') return player
+  return upsertResearchRecord(player, {
+    ...existing,
+    status,
+    ...(status === 'pending' ? {} : { resolvedAt: options.at ?? Date.now() }),
+    ...(options.reason ? { reason: options.reason } : {}),
+  })
+}
+
+/**
+ * Reconciles pending Planet Hunters receipts against the shared pipeline:
+ * - the user's own server row exists -> accepted
+ * - no server row yet and the write is still queued -> stays pending
+ * - the shared read succeeded, there is no row and nothing is queued -> rejected
+ */
+export function reconcilePlanetHunterReceipts<T extends Pick<Player, 'researchRecords'>>(
+  player: T,
+  options: { acceptedSubjects: ReadonlySet<string>; queuedSubjects: ReadonlySet<string>; now?: number },
+): T {
+  const now = options.now ?? Date.now()
+  let next = player
+  for (const record of Object.values(sanitizeResearchRecords(player.researchRecords))) {
+    if (record.missionId !== PLANET_HUNTERS_MISSION_ID || record.status !== 'pending' || !record.subjectId) continue
+    if (isPracticeSubjectId(record.subjectId)) continue
+    if (options.acceptedSubjects.has(record.subjectId)) {
+      next = setPlanetHunterReceiptStatus(next, record.subjectId, 'accepted', { at: now })
+    } else if (!options.queuedSubjects.has(record.subjectId)) {
+      next = setPlanetHunterReceiptStatus(next, record.subjectId, 'rejected', {
+        at: now,
+        reason: 'The shared pipeline did not accept this observation.',
+      })
+    }
+  }
+  return next
+}
+
+function hashString(text: string): number {
+  let hash = 2166136261
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
+}
+
+function seededNoise(seed: number, index: number): number {
+  let h = seed ^ Math.imul(index + 1, 0x374b9eb9)
+  h ^= h >>> 16
+  h = Math.imul(h, 0x2205c0b1)
+  h ^= h >>> 15
+  h = Math.imul(h, 0x846ca68b)
+  h ^= h >>> 16
+  return (h >>> 0) / 0xffffffff - 0.5
+}
+
+/**
+ * Deterministic synthetic light curve for practice and dev fixtures only.
+ * Never sent to the shared pipeline and never given science credit.
+ */
+export function syntheticLightcurve(
+  seedText: string,
+  options: { days?: number; pointCount?: number; periodDays?: number; transitEpoch?: number; depthPpm?: number } = {},
+): NonNullable<TessCandidate['lightcurvePoints']> {
+  const days = options.days ?? 27
+  const pointCount = options.pointCount ?? 270
+  const period = Math.max(0.5, options.periodDays ?? 4.38)
+  const epoch = options.transitEpoch ?? 0.72
+  const depth = (options.depthPpm ?? 910) / 1_000_000
+  const halfWidth = Math.min(period * 0.18, 0.09)
+  const seed = hashString(seedText)
+  const points: NonNullable<TessCandidate['lightcurvePoints']> = []
+  for (let i = 0; i < pointCount; i += 1) {
+    const x = (i / (pointCount - 1)) * days
+    let y = 1 + seededNoise(seed, i) * 0.00018
+    const phase = ((x - epoch) % period + period) % period
+    const distance = Math.min(phase, period - phase)
+    if (distance < halfWidth) {
+      const shape = Math.cos((distance / halfWidth) * (Math.PI / 2)) ** 2
+      y -= depth * shape
+    }
+    points.push({ x: round3(x), y: Number(y.toFixed(6)) })
+  }
+  return points
+}

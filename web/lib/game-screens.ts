@@ -19,6 +19,7 @@ const SCREEN_LIST: Partial<Record<Screen, true>> = {
   hangar: true,
   'rocket-buy': true,
   'mission-history': true,
+  'tess-discovery': true,
 }
 
 export const GAME_SCREENS: readonly Screen[] = Object.keys(SCREEN_LIST) as Screen[]
@@ -29,7 +30,7 @@ export const GAME_SCREENS: readonly Screen[] = Object.keys(SCREEN_LIST) as Scree
  * `migrateScreenId`. `galaxy` was TESS classification; `transit` was the rocket
  * flight (the transit telescope is a different thing).
  */
-export const LEGACY_SCREEN_IDS: Readonly<Record<string, Screen>> = { intro: 'missions', galaxy: 'hub', transit: 'flight', launchpad: 'missions', 'mission-planner': 'missions', 'narrative-ledger': 'hub', 'rocket-workshop': 'hangar', 'instrument-hub': 'hub', 'tess-discovery': 'hub', 'asteroid-discovery': 'hub', 'saturn-storm-search': 'hub', 'radio-meteors': 'hub', 'probe-scan': 'hub', 'probe-watch': 'hub', 'sky-pointing': 'hub', 'community-research': 'hub' }
+export const LEGACY_SCREEN_IDS: Readonly<Record<string, Screen>> = { intro: 'missions', galaxy: 'tess-discovery', transit: 'flight', launchpad: 'missions', 'mission-planner': 'missions', 'narrative-ledger': 'hub', 'rocket-workshop': 'hangar', 'instrument-hub': 'hub', 'asteroid-discovery': 'hub', 'saturn-storm-search': 'hub', 'radio-meteors': 'hub', 'probe-scan': 'hub', 'probe-watch': 'hub', 'sky-pointing': 'hub', 'community-research': 'hub' }
 
 export function migrateScreenId<T>(screen: T): T | Screen {
   return typeof screen === 'string' && Object.prototype.hasOwnProperty.call(LEGACY_SCREEN_IDS, screen) ? LEGACY_SCREEN_IDS[screen] : screen
@@ -47,7 +48,7 @@ export function gameScreenParams(): { screen: Screen }[] {
  */
 export const RETIRED_SCREENS = [
   'hub-subsurface', 'build', 'market', 'refinery', 'launchpad', 'mission-planner',
-  'narrative-ledger', 'rocket-workshop', 'instrument-hub', 'tess-discovery',
+  'narrative-ledger', 'rocket-workshop', 'instrument-hub',
   'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan',
   'probe-watch', 'sky-pointing', 'community-research',
 ] as const

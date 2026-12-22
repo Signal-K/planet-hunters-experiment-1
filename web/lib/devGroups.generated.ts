@@ -87,6 +87,7 @@ export const DEV_GROUPS: DevGroup[] = [
       { key: "telescope-hub", label: "Telescope hub", hint: "", stage: "free-ops" },
       { key: "telescope-fab", label: "Telescope fab", hint: "", stage: "free-ops" },
       { key: "telescope-debrief", label: "Telescope debrief", hint: "", stage: "free-ops" },
+      { key: "ui-planet-hunters", label: "Planet Hunters", hint: "Classify a shared TESS light curve from the orbiting Planet Hunters telescope, review previous classifications, and check the weekly research counters.", stage: "free-ops" },
     ],
   },
   {

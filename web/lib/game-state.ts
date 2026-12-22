@@ -11,6 +11,7 @@ import { sanitizeGroundTelescopeLevels } from './ground-telescope-upgrades'
 import { mergeCraftServicedAt, mergeStormDays } from '@/lib/agency/condition'
 import { mergeClientSales } from './client-sales'
 import { mergeStamps, sanitizeStamps } from '@/lib/research/stamps'
+import { mergeResearchRecords, sanitizeResearchRecords } from '@/lib/research/weekly'
 import { applyMergedLedger } from './sync/ledger'
 import { mergeRoverDispatchJobs, sanitizeRoverDispatchJobs } from './systems/RoverDispatchSystem'
 import { mergeMiningSettlements, mergeOutposts, outpostsForPlayer, sanitizeMiningSettlements } from './systems/MiningSettlementSystem'
@@ -178,6 +179,9 @@ function normalizeCompletedMissions(value: unknown): CompletedMissionRecord[] {
 }
 
 export function normalizeState(input: PartialSave): GameState {
+  // visualFixture is a dev-preset-only switch: it must never be persisted into
+  // a real save (a seeded or reloaded account would bypass the live feed).
+  const { visualFixture: _visualFixture, ...savedInput } = input
   const player: Partial<Player> = migrateSimplifiedSave(migrateLegacyContractorFields(input.player ?? {}) as Record<string, unknown>) as Partial<Player>
   // Read the retired flag once so existing saves keep their earned access; the
   // normalized state below stores only explorationUnlocked.
@@ -361,7 +365,7 @@ export function normalizeState(input: PartialSave): GameState {
   const pinnedStagedRockets = stagedRockets.map(vehicle => vehicle.loadout
     ? vehicle
     : { ...vehicle, loadout: asLoadout(player.shipCustomizerParts) })
-  const repairedPlayer: Player = { ...DEFAULT_STATE.player, ...normalizedPlayer, roverDispatchJobs: sanitizeRoverDispatchJobs(player.roverDispatchJobs), outposts: outpostsForPlayer(player.outposts, player.firstOutpostPlacedAt, player.landedSites), miningSettlements: sanitizeMiningSettlements(player.miningSettlements), agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), missionsDone, explorationUnlocked, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
+  const repairedPlayer: Player = { ...DEFAULT_STATE.player, ...normalizedPlayer, roverDispatchJobs: sanitizeRoverDispatchJobs(player.roverDispatchJobs), outposts: outpostsForPlayer(player.outposts, player.firstOutpostPlacedAt, player.landedSites), miningSettlements: sanitizeMiningSettlements(player.miningSettlements), agencyLaunches: mergeAgencyLaunches(player.agencyLaunches, undefined), missionPlans: sanitizeMissionPlans(player.missionPlans), deliveryReceipts: sanitizeDeliveryReceipts(player.deliveryReceipts), rocketLivery: sanitizeLivery(player.rocketLivery), researchRocketParts: earnedRocketParts(player), probeObservations: mergeProbeObservations(player.probeObservations), missionsDone, explorationUnlocked, flightPlan, completedMissions, clientStructures, clientBuildEvents, placed: placedList, groundTelescopeGrandfathered: typeof player.groundTelescopeGrandfathered === 'boolean' ? player.groundTelescopeGrandfathered : placedList.includes('ground-telescope'), groundTelescopeLevels: sanitizeGroundTelescopeLevels(player.groundTelescopeLevels), padLaunches: typeof player.padLaunches === 'number' && Number.isFinite(player.padLaunches) ? Math.max(0, Math.floor(player.padLaunches)) : 0, placementPlots, researchXP, unlockedBlueprints, tessClassifications, asteroidClassifications, saturnClassifications, moonSurveyCharts, badges: reconciledFinds.badges ?? badges, orionidsFinds: reconciledFinds.orionidsFinds ?? {}, meteoriteMastery: reconciledFinds.meteoriteMastery ?? 0, fireball2026CaughtAt: sanitizeFireballCaughtAt(player.fireball2026CaughtAt), fireballSpotter: sanitizeFireballSpotter(player.fireballSpotter), orionidsFragments: fragmentsFromSave(player.orionidsFragments, sanitizeNightCatches(player.orionidsNightCatches)?.count), orionidsLookedUpAt: typeof player.orionidsLookedUpAt === 'number' && Number.isFinite(player.orionidsLookedUpAt) ? player.orionidsLookedUpAt : null, orionidsNightCatches: sanitizeNightCatches(player.orionidsNightCatches), roverTerrainClassifications, discoveredExoplanetTargets, instrumentDigestNotifiedOn, researchStamps: sanitizeStamps(player.researchStamps), researchFirstStamps: sanitizeFirstStamps(player.researchFirstStamps), researchPassportWeeks: mergePassportWeeks(player.researchPassportWeeks, undefined), researchRecords: sanitizeResearchRecords(player.researchRecords), dismissedHubPrompts, transitSatelliteLevel, deepSpaceTelescopeLevel,
       orionidsEventStage,
       // A run has crossed the launch boundary. If an older/stale save carries
       // both flags, the active run wins so the Hub cannot render "Ready" or
@@ -394,7 +398,7 @@ export function normalizeState(input: PartialSave): GameState {
   }
   return {
     ...DEFAULT_STATE,
-    ...input,
+    ...savedInput,
     screen,
     missionId,
     targetId,
@@ -747,6 +751,7 @@ export function mergeRemoteState(current: GameState, remoteState: PartialSave): 
   for (const day of new Set([...Object.keys(remoteState.player?.researchStampProjects ?? {}), ...Object.keys(current.player.researchStampProjects ?? {})])) merged.player.researchStampProjects[day] = { ...remoteState.player?.researchStampProjects?.[day], ...current.player.researchStampProjects?.[day] }
   merged.player.researchFirstStamps = mergeFirstStamps(current.player.researchFirstStamps, remoteState.player?.researchFirstStamps)
   merged.player.researchPassportWeeks = mergePassportWeeks(current.player.researchPassportWeeks, remoteState.player?.researchPassportWeeks)
+  merged.player.researchRecords = mergeResearchRecords(current.player.researchRecords, remoteState.player?.researchRecords)
   merged.player.missionPlans = sanitizeMissionPlans({ ...remoteState.player?.missionPlans, ...current.player.missionPlans })
   merged.player.deliveryReceipts = sanitizeDeliveryReceipts({ ...remoteState.player?.deliveryReceipts, ...current.player.deliveryReceipts })
   merged.player.roverDispatchJobs = mergeRoverDispatchJobs(current.player.roverDispatchJobs, remoteState.player?.roverDispatchJobs)

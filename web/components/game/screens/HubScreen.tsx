@@ -30,6 +30,7 @@ import { SCENE_NAMES } from '@/lib/ui-strings'
 import { agencyRocket } from '@/lib/rockets'
 import { nextStep } from '@/lib/next-step'
 import { useResearchPassport } from '@/lib/research/useResearchPassport'
+import { planetHuntersTelescopeOwned, planetHuntersUnlocked } from '@/lib/planet-hunters'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { BatteryCharging, Building2, Gem, Orbit, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
 import MapPlanet3D from './MapPlanet3D'
@@ -236,6 +237,13 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   }
   const affinityValue = (id: string) => Math.max(0, player.clientMissions?.[id] ?? 0)
   const menuItems: BaseMenuItem[] = [
+    ...(planetHuntersUnlocked(player) ? [{
+      id: 'planet-hunters',
+      icon: 'research' as const,
+      label: 'Planet Hunters',
+      detail: planetHuntersTelescopeOwned(player) ? 'Classify space telescope light curves' : 'Launch a telescope, then classify light curves',
+      onSelect: () => { setMenuOpen(false); onOpenScene('tess-discovery') },
+    }] : []),
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Calls, requests, gifts and visits', onSelect: openFriends },
     ...(onUpdatePlayer ? [{ id: 'appearance', icon: 'settings' as const, label: 'Agency appearance', detail: 'Choose colours and base landscape', onSelect: () => { setAccent(player.agencyAccent?.id ?? 'blue'); setAgencyTray(true) } }] : []),
     { id: 'settings', icon: 'settings', label: 'Settings', detail: 'Sound, display and account', onSelect: openSettings },

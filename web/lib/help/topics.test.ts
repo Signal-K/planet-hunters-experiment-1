@@ -24,7 +24,7 @@ describe('help topic registry (SSL-432)', () => {
   })
 
   it('does not expose retired science topics', () => {
-    for (const screen of ['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research']) {
+    for (const screen of ['instrument-hub', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research']) {
       expect(getHelpTopic(screen as never)).toBeNull()
     }
     expect(getHelpTopic('flight')?.title).toBe('In flight')

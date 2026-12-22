@@ -27,6 +27,7 @@ import { useGameLoop } from '@/lib/contexts/useGameLoop'
 import { useGamePersistence } from '@/lib/contexts/useGamePersistence'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
 import { useEconomyActions } from '@/lib/contexts/useEconomyActions'
+import { usePlanetHunterActions } from '@/lib/contexts/usePlanetHunterActions'
 import { applyResearchLanding } from '@/lib/systems/LandingSystem'
 import { claimFriendGift as claimFriendGiftRequest, sendFriendGift as sendFriendGiftRequest } from '@/lib/friends/client'
 import { giftAmount } from '@/lib/friends/giftRules'
@@ -299,6 +300,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
 
   const persistence = useGamePersistence(stageGuestMode)
   const loop    = useGameLoop({ stateRef, setState, catalog: runtimeCatalog, addToast: ui.addToast, persistence })
+  const planetHunters = usePlanetHunterActions({ stateRef, setState, addToast: ui.addToast })
   useEffect(() => {
     if (!hydrated || isPreview.current) return
     loop.onAdvanceRoverDispatch(Date.now())
@@ -558,6 +560,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       resolveSurveyScan: loop.resolveSurveyScan,
       unlockBlueprint: loop.unlockBlueprint,
       researchLanding,
+      classifyPlanetHunter: planetHunters.classifyPlanetHunter,
+      reconcilePlanetHunterReceipts: planetHunters.reconcilePlanetHunterReceipts,
       claimFriendGift,
       sendFriendGift,
       // Tutorial
