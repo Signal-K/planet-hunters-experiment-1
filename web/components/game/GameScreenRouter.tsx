@@ -408,6 +408,7 @@ function ScreenBody({
           onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
           onClassify={game.classifyPlanetHunter}
           onReconcile={game.reconcilePlanetHunterReceipts}
+          onAim={game.aimPlanetHunterTelescope}
         />
       )
 

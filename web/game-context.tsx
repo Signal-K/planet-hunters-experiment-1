@@ -562,6 +562,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       researchLanding,
       classifyPlanetHunter: planetHunters.classifyPlanetHunter,
       reconcilePlanetHunterReceipts: planetHunters.reconcilePlanetHunterReceipts,
+      aimPlanetHunterTelescope: planetHunters.aimPlanetHunterTelescope,
       claimFriendGift,
       sendFriendGift,
       // Tutorial

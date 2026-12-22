@@ -90,14 +90,15 @@ export function landmarkNear(aim: SkyAim, within = 8): Landmark | null {
   return best
 }
 
-function formatRa(ra: number): string {
-  const hours = wrapRa(ra) / 15
-  const h = Math.floor(hours)
-  const m = Math.floor((hours - h) * 60)
+export function formatRa(ra: number): string {
+  // One degree of right ascension is four minutes of time.
+  const totalMinutes = Math.round(wrapRa(ra) * 4) % 1440
+  const h = Math.floor(totalMinutes / 60)
+  const m = totalMinutes % 60
   return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m`
 }
 
-function formatDec(dec: number): string {
+export function formatDec(dec: number): string {
   const d = Math.round(clampDec(dec))
   return `${d < 0 ? '−' : '+'}${Math.abs(d)}°`
 }

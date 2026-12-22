@@ -1026,12 +1026,13 @@ function fixture(name: string): Partial<GameState> | null {
 
     // SSL-934: Planet Hunters standalone mission (classify, history, weekly counters).
     case 'ui-planet-hunters':
+    case 'ui-planet-hunters-aim':
     case 'ui-planet-hunters-launch':
     case 'ui-planet-hunters-locked': {
       const now = Date.now()
       const day = 86_400_000
       const outposted = name !== 'ui-planet-hunters-locked'
-      const launched = name === 'ui-planet-hunters'
+      const launched = name === 'ui-planet-hunters' || name === 'ui-planet-hunters-aim'
       const weekStart = Date.parse(`${weekKey(now)}T00:00:00Z`)
       const acceptedAt = Math.max(weekStart + 60_000, now - 3_600_000)
       const answeredId = 'answered-subject-002'
@@ -1044,6 +1045,7 @@ function fixture(name: string): Partial<GameState> | null {
           transitSatelliteLaunchedAt: launched ? now - day : null,
           deepSpaceTelescopeBuilt: launched,
           deepSpaceTelescopeLaunchedAt: launched ? now - day : null,
+          telescopeAim: name === 'ui-planet-hunters' ? { transit: { week: weekKey(now), aim: { ra: 291, dec: 44 } } } : undefined,
           tessClassifications: launched ? {
             'legacy-subject-001': { subjectId: 'legacy-subject-001', verdict: 'not_planet', ranges: [], submittedAt: now - 40 * day },
             [answeredId]: { subjectId: answeredId, verdict: 'planet', ranges: [{ x1: 0.7, x2: 0.82 }], submittedAt: acceptedAt },

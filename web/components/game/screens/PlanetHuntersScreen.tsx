@@ -14,6 +14,7 @@ import {
   isPracticeSubjectId,
   planetHunterCandidates,
   planetHunterReceipt,
+  planetHunterWeeklyAim,
   planetHuntersTelescopeOwned,
   planetHuntersUnlocked,
   syntheticLightcurve,
@@ -21,6 +22,7 @@ import {
   type PlanetHunterSubmitStatus,
 } from '@/lib/planet-hunters'
 import { weeklyResearchSummary, type ResearchReceiptStatus } from '@/lib/research/weekly'
+import { LANDMARKS, formatDec, formatRa } from '@/lib/research/sky-map'
 import OrbitalScene, { type OrbitSceneMode } from './planet-hunters/OrbitalScene'
 import ScopePlot, { PLOT_PAD, PLOT_W, VIEW_W, boundsFor } from './planet-hunters/ScopePlot'
 import styles from './PlanetHuntersScreen.module.css'
@@ -32,6 +34,7 @@ interface PlanetHuntersScreenProps {
   onOpenProgram: () => void
   onClassify: (subjectId: string, verdict: TessVerdict, ranges?: TransitRange[]) => Promise<PlanetHunterSubmitResult>
   onReconcile: () => Promise<void>
+  onAim: (aim: { ra: number; dec: number }) => void
 }
 
 type Panel = 'classify' | 'history' | 'week'
@@ -128,6 +131,7 @@ export default function PlanetHuntersScreen({
   onOpenProgram,
   onClassify,
   onReconcile,
+  onAim,
 }: PlanetHuntersScreenProps) {
   const help = useHelp('tess-discovery')
   const [panel, setPanel] = useState<Panel>('classify')
@@ -147,6 +151,8 @@ export default function PlanetHuntersScreen({
   const [nowTick, setNowTick] = useState(() => Date.now())
   const dragStartRef = useRef<number | null>(null)
   const screenRef = useRef<HTMLElement | null>(null)
+  const displayRef = useRef<HTMLDivElement | null>(null)
+  const wasAimedRef = useRef<boolean | null>(null)
   const confirmSubmitRef = useRef<HTMLButtonElement | null>(null)
   const resultRef = useRef<HTMLElement | null>(null)
   const verdictRefs = useRef<Record<TessVerdict, HTMLButtonElement | null>>({ planet: null, not_planet: null, unsure: null })
@@ -279,12 +285,32 @@ export default function PlanetHuntersScreen({
   }, [currentCandidate?.id, practiceMode])
 
   const summary = useMemo(() => weeklyResearchSummary(player, nowTick), [player, nowTick])
+  // The telescope locks onto one patch of sky per UTC week (same key as research).
+  const weeklyAim = useMemo(() => planetHunterWeeklyAim(player, nowTick), [player, nowTick])
+  const patchName = weeklyAim?.name ?? null
+  const patchSeed = practiceMode ? 'training-field' : weeklyAim?.seed ?? `week-${summary.week}`
+  const aimedThisWeek = weeklyAim != null
   const historyRecords = useMemo(
     () => Object.values(player.tessClassifications ?? {})
       .filter(record => record && typeof record.subjectId === 'string')
       .sort((a, b) => b.submittedAt - a.submittedAt),
     [player.tessClassifications],
   )
+
+  // Locking the weekly aim replaces the chooser with the scope. Bring the top
+  // rail back into view and move focus into the display so keyboard and
+  // screen-reader users land on the new observation instead of the page body.
+  useEffect(() => {
+    const wasAimed = wasAimedRef.current
+    wasAimedRef.current = aimedThisWeek
+    if (wasAimed !== false || !aimedThisWeek || practiceMode) return
+    const timer = window.setTimeout(() => {
+      const el = screenRef.current
+      if (el && typeof el.scrollTo === 'function') el.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      displayRef.current?.focus({ preventScroll: true })
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [aimedThisWeek, practiceMode])
 
   const clampDay = useCallback((day: number): number => {
     if (!bounds) return day
@@ -469,7 +495,8 @@ export default function PlanetHuntersScreen({
 
   const sceneMode: OrbitSceneMode = !unlocked ? 'locked' : practiceMode ? 'practice' : !telescopeOwned ? 'launch' : 'active'
   const practiceDone = practiceMode && !!trainingRecord
-  const observationActive = unlocked && (telescopeOwned || practiceMode) && !result && (practiceMode || (feedState === 'ready' && !!currentCandidate))
+  const observationActive = unlocked && (telescopeOwned || practiceMode) && !result
+    && (practiceMode || (aimedThisWeek && feedState === 'ready' && !!currentCandidate))
   const controlsDisabled = busy || practiceDone
   const showCursor = plotFocused || pendingStart != null || dragCurrent != null
   const pendingRange = pendingStart != null && bounds
@@ -485,8 +512,15 @@ export default function PlanetHuntersScreen({
         <div className={styles.scopeHead}>
           <div className={styles.scopeTarget}>
             <span className={styles.scopeKicker}>
-              {practice ? 'Training curve' : 'Shared observation'}
-              {!practice && remaining.length > 0 ? ` · ${candidates.length - remaining.length + 1} of ${candidates.length}` : ''}
+              {practice ? (
+                'Training curve'
+              ) : (
+                <>
+                  <span className={styles.scopePatch} data-testid="planet-hunters-aim">{patchName}</span>
+                  {' · Shared observation'}
+                  {remaining.length > 0 ? ` · ${candidates.length - remaining.length + 1} of ${candidates.length}` : ''}
+                </>
+              )}
             </span>
             <h2>{observationLabel}</h2>
             <p className={styles.scopeMeta}>
@@ -525,21 +559,33 @@ export default function PlanetHuntersScreen({
               </span>
               <span className={styles.tapeHint}>Drag across the curve to mark a dip · keyboard: arrows, Enter</span>
             </div>
-            <div className={styles.tapeKeys}>
+            <div className={styles.markKeys}>
               <button
                 type="button"
-                className={`${styles.key} ${styles.keySmall}`}
+                className={`${styles.key} ${styles.padKey} ${styles.padCream}`}
                 data-testid="planet-hunters-undo-mark"
                 disabled={done || busy || ranges.length === 0 || pendingVerdict != null}
                 onClick={() => setRanges(previous => previous.slice(0, -1))}
-              >Undo mark</button>
+              >
+                <span className={styles.keyLed} aria-hidden="true" />
+                <span className={styles.padKeyText}>
+                  <span className={styles.padKeyLabel}>Undo mark</span>
+                  <span className={styles.padKeySub}>Remove last dip</span>
+                </span>
+              </button>
               <button
                 type="button"
-                className={`${styles.key} ${styles.keySmall}`}
+                className={`${styles.key} ${styles.padKey} ${styles.padCyan}`}
                 data-testid="planet-hunters-clear-marks"
                 disabled={done || busy || pendingVerdict != null || (ranges.length === 0 && pendingStart == null)}
                 onClick={() => { setRanges([]); setPendingStart(null) }}
-              >Clear marks</button>
+              >
+                <span className={styles.keyLed} aria-hidden="true" />
+                <span className={styles.padKeyText}>
+                  <span className={styles.padKeyLabel}>Clear marks</span>
+                  <span className={styles.padKeySub}>Remove all dips</span>
+                </span>
+              </button>
             </div>
           </div>
         )}
@@ -578,6 +624,32 @@ export default function PlanetHuntersScreen({
       </section>
     )
   }
+
+  const renderAimChooser = () => (
+    <section className={styles.aimChooser} data-testid="planet-hunters-aim-picker">
+      <span className={styles.scopeKicker}>This week&apos;s sky patch</span>
+      <h2>Point the telescope</h2>
+      <p className={styles.scopePrompt}>Choose where PH-1 looks this week. Shared anomalies arrive in your feed through the week for you to classify. The aim locks until Monday 00:00 UTC.</p>
+      <div className={styles.aimGrid}>
+        {LANDMARKS.map(landmark => (
+          <button
+            key={landmark.id}
+            type="button"
+            className={`${styles.key} ${styles.aimKey}`}
+            data-testid={`planet-hunters-aim-${landmark.id}`}
+            onClick={() => onAim({ ra: landmark.ra, dec: landmark.dec })}
+          >
+            <span className={styles.aimKeyTop}>
+              <span className={styles.keyLed} aria-hidden="true" />
+              <span className={styles.aimKeyName}>{landmark.name}</span>
+            </span>
+            <span className={styles.keySub}>{formatRa(landmark.ra)} · {formatDec(landmark.dec)}</span>
+            <span className={styles.aimKeyNote}>{landmark.note}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
 
   const renderScope = () => {
     if (!unlocked) {
@@ -618,7 +690,13 @@ export default function PlanetHuntersScreen({
               <span className={styles.simKicker}>Practice · no science credit</span>
               <p>This is a simulated light curve. It is not a real TESS observation and is never sent to the shared pipeline.</p>
             </div>
-            <button type="button" className={`${styles.key} ${styles.keySmall}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>Exit practice</button>
+            <button type="button" className={`${styles.key} ${styles.padKey} ${styles.padCream}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>
+              <span className={styles.keyLed} aria-hidden="true" />
+              <span className={styles.padKeyText}>
+                <span className={styles.padKeyLabel}>Exit practice</span>
+                <span className={styles.padKeySub}>Back to real sky</span>
+              </span>
+            </button>
           </div>
           {trainingRecord && (
             <p className={styles.simNotice} data-testid="planet-hunters-practice-done">
@@ -629,6 +707,8 @@ export default function PlanetHuntersScreen({
         </div>
       )
     }
+
+    if (!aimedThisWeek) return renderAimChooser()
 
     if (feedState === 'loading' || feedState === 'idle') {
       return (
@@ -815,6 +895,35 @@ export default function PlanetHuntersScreen({
         </div>
       </div>
 
+      {unlocked && telescopeOwned && (
+        <section className={styles.skyPlate} data-testid="ph-week-sky">
+          <div className={styles.skyPlateHead}>
+            <span className={styles.scopeKicker}>Sky patch this week</span>
+            <span className={`${styles.chip} ${aimedThisWeek ? styles.chipAccepted : styles.chipPending}`}>
+              {aimedThisWeek ? 'Telescope pointed' : 'Not chosen'}
+            </span>
+          </div>
+          {aimedThisWeek && weeklyAim ? (
+            <>
+              <h3>{patchName}</h3>
+              <p className={styles.skyCoords}>{formatRa(weeklyAim.aim.ra)} · {formatDec(weeklyAim.aim.dec)}</p>
+              <p>{weeklyAim.landmark?.note ?? 'A custom patch of sky, locked for this week.'}</p>
+              <p className={styles.counterNote}>
+                PH-1 stays pointed here until Monday 00:00 UTC. Open anomalies in your feed:{' '}
+                {feedState === 'ready' ? remaining.length : feedState === 'loading' || feedState === 'idle' ? 'loading' : 'feed unavailable'}. New shared observations arrive through the week.
+              </p>
+            </>
+          ) : (
+            <>
+              <p>Each week you choose where PH-1 points. New anomalies arrive in the feed through the week for you to classify.</p>
+              <div className={styles.slotKeys}>
+                <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-week-choose-sky" onClick={() => setPanel('classify')}>Choose a sky patch</button>
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       <div className={styles.counterGrid}>
         <article className={styles.counterPlate} data-testid="ph-week-game">
           <span className={styles.counterLabel}>Game research</span>
@@ -925,37 +1034,22 @@ export default function PlanetHuntersScreen({
       data-panel={panel}
       data-scene={sceneMode}
     >
-      <OrbitalScene mode={sceneMode} />
+      <OrbitalScene mode={sceneMode} patch={patchSeed} aimed={practiceMode || aimedThisWeek} />
+      <p className={styles.srOnly} role="status" aria-live="polite">
+        {weeklyAim && !practiceMode ? `Telescope aimed at ${weeklyAim.name} until Monday.` : ''}
+      </p>
 
       <div className={styles.rig}>
         <header className={styles.topRail}>
           <button type="button" className={styles.backKey} data-testid="planet-hunters-back" onClick={onBack}>‹ Base</button>
           <div className={styles.nameplate}>
-            <span className={styles.nameplateKicker}>Citizen science · TESS · Earth orbit</span>
             <h1>Planet Hunters</h1>
           </div>
           <div className={styles.railTools}>{help.button}</div>
         </header>
 
         <div className={styles.stage}>
-          <aside className={styles.viewport} aria-hidden="true">
-            <div className={styles.viewfinder} />
-            <div className={styles.viewportPlate}>
-              <span className={styles.plateKicker}>Orbital view · Earth orbit</span>
-              <strong>
-                {sceneMode === 'locked'
-                  ? 'No telescope in orbit'
-                  : sceneMode === 'launch'
-                    ? 'Awaiting telescope launch'
-                    : practiceMode
-                      ? 'Simulated practice feed'
-                      : result || !currentCandidate
-                        ? 'Scanning TESS field'
-                        : `Tracking ${observationLabel}`}
-              </strong>
-              <span className={styles.plateFoot}>{practiceMode ? 'No science credit' : 'TESS · Planet Hunters'}</span>
-            </div>
-          </aside>
+          <div className={styles.sceneColumn} aria-hidden="true" />
 
           <div className={styles.console} data-panel={panel}>
             <span className={styles.screw} data-corner="tl" aria-hidden="true" />
@@ -1005,7 +1099,7 @@ export default function PlanetHuntersScreen({
             </nav>
 
             <div className={styles.displayFrame}>
-              <div className={styles.display} data-panel={panel}>
+              <div className={styles.display} data-panel={panel} ref={displayRef} tabIndex={-1}>
                 {panel === 'classify' && renderScope()}
                 {panel === 'history' && renderHistory()}
                 {panel === 'week' && renderWeek()}

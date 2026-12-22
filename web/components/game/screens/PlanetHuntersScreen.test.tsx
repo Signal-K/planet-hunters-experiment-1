@@ -46,6 +46,7 @@ function player(patch: Partial<Player> = {}): Player {
     transitSatelliteLaunchedAt: NOW - DAY,
     deepSpaceTelescopeBuilt: true,
     deepSpaceTelescopeLaunchedAt: NOW - DAY,
+    telescopeAim: { transit: { week: researchWeekKey(Date.now()), aim: { ra: 291, dec: 44 } } },
     ...patch,
   }
 }
@@ -55,6 +56,7 @@ function screenProps(overrides: Record<string, unknown> = {}) {
     ok: true, status: 'accepted', receiptId: null, message: 'Accepted by the shared science pipeline. Your verdict is recorded for this observation.',
   }))
   const onReconcile = vi.fn<ReconcileFn>(async () => {})
+  const onAim = vi.fn()
   const onBack = vi.fn()
   const onOpenProgram = vi.fn()
   return {
@@ -65,10 +67,12 @@ function screenProps(overrides: Record<string, unknown> = {}) {
       onOpenProgram,
       onClassify,
       onReconcile,
+      onAim,
       ...(overrides as object),
     },
     onClassify,
     onReconcile,
+    onAim,
     onBack,
     onOpenProgram,
   }
@@ -138,6 +142,40 @@ describe('PlanetHuntersScreen', () => {
     expect(text()).toContain('Put the Planet Hunters telescope in Earth orbit')
     await click(q('planet-hunters-plan-launch'))
     expect(onOpenProgram).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a weekly sky patch and sends the chosen patch when the scope has no aim yet', async () => {
+    const { props, onAim } = screenProps({
+      player: player({ telescopeAim: undefined }),
+    })
+    await mount(<PlanetHuntersScreen {...props} />)
+    expect(q('planet-hunters-aim-picker')).toBeTruthy()
+    expect(text()).toContain('Point the telescope')
+    expect(q('planet-hunters-observation')).toBeFalsy()
+    expect(q('planet-hunters-verdict-planet')).toBeFalsy()
+    await click(q('planet-hunters-aim-cygnus'))
+    expect(onAim).toHaveBeenCalledWith({ ra: 291, dec: 44 })
+  })
+
+  it('asks for a sky patch again when the saved aim is from an earlier week', async () => {
+    const { props } = screenProps({
+      player: player({ telescopeAim: { transit: { week: researchWeekKey(Date.now() - 8 * DAY), aim: { ra: 291, dec: 44 } } } }),
+    })
+    await mount(<PlanetHuntersScreen {...props} />)
+    expect(q('planet-hunters-aim-picker')).toBeTruthy()
+    expect(q('planet-hunters-observation')).toBeFalsy()
+  })
+
+  it('shows the chosen sky patch in the scope header and in the week tab', async () => {
+    const { props } = screenProps()
+    await mount(<PlanetHuntersScreen {...props} />)
+    expect(q('planet-hunters-aim')?.textContent).toBe('Cygnus field')
+    expect(q('planet-hunters-scene')?.getAttribute('data-scene-mode')).toBe('active')
+    await click(q('ph-tab-week'))
+    expect(q('ph-week-sky')?.textContent).toContain('Cygnus field')
+    expect(q('ph-week-sky')?.textContent).toContain('19h 24m')
+    expect(q('ph-week-sky')?.textContent).toContain('+44°')
+    expect(q('ph-week-sky')?.textContent).toContain('Telescope pointed')
   })
 
   it('requires a marked dip for Possible planet, then submits one rounded range and shows the receipt', async () => {

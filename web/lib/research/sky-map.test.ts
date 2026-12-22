@@ -46,6 +46,15 @@ describe('sky map', () => {
     expect(pointTelescope(locked, 'transit', Date.parse('2026-11-10T12:00:00Z'), { ra: 5, dec: 5 })).not.toBe(locked)
   })
 
+  it('replaces a same-week lock that has no sky position yet, then keeps the new lock', () => {
+    const now = Date.parse('2026-11-04T12:00:00Z')
+    const legacy: { telescopeAim?: TelescopeAim; skyMap?: SkyMap } = { telescopeAim: { transit: { week: '2026-11-02', sector: 'band' } } }
+    const locked = pointTelescope(legacy, 'transit', now, { ra: 291, dec: 44 })
+    expect(locked.telescopeAim?.transit).toEqual({ week: '2026-11-02', aim: { ra: 291, dec: 44 } })
+    expect(locked.skyMap?.[fieldId({ ra: 291, dec: 44 })]).toEqual({ week: '2026-11-02', instrument: 'transit' })
+    expect(pointTelescope(locked, 'transit', now, { ra: 5, dec: 5 })).toBe(locked)
+  })
+
   it('a Saturn lock keeps the sector for the week and names it only that week', () => {
     const now = Date.parse('2026-11-04T12:00:00Z')
     const locked = pointTelescope<{ telescopeAim?: TelescopeAim }>({}, 'saturn', now, undefined, 'band')

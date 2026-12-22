@@ -3,6 +3,7 @@ import type { TessCandidate } from '@/lib/data'
 import type { Player } from '@/lib/game-types'
 import { TRAINING_TESS_CANDIDATE, VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
 import { PLANET_HUNTERS_MISSION_ID as RESEARCH_ID } from '@/lib/research/weekly'
+import { fieldId } from '@/lib/research/sky-map'
 import {
   PLANET_HUNTERS_MISSION_ID,
   PLANET_HUNTERS_MISSION_VERSION,
@@ -17,6 +18,7 @@ import {
   isPracticeSubjectId,
   planetHunterCandidates,
   planetHunterReceipt,
+  planetHunterWeeklyAim,
   planetHuntersReceiptId,
   planetHuntersTelescopeOwned,
   planetHuntersUnlocked,
@@ -50,6 +52,26 @@ describe('Planet Hunters canonical mission', () => {
   it('never offers an observation that already has a verdict', () => {
     const player = { tessClassifications: { [CANDIDATES[0].id]: { subjectId: CANDIDATES[0].id, verdict: 'planet' as const, ranges: [], submittedAt: 1 } } }
     expect(planetHunterCandidates(CANDIDATES, player).map(candidate => candidate.id)).toEqual(['subject-2'])
+  })
+})
+
+describe('weekly sky patch', () => {
+  const now = Date.parse('2026-12-22T12:00:00Z')
+
+  it('reads the aim locked for this week and names a nearby landmark', () => {
+    const aimed = planetHunterWeeklyAim({ telescopeAim: { transit: { week: '2026-12-21', aim: { ra: 291, dec: 44 } } } }, now)
+    expect(aimed).toMatchObject({ week: '2026-12-21', aim: { ra: 291, dec: 44 }, name: 'Cygnus field', seed: 'cygnus' })
+    expect(aimed?.landmark?.id).toBe('cygnus')
+  })
+
+  it('returns null without a lock for this week and falls back to coordinates for a custom aim', () => {
+    expect(planetHunterWeeklyAim({ telescopeAim: undefined }, now)).toBeNull()
+    expect(planetHunterWeeklyAim({ telescopeAim: { transit: { week: '2026-12-14', aim: { ra: 291, dec: 44 } } } }, now)).toBeNull()
+    expect(planetHunterWeeklyAim({ telescopeAim: { transit: { week: '2026-12-21', sector: 'band' } } }, now)).toBeNull()
+    const custom = planetHunterWeeklyAim({ telescopeAim: { transit: { week: '2026-12-21', aim: { ra: 150, dec: -30 } } } }, now)
+    expect(custom?.name).toBe('10h 00m · −30°')
+    expect(custom?.landmark).toBeNull()
+    expect(custom?.seed).toBe(`sky-field-${fieldId({ ra: 150, dec: -30 })}`)
   })
 })
 

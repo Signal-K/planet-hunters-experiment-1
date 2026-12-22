@@ -642,6 +642,8 @@ export interface GameActions {
   classifyPlanetHunter: (subjectId: string, verdict: TessVerdict, ranges?: TransitRange[]) => Promise<PlanetHunterSubmitResult>
   /** SSL-934: match pending Planet Hunters receipts against the shared pipeline and the outbox. */
   reconcilePlanetHunterReceipts: () => Promise<void>
+  /** Point the Planet Hunters telescope at one sky patch for this UTC week. */
+  aimPlanetHunterTelescope: (aim: { ra: number; dec: number }) => void
   toasts: Toast[]
   addToast: (message: string, kind?: Toast['kind'], options?: { sticky?: boolean }) => void
   dismissToast: (id: string) => void

@@ -11,6 +11,8 @@ import { RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION } from '@/lib/systems/Instrum
 import { stampPlayer } from '@/lib/game-state-write'
 import { getOutbox, queueSharedCreate } from '@/lib/offline/pbOutbox'
 import { fetchOwnSubjectClassifications } from '@/lib/tess-subjects'
+import { pointTelescope } from '@/lib/research/paths'
+import { clampDec, wrapRa, type SkyAim } from '@/lib/research/sky-map'
 import {
   addPlanetHunterReceipt,
   classificationRecordId,
@@ -19,6 +21,8 @@ import {
   hasUnsettledPlanetHunterReceipts,
   isPracticeSubjectId,
   planetHuntersReceiptId,
+  planetHuntersTelescopeOwned,
+  planetHuntersUnlocked,
   reconcilePlanetHunterReceipts as reconcilePlayer,
   recordPlanetHunterClassification,
   validatePlanetHunterVerdict,
@@ -52,6 +56,18 @@ function queuedPlanetHunterSubjects(): Set<string> {
  * Training/practice subjects stay on this device with no science credit.
  */
 export function usePlanetHunterActions({ stateRef, setState, addToast }: PlanetHunterActionDeps) {
+  /** Lock the Planet Hunters telescope onto one patch of sky for this UTC week. */
+  const aimPlanetHunterTelescope = useCallback((aim: SkyAim) => {
+    if (!Number.isFinite(aim.ra) || !Number.isFinite(aim.dec)) return
+    const now = Date.now()
+    const lockedAim: SkyAim = { ra: wrapRa(aim.ra), dec: clampDec(aim.dec) }
+    setState(current => {
+      if (!planetHuntersUnlocked(current.player) || !planetHuntersTelescopeOwned(current.player)) return current
+      const player = pointTelescope(current.player, 'transit', now, lockedAim)
+      return player === current.player ? current : { ...current, player }
+    })
+  }, [setState])
+
   const reconcilePlanetHunterReceipts = useCallback(async () => {
     if (!hasUnsettledPlanetHunterReceipts(stateRef.current.player)) return
     const userId = pbShared.authStore.record?.id
@@ -204,5 +220,5 @@ export function usePlanetHunterActions({ stateRef, setState, addToast }: PlanetH
     }
   }, [reconcilePlanetHunterReceipts, stateRef])
 
-  return { classifyPlanetHunter, reconcilePlanetHunterReceipts }
+  return { classifyPlanetHunter, reconcilePlanetHunterReceipts, aimPlanetHunterTelescope }
 }

@@ -1,6 +1,7 @@
 import type { Player } from '@/lib/game-types'
 import type { TessCandidate, TessClassification, TessVerdict, TransitRange } from '@/lib/data'
 import { TRAINING_ID_PREFIX } from '@/lib/visual-fixtures'
+import { fieldId, formatDec, formatRa, landmarkNear, type Landmark, type SkyAim } from '@/lib/research/sky-map'
 import {
   PLANET_HUNTERS_MISSION_ID as RESEARCH_PLANET_HUNTERS_ID,
   researchWeekKey,
@@ -41,6 +42,33 @@ export function planetHuntersTelescopeOwned(player: Partial<TelescopePlayer>): b
  */
 export function planetHuntersUnlocked(player: AccessPlayer): boolean {
   return !!player.firstOutpostPlacedAt || planetHuntersTelescopeOwned(player)
+}
+
+export interface PlanetHunterWeeklyAim {
+  /** Monday UTC date key of the week the telescope is locked for. */
+  week: string
+  aim: SkyAim
+  landmark: Landmark | null
+  /** Patch name shown in the scope header and the week plate. */
+  name: string
+  /** Stable seed for the scene's star chart. */
+  seed: string
+}
+
+/** The sky patch locked for the current Monday–UTC week, or null when this week is not aimed yet. */
+export function planetHunterWeeklyAim(player: Pick<Player, 'telescopeAim'>, now: number): PlanetHunterWeeklyAim | null {
+  const week = researchWeekKey(now)
+  const record = player.telescopeAim?.transit
+  if (!record || record.week !== week || !record.aim) return null
+  const aim = record.aim
+  const landmark = landmarkNear(aim, 12)
+  return {
+    week,
+    aim,
+    landmark,
+    name: landmark?.name ?? `${formatRa(aim.ra)} · ${formatDec(aim.dec)}`,
+    seed: landmark?.id ?? `sky-field-${fieldId(aim)}`,
+  }
 }
 
 export function isPracticeSubjectId(subjectId: string): boolean {
