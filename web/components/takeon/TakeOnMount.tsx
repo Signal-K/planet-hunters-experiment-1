@@ -38,6 +38,7 @@ import {
 } from '@/lib/takeon/events'
 import { scheduleLandnamPush } from '@/lib/takeon/push'
 import { installProvokingVertexWorkaround } from '@/lib/pixi/provokingVertexWorkaround'
+import { planSolarRecovery, type SolarRecovery } from '@/lib/takeon/outpost-solar-recovery'
 import styles from './TakeOnMount.module.css'
 
 export interface TakeOnFieldOrder {
@@ -110,6 +111,7 @@ export interface TakeOnMountHandle {
    * Go WASM runtime (docs/takeon-go-wasm.md), once loaded. Always null unless
    * NEXT_PUBLIC_TAKEON_GO_WASM=1; the field itself still runs on the TS engine.
    */
+  recoverOutpostSolar: () => SolarRecovery
   /** Structures currently placed on the field (read-only snapshot for sharing). */
   structures: () => { id: string; type: StructureType; x: number; y: number; facing: number; powered: boolean }[]
 }
@@ -334,6 +336,21 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     },
     saveNow: () => saveRef.current?.() ?? Promise.resolve(null),
     currentState: () => snapshotRef.current?.() ?? null,
+    recoverOutpostSolar: () => {
+      const sim = gameRef.current?.sim
+      if (!sim || readOnlyRef.current || sim.rover.moveFrom || sim.rover.mining) return { kind: 'not-applicable' }
+      const plan = planSolarRecovery({
+        structures: sim.structures, powered: sim.powered, daylight: sim.daylight() > 0,
+        rover: sim.rover.pos, landing: sim.landingSite,
+        solid: (x, y) => sim.world.inBounds(x, y) && sim.world.isSolid(x, y),
+        height: (x, y) => sim.world.height(x, y),
+      })
+      if (plan.kind !== 'move') return plan
+      const array = sim.structures.find(part => part.id === plan.id && part.type === 'solar-array')
+      if (!array) return { kind: 'not-applicable' }
+      array.pos = { ...plan.to }
+      return plan
+    },
     deposit: () => gameRef.current?.deposit() ?? 0,
     build: type => gameRef.current?.build(type) ?? false,
     craft: recipeId => gameRef.current?.craft(recipeId) ?? false,

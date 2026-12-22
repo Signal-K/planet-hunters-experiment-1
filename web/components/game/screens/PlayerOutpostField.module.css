@@ -380,3 +380,16 @@
   .driveBank { order: 1; }
   .title { font-size: 19px; }
 }
+
+.fieldWrap { position: relative; }
+.miniMap {
+  position:absolute; top:8px; right:8px; z-index:1;
+  width:clamp(98px,14vw,146px); padding:4px 5px;
+  background:rgba(8,19,34,.9); color:#e4f4ff; border:1px solid #759bb6;
+  border-radius:5px; pointer-events:none; box-shadow:0 2px 6px #0008;
+}
+.miniMap svg { display:block; width:100%; height:auto; }
+.miniMap span { font-size:clamp(7px,1vw,10px); line-height:1.1; display:block; white-space:nowrap; }
+.miniMap b:nth-of-type(1){color:#7ef0f0}
+.miniMap b:nth-of-type(2){color:#f4d987}
+.miniMap b:nth-of-type(3){color:#91a7ff}
