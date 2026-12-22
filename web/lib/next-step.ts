@@ -67,6 +67,11 @@ function accessibleBody(player: NextStepPlayer, id: string): boolean {
   return canAgencyReachTarget(player, target)
 }
 
+/** Bodies that can host a lander and an outpost in the current product. */
+function canHostOutpost(id: string): boolean {
+  return id !== 'venus' && supportsSolarField(id)
+}
+
 /** Charted bodies the current rocket can reach, with the Moon first when it is ready. */
 function chartedBodies(player: NextStepPlayer): string[] {
   const ids = [...new Set([...Object.keys(player.chartedBodies ?? {}), ...Object.keys(player.probes ?? {})])]
@@ -105,17 +110,20 @@ export function nextStep(player: NextStepPlayer): NextStep {
   const bodies = chartedBodies(player)
 
   const landed = bodies.find(id => surfaceLandingComplete(player, id))
-  if (landed && !player.firstOutpostPlacedAt) return {
-    id: 'outpost',
-    eyebrow: 'STEP 5 · OUTPOST',
-    title: `Start an outpost at ${placeName(landed)}`,
-    detail: `Open ${placeName(landed)} and use Open site construction to place the habitat foundation and power it.`,
-    cta: 'View landing site',
-    screen: 'missions',
-    targetId: landed,
+  if (landed && !player.firstOutpostPlacedAt) {
+    const boardName = TARGETS.find(target => target.id === landed)?.name ?? landed
+    return {
+      id: 'outpost',
+      eyebrow: 'STEP 5 · OUTPOST',
+      title: `Start an outpost at ${placeName(landed)}`,
+      detail: `Open ${placeName(landed)} and use Open site construction to place the habitat foundation and power it.`,
+      cta: `Open ${boardName} missions`,
+      screen: 'missions',
+      targetId: landed,
+    }
   }
 
-  const openLanding = bodies.find(id => id !== 'venus' && orbiterComplete(player, id) && supportsSolarField(id) && !surfaceLandingComplete(player, id))
+  const openLanding = bodies.find(id => canHostOutpost(id) && orbiterComplete(player, id) && !surfaceLandingComplete(player, id))
   if (openLanding) {
     return {
       id: 'land',
@@ -149,6 +157,18 @@ export function nextStep(player: NextStepPlayer): NextStep {
       cta: 'Plan the flyby',
       screen: 'missions',
       targetId: openFlyby,
+    }
+  }
+
+  if (bodies.length > 0 && bodies.every(id => !canHostOutpost(id)) && !player.firstOutpostPlacedAt) {
+    const bodyName = placeName(bodies[0])
+    return {
+      id: 'next-body',
+      eyebrow: 'ORBIT ONLY',
+      title: `${bodyName} cannot host an outpost`,
+      detail: `${bodyName} is orbit-only. No lander or outpost is supported there. Open the map to chart a landing site your rocket can reach.`,
+      cta: 'Open the map',
+      screen: 'missions',
     }
   }
 

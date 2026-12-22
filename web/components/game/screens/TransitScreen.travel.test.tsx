@@ -27,9 +27,12 @@ describe('clock-driven vehicle travel', () => {
     expect(host.querySelector('[data-testid="transit-progress"]')?.getAttribute('aria-valuenow')).toBe('0')
     expect(host.textContent).not.toMatch(/Boost|steer|rings|nudge/i)
     expect(host.querySelector('[data-testid="transit-base-btn"]')?.textContent).toBe('View Base')
-    await act(async () => root.render(<TransitScreen {...props} returning vehicle={vehicle(rocketId)} />))
+    const earth: Target = { ...target, id: 'earth', name: 'Earth' }
+    await act(async () => root.render(<TransitScreen {...props} target={earth} returning returnOriginName="Mars" vehicle={vehicle(rocketId)} />))
     expect(host.querySelector('[data-testid="transit-2d-scene"]')?.getAttribute('data-vehicle')).toBe(rocketId)
     expect(host.querySelector('[data-testid="transit-destination"]')?.textContent).toBe('Returning to Earth')
+    expect(host.querySelector('.transit-origin-label')?.textContent).toBe('Mars')
+    expect(host.querySelector('.transit-destination-label')?.textContent).toBe('Earth')
     await act(async () => root.unmount())
   })
 })

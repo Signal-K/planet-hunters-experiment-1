@@ -460,6 +460,7 @@ export default function MissionBoard({
   const legacyLandingRecorded = landingRecorded && !standaloneLandingRecorded
   const alternateLandingTarget = picked ? plannerTargets(player, catalog, 'mine')
     .find(target => target.id !== picked.id && target.id !== 'venus' && supportsSolarField(target.id)) : undefined
+  const alternateLandingCharted = !!alternateLandingTarget && locationScanned(player, alternateLandingTarget.id)
   const currentActiveTargetId = player.activeMission?.target?.id ?? player.activeMission?.mission?.targetId
   const resumeOtherMission = tutorialBlocked && !!player.activeMission
   const openLanderWorkshop = () => {
@@ -722,6 +723,7 @@ export default function MissionBoard({
         agencyOrbitReach={agencyOrbitReach}
         resumeOtherMission={resumeOtherMission}
         alternateLandingTarget={alternateLandingTarget}
+        alternateLandingCharted={alternateLandingCharted}
         selectedFlybyStep={selectedFlybyStep}
         selectedOrbiterStep={selectedOrbiterStep}
         selectedLanderStep={selectedLanderStep}

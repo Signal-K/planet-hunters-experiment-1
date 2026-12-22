@@ -49,6 +49,14 @@ for port in "$SHARED_PORT" "$LANDNAM_PORT" "$WEB_PORT"; do
 done
 
 bash "$ROOT/scripts/ensure-pocketbase.sh"
+# Prepare the Takeon terrain runtime before Next starts. `npm run dev` would do
+# this in predev; we start Next directly below, so do it here instead.
+[ -x "$ROOT/.tools/go/bin/go" ] && export PATH="$ROOT/.tools/go/bin:$PATH"
+if command -v go >/dev/null 2>&1; then
+  bash "$ROOT/web/scripts/ensure-takeon-go-wasm.sh"
+else
+  echo "No Go compiler: skipping the Takeon WASM build; the app uses its fallback renderer." >&2
+fi
 
 "$BIN/shared-dev" serve --http="127.0.0.1:$SHARED_PORT" --dir="$SHARED_DATA" &
 pids+=($!)
@@ -85,9 +93,8 @@ echo "Signed in:   http://localhost:$WEB_PORT/game         (Local: create test a
 echo "Superuser:   $SUPERUSER_EMAIL / $SUPERUSER_PASSWORD (both)"
 
 cd "$ROOT/web"
-# Start Next directly: `npm run dev` runs predev, which needs Go to build the
-# Takeon WASM. Without it the app uses its fallback renderer, which is enough
-# to play the real route.
+# Start Next directly after the Takeon runtime step above. `npm run dev` would
+# run predev, which checks the same generated runtime again.
 PORT="$WEB_PORT" \
 NEXT_TELEMETRY_DISABLED=1 \
 NEXT_PUBLIC_LANDNAM_ENV=development \

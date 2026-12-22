@@ -204,8 +204,11 @@ export default function MissionOperationRoutes({
           arrivalAt={game.player.arrivalAt}
           transitStartedAt={game.player.transitStartedAt}
           returning={!!game.player.returningToEarth}
+          returnOriginName={game.mission?.deliveryTargetId
+            ? (game.catalog.targets.find(target => target.id === game.mission?.deliveryTargetId)?.name ?? game.target?.name)
+            : game.target?.name}
           requiresOrbitInsertion={game.mission?.payload?.instrumentId === 'body-orbiter'}
-          returnNote={game.mission?.customPlan?.work === 'deliver' ? (game.mission.customPlan.outpostKit ? 'Outpost kit is on site. Next: land on Earth and close the mission.' : 'Construction parts are on site. Next: land on Earth and close the mission.') : undefined}
+          returnNote={game.mission?.customPlan?.work === 'deliver' ? (game.mission.customPlan.outpostKit ? 'Outpost kit is on site. Next: review the mission debrief on Earth.' : 'Construction parts are on site. Next: review the mission debrief on Earth.') : undefined}
           isDelivery={!!game.player.headingToDelivery}
           francs={game.player.francs}
           fragmentCount={Math.max(0, Math.floor(game.player.stash?.orionid_debris ?? 0))}

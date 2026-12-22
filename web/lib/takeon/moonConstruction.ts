@@ -35,6 +35,19 @@ export function outpostConstruction(state: MissionState | null, zone: MissionZon
   }
 }
 
+const DELIVERED_KIT_LABELS: Record<string, string> = {
+  'iron-plate': 'Aluminium',
+  silica: 'Silicon',
+  titanium: 'Nickel',
+  glass: 'Glass',
+}
+
+/** Player-facing material name. A delivered kit keeps the names used on the cargo manifest. */
+export function outpostCargoLabel(resource: string, deliveredOnly = false): string {
+  if (deliveredOnly && resource in DELIVERED_KIT_LABELS) return DELIVERED_KIT_LABELS[resource]
+  return resource.replace(/-/g, ' ')
+}
+
 /**
  * Delivered fields cannot drill more silica. Fusing the silica reserved for the
  * solar array would leave the foundation without power and lock the outpost.

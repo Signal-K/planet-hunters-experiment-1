@@ -110,6 +110,7 @@ export interface LocationPanelProps {
   agencyOrbitReach: number
   resumeOtherMission: boolean
   alternateLandingTarget?: Target
+  alternateLandingCharted?: boolean
   selectedFlybyStep?: ProgramStep
   selectedOrbiterStep?: ProgramStep
   selectedLanderStep?: ProgramStep
@@ -147,7 +148,7 @@ export function LocationPanel({
   selectedLocationScanned, selectedLocationSurveyed, surfaceReady, surfaceUnsupported, unsupportedReason,
   landerUnlocked, landerFitted, landedAtLocation, landingRecorded, standaloneLandingRecorded, legacyLandingRecorded,
   siteLanding, partsDelivered, outpostBuilt, pickedReachable, scanInProgressHere, scanLaunched,
-  agencyRocketName, agencyOrbitReach, resumeOtherMission, alternateLandingTarget,
+  agencyRocketName, agencyOrbitReach, resumeOtherMission, alternateLandingTarget, alternateLandingCharted,
   selectedFlybyStep, selectedOrbiterStep, selectedLanderStep, programSteps, completedProgramSteps,
   agencyCards, displayedClientCards, blockedHere, structuresHere, canPlanFreeFlight, tutorialBlocked,
   outpostQuote, now, anomalyNow, constructionPanel, miningSettlementPanel, planner,
@@ -227,7 +228,7 @@ export function LocationPanel({
                   : !landerUnlocked ? 'Lander locked.'
                   : !landerFitted ? 'Lander not fitted.'
                   : legacyLandingRecorded ? 'Site saved with its saved foundation and structures.'
-                  : 'Lander fitted.'}
+                  : 'Plan the lander flight.'}
               </p>
             </div>
           </div>
@@ -251,7 +252,7 @@ export function LocationPanel({
                   ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-orbiter" disabled={selectedOrbiterStep.state === 'locked'} onClick={() => onAccept(selectedOrbiterStep.id)}>{selectedOrbiterStep.state === 'locked' ? 'Orbiter locked' : `Insert orbiter · ${locationName}`}</button>
                   : <span role="status">No orbital insertion mission is available here yet.</span>
               : surfaceUnsupported ? alternateLandingTarget
-                ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-alternate" onClick={() => onChooseLocationTarget(alternateLandingTarget)}>Next supported landing site · {alternateLandingTarget.name}</button>
+                ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-alternate" onClick={() => onChooseLocationTarget(alternateLandingTarget)}>{alternateLandingCharted ? `Next supported landing site · ${alternateLandingTarget.name}` : `Chart the next landing site · ${alternateLandingTarget.name}`}</button>
                 : <span role="status">No reachable supported landing site is available with the current rocket.</span>
               : outpostHere ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-clients" onClick={() => onChooseTab('contracts')}>View client missions</button>
               : siteLanding ? null

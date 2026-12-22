@@ -49,8 +49,10 @@ describe('base next step', () => {
       chartedBodies: { mars: { chartedAt: 1 }, moon: { chartedAt: 1 } },
       landedSites: { moon: { landedAt: 20, zone: 'prime' } },
     })
-    expect(nextStep(state)).toMatchObject({ id: 'outpost', targetId: 'moon' })
+    expect(nextStep(state)).toMatchObject({ id: 'outpost', targetId: 'moon', cta: 'Open Moon missions' })
     expect(nextStep(state).detail).toContain('Open site construction')
+    const mars = player({ chartedBodies: { mars: { chartedAt: 1 } }, landedSites: { mars: { landedAt: 20, zone: 'prime' } } })
+    expect(nextStep(mars)).toMatchObject({ id: 'outpost', targetId: 'mars', cta: 'Open Mars missions' })
   })
 
   it('moves past client work once a client mission is complete', () => {
@@ -75,6 +77,22 @@ describe('base next step', () => {
     })
     expect(nextStep(state)).toMatchObject({ id: 'next-body' })
     expect(nextStep({ ...state, placed: ['launchpad'], agencyLevels: { launch: 2 } })).toMatchObject({ id: 'research' })
+  })
+
+  it('explains that Venus is orbit-only instead of showing the generic next-body prompt', () => {
+    const venus = player({
+      chartedBodies: { venus: { chartedAt: 1, researchXpAwarded: 12 } },
+      completedMissions: [
+        { id: 'flyby-venus', targetId: 'venus', completedAt: 1 },
+        { id: 'orbiter-venus', targetId: 'venus', completedAt: 2 },
+      ],
+    })
+    expect(nextStep(venus)).toMatchObject({
+      id: 'next-body',
+      eyebrow: 'ORBIT ONLY',
+      title: 'Venus cannot host an outpost',
+      cta: 'Open the map',
+    })
   })
 
   it('requires an orbiter after flyby before offering a standalone landing', () => {

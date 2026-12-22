@@ -85,8 +85,51 @@ const ASTEROID_DISCOVERY_PLAYER: Player = {
 import { DEV_GROUPS } from './devGroups.generated'
 export { DEV_GROUPS }
 
+/** One first-outpost sandbox per early-game location. Each starts at Base one step before the lander launch. */
+export const FIRST_OUTPOST_SANDBOX_TARGETS = ['moon', 'mars', 'mercury', 'venus'] as const
+export const FIRST_OUTPOST_SANDBOX_FIXTURES = ['first-outpost-moon', 'first-outpost-mars', 'first-outpost-mercury', 'first-outpost-venus'] as const
+
 /** Campaign-free starting points for the Scene Studio's sandbox: the `sandbox-*` cases of `fixture()` below. */
-export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-transit-base'] as const
+export const SANDBOX_FIXTURES = ['sandbox-hub', 'sandbox-transit', 'sandbox-transit-base', ...FIRST_OUTPOST_SANDBOX_FIXTURES] as const
+
+/**
+ * First-outpost sandbox: the body is charted, scanned, flown by and has an orbiter. The lander module is fitted,
+ * the lander mission is open, and the Surface Silo holds one complete outpost kit. No outpost exists yet.
+ */
+function firstOutpostSandboxFixture(targetId: string): Partial<GameState> | null {
+  if (!(FIRST_OUTPOST_SANDBOX_TARGETS as readonly string[]).includes(targetId)) return null
+  const target = TARGETS.find(item => item.id === targetId)
+  if (!target) return null
+  const now = Date.now()
+  const day = 86_400_000
+  return {
+    screen: 'hub',
+    player: {
+      ...BASE_PLAYER,
+      francs: 25_000_000,
+      missionsDone: 3,
+      explorationUnlocked: true,
+      placed: [...STARTER_BASE_PLACED],
+      placementPlots: { ...STARTER_BASE_PLOTS },
+      planetScanSatelliteLaunchedAt: now - 3 * day,
+      chartedBodies: { [targetId]: { chartedAt: now - 3 * day, researchXpAwarded: 12 } },
+      completedMissions: [
+        { id: `flyby-${targetId}`, title: `${target.name} flyby`, targetId, completedAt: now - 2 * day },
+        { id: `orbiter-${targetId}`, title: `${target.name} orbital insertion`, targetId, completedAt: now - day },
+      ],
+      landingResearched: true,
+      shipCustomizerParts: { lander: 'lander-module-t1' },
+      stash: { aluminium: 4, silicon: 4, nickel: 2 },
+    },
+    tutorial: false,
+    doneSteps: TRAINING_DONE,
+    missionId: null,
+    targetId: null,
+    rocket: rocketConfigForModel({ id: ROCKET_IDS.explorer }),
+    lastCargo: null,
+    popup: null,
+  }
+}
 
 /**
  * A stage fixture by name. `sandbox:<fixture>[:<setup>]` is the same fixture with its campaign context removed and a
@@ -157,6 +200,7 @@ function leonidRecordings(ids: string[], submittedAt: number): NonNullable<Playe
 }
 
 function fixture(name: string): Partial<GameState> | null {
+  if (name.startsWith('first-outpost-')) return firstOutpostSandboxFixture(name.slice('first-outpost-'.length))
   switch (name) {
     // ── Sandbox starting points (SSL-641): no campaign, nothing built, nothing owed ──
     case 'ui-agency-gradient': {

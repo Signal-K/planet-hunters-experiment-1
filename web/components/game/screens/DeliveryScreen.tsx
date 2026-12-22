@@ -1,10 +1,10 @@
 'use client'
 
-import SceneFrame from '@/components/layout/frame/SceneFrame'
+import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHelp } from '@/components/ui/useHelp'
-import { defaultSpec, type ResourceKey } from '@takeon/engine'
+import { defaultSpec, type ResourceKey, type StructureType } from '@takeon/engine'
 import type { MineralMeta, Mission, Target } from '@/lib/data'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
@@ -14,7 +14,9 @@ import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
 import PlayerOutpostField from './PlayerOutpostField'
 import { formatCurrency, formatCountdown } from '@/lib/format'
-import { SceneActions, SceneCard, SceneGhost, SceneMeter, SceneMeterHead, SceneNote, ScenePill, ScenePrimary, SceneRow, SceneRows, SceneTop, SceneVignette } from '@/components/game/hud/SceneChrome'
+import { SceneMeter, SceneMeterHead, SceneNote, ScenePrimary, SceneRow, SceneRows, SceneVignette } from '@/components/game/hud/SceneChrome'
+import PostLandingHud, { HudActions, HudHeader, HudPanel, HudSteps, type HudStep } from '@/components/game/hud/PostLandingHud'
+import FieldMinimap, { fieldMapKindForStructure, type FieldMapPoint } from '@/components/game/hud/FieldMinimap'
 import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnMount'
 import { takeonBodyForTarget } from '@/lib/takeon/bodies'
 import { captureGameEvent } from '@/lib/posthog'
@@ -90,6 +92,8 @@ export default function DeliveryScreen({
   const [takeonAttempt, setTakeonAttempt] = useState(0)
   const [dumpError, setDumpError] = useState<string | null>(null)
   const [outpostOpen, setOutpostOpen] = useState(false)
+  const [liveRover, setLiveRover] = useState<{ x: number; y: number } | null>(null)
+  const [liveStructures, setLiveStructures] = useState<Array<{ id: string; type: StructureType; x: number; y: number }>>([])
   const seedCargo = useMemo(() => {
     const seeded: Partial<Record<ResourceKey, number>> = {}
     for (const [id, amount] of Object.entries(cargo)) {
@@ -121,6 +125,21 @@ export default function DeliveryScreen({
   // tearing down and remounting the whole Takeon scene in a tight loop.
   const handleTakeonReady = useCallback(() => { takeonStarted.current = true; setTakeonError(false); setTakeonReady(true) }, [])
   const handleTakeonError = useCallback(() => { if (!takeonStarted.current) setTakeonError(true) }, [])
+
+  // The shared minimap reads rover and structure positions from the live field.
+  // Optional calls keep test and timer mounts without a full field handle safe.
+  useEffect(() => {
+    if (!useTakeonDropoff || !takeonReady || outpostOpen) return
+    const syncMap = () => {
+      const pose = takeonRef.current?.rover?.()
+      setLiveRover(pose ? { x: pose.x, y: pose.y } : null)
+      const structures = takeonRef.current?.structures?.() ?? []
+      setLiveStructures(structures.map(({ id, type, x, y }) => ({ id, type, x, y })))
+    }
+    syncMap()
+    const id = window.setInterval(syncMap, 900)
+    return () => window.clearInterval(id)
+  }, [useTakeonDropoff, takeonReady, outpostOpen])
 
   const [checkedReceipt, setCheckedReceipt] = useState(!solarSiteId)
   const [receiptAttempt, setReceiptAttempt] = useState(0)
@@ -247,111 +266,124 @@ export default function DeliveryScreen({
     </div>
   )
 
+  const mapPoints: FieldMapPoint[] = [
+    ...(liveRover ? [{ id: 'rover', x: liveRover.x, y: liveRover.y, kind: 'rover' as const }] : []),
+    ...liveStructures.flatMap(item => {
+      const kind = fieldMapKindForStructure(item.type)
+      return kind ? [{ id: item.id, x: item.x, y: item.y, kind }] : []
+    }),
+  ]
+  const targetLabel = target.name.split(' ').pop() ?? target.name
+  const deliverySteps: HudStep[] = [
+    { id: 'transfer', label: 'Transfer', value: dumped ? 'Stored' : 'Unload', state: dumped ? 'done' : 'active' },
+    { id: 'outpost', label: 'Outpost', value: roverReturned ? 'Rover safe' : dumped ? 'Rover return' : 'Next', state: roverReturned ? 'done' : dumped ? 'active' : 'wait' },
+  ]
+  const timedSteps: HudStep[] = [
+    { id: 'transfer', label: 'Transfer', value: progress >= 1 ? 'Secured' : 'Unload', state: progress >= 1 ? 'done' : 'active' },
+    { id: 'outpost', label: 'Outpost', value: progress >= 1 ? 'Next' : 'Wait', state: progress >= 1 ? 'active' : 'wait' },
+  ]
+
   if (useTakeonDropoff) {
     if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} localOnly={stageGuestMode} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={() => setOutpostOpen(false)} />
     return (
       <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
-      <SceneFrame
-        scene={scene}
-        header={<SceneTop onBack={onBack}>
-          <ScenePill>Cargo transfer</ScenePill>
-          <ScenePill align="end" tone="white"><i style={{ fontStyle: 'normal', color: '#9fd6e4' }}>SITE</i> {target.name}</ScenePill>
-          <span style={{ display: 'inline-flex' }}>{help.button}</span>
-        </SceneTop>}
-        status={<SceneCard label="Cargo unload status">
-          <div className={styles.cardHead}>
-            {rocketImageSrc && <img className={styles.landedShip} src={rocketImageSrc} alt="" />}
-            <SceneMeterHead kicker={roverReturned ? 'ROVER REDOCKED' : dumped ? solarSiteId ? 'PARTS STORED AT SITE' : 'MINERALS UNLOADED' : 'DRIVE TO THE BUILDING SITE'} value={roverReturned ? 'LAUNCH READY' : dumped ? 'UNLOADED' : 'MANUAL'} />
-          </div>
-          {dumped && solarSiteId ? <SceneNote>Ship hold empty.</SceneNote> : manifest}
-          {!ownDelivery && fee}
-          {dumpError && <SceneNote>{dumpError}</SceneNote>}
-          {takeonError && <SceneNote>Surface unavailable. Cargo remains on the mission.</SceneNote>}
-          {dumped && !roverReturned && <SceneNote>{solarSiteId && solarPartsComplete ? 'Parts stored at site.' : 'Cargo unloaded.'}</SceneNote>}
-          {roverReturned && <SceneNote>Rover secured.</SceneNote>}
-        </SceneCard>}
-        actions={<SceneActions>
-          {!checkedReceipt ? (
-            <ScenePrimary disabled={!dumpError} onClick={() => setReceiptAttempt(n => n + 1)}>{dumpError ? 'Retry delivery check' : 'Checking delivery receipt'}</ScenePrimary>
-          ) : !dumped ? (
-            <ScenePrimary testId="delivery-dump-cargo" disabled={!takeonReady && !takeonError} onClick={takeonError ? () => { setTakeonError(false); setTakeonAttempt(attempt => attempt + 1) } : handleDump}>
-              {takeonError ? 'Retry surface' : takeonReady ? 'Dump cargo at building site' : 'Preparing rover'}
-            </ScenePrimary>
-          ) : (
-            <ScenePrimary testId="delivery-return-rover" disabled={roverReturned} onClick={() => setRoverReturned(true)}>
-              {roverReturned ? 'Rover redocked · launch ready' : 'Return rover to ship'}
-            </ScenePrimary>
-          )}
-          {solarSiteId && solarPartsComplete && dumped && !roverReturned && <ScenePrimary testId="delivery-open-outpost" onClick={() => setOutpostOpen(true)}>Open site construction</ScenePrimary>}
-          <SceneGhost onClick={onBack}>PAUSE AT HUB</SceneGhost>
-        </SceneActions>}
-        overlay={help.layer}
-      >
-        <div className={styles.stage}>
-          {checkedReceipt && <TakeOnMount
-            readOnly={!!solarSiteId && dumped}
-            key={takeonAttempt}
-            ref={takeonRef}
-            missionId={solarSiteId ?? `tutorial-delivery-${mission.id}`}
-            bodyId={takeonBodyForTarget(target)}
-            target={target}
-            adapter={solarSiteId ? solarFieldAdapter : undefined}
-            zone={solarSiteId ? mission.customPlan?.zone : mission.targetId === target.id ? mission.customPlan?.zone : undefined}
-            requireSolarTerrain={!!solarSiteId || (mission.targetId === target.id && mission.customPlan?.zone !== undefined)}
-            allowSolarFieldCreation={!!solarSiteId}
-            solarMining={!!solarSiteId}
-            rover={rover}
-            roverName="Mule Field Rover"
-            seedCargo={solarSiteId ? undefined : seedCargo}
-            seedCache={!solarSiteId}
-            startView="iso"
-            onReady={handleTakeonReady}
-            onError={handleTakeonError}
-            className={styles.takeonMount}
-          />}
-          {!dumped && <div className={`${styles.siteLock} lock-on`} data-testid="delivery-site-lock" aria-hidden="true" />}
-        </div>
-        <SceneVignette />
-
-      </SceneFrame>
+        <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating" overlay={help.layer}>
+          <PostLandingHud
+            topLeft={<HudHeader back="Back" onBack={onBack} title={`Cargo · ${targetLabel}`} lamp={roverReturned ? 'done' : dumped ? 'active' : 'on'} help={help.button}>
+              <HudSteps steps={deliverySteps} />
+            </HudHeader>}
+            minimap={<FieldMinimap title="Site map" points={mapPoints} emptyLabel="Waiting for rover" />}
+            bottomLeft={<HudPanel label="Cargo status">
+              <div className={styles.cardHead}>
+                {rocketImageSrc && <img className={styles.landedShip} src={rocketImageSrc} alt="" />}
+                <SceneMeterHead kicker={roverReturned ? 'ROVER REDOCKED' : dumped ? solarSiteId ? 'PARTS STORED AT SITE' : 'MINERALS UNLOADED' : 'DRIVE TO THE BUILDING SITE'} value={roverReturned ? 'LAUNCH READY' : dumped ? 'UNLOADED' : 'MANUAL'} />
+              </div>
+              {dumped && solarSiteId ? <SceneNote>Ship hold empty.</SceneNote> : manifest}
+              {!ownDelivery && fee}
+              {dumpError && <SceneNote>{dumpError}</SceneNote>}
+              {takeonError && <SceneNote>Surface unavailable. Cargo remains on the mission.</SceneNote>}
+              {dumped && !roverReturned && <SceneNote>{solarSiteId && solarPartsComplete ? 'Parts stored at site.' : 'Cargo unloaded.'}</SceneNote>}
+              {roverReturned && <SceneNote>Rover secured.</SceneNote>}
+              <HudActions>
+                {!checkedReceipt ? (
+                  <ScenePrimary disabled={!dumpError} onClick={() => setReceiptAttempt(n => n + 1)}>{dumpError ? 'Retry delivery check' : 'Checking delivery receipt'}</ScenePrimary>
+                ) : !dumped ? (
+                  <ScenePrimary testId="delivery-dump-cargo" disabled={!takeonReady && !takeonError} onClick={takeonError ? () => { setTakeonError(false); setTakeonAttempt(attempt => attempt + 1) } : handleDump}>
+                    {takeonError ? 'Retry surface' : takeonReady ? 'Dump cargo at building site' : 'Preparing rover'}
+                  </ScenePrimary>
+                ) : solarSiteId && solarPartsComplete && !roverReturned ? (
+                  <>
+                    <ScenePrimary testId="delivery-open-outpost" onClick={() => setOutpostOpen(true)}>Open site construction</ScenePrimary>
+                    <button type="button" className="ln-btn ln-btn--secondary" data-testid="delivery-return-rover" disabled={roverReturned} onClick={() => setRoverReturned(true)}>Return rover to ship</button>
+                  </>
+                ) : (
+                  <ScenePrimary testId="delivery-return-rover" disabled={roverReturned} onClick={() => setRoverReturned(true)}>
+                    {roverReturned ? 'Rover redocked · launch ready' : 'Return rover to ship'}
+                  </ScenePrimary>
+                )}
+              </HudActions>
+            </HudPanel>}
+          >
+            <div className={styles.stage}>
+              {checkedReceipt && <TakeOnMount
+                readOnly={!!solarSiteId && dumped}
+                key={takeonAttempt}
+                ref={takeonRef}
+                missionId={solarSiteId ?? `tutorial-delivery-${mission.id}`}
+                bodyId={takeonBodyForTarget(target)}
+                target={target}
+                adapter={solarSiteId ? solarFieldAdapter : undefined}
+                zone={solarSiteId ? mission.customPlan?.zone : mission.targetId === target.id ? mission.customPlan?.zone : undefined}
+                requireSolarTerrain={!!solarSiteId || (mission.targetId === target.id && mission.customPlan?.zone !== undefined)}
+                allowSolarFieldCreation={!!solarSiteId}
+                solarMining={!!solarSiteId}
+                rover={rover}
+                roverName="Mule Field Rover"
+                seedCargo={solarSiteId ? undefined : seedCargo}
+                seedCache={!solarSiteId}
+                startView="iso"
+                onReady={handleTakeonReady}
+                onError={handleTakeonError}
+                className={styles.takeonMount}
+              />}
+              {!dumped && <div className={`${styles.siteLock} lock-on`} data-testid="delivery-site-lock" aria-hidden="true" />}
+            </div>
+            <SceneVignette />
+          </PostLandingHud>
+        </ScreenFrame>
       </div>
     )
   }
 
   return (
     <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
-      <SceneFrame
-        scene={scene}
-        header={<SceneTop onBack={onBack}>
-        <ScenePill>Cargo transfer</ScenePill>
-        <ScenePill align="end" tone="white"><i style={{ fontStyle: 'normal', color: '#9fd6e4' }}>BERTH</i> {target.name}</ScenePill>
-        <span style={{ display: 'inline-flex' }}>{help.button}</span>
-      </SceneTop>}
-        status={<SceneCard label="Cargo unload status">
-        <SceneMeter kicker={progress >= 1 ? 'TRANSFER VERIFIED' : 'UNLOAD IN PROGRESS'} value={progress >= 1 ? 'SECURED' : formatCountdown(remainingMs)} pct={progressPct} caption="SHIP HOLD → CONTRACT DEPOT" captionValue={`${progressPct}%`} testId="delivery-progress" />
-        {manifest}
-        <SceneRows><SceneRow label="HOLD REMAINING" value={`${Math.max(0, Math.round(cargoUnits * (1 - progress)))} U`} /></SceneRows>
-        {fee}
-      </SceneCard>}
-        actions={<SceneActions>
-        <SceneGhost onClick={onBack}>PAUSE AT HUB</SceneGhost>
-      </SceneActions>}
-        overlay={help.layer}
-      >
-      <div className={styles.stage}>
-        <TakeOnMount
-          missionId={`delivery-view-${mission.id}-${target.id}`}
-          bodyId={takeonBodyForTarget(target)}
-          target={target}
-          zone={mission.targetId === target.id ? mission.customPlan?.zone : undefined}
-          startView="iso"
-          readOnly
-          className={styles.takeonMount}
-        />
-      </div>
-      <SceneVignette />
-
-      </SceneFrame>
+      <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating" overlay={help.layer}>
+        <PostLandingHud
+          topLeft={<HudHeader back="Back" onBack={onBack} title={`Cargo · ${targetLabel}`} lamp={progress >= 1 ? 'done' : 'on'} help={help.button}>
+            <HudSteps steps={timedSteps} />
+          </HudHeader>}
+          minimap={<FieldMinimap title="Site map" points={[]} emptyLabel="Transfer view" />}
+          bottomLeft={<HudPanel label="Cargo status">
+            <SceneMeter kicker={progress >= 1 ? 'TRANSFER VERIFIED' : 'UNLOAD IN PROGRESS'} value={progress >= 1 ? 'SECURED' : formatCountdown(remainingMs)} pct={progressPct} caption="SHIP HOLD → CONTRACT DEPOT" captionValue={`${progressPct}%`} testId="delivery-progress" />
+            {manifest}
+            <SceneRows><SceneRow label="HOLD REMAINING" value={`${Math.max(0, Math.round(cargoUnits * (1 - progress)))} U`} /></SceneRows>
+            {fee}
+          </HudPanel>}
+        >
+          <div className={styles.stage}>
+            <TakeOnMount
+              missionId={`delivery-view-${mission.id}-${target.id}`}
+              bodyId={takeonBodyForTarget(target)}
+              target={target}
+              zone={mission.targetId === target.id ? mission.customPlan?.zone : undefined}
+              startView="iso"
+              readOnly
+              className={styles.takeonMount}
+            />
+          </div>
+          <SceneVignette />
+        </PostLandingHud>
+      </ScreenFrame>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import SceneFrame from '@/components/layout/frame/SceneFrame'
+import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 
 import { useEffect, useRef, useState } from 'react'
 import { useHelp } from '@/components/ui/useHelp'
@@ -15,7 +15,9 @@ import {
 import type { LandingSequenceMode } from '@/lib/engine/scripts/LandingController'
 import { formatCountdown } from '@/lib/format'
 import LandingScene from './LandingScene'
-import { SceneCard, SceneMeter, ScenePill, SceneTop, SceneVignette } from '@/components/game/hud/SceneChrome'
+import { SceneMeter, SceneVignette } from '@/components/game/hud/SceneChrome'
+import PostLandingHud, { HudHeader, HudPanel } from '@/components/game/hud/PostLandingHud'
+import FieldMinimap from '@/components/game/hud/FieldMinimap'
 import styles from './LandingScreen.module.css'
 
 interface LandingScreenProps {
@@ -72,6 +74,7 @@ export default function LandingScreen({ scene, target, zone, mode, startedAt, la
   const remainingMs = clockMissing ? 0 : Math.max(0, durationMs - Math.max(0, liveNow - startedAt))
   const ready = clockMissing || progress >= 1
   const copy = COPY[mode]
+  const targetLabel = target.name.split(' ').pop() ?? target.name
   const stage = mode === 'descend'
     ? (progress < 0.25 ? 'DETACHING' : progress < 0.55 ? 'ENTRY' : progress < 0.88 ? 'FINAL APPROACH' : 'TOUCHDOWN')
     : (progress < 0.25 ? 'LIFTOFF' : progress < 0.55 ? 'CLIMBING' : progress < 0.88 ? 'LEAVING THE SURFACE' : 'REDOCKING')
@@ -108,23 +111,19 @@ export default function LandingScreen({ scene, target, zone, mode, startedAt, la
 
   return (
     <div className={`game-screen ln-scene-landing ${styles.screen}`} data-testid="landing-screen">
-      <SceneFrame
-        scene={scene}
-        header={<SceneTop onBack={onBack}>
-        <ScenePill>{copy.eyebrow}{landerFitted && landerName ? ` · ${landerName}` : ''}</ScenePill>
-        <ScenePill align="end" tone="white"><i style={{ fontStyle: 'normal', color: '#9fd6e4' }}>TARGET</i> {target.name}</ScenePill>
-        <span style={{ display: 'inline-flex' }}>{help.button}</span>
-      </SceneTop>}
-        status={<SceneCard solo label="Landing sequence status">
-        <SceneMeter kicker={ready ? copy.ready : stage} value={ready ? 'READY' : formatCountdown(remainingMs)} pct={progressPct} caption={copy.progressLabel} captionValue={`${progressPct}%`} testId="landing-progress" />
-      </SceneCard>}
-        overlay={help.layer}
-      >
-      <LandingScene target={target} zone={zone} progress={progress} mode={mode} landerFitted={landerFitted} landerImage={landerImage} rocketId={rocketId} />
-      <SceneVignette />
-      <div aria-hidden="true" data-testid="landing-fade" style={{ position: 'absolute', inset: 0, background: '#02040b', opacity: leaving || !arrived ? 1 : 0, transition: `opacity ${leaving ? 1400 : 700}ms ease`, pointerEvents: 'none', zIndex: 5 }} />
-
-      </SceneFrame>
+      <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating" overlay={help.layer}>
+        <PostLandingHud
+          topLeft={<HudHeader back="Back" onBack={onBack} title={`Landing · ${targetLabel}`} lamp={ready ? 'done' : 'on'} help={help.button} />}
+          minimap={<FieldMinimap title="Site map" landing={{ progress, mode: mode === 'descend' ? 'descend' : 'ascend' }} />}
+          bottomLeft={<HudPanel label="Landing status">
+            <SceneMeter kicker={ready ? copy.ready : stage} value={ready ? 'READY' : formatCountdown(remainingMs)} pct={progressPct} caption={copy.progressLabel} captionValue={`${progressPct}%`} testId="landing-progress" />
+          </HudPanel>}
+        >
+          <LandingScene target={target} zone={zone} progress={progress} mode={mode} landerFitted={landerFitted} landerImage={landerImage} rocketId={rocketId} />
+          <SceneVignette />
+          <div aria-hidden="true" data-testid="landing-fade" style={{ position: 'absolute', inset: 0, background: '#02040b', opacity: leaving || !arrived ? 1 : 0, transition: `opacity ${leaving ? 1400 : 700}ms ease`, pointerEvents: 'none', zIndex: 5 }} />
+        </PostLandingHud>
+      </ScreenFrame>
     </div>
   )
 }

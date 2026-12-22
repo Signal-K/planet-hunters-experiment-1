@@ -112,6 +112,8 @@ export interface TakeOnMountHandle {
    * NEXT_PUBLIC_TAKEON_GO_WASM=1; the field itself still runs on the TS engine.
    */
   recoverOutpostSolar: () => SolarRecovery
+  /** A one-tile move that puts a buildable tile in front of the rover, or null. */
+  clearPlacementMove: () => { dir: 0 | 1 | 2 | 3; label: 'up' | 'down' | 'left' | 'right' } | null
   /** Structures currently placed on the field (read-only snapshot for sharing). */
   structures: () => { id: string; type: StructureType; x: number; y: number; facing: number; powered: boolean }[]
 }
@@ -363,6 +365,29 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
       const faced = facedTile(pos, facing)
       const structure = game.sim.structures.find(s => s.pos.x === faced.x && s.pos.y === faced.y)
       return structure ? { id: structure.id, type: structure.type } : null
+    },
+    clearPlacementMove: () => {
+      const game = gameRef.current
+      if (!game) return null
+      const { pos } = game.sim.rover
+      const currentHeight = game.sim.world.height(pos.x, pos.y)
+      const moves = [
+        { dir: 1 as const, dx: 0, dy: 1, label: 'down' as const },
+        { dir: 0 as const, dx: 1, dy: 0, label: 'right' as const },
+        { dir: 2 as const, dx: -1, dy: 0, label: 'left' as const },
+        { dir: 3 as const, dx: 0, dy: -1, label: 'up' as const },
+      ]
+      for (const move of moves) {
+        const step = { x: pos.x + move.dx, y: pos.y + move.dy }
+        const tile = { x: step.x + move.dx, y: step.y + move.dy }
+        if (!game.sim.world.inBounds(step.x, step.y) || !game.sim.world.isSolid(step.x, step.y)) continue
+        if (!game.sim.world.inBounds(tile.x, tile.y) || !game.sim.world.isSolid(tile.x, tile.y)) continue
+        if (Math.abs(game.sim.world.height(step.x, step.y) - currentHeight) > 1) continue
+        if (Math.abs(game.sim.world.height(tile.x, tile.y) - currentHeight) > 1) continue
+        if (game.sim.structures.some(structure => structure.pos.x === tile.x && structure.pos.y === tile.y)) continue
+        return { dir: move.dir, label: move.label }
+      }
+      return null
     },
     currentOrder: () => {
       const order = gameRef.current?.currentOrder()

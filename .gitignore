@@ -56,6 +56,8 @@ pocketbase/pb_data/
 pocketbase/pb_data_shared/
 pocketbase/.bin/
 .scene-shots/
+# Local audit captures; keep the audit notes and HUD evidence, not every raw run screenshot.
+docs/audits/*/shots/
 pocketbase/landnam-backend
 
 # Large binaries

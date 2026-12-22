@@ -20,6 +20,7 @@ interface Props {
   transitStartedAt?: number | null
   returnNote?: string
   returning?: boolean
+  returnOriginName?: string
   requiresOrbitInsertion?: boolean
   onArrive: () => void
   onBack: () => void
@@ -39,7 +40,7 @@ interface Props {
 
 /** Travel is a clock-driven scene. Persisted departure/arrival times still own
  * the trip; this view only renders the actual run vehicle and route progress. */
-export default function TransitScreen({ target, arrivalAt, transitStartedAt, returning = false, requiresOrbitInsertion = false, returnNote, onArrive, onBack, onAbandon, vehicle }: Props) {
+export default function TransitScreen({ target, arrivalAt, transitStartedAt, returning = false, returnOriginName, requiresOrbitInsertion = false, returnNote, onArrive, onBack, onAbandon, vehicle }: Props) {
   const timed = typeof arrivalAt === 'number'
   const [now, setNow] = useState(() => Date.now())
   const [fallbackStartedAt, setFallbackStartedAt] = useState(0)
@@ -102,7 +103,7 @@ export default function TransitScreen({ target, arrivalAt, transitStartedAt, ret
   const separated = boostersSeparated({ stage: vehicle?.stage, returning, progress })
 
   return <div className={styles.screen} data-screen="transit" data-testid="transit-screen" data-phase={arrived ? 'arrival' : 'flight'} data-stage={separated ? 'upper' : 'stack'} aria-label="Flight">
-    <TransitScene2D target={target} progress={progress} rocketId={vehicle?.rocketId} separated={separated} returning={returning} />
+    <TransitScene2D target={target} progress={progress} rocketId={vehicle?.rocketId} separated={separated} returning={returning} originName={returnOriginName} />
     <div className={styles.top}>
       <button type="button" className={`ln-btn ln-btn--ghost ${styles.exit}`} data-testid="transit-base-btn" onClick={onBack}>View Base</button>
       {onAbandon && <button type="button" className={`ln-btn ln-btn--danger ${styles.exit}`} data-testid="transit-abort-btn" onClick={() => setConfirmingAbandon(true)}>Abort mission</button>}
@@ -112,7 +113,7 @@ export default function TransitScreen({ target, arrivalAt, transitStartedAt, ret
         <span className={styles.routeEta}>{eta}</span>
       </div>
     </div>
-    {returning && <p className={styles.arrivalNote}>{returnNote ?? 'Next: land on Earth and settle cargo.'} Flight continues while you view Base.</p>}
+    {returning && <p className={styles.arrivalNote}>{returnNote ?? 'Next: review the mission debrief on Earth.'} Flight continues while you view Base.</p>}
     {arrived && requiresOrbitInsertion && <>
       <p className={styles.goal} role="status" data-testid="orbit-insertion-status">{insertionMissed ? 'Insertion window missed. Reacquire the window to try again.' : insertionOpen ? 'Insertion window open · confirm orbital insertion now.' : 'Insertion ready · confirm orbital insertion.'}</p>
       <button type="button" className={`ln-btn ln-btn--primary ${styles.arrive}`} data-testid="transit-boost-btn" data-arrived="true" onClick={insertionAction}>{insertionOpen ? 'Insert into orbit' : insertionMissed ? 'Retry insertion' : 'Open insertion window'}</button>

@@ -653,7 +653,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     // invokes updaters twice in development, and a value captured inside the
     // updater made the follow-up run-id write miss its own launch.
     const launchedTransitStartedAt = Date.now()
-    let earnedLaunchBadge: 'gold' | 'silver' | null = null
     let ascentFragments = 0
     setState(s => {
       const vehicle = activeStagedRocket(s.player, s.missionId, s.targetId)
@@ -684,10 +683,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       // SSL-491: the Rocket Revolution tier follows the launch, not the later
       // debrief, so a flight inside the window stays gold.
       const at = skyEventNow(isDevLauncherEnabled())
-      const beforeBadge = s.player.badges?.['rocket-revolution-2026']
       const badged = grantSkyBadges(loaded.player, 'launch', at)
-      const earned = badged.badges?.['rocket-revolution-2026']
-      if (earned && earned !== beforeBadge) earnedLaunchBadge = earned.tier
       const ascended = applyLaunchCatch(badged, at)
       ascentFragments = (ascended.orionidsFragments?.caught ?? 0) - (badged.orionidsFragments?.caught ?? 0)
       return {
@@ -736,7 +732,6 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
         : s)
     }
     captureGameEvent('rocket_launched', { mission_id: currentMission.id, target_id: current.targetId, is_first_ever: isFirstEver })
-    if (earnedLaunchBadge) addToast(`Rocket Revolution badge · ${earnedLaunchBadge === 'gold' ? 'Gold' : 'Silver'}`, 'ok')
     if (ascentFragments > 0) addToast(`${ascentFragments} Orionid fragments caught on the way up`, 'info', { sticky: true })
     if (isFirstEver) enqueueSurvey('lnm_first_launch', 4000)
   }, [addToast, catalog, persistence, setState, stateRef])
@@ -825,8 +820,8 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
         },
       })
     })
-    addToast('Touchdown confirmed — surface operations underway', 'ok')
-  }, [addToast, setState])
+    // Debrief owns the landing outcome. Do not add a detached global toast here.
+  }, [setState])
 
   const onRedockComplete = useCallback((cargo: Record<string, number>) => {
     const current = stateRef.current

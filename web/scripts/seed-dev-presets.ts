@@ -27,7 +27,7 @@
 // presets get a backdated `clientCooldowns` entry so the relevant client's
 // cooldown reads as already expired rather than freshly started.
 
-import { resolvePreset, DEV_GROUPS } from '../lib/devPresets.ts'
+import { resolvePreset, DEV_GROUPS, SANDBOX_FIXTURES } from '../lib/devPresets.ts'
 import { DEFAULT_STATE, normalizeAndRepair } from '../lib/game-state.ts'
 import { MISSIONS } from '../lib/data.ts'
 import type { GameState } from '../lib/game-types.ts'
@@ -198,6 +198,23 @@ function withPlausibleCooldowns(state: GameState): GameState {
   }
 }
 
+async function clearSolarFields(token: string, userId: string) {
+  for (const collection of ['solar_fields', 'solar_field_transfers', 'solar_field_deliveries']) {
+    const filter = encodeURIComponent(`user='${userId}'`)
+    const res = await fetch(`${LANDNAM_URL}/api/collections/${collection}/records?filter=${filter}&perPage=200`, {
+      headers: { Authorization: token },
+    })
+    if (!res.ok) throw new Error(`Read ${collection} failed: ${res.status} ${JSON.stringify(await json(res))}`)
+    const data = await res.json() as { items?: { id: string }[] }
+    for (const item of data.items ?? []) {
+      const del = await fetch(`${LANDNAM_URL}/api/collections/${collection}/records/${item.id}`, {
+        method: 'DELETE', headers: { Authorization: token },
+      })
+      if (!del.ok && del.status !== 404) throw new Error(`Delete ${collection} ${item.id} failed: ${del.status}`)
+    }
+  }
+}
+
 async function seedShot(key: string, label: string, sharedToken: string, landnamToken: string) {
   const preset = resolvePreset(key)
   if (!preset) {
@@ -215,6 +232,7 @@ async function seedShot(key: string, label: string, sharedToken: string, landnam
   const userId = await ensureUser(sharedToken, key, label)
   await upsertGameState(landnamToken, userId, fullState)
   await seedMissionLog(landnamToken, userId, fullState.player.missionsDone)
+  if (key.startsWith('first-outpost-')) await clearSolarFields(landnamToken, userId)
 
   console.log(`✓ ${key.padEnd(22)} screen=${fullState.screen.padEnd(10)} missionsDone=${fullState.player.missionsDone}  ${presetEmail(key)}`)
 }
@@ -235,10 +253,13 @@ async function main() {
   assertLocal(SHARED_URL)
   assertLocal(LANDNAM_URL)
 
-  const targets = arg === 'all' ? uniqueShots : uniqueShots.filter(s => s.key === arg)
+  const sandboxTargets = arg !== 'all' && (SANDBOX_FIXTURES as readonly string[]).includes(arg)
+    ? [{ key: arg, label: arg }]
+    : []
+  const targets = arg === 'all' ? uniqueShots : [...uniqueShots.filter(s => s.key === arg), ...sandboxTargets].slice(0, 1)
   if (targets.length === 0) {
     console.error(`Unknown shot key: ${arg}`)
-    console.error('Shot keys:', uniqueShots.map(s => s.key).join(', '))
+    console.error('Shot keys:', uniqueShots.map(s => s.key).join(', '), ', first-outpost-moon/mars/mercury/venus')
     process.exit(1)
   }
 

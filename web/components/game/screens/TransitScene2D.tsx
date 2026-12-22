@@ -4,12 +4,13 @@ import { launchArtFor } from '@/lib/launchpad/vehicle'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import type { Target } from '@/lib/data'
 
-export default function TransitScene2D({ target, progress, rocketId, separated = false, returning = false }: {
+export default function TransitScene2D({ target, progress, rocketId, separated = false, returning = false, originName }: {
   target: Target
   progress: number
   rocketId?: string
   separated?: boolean
   returning?: boolean
+  originName?: string
   livery?: unknown
   boosting?: boolean
   flightState?: () => unknown
@@ -24,7 +25,7 @@ export default function TransitScene2D({ target, progress, rocketId, separated =
       <circle cx="12" cy="57" r="1.8" />
       <circle cx="88" cy="57" r="2.4" />
     </svg>
-    <span className="transit-origin-label">{returning ? name : 'Earth'}</span>
+    <span className="transit-origin-label">{returning ? (originName ?? name) : 'Earth'}</span>
     <span className="transit-destination-label">{returning ? 'Earth' : name}</span>
     <span className="transit-vehicle" data-orientation={art?.rotated ? 'horizontal-art' : 'vertical-art'} data-separated={separated ? 'true' : 'false'} style={{ left: `${x}%`, top: `${57 - Math.sin(progress * Math.PI) * 18}%` }}>
       {art ? <>

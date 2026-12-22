@@ -201,6 +201,8 @@
 .rocketKeyRole[data-role='too-small'] { color: #f2a58f; }
 .rocketKey:disabled .rocketKeyRole { color: #f2a58f; }
 .rocketKey[aria-pressed='true'] { opacity: 1; filter: none; background-color: color-mix(in srgb, var(--inst-cyan) 18%, var(--inst-well)); border-color: var(--inst-cyan); }
+.rocketKey[aria-pressed='true'] .rocketKeyHead strong { color: var(--inst-ink); }
+.rocketKey[aria-pressed='true'] .rocketKeyAction { color: var(--inst-cyan); }
 .rocketKey[aria-pressed='true'] .rocketKeyPurpose,
 .rocketKey[aria-pressed='true'] .rocketKeyRole { color: var(--inst-ink); }
 .launchCost { flex: 1 0 100%; margin: 0; padding: 6px 8px; color: var(--inst-dim); background: var(--inst-well); font: 600 14px/1.35 var(--ln-font-body); }
