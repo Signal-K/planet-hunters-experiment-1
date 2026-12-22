@@ -1,0 +1,310 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #040912;
+}
+
+.deepSpace {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 80% at 72% 4%, rgba(39, 92, 146, 0.55) 0%, rgba(16, 44, 82, 0.25) 36%, rgba(4, 9, 18, 0) 68%),
+    radial-gradient(95% 70% at 8% 96%, rgba(25, 86, 116, 0.35) 0%, rgba(4, 9, 18, 0) 60%),
+    linear-gradient(180deg, #050b17 0%, #08162b 46%, #0b2340 78%, #0d2c4c 100%);
+}
+
+.stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.star {
+  fill: #dff3ff;
+  opacity: 0.78;
+}
+
+.starBright {
+  fill: #b9f1ff;
+  animation: twinkle 4.8s ease-in-out infinite alternate;
+}
+
+.starWarm {
+  fill: #ffe7b0;
+}
+
+.sparkle {
+  fill: #d9f7ff;
+  opacity: 0.9;
+  animation: sparkle 6.5s ease-in-out infinite alternate;
+}
+
+.sparkleWarm {
+  fill: #ffe3a3;
+  animation-delay: 1.8s;
+}
+
+.milky {
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(124deg, transparent 26%, rgba(88, 208, 234, 0.06) 40%, rgba(157, 231, 239, 0.11) 49%, rgba(88, 208, 234, 0.05) 58%, transparent 72%);
+  transform: rotate(-4deg);
+}
+
+.earth {
+  position: absolute;
+  width: 132vmax;
+  height: 132vmax;
+  right: -84vmax;
+  top: clamp(120px, 21vh, 190px);
+  left: auto;
+  bottom: auto;
+  opacity: 0.96;
+}
+
+.land {
+  fill: #3d7d64;
+  opacity: 0.62;
+}
+
+.clouds {
+  fill: #eaf8ff;
+  opacity: 0.36;
+  animation: cloudDrift 26s ease-in-out infinite alternate;
+}
+
+.cityLights {
+  fill: #f2c24c;
+  opacity: 0.75;
+}
+
+.telescopeWrap {
+  position: absolute;
+  top: 64px;
+  right: -16px;
+  width: min(46vw, 212px);
+  animation: craftFloat 15s ease-in-out infinite alternate;
+  transform-origin: 50% 46%;
+}
+
+.telescopeSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.telescopeWrap[data-offline='true'] {
+  opacity: 0.4;
+  filter: saturate(0.35);
+  animation: none;
+}
+
+.hullText {
+  fill: #9de7ef;
+  font: 700 11px var(--ln-font-mono);
+  letter-spacing: 0.22em;
+}
+
+.beacon {
+  animation: beaconPulse 2.2s ease-in-out infinite alternate;
+}
+
+.sceneTag {
+  position: absolute;
+  z-index: 2;
+  top: 68px;
+  left: 12px;
+  padding: 5px 8px;
+  border: 1.5px solid #f2c24c;
+  border-radius: 4px;
+  background: #081321;
+  color: #f2c24c;
+  font: 700 10.5px/1.1 var(--ln-font-mono);
+  letter-spacing: 0.1em;
+  box-shadow: 3px 3px 0 rgba(3, 7, 13, 0.8);
+}
+
+.reticle {
+  position: absolute;
+  z-index: 1;
+  top: 78px;
+  left: 16px;
+  width: 44px;
+  height: 44px;
+  opacity: 0.85;
+}
+
+.reticle i {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(157, 231, 239, 0.85);
+}
+
+.reticle i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.reticle i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.reticle i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+.reticle i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+
+.reticleDot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #eafcff;
+  box-shadow: 0 0 0 4px rgba(88, 208, 234, 0.22);
+  animation: reticlePulse 3.2s ease-in-out infinite alternate;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(3, 7, 13, 0.42) 0%, rgba(3, 7, 13, 0) 24%, rgba(3, 7, 13, 0) 70%, rgba(3, 7, 13, 0.5) 100%),
+    radial-gradient(120% 100% at 50% 46%, rgba(3, 7, 13, 0) 55%, rgba(3, 7, 13, 0.45) 100%);
+}
+
+@media (min-width: 881px) {
+  .earth {
+    width: 150vmin;
+    height: 150vmin;
+    left: -52vmin;
+    top: 32vmin;
+    right: auto;
+  }
+
+  .telescopeWrap {
+    top: calc(7vh + 14px);
+    right: auto;
+    left: 4vw;
+    width: min(30vw, 410px);
+  }
+
+  .sceneTag {
+    top: calc(7vh + 14px + min(21.5vw, 294px));
+    left: 4vw;
+    font-size: 11.5px;
+    padding: 6px 10px;
+  }
+
+  .reticle {
+    display: none;
+  }
+
+  .reticle i {
+    width: 20px;
+    height: 20px;
+    border-width: 2.5px;
+  }
+
+  .reticleDot {
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+  }
+}
+
+@media (max-width: 880px) {
+  .earth {
+    top: 92px;
+  }
+
+  .telescopeWrap {
+    top: 50px;
+    right: 4px;
+    width: min(35vw, 152px);
+  }
+
+  .sceneTag {
+    top: 68px;
+    left: 12px;
+    max-width: 46vw;
+    font-size: 9.5px;
+    letter-spacing: 0.08em;
+  }
+
+  .reticle {
+    top: 100px;
+    left: 18px;
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* Landscape phones: keep the telescope and Earth horizon in the left scene
+   column, clear of the compact console on the right. */
+@media (max-width: 899px) and (max-height: 520px) and (orientation: landscape) {
+  .earth {
+    top: 46vmin;
+    left: -30vmin;
+    right: auto;
+    width: 110vmin;
+    height: 110vmin;
+  }
+
+  .telescopeWrap {
+    top: 60px;
+    right: auto;
+    left: 2.5vw;
+    width: min(25vw, 186px);
+  }
+
+  .sceneTag {
+    top: 150px;
+    left: 2.5vw;
+    max-width: 28vw;
+  }
+
+  .reticle {
+    display: none;
+  }
+}
+
+@keyframes twinkle {
+  0% { opacity: 0.45; }
+  100% { opacity: 1; }
+}
+
+@keyframes sparkle {
+  0% { opacity: 0.62; transform: scale(0.92); }
+  100% { opacity: 1; transform: scale(1.06); }
+}
+
+@keyframes craftFloat {
+  0% { transform: translate3d(0, 0, 0) rotate(-1.6deg); }
+  100% { transform: translate3d(-10px, 12px, 0) rotate(1.8deg); }
+}
+
+@keyframes beaconPulse {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+
+@keyframes cloudDrift {
+  0% { transform: translateX(-14px); }
+  100% { transform: translateX(16px); }
+}
+
+@keyframes reticlePulse {
+  0% { opacity: 0.55; }
+  100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .starBright,
+  .sparkle,
+  .clouds,
+  .telescopeWrap,
+  .beacon,
+  .reticleDot {
+    animation: none;
+  }
+}

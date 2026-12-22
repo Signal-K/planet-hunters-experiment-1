@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type React from 'react'
 import type { Player } from '@/lib/game-types'
 import type { TessCandidate, TessVerdict, TransitRange } from '@/lib/data'
 import type { LightcurvePoint } from '@/components/game/LightcurvePlot'
@@ -20,6 +21,8 @@ import {
   type PlanetHunterSubmitStatus,
 } from '@/lib/planet-hunters'
 import { weeklyResearchSummary, type ResearchReceiptStatus } from '@/lib/research/weekly'
+import OrbitalScene, { type OrbitSceneMode } from './planet-hunters/OrbitalScene'
+import ScopePlot, { PLOT_PAD, PLOT_W, VIEW_W, boundsFor } from './planet-hunters/ScopePlot'
 import styles from './PlanetHuntersScreen.module.css'
 
 interface PlanetHuntersScreenProps {
@@ -31,14 +34,13 @@ interface PlanetHuntersScreenProps {
   onReconcile: () => Promise<void>
 }
 
-type Tab = 'classify' | 'history' | 'week'
+type Panel = 'classify' | 'history' | 'week'
 type FeedState = 'idle' | 'loading' | 'ready' | 'error'
 
 interface SubmitResultView {
   subjectId: string
   label: string
   verdict: TessVerdict
-  ok: boolean
   status: PlanetHunterSubmitStatus
   message: string
 }
@@ -47,6 +49,12 @@ const VERDICT_LABEL: Record<TessVerdict, string> = {
   planet: 'Possible planet',
   not_planet: 'No transit',
   unsure: 'Unsure',
+}
+
+const VERDICT_SUB: Record<TessVerdict, string> = {
+  planet: 'Transit dip',
+  not_planet: 'Flat curve',
+  unsure: 'Skip',
 }
 
 const RECEIPT_LABEL: Record<ResearchReceiptStatus, string> = {
@@ -72,12 +80,6 @@ const RESULT_TITLE: Record<PlanetHunterSubmitStatus, string> = {
   existing: 'Observation already classified',
   error: 'Could not submit this verdict',
 }
-
-const VIEW_W = 960
-const VIEW_H = 320
-const PAD = { left: 56, right: 18, top: 20, bottom: 38 }
-const PLOT_W = VIEW_W - PAD.left - PAD.right
-const PLOT_H = VIEW_H - PAD.top - PAD.bottom
 
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000
@@ -108,48 +110,15 @@ function subjectName(subjectId: string, known: ReadonlyMap<string, string>): str
   return known.get(subjectId) ?? subjectId
 }
 
-interface PlotBounds {
-  xMin: number
-  xMax: number
-  yMin: number
-  yMax: number
-  valid: LightcurvePoint[]
-}
-
-function boundsFor(points: LightcurvePoint[] | undefined): PlotBounds | null {
-  if (!points || points.length < 2) return null
-  const valid = points.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))
-  if (valid.length < 2) return null
-  let xMin = Infinity
-  let xMax = -Infinity
-  let yMin = Infinity
-  let yMax = -Infinity
-  for (const point of valid) {
-    if (point.x < xMin) xMin = point.x
-    if (point.x > xMax) xMax = point.x
-    if (point.y < yMin) yMin = point.y
-    if (point.y > yMax) yMax = point.y
-  }
-  const xPad = Math.max((xMax - xMin) * 0.01, 0.01)
-  const ySpan = Math.max(yMax - yMin, 1e-6)
-  return {
-    xMin: xMin - xPad,
-    xMax: xMax + xPad,
-    yMin: yMin - ySpan * 0.14,
-    yMax: yMax + ySpan * 0.14,
-    valid,
-  }
-}
-
-function StatusBadge({ record, subjectId }: { record: ReturnType<typeof planetHunterReceipt>; subjectId: string }) {
+function StatusChip({ record, subjectId }: { record: ReturnType<typeof planetHunterReceipt>; subjectId: string }) {
   if (isPracticeSubjectId(subjectId)) {
-    return <span className={`${styles.badge} ${styles.badgePractice}`} data-testid={`ph-history-status-${subjectId}`}>Practice · no science credit</span>
+    return <span className={`${styles.chip} ${styles.chipPractice}`} data-testid={`ph-history-status-${subjectId}`}>Practice · no science credit</span>
   }
   if (!record) {
-    return <span className={`${styles.badge} ${styles.badgeLegacy}`} data-testid={`ph-history-status-${subjectId}`}>Legacy record · preserved</span>
+    return <span className={`${styles.chip} ${styles.chipLegacy}`} data-testid={`ph-history-status-${subjectId}`}>Legacy record · preserved</span>
   }
-  const tone = record.status === 'accepted' ? styles.badgeAccepted : record.status === 'pending' ? styles.badgePending : styles.badgeRejected
-  return <span className={`${styles.badge} ${tone}`} data-testid={`ph-history-status-${subjectId}`}>{RECEIPT_LABEL[record.status]}</span>
+  const tone = record.status === 'accepted' ? styles.chipAccepted : record.status === 'pending' ? styles.chipPending : styles.chipRejected
+  return <span className={`${styles.chip} ${tone}`} data-testid={`ph-history-status-${subjectId}`}>{RECEIPT_LABEL[record.status]}</span>
 }
 
 export default function PlanetHuntersScreen({
@@ -161,7 +130,7 @@ export default function PlanetHuntersScreen({
   onReconcile,
 }: PlanetHuntersScreenProps) {
   const help = useHelp('tess-discovery')
-  const [tab, setTab] = useState<Tab>('classify')
+  const [panel, setPanel] = useState<Panel>('classify')
   const [candidates, setCandidates] = useState<TessCandidate[]>(visualCandidate ? [visualCandidate] : [])
   const [feedState, setFeedState] = useState<FeedState>(visualCandidate ? 'ready' : 'idle')
   const [feedToken, setFeedToken] = useState(0)
@@ -177,6 +146,12 @@ export default function PlanetHuntersScreen({
   const [sharedUserId, setSharedUserId] = useState<string | null>(null)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const dragStartRef = useRef<number | null>(null)
+  const screenRef = useRef<HTMLElement | null>(null)
+  const confirmSubmitRef = useRef<HTMLButtonElement | null>(null)
+  const resultRef = useRef<HTMLElement | null>(null)
+  const verdictRefs = useRef<Record<TessVerdict, HTMLButtonElement | null>>({ planet: null, not_planet: null, unsure: null })
+  const lastVerdictRef = useRef<TessVerdict | null>(null)
+  const restoreFocusRef = useRef(false)
 
   const unlocked = planetHuntersUnlocked(player)
   const telescopeOwned = planetHuntersTelescopeOwned(player)
@@ -192,6 +167,39 @@ export default function PlanetHuntersScreen({
     const timer = window.setInterval(() => setNowTick(Date.now()), 30_000)
     return () => window.clearInterval(timer)
   }, [])
+
+  // The confirm plate is taller than the verdict keys. Bring it fully into
+  // view on short screens so the submit key is never below the fold.
+  const prefersReducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+
+  useEffect(() => {
+    if (!pendingVerdict) return
+    const timer = window.setTimeout(() => {
+      const el = screenRef.current
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      confirmSubmitRef.current?.focus({ preventScroll: true })
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [pendingVerdict])
+
+  // Closing the confirm plate returns focus to the verdict key that opened it.
+  useEffect(() => {
+    if (pendingVerdict || !restoreFocusRef.current) return
+    restoreFocusRef.current = false
+    const verdict = lastVerdictRef.current
+    if (verdict) verdictRefs.current[verdict]?.focus({ preventScroll: true })
+  }, [pendingVerdict])
+
+  // A submitted verdict replaces the console with the receipt; start at the top
+  // and put focus on the receipt so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (!result) return
+    const timer = window.setTimeout(() => {
+      screenRef.current?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      resultRef.current?.focus({ preventScroll: true })
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [result])
 
   useEffect(() => {
     void onReconcile()
@@ -283,15 +291,10 @@ export default function PlanetHuntersScreen({
     return Math.min(bounds.xMax, Math.max(bounds.xMin, round3(day)))
   }, [bounds])
 
-  const dayToX = useCallback((day: number): number => {
-    if (!bounds) return PAD.left
-    return PAD.left + ((day - bounds.xMin) / (bounds.xMax - bounds.xMin)) * PLOT_W
-  }, [bounds])
-
   const xToDay = useCallback((px: number): number => {
     if (!bounds) return 0
-    const clamped = Math.min(VIEW_W - PAD.right, Math.max(PAD.left, px))
-    return bounds.xMin + ((clamped - PAD.left) / PLOT_W) * (bounds.xMax - bounds.xMin)
+    const clamped = Math.min(VIEW_W - PLOT_PAD.right, Math.max(PLOT_PAD.left, px))
+    return bounds.xMin + ((clamped - PLOT_PAD.left) / PLOT_W) * (bounds.xMax - bounds.xMin)
   }, [bounds])
 
   const effectiveCursor = clampDay(cursor ?? (bounds ? (bounds.xMin + bounds.xMax) / 2 : 0))
@@ -307,12 +310,12 @@ export default function PlanetHuntersScreen({
   const pointerDay = (event: React.PointerEvent<SVGSVGElement>): number => {
     if (!bounds) return 0
     const rect = event.currentTarget.getBoundingClientRect()
-    const px = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * VIEW_W : PAD.left
+    const px = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * VIEW_W : PLOT_PAD.left
     return clampDay(round3(xToDay(px)))
   }
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (!bounds || busy || result) return
+    if (!bounds || busy || result || pendingVerdict || (practiceMode && trainingRecord)) return
     if (event.pointerType === 'mouse' && event.button !== 0) return
     try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* older browsers */ }
     const day = pointerDay(event)
@@ -334,7 +337,6 @@ export default function PlanetHuntersScreen({
     const end = pointerDay(event)
     setDragCurrent(null)
     if (Math.abs(end - start) >= minSpan) addRange(start, end)
-    else setCursor(end)
   }
 
   const handlePointerCancel = () => {
@@ -343,7 +345,12 @@ export default function PlanetHuntersScreen({
   }
 
   const handlePlotKeyDown = (event: React.KeyboardEvent<SVGSVGElement>) => {
-    if (!bounds || busy || result) return
+    if (event.key === 'Escape') {
+      setPendingStart(null)
+      setPendingVerdict(null)
+      return
+    }
+    if (!bounds || busy || result || pendingVerdict || (practiceMode && trainingRecord)) return
     const moveStep = Math.max((bounds.xMax - bounds.xMin) / 108, 0.01)
     switch (event.key) {
       case 'ArrowLeft':
@@ -378,28 +385,10 @@ export default function PlanetHuntersScreen({
         setRanges(previous => previous.slice(0, -1))
         event.preventDefault()
         break
-      case 'Escape':
-        setPendingStart(null)
-        setPendingVerdict(null)
-        break
       default:
         break
     }
   }
-
-  const plot = useMemo(() => {
-    if (!bounds) return null
-    const stride = Math.max(1, Math.ceil(bounds.valid.length / 1200))
-    const polyline = bounds.valid
-      .filter((_, index) => index % stride === 0 || index === bounds.valid.length - 1)
-      .map(point => {
-        const x = PAD.left + ((point.x - bounds.xMin) / (bounds.xMax - bounds.xMin)) * PLOT_W
-        const y = PAD.top + (1 - (point.y - bounds.yMin) / (bounds.yMax - bounds.yMin)) * PLOT_H
-        return `${x.toFixed(1)},${y.toFixed(1)}`
-      })
-      .join(' ')
-    return { polyline }
-  }, [bounds])
 
   const verdictBlockedReason = !hasCurve
     ? 'The brightness plot is unavailable for this observation. Mark it Unsure to skip it.'
@@ -408,9 +397,15 @@ export default function PlanetHuntersScreen({
       : ''
 
   const chooseVerdict = (verdict: TessVerdict) => {
-    if (busy || result) return
+    if (busy || result || pendingVerdict) return
+    lastVerdictRef.current = verdict
     setPendingVerdict(verdict)
     setPendingStart(null)
+  }
+
+  const cancelVerdict = () => {
+    restoreFocusRef.current = true
+    setPendingVerdict(null)
   }
 
   const submitVerdict = async () => {
@@ -425,7 +420,6 @@ export default function PlanetHuntersScreen({
         subjectId,
         label,
         verdict,
-        ok: response.ok,
         status: response.status,
         message: response.message,
       })
@@ -440,7 +434,6 @@ export default function PlanetHuntersScreen({
         subjectId,
         label,
         verdict,
-        ok: false,
         status: 'error',
         message: error instanceof Error ? error.message : 'Could not save this classification. Please try again.',
       })
@@ -461,7 +454,7 @@ export default function PlanetHuntersScreen({
   const startPractice = () => {
     clearResult()
     setPracticeMode(true)
-    setTab('classify')
+    setPanel('classify')
   }
 
   const exitPractice = () => {
@@ -470,19 +463,131 @@ export default function PlanetHuntersScreen({
   }
 
   const openClassifyForAvailable = () => {
-    setTab('classify')
+    setPanel('classify')
     if (unlocked && !telescopeOwned) onOpenProgram()
   }
 
-  const renderClassify = () => {
+  const sceneMode: OrbitSceneMode = !unlocked ? 'locked' : practiceMode ? 'practice' : !telescopeOwned ? 'launch' : 'active'
+  const practiceDone = practiceMode && !!trainingRecord
+  const observationActive = unlocked && (telescopeOwned || practiceMode) && !result && (practiceMode || (feedState === 'ready' && !!currentCandidate))
+  const controlsDisabled = busy || practiceDone
+  const showCursor = plotFocused || pendingStart != null || dragCurrent != null
+  const pendingRange = pendingStart != null && bounds
+    ? { x1: Math.min(pendingStart, effectiveCursor), x2: Math.max(pendingStart, effectiveCursor) }
+    : dragCurrent != null && dragStartRef.current != null && bounds
+      ? { x1: Math.min(dragStartRef.current, dragCurrent), x2: Math.max(dragStartRef.current, dragCurrent) }
+      : null
+
+  const renderObservation = (practice: boolean, done: boolean) => {
+    if (!currentCandidate) return null
+    return (
+      <article className={styles.observation} data-testid="planet-hunters-observation">
+        <div className={styles.scopeHead}>
+          <div className={styles.scopeTarget}>
+            <span className={styles.scopeKicker}>
+              {practice ? 'Training curve' : 'Shared observation'}
+              {!practice && remaining.length > 0 ? ` · ${candidates.length - remaining.length + 1} of ${candidates.length}` : ''}
+            </span>
+            <h2>{observationLabel}</h2>
+            <p className={styles.scopeMeta}>
+              Host {currentCandidate.host} · {currentCandidate.constellation} · {currentCandidate.sector} · S/N {currentCandidate.signalToNoise.toFixed(1)}
+            </p>
+          </div>
+          <p className={styles.scopePrompt}>Look for a repeating dip in the star&apos;s brightness. Does this look like a planet passing in front of the star?</p>
+        </div>
+
+        {!hasCurve ? (
+          <div className={styles.noCurve} data-testid="planet-hunters-no-curve">
+            <p>The brightness plot is unavailable for this observation. Mark it Unsure to skip it if there is not enough information to decide.</p>
+          </div>
+        ) : (
+          <ScopePlot
+            bounds={bounds!}
+            observationLabel={observationLabel}
+            ranges={ranges}
+            pendingRange={pendingRange}
+            cursorDay={showCursor && bounds ? effectiveCursor : null}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerCancel}
+            onKeyDown={handlePlotKeyDown}
+            onFocus={event => setPlotFocused(event.currentTarget.matches(':focus-visible'))}
+            onBlur={() => setPlotFocused(false)}
+          />
+        )}
+
+        {hasCurve && (
+          <div className={styles.tapeRow}>
+            <div className={styles.tapeReadout}>
+              <span className={styles.tapeMark} data-testid="planet-hunters-mark-count" aria-live="polite">
+                {ranges.length === 0 ? 'No dips marked yet' : `${ranges.length} dip${ranges.length === 1 ? '' : 's'} marked: ${ranges.map(range => `${range.x1.toFixed(2)}–${range.x2.toFixed(2)} d`).join(', ')}`}
+              </span>
+              <span className={styles.tapeHint}>Drag across the curve to mark a dip · keyboard: arrows, Enter</span>
+            </div>
+            <div className={styles.tapeKeys}>
+              <button
+                type="button"
+                className={`${styles.key} ${styles.keySmall}`}
+                data-testid="planet-hunters-undo-mark"
+                disabled={done || busy || ranges.length === 0 || pendingVerdict != null}
+                onClick={() => setRanges(previous => previous.slice(0, -1))}
+              >Undo mark</button>
+              <button
+                type="button"
+                className={`${styles.key} ${styles.keySmall}`}
+                data-testid="planet-hunters-clear-marks"
+                disabled={done || busy || pendingVerdict != null || (ranges.length === 0 && pendingStart == null)}
+                onClick={() => { setRanges([]); setPendingStart(null) }}
+              >Clear marks</button>
+            </div>
+          </div>
+        )}
+      </article>
+    )
+  }
+
+  const renderResult = (view: SubmitResultView) => {
+    // A pending receipt settles in the background when the connection returns;
+    // reflect the live receipt status on the readout instead of stale text.
+    const liveReceipt = view.status === 'pending' ? planetHunterReceipt(player, view.subjectId) : null
+    const status: PlanetHunterSubmitStatus = liveReceipt && liveReceipt.status !== 'pending' ? liveReceipt.status : view.status
+    const message = status === view.status
+      ? view.message
+      : status === 'accepted'
+        ? 'Accepted by the shared science pipeline. Your verdict is recorded for this observation.'
+        : 'The shared science pipeline did not accept this observation. Your previous verdict stays in your history.'
+    return (
+      <section ref={resultRef} tabIndex={-1} className={styles.statusWell} data-testid="planet-hunters-result" data-status={status}>
+        <span className={styles.statusLamp} aria-hidden="true" />
+        <span className={styles.statusKicker} data-testid="planet-hunters-result-eyebrow">{RESULT_EYEBROW[status]}</span>
+        <h2>{RESULT_TITLE[status]}</h2>
+        <p className={styles.resultSubject}>{view.label} · {VERDICT_LABEL[view.verdict]}</p>
+        <p className={styles.statusMessage} data-testid="planet-hunters-result-message">{message}</p>
+        {status === 'practice' && <p className={styles.statusNote}>Practice curves are simulated. Practice never writes to the shared pipeline or counts toward weekly citizen science.</p>}
+        {status === 'accepted' && <p className={styles.statusNote}>Your verdict is recorded as one review signal in the shared science pipeline.</p>}
+        {status === 'pending' && <p className={styles.statusNote}>It is saved on this device and queued. The receipt updates to accepted or not accepted when the shared pipeline answers.</p>}
+        {status === 'rejected' && <p className={styles.statusNote}>The previous verdict stays in your history. Try another observation when you are ready.</p>}
+        <p className={styles.disclaimer}>A candidate is not a confirmed exoplanet. Follow-up observations confirm planets.</p>
+        <div className={styles.statusKeys}>
+          {status === 'practice'
+            ? <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>Back to observations</button>
+            : <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-next" onClick={clearResult}>{remaining.length > 0 ? 'Next observation' : 'Done'}</button>}
+          <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-view-history" onClick={() => { clearResult(); setPanel('history') }}>My classifications</button>
+        </div>
+      </section>
+    )
+  }
+
+  const renderScope = () => {
     if (!unlocked) {
       return (
-        <section className={styles.card} data-testid="planet-hunters-locked">
-          <span className={styles.eyebrow}>Locked</span>
+        <section className={styles.statusWell} data-testid="planet-hunters-locked">
+          <span className={styles.statusKicker}>Outpost required</span>
           <h2>Build an outpost first</h2>
-          <p>Planet Hunters launches from your agency once an outpost is operating. Build your first outpost, then return here or open the Mission Board.</p>
-          <div className={styles.actions}>
-            <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-open-board" onClick={onOpenProgram}>Open Mission Board</button>
+          <p className={styles.statusMessage}>Planet Hunters launches from your agency once an outpost is operating. Build your first outpost, then return here or open the Mission Board.</p>
+          <div className={styles.statusKeys}>
+            <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-open-board" onClick={onOpenProgram}>Open Mission Board</button>
           </div>
         </section>
       )
@@ -490,82 +595,45 @@ export default function PlanetHuntersScreen({
 
     if (!telescopeOwned && !practiceMode) {
       return (
-        <>
-          <section className={styles.card} data-testid="planet-hunters-launch">
-            <span className={styles.eyebrow}>Telescope not launched</span>
-            <h2>Put the Planet Hunters telescope in Earth orbit</h2>
-            <p>Your outpost is operating. Launch a space telescope from the Mission Board Storylines tab, then come back to inspect real TESS light curves.</p>
-            <div className={styles.actions}>
-              <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-plan-launch" onClick={onOpenProgram}>Plan telescope launch</button>
-              <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
-            </div>
-            <p className={styles.note}>Practice uses a simulated curve and never earns science credit.</p>
-          </section>
-        </>
-      )
-    }
-
-    if (result) {
-      // A pending receipt settles in the background when the connection returns;
-      // reflect the live receipt status on this card instead of stale text.
-      const liveReceipt = result.status === 'pending' ? planetHunterReceipt(player, result.subjectId) : null
-      const status: PlanetHunterSubmitStatus = liveReceipt && liveReceipt.status !== 'pending' ? liveReceipt.status : result.status
-      const message = status === result.status
-        ? result.message
-        : status === 'accepted'
-          ? 'Accepted by the shared science pipeline. Your verdict is recorded for this observation.'
-          : 'The shared science pipeline did not accept this observation. Your previous verdict stays in your history.'
-      const resultTone = status === 'accepted'
-        ? styles.resultAccepted
-        : status === 'pending'
-          ? styles.resultPending
-          : status === 'rejected' || status === 'error'
-            ? styles.resultRejected
-            : styles.resultPractice
-      return (
-        <section className={`${styles.card} ${styles.resultCard} ${resultTone}`} data-testid="planet-hunters-result" data-status={status}>
-          <span className={styles.eyebrow} data-testid="planet-hunters-result-eyebrow">{RESULT_EYEBROW[status]}</span>
-          <h2>{RESULT_TITLE[status]}</h2>
-          <p className={styles.resultSubject}>{result.label} · {VERDICT_LABEL[result.verdict]}</p>
-          <p data-testid="planet-hunters-result-message">{message}</p>
-          {status === 'practice' && <p className={styles.note}>Practice curves are simulated. Practice never writes to the shared pipeline or counts toward weekly citizen science.</p>}
-          {status === 'accepted' && <p className={styles.note}>Your verdict is recorded as one review signal in the shared science pipeline.</p>}
-          {status === 'pending' && <p className={styles.note}>It is saved on this device and queued. The receipt updates to accepted or not accepted when the shared pipeline answers.</p>}
-          {status === 'rejected' && <p className={styles.note}>The previous verdict stays in your history. Try another observation when you are ready.</p>}
-          <p className={styles.disclaimer}>A candidate is not a confirmed exoplanet. Follow-up observations confirm planets.</p>
-          <div className={styles.actions}>
-            {status === 'practice'
-              ? <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>Back to observations</button>
-              : <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-next" onClick={clearResult}>{remaining.length > 0 ? 'Next observation' : 'Done'}</button>}
-            <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} data-testid="planet-hunters-view-history" onClick={() => { clearResult(); setTab('history') }}>My classifications</button>
+        <section className={styles.statusWell} data-testid="planet-hunters-launch">
+          <span className={styles.statusKicker}>Telescope not launched</span>
+          <h2>Put the Planet Hunters telescope in Earth orbit</h2>
+          <p className={styles.statusMessage}>Your outpost is operating. Launch a space telescope from the Mission Board Storylines tab, then come back to inspect real TESS light curves.</p>
+          <div className={styles.statusKeys}>
+            <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-plan-launch" onClick={onOpenProgram}>Plan telescope launch</button>
+            <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
           </div>
+          <p className={styles.statusNote}>Practice uses a simulated curve and never earns science credit.</p>
         </section>
       )
     }
 
+    if (result) return renderResult(result)
+
     if (practiceMode) {
       return (
-        <>
-          <div className={styles.practiceBanner} data-testid="planet-hunters-practice-banner">
-            <div>
-              <span className={styles.eyebrow}>Practice · no science credit</span>
+        <div className={styles.scopeStack}>
+          <div className={styles.simBanner} data-testid="planet-hunters-practice-banner">
+            <div className={styles.simTape}>
+              <span className={styles.simKicker}>Practice · no science credit</span>
               <p>This is a simulated light curve. It is not a real TESS observation and is never sent to the shared pipeline.</p>
             </div>
-            <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>Exit practice</button>
+            <button type="button" className={`${styles.key} ${styles.keySmall}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>Exit practice</button>
           </div>
           {trainingRecord && (
-            <p className={styles.notice} data-testid="planet-hunters-practice-done">
+            <p className={styles.simNotice} data-testid="planet-hunters-practice-done">
               You already answered this practice curve: {VERDICT_LABEL[trainingRecord.verdict]}. Practice attempts are kept on this device only.
             </p>
           )}
           {renderObservation(true, !!trainingRecord)}
-        </>
+        </div>
       )
     }
 
     if (feedState === 'loading' || feedState === 'idle') {
       return (
-        <section className={styles.card} data-testid="planet-hunters-loading">
+        <section className={`${styles.statusWell} ${styles.statusLoading}`} data-testid="planet-hunters-loading">
+          <span className={styles.radar} aria-hidden="true"><i /><i /><i /></span>
           <p role="status">Loading shared observations…</p>
         </section>
       )
@@ -573,13 +641,14 @@ export default function PlanetHuntersScreen({
 
     if (feedState === 'error') {
       return (
-        <section className={styles.card} data-testid="planet-hunters-feed-error">
-          <span className={styles.eyebrow}>Shared feed unavailable</span>
+        <section className={styles.statusWell} data-testid="planet-hunters-feed-error">
+          <span className={styles.statusLamp} aria-hidden="true" />
+          <span className={styles.statusKicker}>Shared feed unavailable</span>
           <h2>Could not load observations</h2>
-          <p role="alert">Check your connection and try again. Your previous classifications are safe.</p>
-          <div className={styles.actions}>
-            <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-retry" onClick={() => setFeedToken(token => token + 1)}>Try again</button>
-            <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
+          <p className={styles.statusMessage} role="alert">Check your connection and try again. Your previous classifications are safe.</p>
+          <div className={styles.statusKeys}>
+            <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-retry" onClick={() => setFeedToken(token => token + 1)}>Try again</button>
+            <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
           </div>
         </section>
       )
@@ -587,14 +656,15 @@ export default function PlanetHuntersScreen({
 
     if (!currentCandidate) {
       return (
-        <section className={styles.card} data-testid="planet-hunters-empty">
-          <span className={styles.eyebrow}>All caught up</span>
+        <section className={styles.statusWell} data-testid="planet-hunters-empty">
+          <span className={styles.statusLamp} data-idle="true" aria-hidden="true" />
+          <span className={styles.statusKicker}>All caught up</span>
           <h2>No unclassified observations right now</h2>
-          <p>Your telescope feed has no open TESS subjects to review. New observations arrive daily, and your previous work stays in My classifications.</p>
-          <div className={styles.actions}>
-            <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-retry" onClick={() => setFeedToken(token => token + 1)}>Check again</button>
-            <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
-            <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} data-testid="planet-hunters-view-history" onClick={() => setTab('history')}>My classifications</button>
+          <p className={styles.statusMessage}>Your telescope feed has no open TESS subjects to review. New observations arrive daily, and your previous work stays in My classifications.</p>
+          <div className={styles.statusKeys}>
+            <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-retry" onClick={() => setFeedToken(token => token + 1)}>Check again</button>
+            <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
+            <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-view-history" onClick={() => setPanel('history')}>My classifications</button>
           </div>
         </section>
       )
@@ -603,209 +673,129 @@ export default function PlanetHuntersScreen({
     return renderObservation(false, false)
   }
 
-  const renderObservation = (practice: boolean, practiceDone: boolean) => {
-    if (!currentCandidate) return null
-    const disabled = busy || practiceDone
-    const showCursor = plotFocused || pendingStart != null || dragCurrent != null
-    const pendingRange = pendingStart != null && bounds
-      ? { x1: Math.min(pendingStart, effectiveCursor), x2: Math.max(pendingStart, effectiveCursor) }
-      : dragCurrent != null && dragStartRef.current != null && bounds
-        ? { x1: Math.min(dragStartRef.current, dragCurrent), x2: Math.max(dragStartRef.current, dragCurrent) }
-        : null
-    const shareLine = sharedUserId
-      ? 'Your verdict is sent to the shared TESS review pipeline through your signed-in account.'
-      : 'Sign in to submit real observations to the shared science pipeline.'
-
+  const renderDeck = () => {
+    if (!observationActive || !currentCandidate) return null
     return (
-      <article className={styles.card} data-testid="planet-hunters-observation">
-        <div className={styles.observationHead}>
-          <div>
-            <span className={styles.eyebrow}>{practice ? 'Practice sample' : 'Shared observation'}{!practice && remaining.length > 0 ? ` · ${candidates.length - remaining.length + 1} of ${candidates.length}` : ''}</span>
-            <h2>{observationLabel}</h2>
-            <p className={styles.meta}>
-              Host {currentCandidate.host} · {currentCandidate.constellation} · {currentCandidate.sector} · S/N {currentCandidate.signalToNoise.toFixed(1)}
-            </p>
-          </div>
-          <p className={styles.prompt}>Look for a repeating dip in the star&apos;s brightness. Does this look like a planet passing in front of the star?</p>
-        </div>
-
-        {!hasCurve ? (
-          <div className={styles.noCurve} data-testid="planet-hunters-no-curve">
-            <p>The brightness plot is unavailable for this observation. Mark it Unsure to skip it if there is not enough information to decide.</p>
-          </div>
-        ) : (
-          <figure className={styles.plotFigure}>
-            <svg
-              className={styles.plot}
-              viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
-              role="img"
-              tabIndex={0}
-              aria-label={`Star brightness over time for ${observationLabel}. Drag to mark a dip. With the keyboard, use left and right arrows to move the cursor and Enter to start and finish a mark.`}
-              aria-describedby="planet-hunters-plot-help"
-              data-testid="planet-hunters-plot"
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerCancel}
-              onKeyDown={handlePlotKeyDown}
-              onFocus={() => setPlotFocused(true)}
-              onBlur={() => setPlotFocused(false)}
-            >
-              <rect x={PAD.left} y={PAD.top} width={PLOT_W} height={PLOT_H} className={styles.plotWell} />
-              {[0, 0.25, 0.5, 0.75, 1].map(fraction => {
-                const y = PAD.top + fraction * PLOT_H
-                return <line key={fraction} x1={PAD.left} x2={PAD.left + PLOT_W} y1={y} y2={y} className={styles.gridLine} />
-              })}
-              {[0, 0.25, 0.5, 0.75, 1].map(fraction => {
-                const day = bounds!.xMin + fraction * (bounds!.xMax - bounds!.xMin)
-                const x = PAD.left + fraction * PLOT_W
-                return (
-                  <text key={fraction} x={x} y={VIEW_H - 12} textAnchor="middle" className={styles.axisLabel}>
-                    {day.toFixed(1)} d
-                  </text>
-                )
-              })}
-              {ranges.map((range, index) => (
-                <rect
-                  key={`${range.x1}-${range.x2}-${index}`}
-                  x={dayToX(range.x1)}
-                  y={PAD.top}
-                  width={Math.max(1, dayToX(range.x2) - dayToX(range.x1))}
-                  height={PLOT_H}
-                  className={styles.rangeRect}
-                  data-testid={`planet-hunters-mark-${index}`}
-                />
-              ))}
-              {pendingRange && (
-                <rect
-                  x={dayToX(pendingRange.x1)}
-                  y={PAD.top}
-                  width={Math.max(1, dayToX(pendingRange.x2) - dayToX(pendingRange.x1))}
-                  height={PLOT_H}
-                  className={styles.pendingRect}
-                />
-              )}
-              {showCursor && bounds && (
-                <line
-                  x1={dayToX(effectiveCursor)}
-                  x2={dayToX(effectiveCursor)}
-                  y1={PAD.top}
-                  y2={PAD.top + PLOT_H}
-                  className={styles.cursorLine}
-                  data-testid="planet-hunters-cursor"
-                />
-              )}
-              {plot && <polyline points={plot.polyline} className={styles.curve} vectorEffect="non-scaling-stroke" />}
-            </svg>
-            <figcaption id="planet-hunters-plot-help" className={styles.plotHelp}>
-              Brightness over time · horizontal axis in days. Drag across the curve to mark a dip. Keyboard: arrows move the cursor (Shift jumps further), Enter starts and finishes a mark, Backspace removes the last mark, Esc clears the pending answer.
-            </figcaption>
-          </figure>
-        )}
-
-        {hasCurve && (
-          <div className={styles.markTools}>
-            <span data-testid="planet-hunters-mark-count">
-              {ranges.length === 0 ? 'No dips marked yet' : `${ranges.length} dip${ranges.length === 1 ? '' : 's'} marked: ${ranges.map(range => `${range.x1.toFixed(2)}–${range.x2.toFixed(2)} d`).join(', ')}`}
-            </span>
-            <div className={styles.markButtons}>
-              <button type="button" className={`ln-btn ln-btn--ghost ${styles.ghost}`} data-testid="planet-hunters-undo-mark" disabled={disabled || ranges.length === 0} onClick={() => setRanges(previous => previous.slice(0, -1))}>Undo last mark</button>
-              <button type="button" className={`ln-btn ln-btn--ghost ${styles.ghost}`} data-testid="planet-hunters-clear-marks" disabled={disabled || (ranges.length === 0 && pendingStart == null)} onClick={() => { setRanges([]); setPendingStart(null) }}>Clear marks</button>
+      <div className={styles.deck}>
+        {!pendingVerdict && (
+          <>
+            <div className={styles.verdictDeck}>
+              <button
+                type="button"
+                className={`${styles.key} ${styles.verdictKey} ${styles.keyPlanet}`}
+                data-testid="planet-hunters-verdict-planet"
+                ref={el => { verdictRefs.current.planet = el }}
+                disabled={controlsDisabled || !hasCurve || ranges.length === 0}
+                onClick={() => chooseVerdict('planet')}
+              >
+                <span className={styles.keyLed} aria-hidden="true" />
+                <span className={styles.keyLabel}>Possible planet</span>
+                <span className={styles.keySub}>{VERDICT_SUB.planet}</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.key} ${styles.verdictKey} ${styles.keyFlat}`}
+                data-testid="planet-hunters-verdict-not-planet"
+                ref={el => { verdictRefs.current.not_planet = el }}
+                disabled={controlsDisabled || !hasCurve}
+                onClick={() => chooseVerdict('not_planet')}
+              >
+                <span className={styles.keyLed} aria-hidden="true" />
+                <span className={styles.keyLabel}>No transit</span>
+                <span className={styles.keySub}>{VERDICT_SUB.not_planet}</span>
+              </button>
+              <button
+                type="button"
+                className={`${styles.key} ${styles.verdictKey} ${styles.keyUnsure}`}
+                data-testid="planet-hunters-verdict-unsure"
+                ref={el => { verdictRefs.current.unsure = el }}
+                disabled={controlsDisabled}
+                onClick={() => chooseVerdict('unsure')}
+              >
+                <span className={styles.keyLed} aria-hidden="true" />
+                <span className={styles.keyLabel}>Unsure</span>
+                <span className={styles.keySub}>{VERDICT_SUB.unsure}</span>
+              </button>
             </div>
-          </div>
-        )}
 
-        <div className={styles.verdicts}>
-          <button
-            type="button"
-            className={`ln-btn ln-btn--primary ${styles.verdictPlanet}`}
-            data-testid="planet-hunters-verdict-planet"
-            disabled={disabled || !hasCurve || ranges.length === 0 || pendingVerdict === 'planet'}
-            aria-pressed={pendingVerdict === 'planet'}
-            onClick={() => chooseVerdict('planet')}
-          >Possible planet</button>
-          <button
-            type="button"
-            className={`ln-btn ln-btn--secondary ${styles.verdictNeutral}`}
-            data-testid="planet-hunters-verdict-not-planet"
-            disabled={disabled || !hasCurve || pendingVerdict === 'not_planet'}
-            aria-pressed={pendingVerdict === 'not_planet'}
-            onClick={() => chooseVerdict('not_planet')}
-          >No transit</button>
-          <button
-            type="button"
-            className={`ln-btn ln-btn--secondary ${styles.verdictNeutral}`}
-            data-testid="planet-hunters-verdict-unsure"
-            disabled={disabled || pendingVerdict === 'unsure'}
-            aria-pressed={pendingVerdict === 'unsure'}
-            onClick={() => chooseVerdict('unsure')}
-          >Unsure</button>
-        </div>
-        {verdictBlockedReason && !practiceDone && <p className={styles.hint} data-testid="planet-hunters-verdict-hint">{verdictBlockedReason}</p>}
+            {verdictBlockedReason && !practiceDone && <p className={styles.deckHint} data-testid="planet-hunters-verdict-hint">{verdictBlockedReason}</p>}
+
+            <p className={styles.disclaimer}>A candidate is not a confirmed exoplanet. Your answer is one review signal; follow-up observations confirm planets.</p>
+            {!practiceMode && !sharedUserId && <p className={styles.deckHint}>Sign in to submit real observations to the shared science pipeline.</p>}
+          </>
+        )}
 
         {pendingVerdict && (
-          <div className={styles.confirm} data-testid="planet-hunters-confirm" role="group" aria-label="Confirm classification">
-            <div>
-              <span className={styles.eyebrow}>Confirm before sending</span>
-              <p>
+          <div className={styles.guard} data-testid="planet-hunters-confirm" role="group" aria-label="Confirm classification">
+            <span className={styles.guardStripe} aria-hidden="true" />
+            <div className={styles.guardText}>
+              <span className={styles.guardKicker}>Confirm before sending</span>
+              <p className={styles.guardChoice}>
                 {pendingVerdict === 'planet'
                   ? `Possible planet · ${ranges.length} dip${ranges.length === 1 ? '' : 's'} marked`
                   : pendingVerdict === 'not_planet'
                     ? `No transit${ranges.length > 0 ? ` · ${ranges.length} marked region${ranges.length === 1 ? '' : 's'} noted` : ''}`
                     : 'Unsure · skip this observation'}
               </p>
-              <p className={styles.note}>One verdict per observation. You cannot change it after submitting. {practice ? 'Practice earns no science credit.' : shareLine}</p>
+              <p className={styles.guardNote}>
+                One verdict per observation. You cannot change it after submitting.{' '}
+                {practiceMode ? 'Practice earns no science credit.' : sharedUserId
+                  ? 'Your verdict is sent to the shared TESS review pipeline through your signed-in account.'
+                  : 'Sign in to submit real observations to the shared science pipeline.'}
+              </p>
             </div>
-            <div className={styles.actions}>
-              <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-confirm-submit" disabled={busy} onClick={() => void submitVerdict()}>{busy ? 'Submitting…' : 'Confirm and submit'}</button>
-              <button type="button" className={`ln-btn ln-btn--secondary ${styles.secondary}`} data-testid="planet-hunters-confirm-cancel" disabled={busy} onClick={() => setPendingVerdict(null)}>Change answer</button>
+            <div className={styles.guardKeys}>
+              <button type="button" ref={confirmSubmitRef} className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-confirm-submit" disabled={busy} onClick={() => void submitVerdict()}>
+                {busy ? 'Submitting…' : 'Confirm and submit'}
+              </button>
+              <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-confirm-cancel" disabled={busy} onClick={cancelVerdict}>
+                Change answer
+              </button>
             </div>
+            <p className={styles.disclaimer}>A candidate is not a confirmed exoplanet. Your answer is one review signal; follow-up observations confirm planets.</p>
           </div>
         )}
-
-        <p className={styles.disclaimer}>A candidate is not a confirmed exoplanet. Your answer is one review signal; follow-up observations confirm planets.</p>
-        {!practice && !sharedUserId && <p className={styles.hint}>Sign in to submit real observations to the shared science pipeline.</p>}
-      </article>
+      </div>
     )
   }
 
   const renderHistory = () => (
-    <section className={styles.card} data-testid="planet-hunters-history">
-      <div className={styles.sectionHead}>
+    <section className={styles.logbook} data-testid="planet-hunters-history">
+      <div className={styles.boardHead}>
         <div>
-          <span className={styles.eyebrow}>My classifications</span>
+          <span className={styles.scopeKicker}>Observation logbook</span>
           <h2>Previous observations</h2>
         </div>
-        <span className={styles.countPill} data-testid="planet-hunters-history-count">{historyRecords.length}</span>
+        <span className={styles.countPlate} data-testid="planet-hunters-history-count">{historyRecords.length}</span>
       </div>
-      <p className={styles.note}>Every classification is kept, including records saved before the standalone mission returned. Older records stay as legacy entries and are never replaced.</p>
+      <p className={styles.boardNote}>Every classification is kept, including records saved before the standalone mission returned. Older records stay as legacy entries and are never replaced.</p>
       {historyRecords.length === 0 ? (
-        <div className={styles.empty}>
+        <div className={styles.logEmpty}>
           <p>No classifications yet.</p>
-          <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="planet-hunters-start-classifying" onClick={() => setTab('classify')}>Classify an observation</button>
+          <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-start-classifying" onClick={() => setPanel('classify')}>Classify an observation</button>
         </div>
       ) : (
-        <ol className={styles.historyList} data-testid="planet-hunters-history-list">
+        <ol className={styles.logList} data-testid="planet-hunters-history-list">
           {historyRecords.map(record => {
             const receipt = planetHunterReceipt(player, record.subjectId)
             const rangesForRecord = record.ranges ?? []
             return (
-              <li key={record.subjectId} className={styles.historyItem} data-testid={`ph-history-${record.subjectId}`}>
-                <div className={styles.historyHead}>
+              <li key={record.subjectId} className={styles.logItem} data-testid={`ph-history-${record.subjectId}`}>
+                <div className={styles.logHead}>
                   <strong>{subjectName(record.subjectId, knownLabels)}</strong>
-                  <StatusBadge record={receipt} subjectId={record.subjectId} />
+                  <StatusChip record={receipt} subjectId={record.subjectId} />
                 </div>
-                <div className={styles.historyMeta}>
-                  <span>{VERDICT_LABEL[record.verdict] ?? record.verdict}</span>
+                <div className={styles.logMeta}>
+                  <span className={styles.logVerdict}>{VERDICT_LABEL[record.verdict] ?? record.verdict}</span>
                   <span>{formatUtcDate(record.submittedAt)}</span>
                   <span>{rangesForRecord.length > 0 ? `${rangesForRecord.length} dip mark${rangesForRecord.length === 1 ? '' : 's'} · ${rangesForRecord.map(range => `${Number(range.x1).toFixed(2)}–${Number(range.x2).toFixed(2)} d`).join(', ')}` : 'No dip marks'}</span>
                 </div>
-                {receipt?.reason && <p className={styles.historyReason}>{receipt.reason}</p>}
+                {receipt?.reason && <p className={styles.logReason}>{receipt.reason}</p>}
                 {!receipt && !isPracticeSubjectId(record.subjectId) && (
-                  <p className={styles.historyReason}>Legacy classification preserved from before the standalone mission. It still counts in your Mission Log.</p>
+                  <p className={styles.logReason}>Legacy classification preserved from before the standalone mission. It still counts in your Mission Log.</p>
                 )}
                 {isPracticeSubjectId(record.subjectId) && (
-                  <p className={styles.historyReason}>Practice curve · simulated observation, no science credit.</p>
+                  <p className={styles.logReason}>Practice curve · simulated observation, no science credit.</p>
                 )}
               </li>
             )
@@ -816,68 +806,73 @@ export default function PlanetHuntersScreen({
   )
 
   const renderWeek = () => (
-    <section className={styles.card} data-testid="planet-hunters-week">
-      <div className={styles.sectionHead}>
+    <section className={styles.week} data-testid="planet-hunters-week">
+      <div className={styles.boardHead}>
         <div>
-          <span className={styles.eyebrow}>This week in research</span>
+          <span className={styles.scopeKicker}>Weekly research</span>
           <h2>Week of {summary.week}</h2>
-          <p className={styles.meta}>Monday 00:00 UTC to Sunday 24:00 UTC · Research resets in {formatCountdown(summary.resetsAt - nowTick)}</p>
+          <p className={styles.scopeMeta}>Monday 00:00 UTC to Sunday 24:00 UTC · Research resets in {formatCountdown(summary.resetsAt - nowTick)}</p>
         </div>
       </div>
 
-      <div className={styles.trackGrid}>
-        <article className={styles.trackCard} data-testid="ph-week-game">
-          <span className={styles.eyebrow}>Game research</span>
-          <strong className={styles.trackCount} data-testid="ph-week-game-count">{summary.game.accepted}/{summary.game.quota}</strong>
-          <div className={styles.progress} role="progressbar" aria-label="Game research progress" aria-valuemin={0} aria-valuemax={summary.game.quota} aria-valuenow={summary.game.accepted}>
-            <span style={{ width: `${Math.min(100, (summary.game.accepted / summary.game.quota) * 100)}%` }} />
+      <div className={styles.counterGrid}>
+        <article className={styles.counterPlate} data-testid="ph-week-game">
+          <span className={styles.counterLabel}>Game research</span>
+          <strong className={styles.counterDigits} data-testid="ph-week-game-count">{summary.game.accepted}/{summary.game.quota}</strong>
+          <div className={styles.counterBar} role="progressbar" aria-label="Game research progress" aria-valuemin={0} aria-valuemax={summary.game.quota} aria-valuenow={summary.game.accepted}>
+            {Array.from({ length: summary.game.quota }).map((_, index) => <span key={index} data-lit={index < summary.game.accepted} />)}
           </div>
-          <p>{summary.game.missionIds.length > 0 ? `Accepted: ${summary.game.missionIds.join(', ')}` : 'No game research missions accepted yet.'}</p>
-          {summary.game.pending > 0 && <p className={styles.pendingLine}>Pending: {summary.game.pendingMissionIds.join(', ')}</p>}
-          {summary.game.rejectedReceiptIds.length > 0 && <p className={styles.rejectedLine}>Not accepted: {summary.game.rejectedReceiptIds.length}</p>}
-          <p className={styles.note}>{summary.game.remaining.length > 0 ? `Open opportunities: ${summary.game.remaining.map(mission => mission.title).join(', ')}` : 'No open game research missions to start yet.'}</p>
+          <p className={styles.counterLine}>{summary.game.missionIds.length > 0 ? `Accepted: ${summary.game.missionIds.join(', ')}` : 'No game research missions accepted yet.'}</p>
+          {summary.game.pending > 0 && <p className={styles.counterPending}>Pending: {summary.game.pendingMissionIds.join(', ')}</p>}
+          {summary.game.rejectedReceiptIds.length > 0 && <p className={styles.counterBad}>Not accepted: {summary.game.rejectedReceiptIds.length}</p>}
+          <p className={styles.counterNote}>{summary.game.remaining.length > 0 ? `Open opportunities: ${summary.game.remaining.map(mission => mission.title).join(', ')}` : 'No open game research missions to start yet.'}</p>
         </article>
-        <article className={styles.trackCard} data-testid="ph-week-science">
-          <span className={styles.eyebrow}>Citizen science</span>
-          <strong className={styles.trackCount} data-testid="ph-week-science-count">{summary.science.accepted}/{summary.science.quota}</strong>
-          <div className={styles.progress} role="progressbar" aria-label="Citizen science progress" aria-valuemin={0} aria-valuemax={summary.science.quota} aria-valuenow={summary.science.accepted}>
-            <span style={{ width: `${Math.min(100, (summary.science.accepted / summary.science.quota) * 100)}%` }} />
+        <article className={styles.counterPlate} data-testid="ph-week-science">
+          <span className={styles.counterLabel}>Citizen science</span>
+          <strong className={styles.counterDigits} data-testid="ph-week-science-count">{summary.science.accepted}/{summary.science.quota}</strong>
+          <div className={styles.counterBar} role="progressbar" aria-label="Citizen science progress" aria-valuemin={0} aria-valuemax={summary.science.quota} aria-valuenow={summary.science.accepted}>
+            {Array.from({ length: summary.science.quota }).map((_, index) => <span key={index} data-lit={index < summary.science.accepted} />)}
           </div>
-          <p>{summary.science.missionIds.length > 0 ? `Accepted: ${summary.science.missionIds.join(', ')}` : 'No citizen science missions accepted yet.'}</p>
-          {summary.science.pending > 0 && <p className={styles.pendingLine}>Pending confirmation: {summary.science.pendingMissionIds.join(', ')}</p>}
-          {summary.science.rejectedReceiptIds.length > 0 && <p className={styles.rejectedLine}>Not accepted: {summary.science.rejectedReceiptIds.length}</p>}
-          <p className={styles.note}>{summary.whyItMatters}</p>
+          <p className={styles.counterLine}>{summary.science.missionIds.length > 0 ? `Accepted: ${summary.science.missionIds.join(', ')}` : 'No citizen science missions accepted yet.'}</p>
+          {summary.science.pending > 0 && <p className={styles.counterPending}>Pending confirmation: {summary.science.pendingMissionIds.join(', ')}</p>}
+          {summary.science.rejectedReceiptIds.length > 0 && <p className={styles.counterBad}>Not accepted: {summary.science.rejectedReceiptIds.length}</p>}
+          <p className={styles.counterNote}>{summary.whyItMatters}</p>
         </article>
       </div>
 
-      <section className={styles.rewardCard} data-testid="ph-week-reward" data-status={summary.reward.status}>
-        <span className={styles.eyebrow}>Weekly reward</span>
-        <h3>{summary.reward.label}</h3>
+      <section className={styles.rewardPlate} data-testid="ph-week-reward" data-status={summary.reward.status}>
+        <div className={styles.rewardHead}>
+          <span className={styles.rewardLamp} aria-hidden="true" />
+          <div>
+            <span className={styles.scopeKicker}>Weekly reward</span>
+            <h3>{summary.reward.label}</h3>
+          </div>
+        </div>
         <p>{summary.reward.detail}</p>
         <ul className={styles.blockers}>
           {summary.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}
         </ul>
-        <p className={styles.note}>Two different game research missions and two different validated citizen science missions are needed in the same Monday–Sunday UTC week. Repeating a mission keeps its history but never fills another slot.</p>
+        <p className={styles.counterNote}>Two different game research missions and two different validated citizen science missions are needed in the same Monday–Sunday UTC week. Repeating a mission keeps its history but never fills another slot.</p>
       </section>
 
       <section className={styles.opportunities} data-testid="ph-week-opportunities">
-        <h3>Research opportunities this week</h3>
+        <h3 className={styles.subHead}>Research opportunities this week</h3>
         <div className={styles.opportunityGrid}>
           {summary.game.catalog.concat(summary.science.catalog).map(mission => {
             const availabilityLabel = mission.availability === 'available' ? 'Open' : mission.availability === 'pilot' ? 'Pilot · not validated' : 'Not open yet'
             return (
-              <article key={mission.id} className={styles.opportunityCard} data-testid={`ph-opportunity-${mission.id}`} data-availability={mission.availability}>
-                <div className={styles.opportunityHead}>
-                  <span className={styles.eyebrow}>{mission.track === 'game' ? 'Game research' : 'Citizen science'}</span>
-                  <span className={`${styles.badge} ${mission.availability === 'available' ? styles.badgeAccepted : styles.badgeLegacy}`}>{availabilityLabel}</span>
+              <article key={mission.id} className={styles.slot} data-testid={`ph-opportunity-${mission.id}`} data-availability={mission.availability}>
+                <div className={styles.slotHead}>
+                  <span className={styles.slotTrack}>{mission.track === 'game' ? 'Game research' : 'Citizen science'}</span>
+                  <span className={styles.chip} data-open={mission.availability === 'available'}>{availabilityLabel}</span>
                 </div>
                 <h4>{mission.title}</h4>
                 <p>{mission.summary}</p>
-                <p className={styles.note}>{mission.howToStart}</p>
-                <p className={styles.why}><strong>Why it matters:</strong> {mission.whyItMatters}</p>
+                <p className={styles.slotNote}>{mission.howToStart}</p>
+                <p className={styles.slotWhy}><strong>Why it matters:</strong> {mission.whyItMatters}</p>
                 {mission.id === 'planet-hunters' && mission.availability === 'available' && (
-                  <div className={styles.actions}>
-                    <button type="button" className={`ln-btn ln-btn--primary ${styles.primary}`} data-testid="ph-week-open-planet-hunters" onClick={openClassifyForAvailable}>
+                  <div className={styles.slotKeys}>
+                    <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-week-open-planet-hunters" onClick={openClassifyForAvailable}>
                       {!telescopeOwned && unlocked ? 'Plan telescope launch' : 'Classify an observation'}
                     </button>
                   </div>
@@ -889,13 +884,13 @@ export default function PlanetHuntersScreen({
       </section>
 
       <section className={styles.pastWeeks} data-testid="ph-week-past">
-        <h3>Previous weeks</h3>
+        <h3 className={styles.subHead}>Previous weeks</h3>
         {summary.pastWeeks.length === 0 ? (
-          <p className={styles.note}>No earlier research weeks yet. Completed missions stay in your history after each weekly reset.</p>
+          <p className={styles.counterNote}>No earlier research weeks yet. Completed missions stay in your history after each weekly reset.</p>
         ) : summary.pastWeeks.map(past => (
           <article key={past.week} className={styles.pastWeek} data-testid={`ph-past-week-${past.week}`}>
             <h4>Week of {past.week}</h4>
-            <p className={styles.meta}>Game research {past.accepted.game}/{summary.game.quota} · Citizen science {past.accepted.science}/{summary.science.quota}</p>
+            <p className={styles.scopeMeta}>Game research {past.accepted.game}/{summary.game.quota} · Citizen science {past.accepted.science}/{summary.science.quota}</p>
             <ul className={styles.pastList}>
               {past.records.map(record => (
                 <li key={record.receiptId}>
@@ -913,32 +908,113 @@ export default function PlanetHuntersScreen({
     </section>
   )
 
+  const lipState = sceneMode === 'locked'
+    ? 'SYSTEM LOCKED'
+    : sceneMode === 'launch'
+      ? 'NO ORBIT ASSET'
+      : sceneMode === 'practice'
+        ? 'SIMULATION MODE'
+        : 'TELESCOPE ONLINE'
+
   return (
-    <section className={styles.screen} data-screen="tess-discovery" data-testid="planet-hunters-screen">
-      <div className={styles.orbit} aria-hidden="true" />
-      <div className={styles.frame}>
-        <header className={styles.header}>
-          <button type="button" className={`ln-btn ln-btn--secondary ${styles.back}`} data-testid="planet-hunters-back" onClick={onBack}>‹ Base</button>
-          <div className={styles.titleBlock}>
-            <span className={styles.kicker}>Citizen science · TESS · Earth orbit</span>
+    <section
+      ref={screenRef}
+      className={styles.screen}
+      data-screen="tess-discovery"
+      data-testid="planet-hunters-screen"
+      data-panel={panel}
+      data-scene={sceneMode}
+    >
+      <OrbitalScene mode={sceneMode} />
+
+      <div className={styles.rig}>
+        <header className={styles.topRail}>
+          <button type="button" className={styles.backKey} data-testid="planet-hunters-back" onClick={onBack}>‹ Base</button>
+          <div className={styles.nameplate}>
+            <span className={styles.nameplateKicker}>Citizen science · TESS · Earth orbit</span>
             <h1>Planet Hunters</h1>
           </div>
-          <div className={styles.headerTools}>
-            {help.button}
-          </div>
+          <div className={styles.railTools}>{help.button}</div>
         </header>
 
-        <nav className={styles.tabs} aria-label="Planet Hunters views">
-          <button type="button" className={styles.tab} aria-pressed={tab === 'classify'} data-testid="ph-tab-classify" onClick={() => setTab('classify')}>Classify</button>
-          <button type="button" className={styles.tab} aria-pressed={tab === 'history'} data-testid="ph-tab-history" onClick={() => setTab('history')}>My classifications ({historyRecords.length})</button>
-          <button type="button" className={styles.tab} aria-pressed={tab === 'week'} data-testid="ph-tab-week" onClick={() => setTab('week')}>This week · {summary.game.accepted}/{summary.game.quota} · {summary.science.accepted}/{summary.science.quota}</button>
-        </nav>
+        <div className={styles.stage}>
+          <aside className={styles.viewport} aria-hidden="true">
+            <div className={styles.viewfinder} />
+            <div className={styles.viewportPlate}>
+              <span className={styles.plateKicker}>Orbital view · Earth orbit</span>
+              <strong>
+                {sceneMode === 'locked'
+                  ? 'No telescope in orbit'
+                  : sceneMode === 'launch'
+                    ? 'Awaiting telescope launch'
+                    : practiceMode
+                      ? 'Simulated practice feed'
+                      : result || !currentCandidate
+                        ? 'Scanning TESS field'
+                        : `Tracking ${observationLabel}`}
+              </strong>
+              <span className={styles.plateFoot}>{practiceMode ? 'No science credit' : 'TESS · Planet Hunters'}</span>
+            </div>
+          </aside>
 
-        <main className={styles.content}>
-          {tab === 'classify' && renderClassify()}
-          {tab === 'history' && renderHistory()}
-          {tab === 'week' && renderWeek()}
-        </main>
+          <div className={styles.console} data-panel={panel}>
+            <span className={styles.screw} data-corner="tl" aria-hidden="true" />
+            <span className={styles.screw} data-corner="tr" aria-hidden="true" />
+            <span className={styles.screw} data-corner="bl" aria-hidden="true" />
+            <span className={styles.screw} data-corner="br" aria-hidden="true" />
+
+            <div className={styles.consoleLip}>
+              <span className={styles.lipLabel}>PH-1 · Orbital photometer</span>
+              <span className={styles.lipState} data-warn={sceneMode === 'locked' || sceneMode === 'launch'} data-sim={practiceMode}>
+                <span className={styles.lipLamp} data-on={sceneMode === 'active' || sceneMode === 'practice'} />
+                {lipState}
+              </span>
+            </div>
+
+            <nav className={styles.selector} aria-label="Planet Hunters instrument mode">
+              <button
+                type="button"
+                className={styles.rocker}
+                aria-pressed={panel === 'classify'}
+                data-testid="ph-tab-classify"
+                onClick={() => setPanel('classify')}
+              >
+                <span className={styles.rockerLamp} data-on={panel === 'classify'} aria-hidden="true" />
+                <span className={styles.rockerLabel}>Scope</span>
+              </button>
+              <button
+                type="button"
+                className={styles.rocker}
+                aria-pressed={panel === 'history'}
+                data-testid="ph-tab-history"
+                onClick={() => setPanel('history')}
+              >
+                <span className={styles.rockerLamp} data-on={panel === 'history'} aria-hidden="true" />
+                <span className={styles.rockerLabel}>Logbook <span className={styles.rockerNum}>{historyRecords.length}</span></span>
+              </button>
+              <button
+                type="button"
+                className={styles.rocker}
+                aria-pressed={panel === 'week'}
+                data-testid="ph-tab-week"
+                onClick={() => setPanel('week')}
+              >
+                <span className={styles.rockerLamp} data-on={panel === 'week'} aria-hidden="true" />
+                <span className={styles.rockerLabel}>Week <span className={styles.rockerNum}>{summary.game.accepted}/{summary.game.quota} · {summary.science.accepted}/{summary.science.quota}</span></span>
+              </button>
+            </nav>
+
+            <div className={styles.displayFrame}>
+              <div className={styles.display} data-panel={panel}>
+                {panel === 'classify' && renderScope()}
+                {panel === 'history' && renderHistory()}
+                {panel === 'week' && renderWeek()}
+              </div>
+            </div>
+
+            {panel === 'classify' && renderDeck()}
+          </div>
+        </div>
       </div>
       {help.layer}
     </section>
