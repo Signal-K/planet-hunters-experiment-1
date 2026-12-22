@@ -16,6 +16,7 @@ import {
   classificationRecordId,
   dipMarkersForRanges,
   hasPendingPlanetHunterReceipts,
+  hasUnsettledPlanetHunterReceipts,
   isPracticeSubjectId,
   planetHuntersReceiptId,
   reconcilePlanetHunterReceipts as reconcilePlayer,
@@ -52,7 +53,7 @@ function queuedPlanetHunterSubjects(): Set<string> {
  */
 export function usePlanetHunterActions({ stateRef, setState, addToast }: PlanetHunterActionDeps) {
   const reconcilePlanetHunterReceipts = useCallback(async () => {
-    if (!hasPendingPlanetHunterReceipts(stateRef.current.player)) return
+    if (!hasUnsettledPlanetHunterReceipts(stateRef.current.player)) return
     const userId = pbShared.authStore.record?.id
     if (!userId) return
     // Attempt queued shared writes first so a pending receipt can settle now.
@@ -178,21 +179,27 @@ export function usePlanetHunterActions({ stateRef, setState, addToast }: PlanetH
     }
   }, [addToast, setState, stateRef])
 
-  // Settle pending receipts when the app reconnects or returns to the foreground.
+  // Settle receipts when the app mounts, signs in, reconnects or returns to the
+  // foreground; the 30 s timer polls while receipts are still pending. Rejected
+  // receipts are re-checked on mount/sign-in/online/foreground so late
+  // acceptance from another device still reconciles to accepted.
   useEffect(() => {
     if (typeof window === 'undefined') return
-    const run = () => {
-      if (hasPendingPlanetHunterReceipts(stateRef.current.player) && pbShared.authStore.record?.id) {
-        void reconcilePlanetHunterReceipts()
-      }
+    const run = (includeRejected: boolean) => {
+      const player = stateRef.current.player
+      const wanted = includeRejected ? hasUnsettledPlanetHunterReceipts(player) : hasPendingPlanetHunterReceipts(player)
+      if (wanted && pbShared.authStore.record?.id) void reconcilePlanetHunterReceipts()
     }
-    window.addEventListener('online', run)
-    document.addEventListener('visibilitychange', run)
-    const timer = window.setInterval(run, 30_000)
-    run()
+    const runAll = () => run(true)
+    window.addEventListener('online', runAll)
+    document.addEventListener('visibilitychange', runAll)
+    const unsubscribeAuth = pbShared.authStore.onChange(runAll)
+    const timer = window.setInterval(() => run(false), 30_000)
+    runAll()
     return () => {
-      window.removeEventListener('online', run)
-      document.removeEventListener('visibilitychange', run)
+      unsubscribeAuth()
+      window.removeEventListener('online', runAll)
+      document.removeEventListener('visibilitychange', runAll)
       window.clearInterval(timer)
     }
   }, [reconcilePlanetHunterReceipts, stateRef])

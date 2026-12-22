@@ -5,6 +5,7 @@ import {
   PLANET_HUNTERS_MISSION_ID as RESEARCH_PLANET_HUNTERS_ID,
   researchWeekKey,
   sanitizeResearchRecords,
+  setResearchReceiptStatus,
   upsertResearchRecord,
   type ResearchReceiptStatus,
   type ResearchRecord,
@@ -191,6 +192,12 @@ export function hasPendingPlanetHunterReceipts(player: Pick<Player, 'researchRec
     record.missionId === PLANET_HUNTERS_MISSION_ID && record.status === 'pending' && !!record.subjectId && !isPracticeSubjectId(record.subjectId))
 }
 
+/** True while any real Planet Hunters verdict is pending or rejected and may still settle. */
+export function hasUnsettledPlanetHunterReceipts(player: Pick<Player, 'researchRecords'>): boolean {
+  return Object.values(sanitizeResearchRecords(player.researchRecords)).some(record =>
+    record.missionId === PLANET_HUNTERS_MISSION_ID && record.status !== 'accepted' && !!record.subjectId && !isPracticeSubjectId(record.subjectId))
+}
+
 /** Moves one Planet Hunters receipt to a new status; accepted can never be downgraded. */
 export function setPlanetHunterReceiptStatus<T extends Pick<Player, 'researchRecords'>>(
   player: T,
@@ -198,24 +205,17 @@ export function setPlanetHunterReceiptStatus<T extends Pick<Player, 'researchRec
   status: ResearchReceiptStatus,
   options: { at?: number; reason?: string } = {},
 ): T {
-  const receiptId = planetHuntersReceiptId(subjectId)
-  const existing = sanitizeResearchRecords(player.researchRecords)[receiptId]
-  if (!existing) return player
-  if (existing.status === status && (status === 'pending' || existing.resolvedAt)) return player
-  if (existing.status === 'accepted' && status !== 'accepted') return player
-  return upsertResearchRecord(player, {
-    ...existing,
-    status,
-    ...(status === 'pending' ? {} : { resolvedAt: options.at ?? Date.now() }),
-    ...(options.reason ? { reason: options.reason } : {}),
-  })
+  return setResearchReceiptStatus(player, planetHuntersReceiptId(subjectId), status, options)
 }
 
 /**
- * Reconciles pending Planet Hunters receipts against the shared pipeline:
- * - the user's own server row exists -> accepted
- * - no server row yet and the write is still queued -> stays pending
- * - the shared read succeeded, there is no row and nothing is queued -> rejected
+ * Reconciles Planet Hunters receipts against the shared pipeline:
+ * - the user's own server row exists -> accepted (including late acceptance
+ *   of a receipt that was previously rejected on another device)
+ * - a pending receipt with no row yet whose write is still queued -> pending
+ * - a pending receipt with no row and nothing queued -> rejected
+ * Accepted receipts are final and never downgraded; a rejected receipt only
+ * moves back up to accepted when its shared row appears.
  */
 export function reconcilePlanetHunterReceipts<T extends Pick<Player, 'researchRecords'>>(
   player: T,
@@ -224,11 +224,11 @@ export function reconcilePlanetHunterReceipts<T extends Pick<Player, 'researchRe
   const now = options.now ?? Date.now()
   let next = player
   for (const record of Object.values(sanitizeResearchRecords(player.researchRecords))) {
-    if (record.missionId !== PLANET_HUNTERS_MISSION_ID || record.status !== 'pending' || !record.subjectId) continue
+    if (record.missionId !== PLANET_HUNTERS_MISSION_ID || record.status === 'accepted' || !record.subjectId) continue
     if (isPracticeSubjectId(record.subjectId)) continue
     if (options.acceptedSubjects.has(record.subjectId)) {
       next = setPlanetHunterReceiptStatus(next, record.subjectId, 'accepted', { at: now })
-    } else if (!options.queuedSubjects.has(record.subjectId)) {
+    } else if (record.status === 'pending' && !options.queuedSubjects.has(record.subjectId)) {
       next = setPlanetHunterReceiptStatus(next, record.subjectId, 'rejected', {
         at: now,
         reason: 'The shared pipeline did not accept this observation.',

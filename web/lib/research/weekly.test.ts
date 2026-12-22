@@ -9,7 +9,20 @@ import {
   weeklyResearchSummary,
   WEEKLY_QUOTA,
   type ResearchRecord,
+  type WeeklyMissionDef,
 } from './weekly'
+
+/** Future catalog used to test quota math once missions are validated and open. */
+function openCatalog(gameIds: string[] = ['site-survey', 'supply-traverse']): WeeklyMissionDef[] {
+  const mission = (id: string, track: 'game' | 'science'): WeeklyMissionDef => ({
+    id, version: 1, track, title: id, summary: '', whyItMatters: '', availability: 'available', howToStart: '',
+  })
+  return [
+    ...gameIds.map(id => mission(id, 'game')),
+    mission('planet-hunters', 'science'),
+    mission('daily-minor-planet', 'science'),
+  ]
+}
 
 function record(patch: Partial<ResearchRecord> & Pick<ResearchRecord, 'receiptId' | 'missionId' | 'track'>): ResearchRecord {
   const completedAt = patch.completedAt ?? Date.parse('2026-12-22T10:00:00Z')
@@ -53,15 +66,45 @@ describe('weekly research summary', () => {
       record({ receiptId: 's1', missionId: 'planet-hunters', track: 'science', subjectId: 'sub-1' }),
       record({ receiptId: 's2', missionId: 'daily-minor-planet', track: 'science' }),
     ]
-    const summary = weeklyResearchSummary(playerWith(records), now)
-    expect(summary.game.accepted).toBe(2)
-    expect(summary.science.accepted).toBe(2)
-    expect(summary.qualified).toBe(true)
-    // The full reward still stays gated: the second science source and Quicksilver rules are not approved.
-    expect(summary.reward.status).toBe('blocked')
-    expect(summary.reward.label).toContain('gated')
-    expect(summary.blockers.some(line => line.includes('Quicksilver'))).toBe(true)
-    expect(summary.fullWeekOpen).toBe(false)
+    // Today only Planet Hunters is validated and open: closed game missions and the pilot do not count.
+    const current = weeklyResearchSummary(playerWith(records), now)
+    expect(current.game.accepted).toBe(0)
+    expect(current.science.accepted).toBe(1)
+    expect(current.qualified).toBe(false)
+    expect(current.fullWeekOpen).toBe(false)
+    // Once all four missions are open and validated, 2+2 qualifies; only the Quicksilver rule gates the reward.
+    const future = weeklyResearchSummary(playerWith(records), now, openCatalog())
+    expect(future.game.accepted).toBe(2)
+    expect(future.science.accepted).toBe(2)
+    expect(future.qualified).toBe(true)
+    expect(future.fullWeekOpen).toBe(true)
+    expect(future.reward.status).toBe('blocked')
+    expect(future.reward.label).toContain('gated')
+    expect(future.blockers).toHaveLength(1)
+    expect(future.blockers[0]).toContain('Quicksilver')
+  })
+
+  it('ignores unknown, mismatched, wrong-version and unvalidated mission receipts', () => {
+    const summary = weeklyResearchSummary(playerWith([
+      record({ receiptId: 'forged-g1', missionId: 'extra-game-a', track: 'game' }),
+      record({ receiptId: 'forged-g2', missionId: 'extra-game-b', track: 'game' }),
+      record({ receiptId: 'closed-g1', missionId: 'site-survey', track: 'game' }),
+      record({ receiptId: 'closed-g2', missionId: 'supply-traverse', track: 'game' }),
+      record({ receiptId: 'pilot-s', missionId: 'daily-minor-planet', track: 'science' }),
+      record({ receiptId: 'wrong-version', missionId: 'planet-hunters', missionVersion: 2, track: 'science' }),
+      record({ receiptId: 'wrong-track', missionId: 'planet-hunters', track: 'game' }),
+      record({ receiptId: 'forged-s', missionId: 'fake-science', track: 'science' }),
+      record({ receiptId: 'forged-pending', missionId: 'fake-science', track: 'science', status: 'pending' }),
+      record({ receiptId: 'forged-rejected', missionId: 'fake-science', track: 'science', status: 'rejected' }),
+      record({ receiptId: 'real-s', missionId: 'planet-hunters', track: 'science', subjectId: 'sub-1' }),
+    ]), now)
+    expect(summary.game.accepted).toBe(0)
+    expect(summary.game.pending).toBe(0)
+    expect(summary.science.accepted).toBe(1)
+    expect(summary.science.pending).toBe(0)
+    expect(summary.science.rejectedReceiptIds).toEqual([])
+    expect(summary.science.missionIds).toEqual(['planet-hunters'])
+    expect(summary.qualified).toBe(false)
   })
 
   it('does not accept 3+1, 4+0, or repetitions of the same mission', () => {
@@ -70,7 +113,7 @@ describe('weekly research summary', () => {
       record({ receiptId: 'g2', missionId: 'supply-traverse', track: 'game' }),
       record({ receiptId: 'g3', missionId: 'extra-game-study', track: 'game' }),
       record({ receiptId: 's1', missionId: 'planet-hunters', track: 'science' }),
-    ]), now)
+    ]), now, openCatalog(['site-survey', 'supply-traverse', 'extra-game-study']))
     expect(threeGameOneScience.game.accepted).toBe(3)
     expect(threeGameOneScience.science.accepted).toBe(1)
     expect(threeGameOneScience.qualified).toBe(false)
@@ -81,7 +124,7 @@ describe('weekly research summary', () => {
       record({ receiptId: 'g2', missionId: 'supply-traverse', track: 'game' }),
       record({ receiptId: 'g3', missionId: 'extra-a', track: 'game' }),
       record({ receiptId: 'g4', missionId: 'extra-b', track: 'game' }),
-    ]), now)
+    ]), now, openCatalog(['site-survey', 'supply-traverse', 'extra-a', 'extra-b']))
     expect(fourGame.science.accepted).toBe(0)
     expect(fourGame.qualified).toBe(false)
 
@@ -90,7 +133,7 @@ describe('weekly research summary', () => {
       record({ receiptId: 'g2', missionId: 'site-survey', track: 'game' }),
       record({ receiptId: 's1', missionId: 'planet-hunters', track: 'science', subjectId: 'a' }),
       record({ receiptId: 's2', missionId: 'planet-hunters', track: 'science', subjectId: 'b' }),
-    ]), now)
+    ]), now, openCatalog())
     expect(repeated.game.accepted).toBe(1)
     expect(repeated.science.accepted).toBe(1)
     expect(repeated.qualified).toBe(false)
@@ -133,7 +176,7 @@ describe('weekly research summary', () => {
       record({ receiptId: 'old-game', missionId: 'site-survey', track: 'game', completedAt: lastWeek }),
       record({ receiptId: 'old-science', missionId: 'planet-hunters', track: 'science', completedAt: lastWeek }),
       record({ receiptId: 'now-science', missionId: 'planet-hunters', track: 'science', completedAt: Date.parse('2026-12-22T09:00:00Z') }),
-    ]), now)
+    ]), now, openCatalog())
     expect(summary.science.accepted).toBe(1)
     expect(summary.game.accepted).toBe(0)
     expect(summary.pastWeeks).toHaveLength(1)
@@ -155,14 +198,39 @@ describe('weekly research summary', () => {
 describe('research receipts', () => {
   const base = record({ receiptId: 'r1', missionId: 'planet-hunters', track: 'science', status: 'pending' })
 
-  it('sanitizes invalid records and repairs a missing week key', () => {
+  it('sanitizes invalid records, derives the week key from completedAt and drops stale pending fields', () => {
     const clean = sanitizeResearchRecords({
       r1: { ...base, weekKey: undefined },
+      r2: { ...base, receiptId: 'r2', weekKey: '1999-01-04', resolvedAt: base.completedAt + 10, reason: 'stale' },
       bad: { receiptId: 'bad', missionId: '', track: 'science', status: 'pending', completedAt: 1, missionVersion: 1 },
       junk: 'nope',
     })
-    expect(Object.keys(clean)).toEqual(['r1'])
+    expect(Object.keys(clean).sort()).toEqual(['r1', 'r2'])
     expect(clean.r1.weekKey).toBe(researchWeekKey(base.completedAt))
+    expect(clean.r2.weekKey).toBe(researchWeekKey(base.completedAt))
+    expect(clean.r2.resolvedAt).toBeUndefined()
+    expect(clean.r2.reason).toBeUndefined()
+  })
+
+  it('keeps the acceptance timestamp when a rejected receipt later becomes accepted', () => {
+    const rejected = { ...base, status: 'rejected' as const, resolvedAt: base.completedAt + 100, reason: 'Missing on server' }
+    const accepted = { ...base, status: 'accepted' as const, resolvedAt: base.completedAt + 9000 }
+    const merged = mergeResearchRecords({ r1: rejected }, { r1: accepted })
+    expect(merged.r1.status).toBe('accepted')
+    expect(merged.r1.resolvedAt).toBe(base.completedAt + 9000)
+    expect(merged.r1.reason).toBeUndefined()
+    // Same-status copies keep the earliest known resolution time.
+    const bothAccepted = mergeResearchRecords({ r1: { ...accepted, resolvedAt: base.completedAt + 7000 } }, { r1: accepted })
+    expect(bothAccepted.r1.resolvedAt).toBe(base.completedAt + 7000)
+    // A stale stored week key cannot move a receipt into another week or into the past.
+    const summary = weeklyResearchSummary({ researchRecords: { r1: { ...accepted, weekKey: '2020-01-06' } } }, base.completedAt + 3_600_000)
+    expect(summary.science.accepted).toBe(1)
+    expect(summary.pastWeeks).toHaveLength(0)
+    // Rejected -> accepted through the status setter records the late acceptance time.
+    const late = setResearchReceiptStatus({ researchRecords: { r1: rejected } }, 'r1', 'accepted', { at: base.completedAt + 12_000 })
+    expect(late.researchRecords?.r1.status).toBe('accepted')
+    expect(late.researchRecords?.r1.resolvedAt).toBe(base.completedAt + 12_000)
+    expect(late.researchRecords?.r1.reason).toBeUndefined()
   })
 
   it('never downgrades an accepted receipt and lets accepted win a merge', () => {

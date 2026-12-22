@@ -96,7 +96,6 @@ export const WEEKLY_MISSIONS: readonly WeeklyMissionDef[] = [
 ]
 
 const DAY_MS = 86_400_000
-const WEEK_KEY = /^\d{4}-\d{2}-\d{2}$/
 
 /** Monday UTC date key of the week that contains `at`. */
 export function researchWeekKey(at: number = Date.now()): string {
@@ -138,8 +137,12 @@ export function sanitizeResearchRecords(raw: unknown): Record<string, ResearchRe
     const missionVersion = Number(item.missionVersion)
     if (!receiptId || !missionId || !isTrack(item.track) || !isStatus(item.status)) continue
     if (!Number.isFinite(completedAt) || !Number.isFinite(missionVersion) || missionVersion < 1) continue
-    const weekKey = typeof item.weekKey === 'string' && WEEK_KEY.test(item.weekKey) ? item.weekKey : researchWeekKey(completedAt)
-    const resolvedAt = Number(item.resolvedAt)
+    // The week key is always derived from the completion time so a stale or
+    // edited key cannot move a receipt into another week.
+    const weekKey = researchWeekKey(completedAt)
+    const terminal = item.status !== 'pending'
+    const resolvedAt = terminal ? Number(item.resolvedAt) : Number.NaN
+    const reason = terminal ? optionalString(item.reason) : undefined
     out[receiptId] = {
       receiptId,
       missionId,
@@ -154,7 +157,7 @@ export function sanitizeResearchRecords(raw: unknown): Record<string, ResearchRe
       ...(optionalString(item.provenance) ? { provenance: item.provenance } : {}),
       ...(optionalString(item.sharedRecordId) ? { sharedRecordId: item.sharedRecordId } : {}),
       ...(Number.isFinite(resolvedAt) && resolvedAt > 0 ? { resolvedAt } : {}),
-      ...(optionalString(item.reason) ? { reason: item.reason } : {}),
+      ...(reason ? { reason } : {}),
     }
   }
   return out
@@ -177,14 +180,18 @@ export function mergeResearchRecords(
     if (!other) { out[id] = record; continue }
     const winner = STATUS_RANK[record.status] >= STATUS_RANK[other.status] ? record : other
     const completedAt = Math.min(record.completedAt, other.completedAt)
-    const resolved = [record.resolvedAt, other.resolvedAt].filter((at): at is number => typeof at === 'number' && Number.isFinite(at))
+    // Only compare resolution times when both copies agree on the status; a
+    // late acceptance must not inherit an earlier rejection timestamp.
+    const resolvedCandidates = record.status === other.status ? [record.resolvedAt, other.resolvedAt] : [winner.resolvedAt]
+    const resolved = resolvedCandidates.filter((at): at is number => typeof at === 'number' && Number.isFinite(at))
+    const { resolvedAt: _resolvedAt, reason: _reason, ...base } = { ...other, ...winner }
     out[id] = {
-      ...other,
-      ...winner,
+      ...base,
       receiptId: id,
       completedAt,
       weekKey: researchWeekKey(completedAt),
-      resolvedAt: resolved.length ? Math.min(...resolved) : undefined,
+      ...(resolved.length ? { resolvedAt: Math.min(...resolved) } : {}),
+      ...(winner.reason ? { reason: winner.reason } : {}),
     }
   }
   return out
@@ -198,7 +205,7 @@ export function upsertResearchRecord<T extends Pick<Player, 'researchRecords'>>(
   const existing = player.researchRecords?.[record.receiptId]
   const normalized: ResearchRecord = {
     ...record,
-    weekKey: record.weekKey && WEEK_KEY.test(record.weekKey) ? record.weekKey : researchWeekKey(record.completedAt),
+    weekKey: researchWeekKey(record.completedAt),
   }
   if (existing?.status === 'accepted' && normalized.status !== 'accepted') normalized.status = 'accepted'
   const researchRecords = mergeResearchRecords(player.researchRecords, { ...(existing ? { [existing.receiptId]: existing } : {}), [normalized.receiptId]: normalized })
@@ -214,13 +221,14 @@ export function setResearchReceiptStatus<T extends Pick<Player, 'researchRecords
 ): T {
   const existing = sanitizeResearchRecords(player.researchRecords)[receiptId]
   if (!existing) return player
-  if (existing.status === status && (status === 'pending' || existing.resolvedAt)) return player
-  if (existing.status === 'accepted' && status !== 'accepted') return player
+  const nextStatus: ResearchReceiptStatus = existing.status === 'accepted' && status !== 'accepted' ? 'accepted' : status
+  if (existing.status === nextStatus && (nextStatus === 'pending' || existing.resolvedAt)) return player
+  const { resolvedAt: _resolvedAt, reason: _reason, ...base } = existing
   return upsertResearchRecord(player, {
-    ...existing,
-    status,
-    ...(status === 'pending' ? {} : { resolvedAt: options.at ?? Date.now() }),
-    ...(options.reason ? { reason: options.reason } : {}),
+    ...base,
+    status: nextStatus,
+    ...(nextStatus === 'pending' ? {} : { resolvedAt: options.at ?? Date.now() }),
+    ...(nextStatus !== 'pending' && options.reason ? { reason: options.reason } : {}),
   })
 }
 
@@ -266,17 +274,24 @@ const QUICKSILVER_BLOCKER = 'Quicksilver weekly reward rules are not approved ye
 const GAME_BLOCKER = 'Game research needs two open missions. Site survey and supply traverse are not open yet.'
 const SCIENCE_BLOCKER = 'Citizen science needs two validated missions. Daily Minor Planet is a pilot and is not yet validated.'
 
-function trackCatalog(track: ResearchTrack): WeeklyMissionDef[] {
-  return WEEKLY_MISSIONS.filter(mission => mission.track === track)
+function trackCatalog(track: ResearchTrack, missions: readonly WeeklyMissionDef[]): WeeklyMissionDef[] {
+  return missions.filter(mission => mission.track === track)
 }
 
-function trackSummary(weekRecords: ResearchRecord[], track: ResearchTrack): WeekTrackSummary {
-  const catalog = trackCatalog(track)
+/** Only catalogued, matching-track, supported-version missions that are validated today can fill a weekly slot. */
+function countsTowardQuota(record: ResearchRecord, missions: readonly WeeklyMissionDef[]): boolean {
+  const mission = missions.find(item => item.id === record.missionId)
+  if (!mission || mission.track !== record.track || mission.version !== record.missionVersion) return false
+  return mission.availability === 'available'
+}
+
+function trackSummary(weekRecords: ResearchRecord[], track: ResearchTrack, missions: readonly WeeklyMissionDef[]): WeekTrackSummary {
+  const catalog = trackCatalog(track, missions)
   const acceptedIds: string[] = []
   const pendingIds: string[] = []
   const rejectedIds: string[] = []
   for (const record of weekRecords) {
-    if (record.track !== track) continue
+    if (record.track !== track || !countsTowardQuota(record, missions)) continue
     if (record.status === 'accepted') {
       if (!acceptedIds.includes(record.missionId)) acceptedIds.push(record.missionId)
     } else if (record.status === 'pending') {
@@ -303,12 +318,13 @@ function trackSummary(weekRecords: ResearchRecord[], track: ResearchTrack): Week
 export function weeklyResearchSummary(
   player: Pick<Player, 'researchRecords'>,
   now: number = Date.now(),
+  missions: readonly WeeklyMissionDef[] = WEEKLY_MISSIONS,
 ): WeeklyResearchSummary {
   const { week, startsAt, endsAt } = researchWeekBounds(now)
   const all = Object.values(sanitizeResearchRecords(player.researchRecords)).sort((a, b) => b.completedAt - a.completedAt)
   const records = all.filter(record => record.weekKey === week)
-  const game = trackSummary(records, 'game')
-  const science = trackSummary(records, 'science')
+  const game = trackSummary(records, 'game', missions)
+  const science = trackSummary(records, 'science', missions)
   const qualified = game.complete && science.complete
   const fullWeekOpen = game.catalog.filter(mission => mission.availability === 'available').length >= WEEKLY_QUOTA.game
     && science.catalog.filter(mission => mission.availability === 'available').length >= WEEKLY_QUOTA.science
@@ -334,7 +350,7 @@ export function weeklyResearchSummary(
   const pastWeeks: PastResearchWeek[] = [...pastWeeksMap.entries()]
     .sort(([left], [right]) => right.localeCompare(left))
     .map(([pastWeek, pastRecords]) => {
-      const acceptedFor = (track: ResearchTrack) => new Set(pastRecords.filter(record => record.track === track && record.status === 'accepted').map(record => record.missionId)).size
+      const acceptedFor = (track: ResearchTrack) => new Set(pastRecords.filter(record => record.track === track && record.status === 'accepted' && countsTowardQuota(record, missions)).map(record => record.missionId)).size
       return {
         week: pastWeek,
         accepted: { game: acceptedFor('game'), science: acceptedFor('science') },

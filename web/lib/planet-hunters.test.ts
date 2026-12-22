@@ -13,6 +13,7 @@ import {
   cleanTransitRanges,
   dipMarkersForRanges,
   hasPendingPlanetHunterReceipts,
+  hasUnsettledPlanetHunterReceipts,
   isPracticeSubjectId,
   planetHunterCandidates,
   planetHunterReceipt,
@@ -151,6 +152,48 @@ describe('first verdict and receipts', () => {
     expect(missing?.status).toBe('rejected')
     expect(missing?.reason).toContain('did not accept')
     expect(hasPendingPlanetHunterReceipts(next)).toBe(true)
+    expect(hasUnsettledPlanetHunterReceipts(next)).toBe(true)
+  })
+
+  it('reconciles a rejected receipt to accepted when the shared row arrives late', () => {
+    const at = Date.parse('2026-12-22T09:00:00Z')
+    const pending = addPlanetHunterReceipt({ researchRecords: {} }, { subjectId: 'late-sub', verdict: 'planet', completedAt: at }).player
+    const rejected = reconcilePlanetHunterReceipts(pending, {
+      acceptedSubjects: new Set(),
+      queuedSubjects: new Set(),
+      now: at + 1000,
+    })
+    expect(planetHunterReceipt(rejected, 'late-sub')?.status).toBe('rejected')
+    expect(planetHunterReceipt(rejected, 'late-sub')?.resolvedAt).toBe(at + 1000)
+    expect(hasPendingPlanetHunterReceipts(rejected)).toBe(false)
+    expect(hasUnsettledPlanetHunterReceipts(rejected)).toBe(true)
+
+    // A rejected receipt never downgrades further and keeps its resolution fields.
+    const stillRejected = reconcilePlanetHunterReceipts(rejected, {
+      acceptedSubjects: new Set(),
+      queuedSubjects: new Set(['late-sub']),
+      now: at + 2000,
+    })
+    expect(planetHunterReceipt(stillRejected, 'late-sub')?.status).toBe('rejected')
+    expect(planetHunterReceipt(stillRejected, 'late-sub')?.resolvedAt).toBe(at + 1000)
+
+    // Late acceptance: the shared row exists now, so rejected settles to accepted once.
+    const accepted = reconcilePlanetHunterReceipts(rejected, {
+      acceptedSubjects: new Set(['late-sub']),
+      queuedSubjects: new Set(),
+      now: at + 9000,
+    })
+    expect(planetHunterReceipt(accepted, 'late-sub')?.status).toBe('accepted')
+    expect(planetHunterReceipt(accepted, 'late-sub')?.resolvedAt).toBe(at + 9000)
+    expect(hasUnsettledPlanetHunterReceipts(accepted)).toBe(false)
+
+    // Accepted stays final even when a later read shows no rows.
+    const stillAccepted = reconcilePlanetHunterReceipts(accepted, {
+      acceptedSubjects: new Set(),
+      queuedSubjects: new Set(),
+      now: at + 10_000,
+    })
+    expect(planetHunterReceipt(stillAccepted, 'late-sub')?.status).toBe('accepted')
   })
 })
 
