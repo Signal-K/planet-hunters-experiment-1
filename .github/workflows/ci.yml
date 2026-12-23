@@ -66,6 +66,7 @@ jobs:
           CHANGED_WEB_FILES: ${{ needs.changes.outputs.web_files }}
           FULL_TESTS: ${{ needs.changes.outputs.shared == 'true' || github.event_name == 'workflow_dispatch' }}
         run: node ../scripts/ci-web-tests.mjs
+      - run: npm run verify:loop-text-floor
       - run: npm run typecheck
       - run: npm run build
         env:

@@ -23,8 +23,11 @@ const FIX = process.argv.includes('--fix')
 
 const WHOLE_FILES = [
   'components/game/MissionSetupRoutes.module.css',
+  'components/game/hud/RoverHud.module.css',
+  'components/game/hud/FieldMinimap.module.css',
   'components/game/screens/LandingScreen.module.css',
   'components/game/screens/DeliveryScreen.module.css',
+  'components/game/screens/PlayerOutpostField.module.css',
   'components/game/TargetSphere.module.css',
   'app/base-scene.css',
 ]
