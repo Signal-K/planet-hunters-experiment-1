@@ -3,7 +3,7 @@
 .takeonMount { position: absolute; inset: 0; }
 /* Errors are shown once, in the contextual HUD card, so they never cover the controls. */
 .hudField p[role='alert'] { display: none; }
-.noticeText { margin: 0; color: #c7d5e4; font: 600 11px/1.35 var(--ln-font-body, system-ui); }
+.noticeText { margin: 0; color: #c7d5e4; font: 600 14px/1.4 var(--ln-font-body, system-ui); }
 .menuCopy { display: grid; gap: 6px; }
 .menuCopy p { margin: 0; }
 .cargoList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -13,4 +13,4 @@
 .progressWrap { display: grid; gap: 3px; min-width: 140px; }
 .progressTrack { display: block; height: 5px; border-radius: 3px; background: rgba(156, 194, 224, 0.22); overflow: hidden; }
 .progressFill { display: block; height: 100%; background: linear-gradient(90deg, #58d5f2, #ffd27a); border-radius: 3px; transition: width 120ms linear; }
-.progressText { color: #c7d5e4; font: 700 10px/1.2 var(--ln-font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.progressText { color: #c7d5e4; font: 700 14px/1.3 var(--ln-font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }

@@ -124,7 +124,9 @@ export default function RoverHud({
 }: RoverHudProps) {
   const baseId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
+  const topLeftRef = useRef<HTMLElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
+  const menuPanelRef = useRef<HTMLDivElement>(null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPanel, setMenuPanel] = useState<'help' | 'cargo' | null>(null)
   const restoreFocusRef = useRef(false)
@@ -150,6 +152,19 @@ export default function RoverHud({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [closeMenu, menuOpen])
+  useEffect(() => {
+    if (!menuOpen) return
+    const fit = () => {
+      const panel = menuPanelRef.current
+      const topLeft = topLeftRef.current
+      if (!panel || !topLeft) return
+      const available = window.innerHeight - topLeft.getBoundingClientRect().bottom - 16
+      panel.style.maxHeight = `${Math.max(88, Math.min(500, Math.floor(available)))}px`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [closeMenu, menuOpen, notice, status, steps])
 
   const actions = orderContextActions(context?.actions ?? [])
   const movementDisabled = movement.disabled || !movement.onMove
@@ -188,7 +203,7 @@ export default function RoverHud({
   return <div ref={rootRef} className={[styles.hud, className].filter(Boolean).join(' ')} role="region" aria-label={label} data-testid={testId ?? 'rover-hud'}>
     <div className={styles.scene}>{children}</div>
 
-    <section className={styles.topLeft} aria-label="Mission progress">
+    <section ref={topLeftRef} className={styles.topLeft} aria-label="Mission progress">
       <div className={styles.titleRow}>
         <span className={styles.title} title={title}><i className="inst-lamp" data-state={lamp} aria-hidden="true" /><span>{title}</span></span>
         <button
@@ -214,7 +229,7 @@ export default function RoverHud({
       {status && <p className={styles.status} role="status" aria-live="polite" data-testid={statusTestId}>{status}</p>}
       {notice && <div className={styles.noticeSlot}>{notice}</div>}
       {savingLabel && <span className={styles.savePill} data-state={save?.state} data-testid={save?.testId} role="status">{savingLabel}</span>}
-      {menuOpen && <div id={`${baseId}-menu`} className={styles.menuPanel} role="group" aria-label="Menu" data-testid="hud-menu-panel">
+      {menuOpen && <div ref={menuPanelRef} id={`${baseId}-menu`} className={styles.menuPanel} role="group" aria-label="Menu" data-testid="hud-menu-panel">
         {baseOrder.map(item => <div key={item.key} className={styles.menuItem}>
           <button
             type="button"

@@ -34,14 +34,14 @@
   padding-top: 4px;
   border-top: 1px solid rgba(156, 194, 224, 0.22);
   color: #eef6ff;
-  font: 600 11px/1.3 var(--ln-font-body, system-ui);
+  font: 600 14px/1.35 var(--ln-font-body, system-ui);
 }
 
 .builtGrant {
   margin-left: auto;
   color: #ffd27a;
-  font: 700 10px/1.2 var(--ln-font-display, system-ui);
-  letter-spacing: 0.05em;
+  font: 700 14px/1.25 var(--ln-font-display, system-ui);
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 
@@ -51,9 +51,9 @@
   padding-top: 4px;
   border-top: 1px solid rgba(156, 194, 224, 0.22);
   color: #c7d5e4;
-  font: 500 11px/1.35 var(--ln-font-body, system-ui);
+  font: 500 14px/1.4 var(--ln-font-body, system-ui);
 }
-.notice strong { color: #f1f6fc; font-size: 12px; }
+.notice strong { color: #f1f6fc; font-size: 14px; }
 
 .helpCopy { display: grid; gap: 6px; }
 .helpCopy p { margin: 0; }

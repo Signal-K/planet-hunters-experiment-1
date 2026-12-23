@@ -14,15 +14,15 @@
 }
 .title {
   color: #9db4c9;
-  font: 700 10px/1.1 var(--ln-font-display, system-ui);
-  letter-spacing: 0.08em;
+  font: 700 14px/1.15 var(--ln-font-display, system-ui);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .map svg { display: block; width: 100%; height: auto; border-radius: 6px; }
-.legend { display: flex; flex-wrap: wrap; gap: 2px 5px; font: 600 10px/1.15 var(--ln-font-body, system-ui); }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 5px; font: 600 14px/1.25 var(--ln-font-body, system-ui); }
 .legend span { display: inline-flex; align-items: center; gap: 3px; color: #b5c6d8; white-space: nowrap; }
 .legend span::before { content: ''; width: 6px; height: 6px; flex: none; background: #b6c6d6; border: 1px solid rgba(6, 16, 28, 0.75); border-radius: 1px; }
 .legend span[data-kind='rover']::before { background: #0a2233; border: 1.5px solid #e8f7ff; border-radius: 50%; }
@@ -32,9 +32,9 @@
 .legend span[data-kind='habitat']::before { background: #78e0b4; border-color: #06261c; }
 .legend span[data-kind='solar-array']::before { background: #58d5f2; border-color: #062033; }
 .legend span[data-kind='cache']::before { background: #b6c6d6; }
-.empty { color: #8fa5ba; font: 600 10px/1.2 var(--ln-font-body, system-ui); }
+.empty { color: #8fa5ba; font: 600 14px/1.25 var(--ln-font-body, system-ui); }
 @media (max-width: 600px) {
   .map { padding: 4px 5px; gap: 2px; }
-  .title { font-size: 9px; }
-  .legend { gap: 1px 4px; font-size: 9px; }
+  .title { font-size: 14px; }
+  .legend { gap: 2px 4px; font-size: 14px; }
 }
