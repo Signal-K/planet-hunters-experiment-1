@@ -37,7 +37,7 @@ import {
 import { weeklyResearchSummary, type ResearchReceiptStatus } from '@/lib/research/weekly'
 import { formatDec, formatRa, scanFieldIds } from '@/lib/research/sky-map'
 import OrbitalScene, { type OrbitSceneMode } from './planet-hunters/OrbitalScene'
-import ScopePlot, { VIEW_W, boundsFor, plotPadFor } from './planet-hunters/ScopePlot'
+import ScopePlot, { VIEW_H, VIEW_W, boundsFor, meetViewX, plotPadFor } from './planet-hunters/ScopePlot'
 import SkySurvey from './planet-hunters/SkySurvey'
 import styles from './PlanetHuntersScreen.module.css'
 
@@ -582,8 +582,24 @@ export default function PlanetHuntersScreen({
     if (!bounds) return 0
     const svg = event.currentTarget
     const viewWidth = svg.viewBox?.baseVal?.width || VIEW_W
-    const rect = svg.getBoundingClientRect()
-    const px = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * viewWidth : plotPadFor(viewWidth).left
+    const viewHeight = svg.viewBox?.baseVal?.height || VIEW_H
+    // The SVG uses preserveAspectRatio="xMidYMid meet": on short wide boxes the
+    // curve is letterboxed, so map through the SVG matrix instead of the raw rect.
+    const ctm = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null
+    let px: number | null = null
+    if (ctm && typeof svg.createSVGPoint === 'function') {
+      const point = svg.createSVGPoint()
+      point.x = event.clientX
+      point.y = event.clientY
+      const local = point.matrixTransform(ctm.inverse())
+      if (Number.isFinite(local.x)) px = local.x
+    }
+    if (px == null) {
+      const rect = svg.getBoundingClientRect()
+      px = rect.width > 0 && rect.height > 0
+        ? meetViewX(event.clientX, rect, viewWidth, viewHeight)
+        : plotPadFor(viewWidth).left
+    }
     return clampDay(round3(xToDay(px, viewWidth)))
   }
 

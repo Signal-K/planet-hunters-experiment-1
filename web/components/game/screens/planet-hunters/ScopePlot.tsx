@@ -67,6 +67,19 @@ export function scopeMetrics(box?: { width: number; height: number } | null): Sc
   return { viewW, viewH, pad, plotW, plotH, narrow, ticks }
 }
 
+/**
+ * Map a pointer's clientX into viewBox x units for a `xMidYMid meet` SVG.
+ * When the box aspect differs from the viewBox (short wide screens), `meet`
+ * letterboxes the drawing and the offset must come out of the mapping.
+ */
+export function meetViewX(clientX: number, rect: { left: number; width: number; height: number }, viewW: number, viewH: number): number {
+  const scale = Math.min(rect.width / viewW, rect.height / viewH)
+  if (!(scale > 0)) return 0
+  const renderedW = viewW * scale
+  const offsetX = (rect.width - renderedW) / 2
+  return (clientX - rect.left - offsetX) / scale
+}
+
 export function boundsFor(points: LightcurvePoint[] | undefined): PlotBounds | null {
   if (!points || points.length < 2) return null
   const valid = points.filter(point => Number.isFinite(point.x) && Number.isFinite(point.y))

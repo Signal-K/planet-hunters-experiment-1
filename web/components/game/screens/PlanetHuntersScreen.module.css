@@ -2478,6 +2478,46 @@
   }
 }
 
+/* Landscape tablet widths (600-899) keep the side-by-side rail, so stack the verdict keys there too. */
+@media (max-width: 899px) and (orientation: landscape) and (min-height: 521px) {
+  .console .verdictDeck {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .console .verdictKey {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 46px;
+    padding: 8px 10px;
+  }
+
+  .console .verdictKey .keyLed {
+    margin-bottom: 0;
+  }
+
+  .console .verdictKey .keySub {
+    margin-left: auto;
+  }
+
+  .console .deck {
+    padding-top: 2px;
+    border-top: 0;
+  }
+
+  .console .markKeys {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .console .padKey {
+    min-height: 46px;
+    padding: 6px 9px;
+  }
+}
+
 /* Portrait tablets and phones: keep the 70/30 share, stacked vertically. */
 @media (max-width: 899px) and (orientation: portrait) {
   .rig {
@@ -2560,6 +2600,47 @@
   /* Survey: two columns of compact sectors so all ten fit the 70% viewport. */
   .viewportFrame .aimChooser {
     overflow-y: auto;
+  }
+}
+
+/* Portrait phones: give the rail enough room for the prompt, mark keys and verdict keys on the first screen. */
+@media (max-width: 600px) and (orientation: portrait) {
+  .stage {
+    grid-template-rows: minmax(0, 58fr) minmax(0, 42fr);
+  }
+
+  .console .scopePrompt {
+    padding: 7px 9px;
+  }
+
+  .console .verdictKey {
+    min-height: 48px;
+    padding: 6px 6px;
+  }
+
+  .console .verdictKey .keySub {
+    display: none;
+  }
+
+  .console .markKeys {
+    gap: 6px;
+  }
+
+  .console .padKey {
+    min-height: 44px;
+    padding: 5px 7px;
+  }
+
+  .console .simBanner {
+    gap: 6px;
+    padding: 7px 8px;
+  }
+
+  .console .simTape p {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 }
 

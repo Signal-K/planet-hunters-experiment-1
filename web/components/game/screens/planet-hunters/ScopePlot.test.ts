@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NARROW_VIEW_W, VIEW_H, VIEW_W, plotPadFor, scopeMetrics } from './ScopePlot'
+import { NARROW_VIEW_W, VIEW_H, VIEW_W, meetViewX, plotPadFor, scopeMetrics } from './ScopePlot'
 
 describe('scope plot metrics', () => {
   it('keeps the 800 wide viewBox when no container is measured', () => {
@@ -36,5 +36,21 @@ describe('scope plot metrics', () => {
     const metrics = scopeMetrics({ width: 1200, height: 260 })
     expect(metrics.plotH).toBeGreaterThanOrEqual(60)
     expect(metrics.viewH).toBeGreaterThanOrEqual(140)
+  })
+})
+
+describe('pointer to viewBox mapping with letterboxing', () => {
+  it('removes the horizontal letterbox offset from a pointer drag on short wide screens', () => {
+    // 846 x 235 box with an 800 x 400 viewBox: scale 0.5875, drawn width 470, 188px bars each side.
+    const rect = { left: 0, width: 846, height: 235 }
+    expect(meetViewX(188, rect, 800, 400)).toBeCloseTo(0, 5)
+    expect(meetViewX(423, rect, 800, 400)).toBeCloseTo(400, 5)
+    expect(meetViewX(658, rect, 800, 400)).toBeCloseTo(800, 5)
+    // The old full-width mapping read x=100 as 94.6 viewBox units; the correct value is -149.8 (clamped into the pad by xToDay).
+    expect(meetViewX(100, rect, 800, 400)).toBeCloseTo((100 - 188) / 0.5875, 4)
+  })
+
+  it('maps one-to-one when the box matches the viewBox aspect', () => {
+    expect(meetViewX(400, { left: 10, width: 800, height: 400 }, 800, 400)).toBeCloseTo(390, 5)
   })
 })

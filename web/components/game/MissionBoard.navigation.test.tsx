@@ -723,6 +723,27 @@ describe('full solar system mission access', () => {
       expect(element.querySelector('[data-testid="mission-board-contracts"]')).not.toBeNull()
     } finally { act(() => root.unmount()) }
   })
+
+  it('backs the Outpost tab from the outpost record when the save has no landedSites stamp', () => {
+    const player = exploring({
+      firstOutpostPlacedAt: 1,
+      outposts: { 'solar:moon:prime': { targetId: 'moon', zone: 'prime' as const, builtAt: 1 } },
+      completedMissions: [{ id: 'flyby-moon', title: 'Moon flyby', targetId: 'moon', completedAt: 1 }, { id: 'orbiter-moon', title: 'Moon orbital insertion', targetId: 'moon', completedAt: 2 }, { id: 'lander-moon', title: 'Moon lander touchdown', targetId: 'moon', completedAt: 3 }],
+      chartedBodies: { moon: { chartedAt: 1, researchXpAwarded: 12 } },
+    })
+    const { element, root, clickTestId } = renderBoard(player)
+    try {
+      clickTestId('map-node-moon')
+      const revisit = element.querySelector('[data-testid="location-next-outpost"]') as HTMLButtonElement
+      expect(revisit.textContent).toBe('Revisit outpost')
+      act(() => revisit.click())
+      // Revisiting must never land on a blank Outpost tab: the established outpost carries Resume work and a follow-up.
+      expect(element.querySelector('[data-testid="location-outpost"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid="location-outpost-resume"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid="location-outpost-follow-up"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid="mining-settlement"]')).not.toBeNull()
+    } finally { act(() => root.unmount()) }
+  })
 })
 
 describe('live event map handoff', () => {

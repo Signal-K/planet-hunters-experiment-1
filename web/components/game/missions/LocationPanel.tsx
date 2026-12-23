@@ -142,14 +142,13 @@ export function LocationPanel({
 }: LocationPanelProps) {
   const [tab, setTab] = useState<PanelTab>('overview')
   const [focusAnchor, setFocusAnchor] = useState<string | null>(null)
-  const isTrackedScan = (targetId: string | null | undefined) => !!targetId
   const startStep = (step: ProgramStep) => {
     if (step.state === 'locked' || step.state === 'done') return
     onAccept(step.id)
   }
   const outposts = picked ? outpostsForPlayer(player.outposts, player.firstOutpostPlacedAt, player.landedSites) : {}
   const outpostHere = outpostBuilt && !!picked && (Object.keys(outposts).length > 0 ? hasOutpostAtTarget({ outposts }, picked.id) : landingRecorded)
-  const hasOutpostTab = outpostHere || structuresHere.length > 0 || !!miningSettlementPanel
+  const hasOutpostTab = outpostHere || !!outpostPanel || structuresHere.length > 0 || !!miningSettlementPanel
   const flybyDone = !!picked && flybyComplete(player, picked.id)
   const orbitDone = !!picked && orbiterComplete(player, picked.id)
 
@@ -189,13 +188,14 @@ export function LocationPanel({
   const workshopPrice = formatCurrency(workshopPartPrice('lander-module-t1', player), { compact: true })
   const workshopCostDue = !!picked && !resumeOtherMission && selectedLocationScanned && surfaceReady && !surfaceUnsupported
     && landerUnlocked && !landerFitted && !outpostHere && !landedAtLocation && !standaloneLandingRecorded && !siteLanding
-  const otherMissionCount = programSteps.length + agencyCards.length + displayedClientCards.length
-  const showOtherMissions = otherMissionCount > 0 || (selectedLocationScanned && !selectedLocationSurveyed) || canPlanFreeFlight
+  const optionalSurvey = selectedLocationScanned && !selectedLocationSurveyed
+  const otherMissionCount = programSteps.length + agencyCards.length + displayedClientCards.length + (optionalSurvey ? 1 : 0) + (canPlanFreeFlight ? 1 : 0)
+  const showOtherMissions = otherMissionCount > 0
   const nextSummary = resumeOtherMission ? 'Finish your current flight first.'
     : landedAtLocation && !outpostHere ? 'Touchdown complete.'
     : outpostHere ? 'Outpost built.'
     : standaloneLandingRecorded ? partsDelivered ? 'Parts are on site.' : 'Send construction parts here.'
-    : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked?.id
+    : !selectedLocationScanned ? player.activeScan && player.activeScan.targetId !== picked?.id
       ? `Finish the scan at ${catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? player.activeScan.targetId} first.`
       : !pickedReachable && !scanInProgressHere ? `Out of reach for your ${agencyRocket(player).name}.`
       : 'Chart this location.'
@@ -260,7 +260,7 @@ export function LocationPanel({
               {resumeOtherMission ? <>
                 <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-resume" onClick={onResumeCurrentMission ?? onClose}>{onResumeCurrentMission ? 'Resume current flight' : 'Return to Base'}</button>
                 {onAbandonCurrentMission && <button type="button" className="ln-btn ln-btn--danger" data-testid="location-next-abort" onClick={onAbandonCurrentMission}>Abort current flight</button>}
-              </> : !selectedLocationScanned ? player.activeScan && isTrackedScan(player.activeScan.targetId) && player.activeScan.targetId !== picked.id
+              </> : !selectedLocationScanned ? player.activeScan && player.activeScan.targetId !== picked.id
                   ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-scan" onClick={() => onScanTarget(player.activeScan!.targetId)}>Resume scan · {catalog.targets.find(target => target.id === player.activeScan?.targetId)?.name ?? 'current location'}</button>
                   : scanLaunched
                     ? <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-scan" disabled={!pickedReachable && !scanInProgressHere} aria-describedby="location-next-summary" onClick={() => onScanTarget(picked.id)}>{player.activeScan ? 'Resume location scan' : 'Scan location'}</button>
@@ -354,7 +354,12 @@ export function LocationPanel({
       </>}
 
       {activeTab === 'outpost' && <>
-        {outpostPanel}
+        {outpostPanel ?? (outpostHere ? <section className={panel.subpanel} data-testid="location-outpost-summary">
+          <span className={panel.tabNote}>Outpost · {locationName}</span>
+          <h3>Outpost built at {locationName}.</h3>
+          <p className={panel.tabNote}>The site stays yours. Open the Mission Board contracts for a follow-up mission.</p>
+          <button type="button" className="ln-btn ln-btn--primary" data-testid="location-outpost-follow-up" onClick={() => onChooseTab('contracts')}>Choose a follow-up mission</button>
+        </section> : null)}
         {miningSettlementPanel}
         {structuresHere.length > 0 && <section className={panel.subpanel} data-testid="location-structures">
           <h3>Outpost structures</h3>

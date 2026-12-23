@@ -460,10 +460,18 @@ export default function MissionBoard({
   const landingRecorded = !!picked && surfaceLandingComplete(player, picked.id)
   const standaloneLandingRecorded = !!picked && Number.isFinite(player.landedSites?.[picked.id]?.landedAt) && (player.landedSites?.[picked.id]?.landedAt ?? 0) > 0
   const siteLanding = picked && standaloneLandingRecorded ? player.landedSites?.[picked.id] : undefined
-  const pickedSiteId = picked && standaloneLandingRecorded ? solarFieldId(picked.id, player.landedSites![picked.id].zone) : null
   const outpostsAfterFirst = outpostsForPlayer(player.outposts, player.firstOutpostPlacedAt, player.landedSites)
-  const pickedOutpost = pickedSiteId ? outpostsAfterFirst[pickedSiteId] : undefined
+  const outpostEntry = picked
+    ? Object.entries(outpostsAfterFirst).find(([, outpost]) => outpost.targetId === picked.id && (!siteLanding || outpost.zone === siteLanding.zone))
+      ?? Object.entries(outpostsAfterFirst).find(([, outpost]) => outpost.targetId === picked.id)
+    : undefined
   const outpostEstablishedHere = !!picked && outpostBuilt && hasOutpostAtTarget({ outposts: outpostsAfterFirst }, picked.id)
+  // Some saves carry an outpost record (or the first-outpost milestone) without a landedSites stamp.
+  // Keep the Outpost tab backed by the record so "Revisit outpost" can never open a blank tab.
+  const pickedOutpost = outpostEntry?.[1] ?? (outpostEstablishedHere && picked
+    ? { targetId: picked.id, zone: siteLanding?.zone ?? 'prime' as const, builtAt: player.firstOutpostPlacedAt ?? 0 }
+    : undefined)
+  const pickedSiteId = outpostEntry?.[0] ?? (pickedOutpost && picked ? solarFieldId(picked.id, pickedOutpost.zone) : null)
   const telescopeFlightOpen = planetHuntersTelescopeInFlight(player)
   const telescopeOwned = planetHuntersTelescopeOwned(player)
   const telescopeLaunchAvailable = canPlanFreeFlight && !telescopeOwned && !telescopeFlightOpen && catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)
@@ -897,7 +905,7 @@ export default function MissionBoard({
               {storylineGroups.map(([locationId, groupSteps]) => {
                 const targetName = locationId === 'any' ? 'Self-directed flights' : locationId === 'earth' ? 'Earth' : catalog.targets.find(target => target.id === locationId)?.name ?? locationId
                 return <section key={locationId} className={styles.indexGroup} data-testid={`storyline-group-${locationId}`}>
-                  <h2>{targetName}<small>{groupSteps.filter(step => step.state === 'done').length}/{groupSteps.length}</small></h2>
+                  <h2>{targetName}</h2>
                   <div className={styles.indexGrid}>
                     {groupSteps.map(step => {
                       const done = step.state === 'done'
