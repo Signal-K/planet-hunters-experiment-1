@@ -14,6 +14,7 @@ import {
   isPracticeSubjectId,
   planetHunterCandidates,
   planetHunterReceipt,
+  planetHunterSectors,
   planetHunterWeeklyAim,
   planetHuntersTelescopeOwned,
   planetHuntersUnlocked,
@@ -22,7 +23,7 @@ import {
   type PlanetHunterSubmitStatus,
 } from '@/lib/planet-hunters'
 import { weeklyResearchSummary, type ResearchReceiptStatus } from '@/lib/research/weekly'
-import { LANDMARKS, formatDec, formatRa } from '@/lib/research/sky-map'
+import { formatDec, formatRa } from '@/lib/research/sky-map'
 import OrbitalScene, { type OrbitSceneMode } from './planet-hunters/OrbitalScene'
 import ScopePlot, { PLOT_PAD, PLOT_W, VIEW_W, boundsFor } from './planet-hunters/ScopePlot'
 import styles from './PlanetHuntersScreen.module.css'
@@ -59,6 +60,39 @@ const VERDICT_SUB: Record<TessVerdict, string> = {
   not_planet: 'Flat curve',
   unsure: 'Skip',
 }
+
+// Fixed star field and chart links for the aiming viewport (same on every render).
+const SKY_SURVEY_STARS: Array<{ x: number; y: number; r: number; o: number }> = (() => {
+  const stars: Array<{ x: number; y: number; r: number; o: number }> = []
+  let state = 0x1f2e3d4c
+  const next = () => {
+    state ^= state << 13
+    state ^= state >>> 17
+    state ^= state << 5
+    return ((state >>> 0) % 10000) / 10000
+  }
+  for (let i = 0; i < 56; i += 1) {
+    stars.push({
+      x: Math.round(next() * 7200) / 10,
+      y: Math.round(next() * 4200) / 10,
+      r: Math.round((0.7 + next() * 1.3) * 10) / 10,
+      o: Math.round((0.3 + next() * 0.55) * 100) / 100,
+    })
+  }
+  return stars
+})()
+
+const SKY_SURVEY_LINKS: Array<[number, number, number, number]> = [
+  [120, 96, 196, 150],
+  [196, 150, 286, 120],
+  [286, 120, 340, 196],
+  [340, 196, 250, 250],
+  [430, 80, 520, 132],
+  [520, 132, 610, 96],
+  [610, 96, 668, 168],
+  [96, 286, 170, 246],
+  [170, 246, 250, 250],
+]
 
 const RECEIPT_LABEL: Record<ResearchReceiptStatus, string> = {
   accepted: 'Accepted by the shared pipeline',
@@ -287,6 +321,10 @@ export default function PlanetHuntersScreen({
   const summary = useMemo(() => weeklyResearchSummary(player, nowTick), [player, nowTick])
   // The telescope locks onto one patch of sky per UTC week (same key as research).
   const weeklyAim = useMemo(() => planetHunterWeeklyAim(player, nowTick), [player, nowTick])
+  // Landmark sky sectors for the aiming panel, ordered by right ascension, with
+  // scan state from the player's lasting sky map.
+  const sectors = useMemo(() => planetHunterSectors(player.skyMap), [player.skyMap])
+  const scannedCount = sectors.filter(sector => sector.scanned).length
   const patchName = weeklyAim?.name ?? null
   const patchSeed = practiceMode ? 'training-field' : weeklyAim?.seed ?? `week-${summary.week}`
   const aimedThisWeek = weeklyAim != null
@@ -625,31 +663,94 @@ export default function PlanetHuntersScreen({
     )
   }
 
-  const renderAimChooser = () => (
-    <section className={styles.aimChooser} data-testid="planet-hunters-aim-picker">
-      <span className={styles.scopeKicker}>This week&apos;s sky patch</span>
-      <h2>Point the telescope</h2>
-      <p className={styles.scopePrompt}>Choose where PH-1 looks this week. Shared anomalies arrive in your feed through the week for you to classify. The aim locks until Monday 00:00 UTC.</p>
-      <div className={styles.aimGrid}>
-        {LANDMARKS.map(landmark => (
-          <button
-            key={landmark.id}
-            type="button"
-            className={`${styles.key} ${styles.aimKey}`}
-            data-testid={`planet-hunters-aim-${landmark.id}`}
-            onClick={() => onAim({ ra: landmark.ra, dec: landmark.dec })}
-          >
-            <span className={styles.aimKeyTop}>
-              <span className={styles.keyLed} aria-hidden="true" />
-              <span className={styles.aimKeyName}>{landmark.name}</span>
+  const renderAimChooser = () => {
+    const openCount = sectors.length - scannedCount
+    return (
+      <section className={styles.aimChooser} data-testid="planet-hunters-aim-picker">
+        <div className={styles.aimHead}>
+          <div>
+            <span className={styles.scopeKicker}>PH-1 telescope control</span>
+            <h2>Point the telescope</h2>
+          </div>
+          <span className={styles.aimStatus} data-open={openCount > 0}>
+            <span className={styles.aimStatusLamp} aria-hidden="true" />
+            {openCount > 0 ? `${openCount} unscanned` : 'All scanned'}
+          </span>
+        </div>
+        <p className={styles.scopePrompt}>Pick an unscanned sky sector for PH-1 to survey this week. Shared anomalies arrive in your feed through the week for you to classify. The aim locks until Monday 00:00 UTC.</p>
+
+        <div className={styles.aimViewport} data-testid="planet-hunters-aim-viewport">
+          <svg className={styles.aimChartGrid} viewBox="0 0 960 420" preserveAspectRatio="none" aria-hidden="true">
+            <path className={styles.aimMilky} d="M-20 320 C 220 236 420 276 610 178 C 748 108 872 128 980 74" />
+            {[120, 240, 360, 480, 600, 720, 840].map(x => (
+              <line key={`x-${x}`} x1={x} x2={x} y1={0} y2={420} className={x === 480 ? styles.aimGridMajor : styles.aimGridLine} />
+            ))}
+            {[70, 140, 210, 280, 350].map(y => (
+              <line key={`y-${y}`} x1={0} x2={960} y1={y} y2={y} className={y === 210 ? styles.aimGridMajor : styles.aimGridLine} />
+            ))}
+          </svg>
+          <svg className={styles.aimChartStars} viewBox="0 0 720 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            {SKY_SURVEY_LINKS.map(([x1, y1, x2, y2], index) => (
+              <line key={index} x1={x1} y1={y1} x2={x2} y2={y2} className={styles.aimLink} />
+            ))}
+            {SKY_SURVEY_STARS.map((star, index) => (
+              <circle key={index} cx={star.x} cy={star.y} r={star.r} fill="#e6e0ff" opacity={star.o} />
+            ))}
+          </svg>
+          <span className={styles.aimScanline} aria-hidden="true" />
+          <span className={styles.aimCorner} data-corner="tl" aria-hidden="true" />
+          <span className={styles.aimCorner} data-corner="tr" aria-hidden="true" />
+          <span className={styles.aimCorner} data-corner="bl" aria-hidden="true" />
+          <span className={styles.aimCorner} data-corner="br" aria-hidden="true" />
+
+          <div className={styles.aimBar}>
+            <span className={styles.aimBarTitle}>PH-1 · Sky survey</span>
+            <span className={styles.aimBarMeta} data-testid="planet-hunters-aim-coverage">
+              {sectors.map(sector => (
+                <i key={sector.landmark.id} data-lit={sector.scanned} aria-hidden="true" />
+              ))}
+              <span>{scannedCount}/{sectors.length} scanned</span>
             </span>
-            <span className={styles.keySub}>{formatRa(landmark.ra)} · {formatDec(landmark.dec)}</span>
-            <span className={styles.aimKeyNote}>{landmark.note}</span>
-          </button>
-        ))}
-      </div>
-    </section>
-  )
+          </div>
+
+          <ul className={styles.aimSectors} aria-label="Sky sectors">
+            {sectors.map(({ landmark, scanned }, index) => (
+              <li key={landmark.id} className={styles.aimSector}>
+                <button
+                  type="button"
+                  className={`${styles.key} ${styles.sectorKey}`}
+                  data-testid={`planet-hunters-aim-${landmark.id}`}
+                  data-scanned={scanned ? 'true' : 'false'}
+                  onClick={() => onAim({ ra: landmark.ra, dec: landmark.dec })}
+                >
+                  <span className={styles.sectorTop}>
+                    <span className={styles.sectorLed} aria-hidden="true" />
+                    <span className={styles.sectorState}>{scanned ? 'Scanned' : 'Open'}</span>
+                    <span className={styles.sectorNum}>{String(index + 1).padStart(2, '0')}</span>
+                  </span>
+                  <span className={styles.sectorName}>{landmark.name}</span>
+                  <span className={styles.sectorCoords}>{formatRa(landmark.ra)} · {formatDec(landmark.dec)}</span>
+                  <span className={styles.sectorNote}>{scanned ? 'Already charted. Aim here for a repeat scan.' : landmark.note}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <div className={styles.aimAxis} aria-hidden="true">
+            <span>RA 00h</span>
+            <span>Dec +90° north to −90° south</span>
+            <span>RA 24h</span>
+          </div>
+        </div>
+
+        <p className={styles.aimFootnote}>
+          {openCount > 0
+            ? `${openCount} unscanned sector${openCount === 1 ? '' : 's'} open. Scanned sectors can be aimed at again for a repeat scan.`
+            : 'All charted sectors are scanned. Pick any sector for a repeat scan.'}
+        </p>
+      </section>
+    )
+  }
 
   const renderScope = () => {
     if (!unlocked) {
@@ -915,7 +1016,7 @@ export default function PlanetHuntersScreen({
             </>
           ) : (
             <>
-              <p>Each week you choose where PH-1 points. New anomalies arrive in the feed through the week for you to classify.</p>
+              <p>Each week you choose where PH-1 points. Shared anomalies arrive in the feed through the week for you to classify.</p>
               <div className={styles.slotKeys}>
                 <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-week-choose-sky" onClick={() => setPanel('classify')}>Choose a sky patch</button>
               </div>
@@ -1017,6 +1118,8 @@ export default function PlanetHuntersScreen({
     </section>
   )
 
+  const chooserActive = panel === 'classify' && unlocked && telescopeOwned && !practiceMode && !result && !aimedThisWeek
+
   const lipState = sceneMode === 'locked'
     ? 'SYSTEM LOCKED'
     : sceneMode === 'launch'
@@ -1033,8 +1136,9 @@ export default function PlanetHuntersScreen({
       data-testid="planet-hunters-screen"
       data-panel={panel}
       data-scene={sceneMode}
+      data-chooser={chooserActive ? 'true' : 'false'}
     >
-      <OrbitalScene mode={sceneMode} patch={patchSeed} aimed={practiceMode || aimedThisWeek} />
+      <OrbitalScene mode={sceneMode} patch={patchSeed} aimed={practiceMode || aimedThisWeek} chooser={chooserActive} />
       <p className={styles.srOnly} role="status" aria-live="polite">
         {weeklyAim && !practiceMode ? `Telescope aimed at ${weeklyAim.name} until Monday.` : ''}
       </p>

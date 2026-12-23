@@ -630,12 +630,34 @@
   color: #07131f;
 }
 
-/* ---------- Weekly sky patch chooser ---------- */
+/* ---------- Weekly sky patch chooser: telescope control panel ---------- */
+
+/* The aiming panel takes over the full stage width so the sky viewport is wide. */
+.screen[data-chooser='true'] .stage {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.screen[data-chooser='true'] .sceneColumn {
+  display: none;
+}
+
+.screen[data-chooser='true'] .console {
+  grid-column: 1;
+  align-self: start;
+}
 
 .aimChooser {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.aimHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
 
 .aimChooser h2 {
@@ -649,53 +671,254 @@
   color: var(--ph-cream);
 }
 
-.aimGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 2px;
+.aimStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1.5px solid rgba(88, 208, 234, 0.55);
+  border-radius: 999px;
+  background: rgba(88, 208, 234, 0.12);
+  font: 700 10.5px/1 var(--ln-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ph-cyan-soft);
 }
 
-.aimKey {
+.aimStatus[data-open='false'] {
+  border-color: rgba(242, 194, 76, 0.6);
+  background: rgba(242, 194, 76, 0.14);
+  color: var(--ph-gold);
+}
+
+.aimStatusLamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ph-cyan);
+  border: 1.5px solid var(--ph-shadow);
+}
+
+.aimStatus[data-open='false'] .aimStatusLamp {
+  background: var(--ph-gold);
+}
+
+.aimViewport {
   position: relative;
+  overflow: hidden;
+  padding: 10px 12px 11px;
+  background: #070517;
+  border: 2px solid rgba(244, 239, 228, 0.78);
+  border-radius: 14px;
+  box-shadow: 0 5px 0 var(--ph-shadow), inset 0 2px 18px rgba(0, 0, 0, 0.62);
+}
+
+.aimChartGrid,
+.aimChartStars,
+.aimScanline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.aimGridLine {
+  stroke: rgba(168, 148, 255, 0.11);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.aimGridMajor {
+  stroke: rgba(168, 148, 255, 0.2);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.aimMilky {
+  fill: none;
+  stroke: rgba(129, 106, 255, 0.16);
+  stroke-width: 34;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.aimLink {
+  stroke: rgba(208, 196, 255, 0.22);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.aimScanline {
+  left: 0;
+  right: auto;
+  width: 46%;
+  background: linear-gradient(90deg, rgba(88, 208, 234, 0) 0%, rgba(88, 208, 234, 0.08) 42%, rgba(88, 208, 234, 0.2) 50%, rgba(88, 208, 234, 0.04) 58%, rgba(88, 208, 234, 0) 100%);
+  animation: phScanSweep 7.5s linear infinite;
+}
+
+.aimViewport::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(230, 224, 255, 0.03) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    radial-gradient(120% 110% at 50% 46%, rgba(3, 2, 10, 0) 55%, rgba(3, 2, 10, 0.55) 100%);
+  pointer-events: none;
+}
+
+.aimCorner {
+  position: absolute;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(157, 231, 239, 0.8);
+}
+
+.aimCorner[data-corner='tl'] { top: 6px; left: 6px; border-right: 0; border-bottom: 0; border-top-left-radius: 4px; }
+.aimCorner[data-corner='tr'] { top: 6px; right: 6px; border-left: 0; border-bottom: 0; border-top-right-radius: 4px; }
+.aimCorner[data-corner='bl'] { bottom: 6px; left: 6px; border-right: 0; border-top: 0; border-bottom-left-radius: 4px; }
+.aimCorner[data-corner='br'] { bottom: 6px; right: 6px; border-left: 0; border-top: 0; border-bottom-right-radius: 4px; }
+
+.aimBar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0 10px 6px;
+  border-bottom: 1px solid rgba(168, 148, 255, 0.2);
+}
+
+.aimBarTitle {
+  font: 700 10.5px/1.2 var(--ln-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(196, 178, 255, 0.82);
+}
+
+.aimBarMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 700 10.5px/1 var(--ln-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ph-cyan-soft);
+}
+
+.aimBarMeta i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: rgba(88, 208, 234, 0.14);
+  border: 1px solid rgba(88, 208, 234, 0.5);
+}
+
+.aimBarMeta i[data-lit='true'] {
+  background: var(--ph-cyan);
+  border-color: var(--ph-shadow);
+}
+
+.aimBarMeta span {
+  margin-left: 5px;
+}
+
+.aimSectors {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aimSector {
+  display: flex;
+  min-width: 0;
+}
+
+.sectorKey {
+  position: relative;
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-start;
   gap: 4px;
-  min-height: 88px;
-  padding: 9px 10px;
+  width: 100%;
+  min-height: 92px;
+  padding: 9px 10px 10px;
   border: 1.5px solid var(--ph-shadow);
   border-radius: 12px;
+  background: var(--ph-cream);
+  color: var(--ph-ink);
   font-family: var(--ln-font-body);
   letter-spacing: 0;
   text-transform: none;
   text-align: left;
-  box-shadow: 0 6px 0 var(--ph-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 5px 0 var(--ph-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.12s ease;
+  touch-action: manipulation;
 }
 
-.aimKey:not(:disabled):hover {
+.sectorKey:hover {
   filter: brightness(1.06);
 }
 
-.aimKey:not(:disabled):active {
-  transform: translateY(4px);
-  box-shadow: 0 2px 0 var(--ph-shadow), inset 0 2px 0 rgba(0, 0, 0, 0.28);
+.sectorKey:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ph-shadow), inset 0 2px 3px rgba(0, 0, 0, 0.25);
 }
 
-.aimKeyTop {
+.sectorKey[data-scanned='true'] {
+  background: #11284b;
+  color: var(--ph-cream);
+  border-color: rgba(88, 208, 234, 0.72);
+  box-shadow: 0 5px 0 var(--ph-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.sectorTop {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-width: 0;
+  gap: 5px;
+  width: 100%;
 }
 
-.aimKey .keyLed {
+.sectorLed {
   flex: 0 0 auto;
-  margin-bottom: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ph-gold);
+  border: 1.5px solid rgba(7, 13, 24, 0.6);
 }
 
-.aimKeyName {
-  font-family: var(--ln-font-body);
+.sectorKey[data-scanned='true'] .sectorLed {
+  background: var(--ph-cyan);
+  border-color: rgba(4, 10, 20, 0.75);
+}
+
+.sectorState {
+  font: 700 10px/1 var(--ln-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.sectorNum {
+  margin-left: auto;
+  font: 700 10px/1 var(--ln-font-mono);
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+}
+
+.sectorName {
   font-size: 14.5px;
   font-weight: 800;
   line-height: 1.1;
@@ -703,11 +926,49 @@
   text-transform: uppercase;
 }
 
-.aimKeyNote {
+.sectorCoords {
+  font: 700 10px/1.1 var(--ln-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.74;
+}
+
+.sectorNote {
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.32;
+  line-height: 1.3;
   color: rgba(16, 24, 44, 0.84);
+}
+
+.sectorKey[data-scanned='true'] .sectorNote {
+  color: rgba(211, 230, 245, 0.84);
+}
+
+.aimAxis {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 9px;
+  padding: 0 10px;
+  font: 700 9.5px/1.1 var(--ln-font-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(196, 178, 255, 0.7);
+}
+
+.aimFootnote {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.38;
+  color: rgba(180, 208, 230, 0.82);
+}
+
+@keyframes phScanSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(240%); }
 }
 
 /* ---------- Status wells (locked, launch, loading, error, empty, result) ---------- */
@@ -1588,17 +1849,18 @@
     letter-spacing: 0.06em;
   }
 
-  .aimGrid {
+  .aimSectors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 7px;
   }
 
-  .aimKey {
-    min-height: 84px;
+  .sectorKey {
+    min-height: 88px;
     padding: 8px 9px;
     border-radius: 11px;
   }
 
-  .aimKeyName {
+  .sectorName {
     font-size: 14px;
   }
 
@@ -1910,23 +2172,58 @@
     padding: 4px 6px;
   }
 
-  .aimGrid {
+  .aimHead {
+    align-items: center;
+  }
+
+  .aimStatus {
+    padding: 3px 7px;
+    font-size: 9.5px;
+  }
+
+  .aimViewport {
+    padding: 6px 8px 7px;
+    border-radius: 11px;
+  }
+
+  .aimBar {
+    padding: 0 8px 4px;
+  }
+
+  .aimSectors {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 5px;
+    margin-top: 5px;
   }
 
-  .aimKey {
-    min-height: 56px;
-    padding: 6px 7px;
+  .sectorKey {
+    min-height: 0;
+    padding: 5px 6px;
     gap: 2px;
+    border-radius: 9px;
   }
 
-  .aimKeyName {
-    font-size: 12.5px;
+  .sectorName {
+    font-size: 12px;
+    line-height: 1.05;
   }
 
-  .aimKeyNote {
-    font-size: 14px;
-    line-height: 1.25;
+  .sectorCoords {
+    font-size: 9px;
+  }
+
+  .sectorNote {
+    display: none;
+  }
+
+  .aimAxis {
+    margin-top: 5px;
+    padding: 0 6px;
+    font-size: 8.5px;
+  }
+
+  .aimFootnote {
+    display: none;
   }
 
   .deck {
@@ -1997,8 +2294,13 @@
   .backKey,
   .key,
   .rocker,
-  .radar i {
+  .radar i,
+  .aimScanline {
     transition: none;
     animation: none;
+  }
+
+  .aimScanline {
+    opacity: 0.35;
   }
 }

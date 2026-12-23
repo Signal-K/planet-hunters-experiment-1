@@ -345,6 +345,14 @@
   .corner[data-corner='tr'] { top: 8px; right: 8px; }
 }
 
+/* The aiming control panel replaces the desktop patch screen with its wide sky
+   survey viewport, so the patch view screen steps out of the way on wide screens. */
+@media (min-width: 900px) {
+  .scene[data-chooser='true'] .patch {
+    display: none;
+  }
+}
+
 @keyframes twinkle {
   0% { opacity: 0.55; }
   100% { opacity: 1; }

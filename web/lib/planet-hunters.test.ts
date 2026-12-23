@@ -18,6 +18,7 @@ import {
   isPracticeSubjectId,
   planetHunterCandidates,
   planetHunterReceipt,
+  planetHunterSectors,
   planetHunterWeeklyAim,
   planetHuntersReceiptId,
   planetHuntersTelescopeOwned,
@@ -72,6 +73,29 @@ describe('weekly sky patch', () => {
     expect(custom?.name).toBe('10h 00m · −30°')
     expect(custom?.landmark).toBeNull()
     expect(custom?.seed).toBe(`sky-field-${fieldId({ ra: 150, dec: -30 })}`)
+  })
+})
+
+describe('sector survey for the aiming panel', () => {
+  it('lists the ten landmark sectors in right-ascension order with none scanned on an empty sky map', () => {
+    const sectors = planetHunterSectors(undefined)
+    expect(sectors.map(sector => sector.landmark.id)).toEqual(['andromeda', 'polaris', 'pleiades', 'lmc', 'orion', 'southern', 'virgo', 'centre', 'plane', 'cygnus'])
+    expect(sectors.every(sector => !sector.scanned && sector.scannedWeek === null)).toBe(true)
+  })
+
+  it('marks a sector scanned when its field or a nearby mapped field is on the sky map', () => {
+    const sectors = planetHunterSectors({
+      '3_7': { week: '2026-12-14', instrument: 'transit' },
+      '5_5': { week: '2026-12-07', instrument: 'transit' },
+      '19_8': { week: '2026-12-21', instrument: 'transit' },
+    })
+    const byId = Object.fromEntries(sectors.map(sector => [sector.landmark.id, sector]))
+    expect(byId.pleiades).toMatchObject({ scanned: true, scannedWeek: '2026-12-14' })
+    expect(byId.orion).toMatchObject({ scanned: true, scannedWeek: '2026-12-07' })
+    expect(byId.cygnus).toMatchObject({ scanned: true, scannedWeek: '2026-12-21' })
+    expect(byId.virgo).toMatchObject({ scanned: false, scannedWeek: null })
+    const far = planetHunterSectors({ '11_0': { week: '2026-12-21', instrument: 'deep-space' } })
+    expect(far.every(sector => !sector.scanned)).toBe(true)
   })
 })
 

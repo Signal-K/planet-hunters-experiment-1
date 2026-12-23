@@ -11,6 +11,8 @@ interface OrbitalSceneProps {
   patch: string
   /** True once the telescope is locked on this week's patch (or practice is running). */
   aimed: boolean
+  /** True while the aiming control panel is open: on desktop its wide survey viewport replaces the patch screen. */
+  chooser?: boolean
 }
 
 type StarTone = 'white' | 'cyan' | 'violet' | 'gold'
@@ -298,7 +300,7 @@ function TelescopeArt() {
   )
 }
 
-export default function OrbitalScene({ mode, patch, aimed }: OrbitalSceneProps) {
+export default function OrbitalScene({ mode, patch, aimed, chooser = false }: OrbitalSceneProps) {
   const { stars, lines } = useMemo(() => buildPatch(patch), [patch])
   const tone: TargetTone = mode === 'locked'
     ? 'off'
@@ -310,7 +312,7 @@ export default function OrbitalScene({ mode, patch, aimed }: OrbitalSceneProps) 
   const showCraft = mode !== 'locked'
 
   return (
-    <div className={styles.scene} data-testid="planet-hunters-scene" data-scene-mode={mode} data-target-tone={tone} aria-hidden="true">
+    <div className={styles.scene} data-testid="planet-hunters-scene" data-scene-mode={mode} data-target-tone={tone} data-chooser={chooser ? 'true' : 'false'} aria-hidden="true">
       <div className={styles.backdrop} />
       <svg className={styles.fieldStars} viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         {FIELD_STARS.map((star, index) => (

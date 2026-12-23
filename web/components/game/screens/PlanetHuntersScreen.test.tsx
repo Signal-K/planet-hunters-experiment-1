@@ -157,6 +157,26 @@ describe('PlanetHuntersScreen', () => {
     expect(onAim).toHaveBeenCalledWith({ ra: 291, dec: 44 })
   })
 
+  it('shows the survey viewport with scanned and unscanned sectors and lets the player pick an unscanned one', async () => {
+    const { props, onAim } = screenProps({
+      player: player({
+        telescopeAim: undefined,
+        skyMap: { '3_7': { week: researchWeekKey(Date.now() - 8 * DAY), instrument: 'transit' } },
+      }),
+    })
+    await mount(<PlanetHuntersScreen {...props} />)
+    expect(q('planet-hunters-aim-viewport')).toBeTruthy()
+    expect(q('planet-hunters-aim-coverage')?.textContent).toContain('1/10 scanned')
+    expect(q('planet-hunters-aim-pleiades')?.getAttribute('data-scanned')).toBe('true')
+    expect(q('planet-hunters-aim-pleiades')?.textContent).toContain('Scanned')
+    expect(q('planet-hunters-aim-orion')?.getAttribute('data-scanned')).toBe('false')
+    expect(q('planet-hunters-aim-orion')?.textContent).toContain('Open')
+    expect(text()).toContain('9 unscanned')
+    expect(q('planet-hunters-screen')?.getAttribute('data-chooser')).toBe('true')
+    await click(q('planet-hunters-aim-orion'))
+    expect(onAim).toHaveBeenCalledWith({ ra: 83.8, dec: -5.4 })
+  })
+
   it('asks for a sky patch again when the saved aim is from an earlier week', async () => {
     const { props } = screenProps({
       player: player({ telescopeAim: { transit: { week: researchWeekKey(Date.now() - 8 * DAY), aim: { ra: 291, dec: 44 } } } }),
@@ -171,6 +191,7 @@ describe('PlanetHuntersScreen', () => {
     await mount(<PlanetHuntersScreen {...props} />)
     expect(q('planet-hunters-aim')?.textContent).toBe('Cygnus field')
     expect(q('planet-hunters-scene')?.getAttribute('data-scene-mode')).toBe('active')
+    expect(q('planet-hunters-screen')?.getAttribute('data-chooser')).toBe('false')
     await click(q('ph-tab-week'))
     expect(q('ph-week-sky')?.textContent).toContain('Cygnus field')
     expect(q('ph-week-sky')?.textContent).toContain('19h 24m')

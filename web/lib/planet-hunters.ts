@@ -1,7 +1,7 @@
 import type { Player } from '@/lib/game-types'
 import type { TessCandidate, TessClassification, TessVerdict, TransitRange } from '@/lib/data'
 import { TRAINING_ID_PREFIX } from '@/lib/visual-fixtures'
-import { fieldId, formatDec, formatRa, landmarkNear, type Landmark, type SkyAim } from '@/lib/research/sky-map'
+import { LANDMARKS, fieldCentre, fieldId, formatDec, formatRa, landmarkNear, type Landmark, type SkyAim, type SkyMap } from '@/lib/research/sky-map'
 import {
   PLANET_HUNTERS_MISSION_ID as RESEARCH_PLANET_HUNTERS_ID,
   researchWeekKey,
@@ -69,6 +69,33 @@ export function planetHunterWeeklyAim(player: Pick<Player, 'telescopeAim'>, now:
     name: landmark?.name ?? `${formatRa(aim.ra)} · ${formatDec(aim.dec)}`,
     seed: landmark?.id ?? `sky-field-${fieldId(aim)}`,
   }
+}
+
+export interface PlanetHunterSector {
+  landmark: Landmark
+  /** True when the sky field around this sector is already on the player's lasting sky map. */
+  scanned: boolean
+  /** Week the sector's field was first mapped, or null when unscanned. */
+  scannedWeek: string | null
+}
+
+/**
+ * The charted sky sectors for the telescope aiming panel, ordered west to east
+ * by right ascension. A sector counts as scanned when its own 15-degree field,
+ * or a mapped field centre within 12 degrees, belongs to the landmark.
+ */
+export function planetHunterSectors(skyMap: SkyMap | undefined): PlanetHunterSector[] {
+  const mapped = Object.entries(skyMap ?? {})
+    .map(([id, field]) => ({ id, centre: fieldCentre(id), week: field.week }))
+    .filter((entry): entry is { id: string; centre: SkyAim; week: string } => entry.centre != null)
+  return [...LANDMARKS]
+    .sort((a, b) => a.ra - b.ra)
+    .map(landmark => {
+      const own = mapped.filter(entry => entry.id === fieldId(landmark))
+      const near = mapped.filter(entry => landmarkNear(entry.centre, 12)?.id === landmark.id)
+      const weeks = [...own, ...near].map(entry => entry.week).sort()
+      return { landmark, scanned: weeks.length > 0, scannedWeek: weeks[0] ?? null }
+    })
 }
 
 export function isPracticeSubjectId(subjectId: string): boolean {

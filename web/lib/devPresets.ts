@@ -1046,6 +1046,12 @@ function fixture(name: string): Partial<GameState> | null {
           deepSpaceTelescopeBuilt: launched,
           deepSpaceTelescopeLaunchedAt: launched ? now - day : null,
           telescopeAim: name === 'ui-planet-hunters' ? { transit: { week: weekKey(now), aim: { ra: 291, dec: 44 } } } : undefined,
+          // Pleiades (3_7) and Orion (5_5) were scanned in earlier weeks, so the aiming
+          // panel shows both scanned and unscanned sectors.
+          skyMap: launched ? {
+            '3_7': { week: weekKey(now - 7 * day), instrument: 'transit' },
+            '5_5': { week: weekKey(now - 14 * day), instrument: 'transit' },
+          } : undefined,
           tessClassifications: launched ? {
             'legacy-subject-001': { subjectId: 'legacy-subject-001', verdict: 'not_planet', ranges: [], submittedAt: now - 40 * day },
             [answeredId]: { subjectId: answeredId, verdict: 'planet', ranges: [{ x1: 0.7, x2: 0.82 }], submittedAt: acceptedAt },
