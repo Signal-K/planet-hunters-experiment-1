@@ -177,6 +177,33 @@ describe('PlanetHuntersScreen', () => {
     expect(onAim).toHaveBeenCalledWith({ ra: 83.8, dec: -5.4 })
   })
 
+  it('moves the survey pointer with focus and arrow keys and shows the pointed sector readout', async () => {
+    const { props, onAim } = screenProps({
+      player: player({
+        telescopeAim: undefined,
+        skyMap: { '3_7': { week: researchWeekKey(Date.now() - 8 * DAY), instrument: 'transit' } },
+      }),
+    })
+    await mount(<PlanetHuntersScreen {...props} />)
+    const pointer = () => q('planet-hunters-aim-pointer')?.textContent ?? ''
+    expect(pointer()).toContain('Andromeda')
+    expect(pointer()).toContain('Open')
+    const andromeda = q('planet-hunters-aim-andromeda')
+    await act(async () => { andromeda!.focus() })
+    expect(andromeda?.getAttribute('data-hot')).toBe('true')
+    await key(andromeda, 'ArrowRight')
+    const polaris = q('planet-hunters-aim-polaris')
+    expect(document.activeElement).toBe(polaris)
+    expect(polaris?.getAttribute('data-hot')).toBe('true')
+    expect(pointer()).toContain('North celestial pole')
+    await click(polaris)
+    expect(onAim).toHaveBeenCalledWith({ ra: 37.95, dec: 89.3 })
+    const pleiades = q('planet-hunters-aim-pleiades')
+    await act(async () => { pleiades!.focus() })
+    expect(pointer()).toContain('Pleiades')
+    expect(pointer()).toContain('Scanned')
+  })
+
   it('asks for a sky patch again when the saved aim is from an earlier week', async () => {
     const { props } = screenProps({
       player: player({ telescopeAim: { transit: { week: researchWeekKey(Date.now() - 8 * DAY), aim: { ra: 291, dec: 44 } } } }),
