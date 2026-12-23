@@ -454,6 +454,10 @@ export default function PlanetHuntersScreen({
     if (reviewCandidate) map.set(reviewCandidate.id, candidateLabel(reviewCandidate))
     return map
   }, [candidates, visualCandidate, reviewCandidate])
+  const [subjectLabels, setSubjectLabels] = useState<Record<string, string>>({})
+  const labelLookupsRef = useRef<Set<string>>(new Set())
+  const logLabelFor = (subjectId: string) =>
+    knownLabels.get(subjectId) ?? subjectLabels[subjectId] ?? subjectName(subjectId, knownLabels)
 
   const trainingRecord = player.tessClassifications?.[TRAINING_TESS_CANDIDATE.id]
   const reviewing = reviewTarget != null
@@ -496,6 +500,35 @@ export default function PlanetHuntersScreen({
       .sort((a, b) => b.submittedAt - a.submittedAt),
     [player.tessClassifications],
   )
+
+  // Resolve TOI names for consensus subjects that are not in today's feed.
+  useEffect(() => {
+    if (panel !== 'history') return
+    const ids = new Set<string>()
+    for (const item of consensus.overview?.queue ?? []) ids.add(item.subjectId)
+    for (const request of consensus.overview?.mine ?? []) ids.add(request.subjectId)
+    for (const record of historyRecords) {
+      if (!isPracticeSubjectId(record.subjectId)) ids.add(record.subjectId)
+    }
+    const missing = [...ids].filter(id => id && !knownLabels.has(id) && !labelLookupsRef.current.has(id))
+    if (missing.length === 0) return
+    let alive = true
+    for (const id of missing) labelLookupsRef.current.add(id)
+    void Promise.all(missing.map(async id => {
+      const candidate = await fetchTessCandidate(id)
+      return candidate ? ([id, candidateLabel(candidate)] as const) : null
+    })).then(entries => {
+      if (!alive) {
+        for (const id of missing) labelLookupsRef.current.delete(id)
+        return
+      }
+      const found = entries.filter((entry): entry is readonly [string, string] => entry != null)
+      if (found.length > 0) setSubjectLabels(current => ({ ...current, ...Object.fromEntries(found) }))
+    }).catch(() => {
+      for (const id of missing) labelLookupsRef.current.delete(id)
+    })
+    return () => { alive = false }
+  }, [panel, consensus.overview, historyRecords, knownLabels])
 
   // Locking the weekly aim replaces the chooser with the scope. Bring the top
   // rail back into view and move focus into the display so keyboard and
@@ -711,7 +744,7 @@ export default function PlanetHuntersScreen({
     setPracticeMode(false)
     const existing = player.tessClassifications?.[item.subjectId]
     if (existing) {
-      const label = knownLabels.get(item.subjectId) ?? subjectName(item.subjectId, knownLabels)
+      const label = logLabelFor(item.subjectId)
       setPendingReview({
         requestId: item.id,
         subjectId: item.subjectId,
@@ -738,7 +771,7 @@ export default function PlanetHuntersScreen({
   const askConsensus = async (record: { subjectId: string; verdict: TessVerdict; ranges?: TransitRange[] }) => {
     if (askingSubject) return
     setAskingSubject(record.subjectId)
-    const label = knownLabels.get(record.subjectId) ?? subjectName(record.subjectId, knownLabels)
+    const label = logLabelFor(record.subjectId)
     await consensus.ask(record.subjectId, tessConsensusReadout({ verdict: record.verdict, ranges: record.ranges }, label))
     setAskingSubject(null)
   }
@@ -1168,7 +1201,7 @@ export default function PlanetHuntersScreen({
                 {queue.map(item => (
                   <li key={item.id} className={styles.consensusItem} data-testid={`ph-consensus-item-${item.id}`}>
                     <div className={styles.consensusText}>
-                      <strong>{knownLabels.get(item.subjectId) ?? subjectName(item.subjectId, knownLabels)}</strong>
+                      <strong>{logLabelFor(item.subjectId)}</strong>
                       <span>{PROJECT_LABEL[item.project]} · {formatUtcDate(Date.parse(item.createdAt))} · {item.revealed ? 'Your run is saved' : 'Your run first'}</span>
                     </div>
                     <button
@@ -1191,7 +1224,7 @@ export default function PlanetHuntersScreen({
                 {mine.map(request => (
                   <li key={request.id} className={styles.consensusItem} data-state={request.state} data-testid={`ph-consensus-mine-${request.subjectId}`}>
                     <div className={styles.consensusText}>
-                      <strong>{knownLabels.get(request.subjectId) ?? subjectName(request.subjectId, knownLabels)}</strong>
+                      <strong>{logLabelFor(request.subjectId)}</strong>
                       <span>{stateLabel(request)}{request.unsure > 0 ? ` · ${request.unsure} unsure` : ''}{request.disputes > 0 ? ` · ${request.disputes} dispute${request.disputes === 1 ? '' : 's'}` : ''} · {formatUtcDate(Date.parse(request.createdAt))}</span>
                       {(request.reviews ?? []).slice(0, 3).map((review, index) => (
                         <span key={index} className={styles.consensusReviewNote}>{review.verdict === 'support' ? 'Support' : review.verdict === 'dispute' ? 'Dispute' : 'Unsure'}{review.reason ? `: ${review.reason}` : ''}</span>
@@ -1244,7 +1277,7 @@ export default function PlanetHuntersScreen({
                 return (
                   <li key={record.subjectId} className={styles.logItem} data-testid={`ph-history-${record.subjectId}`}>
                     <div className={styles.logHead}>
-                      <strong>{subjectName(record.subjectId, knownLabels)}</strong>
+                      <strong>{logLabelFor(record.subjectId)}</strong>
                       <StatusChip record={receipt} subjectId={record.subjectId} />
                     </div>
                     <div className={styles.logMeta}>
