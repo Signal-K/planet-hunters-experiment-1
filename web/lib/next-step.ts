@@ -8,6 +8,12 @@ import { canAgencyReachTarget } from '@/lib/rockets'
 import { orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
 import { flybyComplete } from '@/lib/systems/SurveyScanSystem'
 import { supportsSolarField } from '@/lib/takeon/solarField'
+import {
+  hasRealTessClassification,
+  planetHuntersTelescopeInFlight,
+  planetHuntersTelescopeOwned,
+  planetHuntersUnlocked,
+} from '@/lib/planet-hunters'
 
 /**
  * The one thing the player should do next. The Base shows this line so a
@@ -25,6 +31,8 @@ export type NextStepId =
   | 'orbiter'
   | 'land'
   | 'outpost'
+  | 'telescope'
+  | 'observe'
   | 'research'
   | 'client-job'
   | 'next-body'
@@ -38,13 +46,17 @@ export interface NextStep {
   cta: string
   screen: Screen
   targetId?: string
+  /** Mission Board tab to open when the step lives on a board tab. */
+  boardTab?: 'program'
 }
 
 type NextStepPlayer = Pick<Player,
   'activeMission' | 'missionPhase' | 'activeScan' | 'planetScanSatelliteLaunchedAt'
   | 'chartedBodies' | 'probes' | 'completedMissions' | 'missionsDone'
   | 'explorationUnlocked' | 'researchXP' | 'unlockedBlueprints' | 'landedSites' | 'firstOutpostPlacedAt'
-  | 'clientMissions' | 'placed' | 'agencyLevels' | 'controlBuilt' | 'shipCustomizerParts' | 'communityBonus'>
+  | 'clientMissions' | 'placed' | 'agencyLevels' | 'controlBuilt' | 'shipCustomizerParts' | 'communityBonus'
+  | 'pausedMissionRuns' | 'transitSatelliteLaunchedAt' | 'deepSpaceTelescopeBuilt' | 'deepSpaceTelescopeLaunchedAt'
+  | 'tessClassifications'>
 
 export const OPENING_BODY_ID = 'moon'
 export const OPENING_BODY_NAME = 'the Moon'
@@ -120,6 +132,32 @@ export function nextStep(player: NextStepPlayer): NextStep {
       cta: `Open ${boardName} missions`,
       screen: 'missions',
       targetId: landed,
+    }
+  }
+
+  // First outpost -> Planet Hunters telescope -> first real observation. This
+  // sits before the next-body prompts so the player never has to hunt for it.
+  if (planetHuntersUnlocked(player)) {
+    if (!planetHuntersTelescopeOwned(player) && !planetHuntersTelescopeInFlight(player)) {
+      return {
+        id: 'telescope',
+        eyebrow: 'STEP 6 · TELESCOPE',
+        title: 'Deploy the Planet Hunters telescope',
+        detail: 'Your outpost is operating. Launch PH-1 into Earth orbit, then classify real TESS light curves from Base.',
+        cta: 'Deploy telescope',
+        screen: 'missions',
+        boardTab: 'program',
+      }
+    }
+    if (planetHuntersTelescopeOwned(player) && !hasRealTessClassification(player)) {
+      return {
+        id: 'observe',
+        eyebrow: 'PLANET HUNTERS',
+        title: 'Observe with the Planet Hunters telescope',
+        detail: 'PH-1 is in orbit. Point it at a sky sector and review a real light curve. Your verdict is one review signal, not a confirmed planet.',
+        cta: 'Open Planet Hunters',
+        screen: 'tess-discovery',
+      }
     }
   }
 

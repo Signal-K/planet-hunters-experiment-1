@@ -145,6 +145,14 @@ export function isReviewableTessSubject(record: any): boolean {
   const disposition = String(record.tfopwg_disp ?? record.disposition ?? '').toUpperCase()
   if (disposition === 'KP' || disposition === 'CP' || disposition === 'FP') return false
 
+  // Calibration rows are known-answer QA samples, never live observations.
+  if (record.is_calibration === true) return false
+
+  // An observation needs a real brightness curve to plot and mark; rows without
+  // two usable points cannot be reviewed and would leave the scope blank.
+  const points = parseLightcurvePoints(record.lightcurve_points)
+  if (!points || points.length < 2) return false
+
   return true
 }
 
@@ -189,8 +197,8 @@ export function toTessCandidate(record: any): TessCandidate {
     ticId: ticId.startsWith('TIC') ? ticId : `TIC ${ticId}`,
     toi: toi.startsWith('TOI') ? toi : `TOI ${toi}`,
     host: toi.startsWith('TOI') ? toi.replace(/\.\d+$/, '') : `TOI-${toi}`,
-    sector: String(record.sectors ?? record.sector ?? 'TESS sector'),
-    constellation: String(record.constellation ?? 'TESS field'),
+    sector: String(record.sectors ?? record.sector ?? ''),
+    constellation: String(record.constellation ?? ''),
     distanceLy: Number(record.distance_ly ?? 0),
     planetRadiusEarth: Number(record.planet_radius_earth ?? 0),
     periodDays: Number.isFinite(periodDays) && periodDays > 0 ? periodDays : 3,

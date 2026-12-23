@@ -10,7 +10,7 @@ import {
   SATURN_IMAGER_MISSION_ID,
   buildRuntimeCatalog,
 } from '@/lib/runtimeCatalog'
-import { blockedBoardOffers, contractWswMark, eventsBoard, programChain } from './mission-board-view'
+import { blockedBoardOffers, contractWswMark, eventsBoard, programChain, visibleStorylineSteps } from './mission-board-view'
 import type { Mission } from '@/lib/data/types'
 
 const NOW = Date.parse('2026-10-12T12:00:00Z')
@@ -101,6 +101,23 @@ describe('mission board view', () => {
     expect(focus?.state).toBe('available')
     expect(focus?.kind).toBe('focus')
     expect(steps.find(step => step.state === 'current')?.kind).toBe('instrument')
+  })
+
+  it('lists only actionable storyline steps so locked future flights never flood the menu', () => {
+    const outposted = player({ firstOutpostPlacedAt: NOW - 86_400_000, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } })
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 9, player: outposted })
+    const all = programChain(catalog, outposted, NOW)
+    const visible = visibleStorylineSteps(all, { freeOperations: true })
+    // The full chain keeps every mission definition; the menu drops locked and done steps.
+    expect(all.filter(step => step.state === 'locked').length).toBeGreaterThan(2)
+    expect(visible.length).toBeGreaterThan(0)
+    expect(visible.length).toBeLessThan(all.length)
+    expect(visible.every(step => step.state !== 'locked' && step.state !== 'done')).toBe(true)
+    expect(visible.some(step => step.id === 'self-directed-prospecting')).toBe(true)
+    expect(visible.some(step => step.state === 'current' || step.state === 'available')).toBe(true)
+    // Before Free Operations, only open instrument steps are listed and nothing is locked.
+    const early = programChain(catalog, { ...outposted, explorationUnlocked: false, firstOutpostPlacedAt: undefined }, NOW)
+    expect(visibleStorylineSteps(early, { freeOperations: false }).every(step => step.kind === 'instrument' && step.state !== 'locked')).toBe(true)
   })
 
   it('keeps the open prospecting flight in the free-flight storyline', () => {

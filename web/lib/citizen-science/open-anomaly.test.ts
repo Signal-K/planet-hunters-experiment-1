@@ -32,6 +32,7 @@ describe('open-anomaly consensus', () => {
   it('keeps the TESS PocketBase filter on existing consensus fields and sorts by id', () => {
     expect(REVIEWABLE_TESS_SUBJECT_FILTER).toContain('gold_label = ""')
     expect(REVIEWABLE_TESS_SUBJECT_FILTER).toContain('consensus = ""')
+    expect(REVIEWABLE_TESS_SUBJECT_FILTER).toContain('is_calibration = false')
     expect(TESS_SUBJECT_SORT).toBe('id')
     expect(TESS_SUBJECT_SORT).not.toMatch(/created/)
   })

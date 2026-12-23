@@ -55,12 +55,40 @@ describe('base next step', () => {
     expect(nextStep(mars)).toMatchObject({ id: 'outpost', targetId: 'mars', cta: 'Open Mars missions' })
   })
 
+  it('sends the player from the first outpost to the telescope, then to a real observation', () => {
+    const outposted = player({
+      firstOutpostPlacedAt: 100,
+      chartedBodies: { moon: { chartedAt: 1 } },
+      completedMissions: [{ id: 'flyby-moon' }, { id: 'orbiter-moon' }, { id: 'rover-landing-moon' }],
+    })
+    expect(nextStep(outposted)).toMatchObject({
+      id: 'telescope',
+      cta: 'Deploy telescope',
+      screen: 'missions',
+      boardTab: 'program',
+    })
+    // While the telescope flight is active or paused, a flight resume prompt still wins.
+    expect(nextStep({ ...outposted, activeMission: { id: 'story-transit-telescope-launch', label: 'Telescope launch' } })).toMatchObject({ id: 'resume' })
+    // Legacy telescope owners keep access without an outpost timestamp.
+    expect(nextStep(player({ deepSpaceTelescopeBuilt: true, planetScanSatelliteLaunchedAt: 1 }))).toMatchObject({ id: 'observe', screen: 'tess-discovery', cta: 'Open Planet Hunters' })
+    const orbiting = { ...outposted, transitSatelliteLaunchedAt: 100 }
+    expect(nextStep(orbiting)).toMatchObject({ id: 'observe', cta: 'Open Planet Hunters', screen: 'tess-discovery' })
+    // A practice verdict does not count as a real observation; a real TESS verdict does.
+    expect(nextStep({ ...orbiting, tessClassifications: { 'training-tess-001': { subjectId: 'training-tess-001', verdict: 'not_planet', ranges: [], submittedAt: 1 } } })).toMatchObject({ id: 'observe' })
+    expect(nextStep({ ...orbiting, tessClassifications: { 'subject-123': { subjectId: 'subject-123', verdict: 'not_planet', ranges: [], submittedAt: 1 } } })).toMatchObject({ id: 'client-job' })
+  })
+
   it('moves past client work once a client mission is complete', () => {
+    const observed = {
+      transitSatelliteLaunchedAt: 100,
+      tessClassifications: { 'subject-123': { subjectId: 'subject-123', verdict: 'not_planet', ranges: [], submittedAt: 1 } },
+    }
     const state = player({
       firstOutpostPlacedAt: 100,
       chartedBodies: { moon: { chartedAt: 1 } },
       completedMissions: [{ id: 'flyby-moon' }, { id: 'orbiter-moon' }, { id: 'rover-landing-moon' }],
       clientMissions: {},
+      ...observed,
     })
     expect(nextStep(state)).toMatchObject({ id: 'client-job' })
     expect(nextStep({ ...state, clientMissions: { 'client-ore-1': 1 } })).toMatchObject({ id: 'next-body' })
@@ -72,6 +100,8 @@ describe('base next step', () => {
       chartedBodies: { moon: { chartedAt: 1 } },
       completedMissions: [{ id: 'flyby-moon' }, { id: 'orbiter-moon' }, { id: 'rover-landing-moon' }],
       firstOutpostPlacedAt: 1,
+      transitSatelliteLaunchedAt: 100,
+      tessClassifications: { 'subject-123': { subjectId: 'subject-123', verdict: 'not_planet', ranges: [], submittedAt: 1 } },
       clientMissions: { 'client-ore-1': 1 },
       researchXP: 40,
     })

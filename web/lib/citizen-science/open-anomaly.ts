@@ -40,11 +40,16 @@ export function recordHasOpenConsensus(
  * PocketBase filter for TESS `subjects`. `gold_label` / `consensus` exist on
  * the live shared collection. Do not sort this query on `created` — that
  * field is not defined (SSL-10).
+ *
+ * `is_calibration = false` keeps known-answer QA rows (and rows with an unset
+ * flag) out of the live citizen-science feed. Calibration rows are not real
+ * open anomalies, so they must never be offered as player observations.
  */
 export const REVIEWABLE_TESS_SUBJECT_FILTER = [
   'subject_type = "transit"',
   'gold_label = ""',
   '(consensus = "" || consensus = "unsure")',
+  'is_calibration = false',
 ].join(' && ')
 
 export const TESS_SUBJECT_SORT = 'id'

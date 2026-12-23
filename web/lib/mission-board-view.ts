@@ -195,6 +195,23 @@ export function programChain(catalog: Catalog, player: Player, now = Date.now())
   })
 }
 
+/**
+ * Player-facing Storylines list. Locked future flights stay in the catalog and
+ * in progression history, but the menu only lists steps the player can act on
+ * now (plus self-directed flights once Free Operations is open). Steps appear
+ * as soon as their gate in `programChain` opens, so the list grows with the
+ * player instead of showing every locked flight in the system.
+ */
+export function visibleStorylineSteps(
+  steps: ProgramStep[],
+  options: { freeOperations: boolean },
+): ProgramStep[] {
+  return steps.filter(step => {
+    if (step.state === 'done' || step.state === 'locked') return false
+    return options.freeOperations || step.kind === 'instrument'
+  })
+}
+
 function skyStatus(start: number, end: number, now: number): SkyBoardStatus {
   if (now < start) return 'upcoming'
   if (now < end) return 'live'

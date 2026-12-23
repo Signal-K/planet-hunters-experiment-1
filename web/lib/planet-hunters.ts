@@ -44,6 +44,17 @@ export function planetHuntersUnlocked(player: AccessPlayer): boolean {
   return !!player.firstOutpostPlacedAt || planetHuntersTelescopeOwned(player)
 }
 
+/** True while the Planet Hunters telescope launch is flying or paused on this save. */
+export function planetHuntersTelescopeInFlight(player: Partial<Pick<Player, 'activeMission' | 'pausedMissionRuns'>>): boolean {
+  return player.activeMission?.id === 'story-transit-telescope-launch'
+    || (player.pausedMissionRuns ?? []).some(run => run.missionId === 'story-transit-telescope-launch')
+}
+
+/** True once at least one real (non-practice) TESS observation has a saved verdict. */
+export function hasRealTessClassification(player: Partial<Pick<Player, 'tessClassifications'>>): boolean {
+  return Object.entries(player.tessClassifications ?? {}).some(([subjectId, record]) => !!record && !isPracticeSubjectId(subjectId))
+}
+
 export interface PlanetHunterWeeklyAim {
   /** Monday UTC date key of the week the telescope is locked for. */
   week: string

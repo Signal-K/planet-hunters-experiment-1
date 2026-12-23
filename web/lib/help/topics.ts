@@ -94,10 +94,10 @@ export const HELP_TOPICS: Partial<Record<Screen, HelpTopic>> = {
     id: 'planet-hunters',
     title: 'Planet Hunters',
     cards: [
-      { title: 'Launch from an outpost', body: 'Build your first outpost, then open the Mission Board Storylines tab and select Launch Planet Hunters telescope. It flies to Earth orbit.' },
+      { title: 'Launch from an outpost', body: 'Build your first outpost, then use the next-step action at Base (or Mission Board Storylines) to launch PH-1 into Earth orbit. Once it is in orbit, point the telescope at a sky sector and classify a real light curve.' },
       { title: 'Mark a dip', body: 'Press and drag across the brightness plot to mark a dip, or focus the plot and use the arrow keys to move the cursor and Enter to start and finish a mark.' },
       { title: 'Your answer is one signal', body: 'Possible planet needs at least one marked dip. No transit and Unsure work without marks. A candidate is not a confirmed exoplanet.' },
-      { title: 'Practice and records', body: 'Practice curves are simulated and earn no science credit. My classifications keeps every previous verdict and shows whether the shared pipeline accepted it.' },
+      { title: 'Practice and records', body: 'Live observations come from the shared TESS review pool and need a signed-in account. If none are open or you are not signed in, use the clearly labelled practice curve: it is simulated and never earns science credit. My classifications keeps every previous verdict and shows whether the shared pipeline accepted it.' },
     ],
   },
   hangar: {
