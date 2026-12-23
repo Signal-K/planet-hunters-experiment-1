@@ -142,7 +142,9 @@ describe('reusing a staged rocket for another mission', () => {
 
   it('refuses a free re-aim that would break the first-outpost budget', () => {
     const rocket = staged('moon-scan', 'old-mission', 'moon', 'launchpad')
-    const state = stateWith([rocket], rocket.id, 5_000_000)
+    const base = stateWith([rocket], rocket.id, 5_000_000)
+    // After one completed mission the remaining onboarding income no longer covers a Venus re-aim.
+    const state = { ...base, player: { ...base.player, missionsDone: 1 } }
     const scanMission = satelliteMission('story-planet-scan-satellite-launch')
 
     expect(reassignCompatibleStagedRocket(state, scanMission, mars, catalog)?.vehicle.targetId).toBe('mars')

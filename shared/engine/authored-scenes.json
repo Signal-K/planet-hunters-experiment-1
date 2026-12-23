@@ -1266,6 +1266,51 @@
       ]
     },
     {
+      "id": "planet-hunters",
+      "type": "exchange-lab",
+      "route": "tess-discovery",
+      "surface": "dom",
+      "runtime": {
+        "surface": "dom",
+        "web": [
+          "web/components/game/screens/PlanetHuntersScreen.tsx"
+        ],
+        "native": [
+          "native/App/Screens/StationScreens.swift"
+        ]
+      },
+      "objects": [
+        {
+          "id": "light-curve",
+          "kind": "instrument",
+          "layout": "host",
+          "mechanics": [
+            "tess"
+          ],
+          "note": "Brightness plot for the selected transit subject. Press and drag to mark a dip, or use arrow keys and Enter."
+        },
+        {
+          "id": "verdict-actions",
+          "kind": "button",
+          "layout": "host",
+          "mechanics": [
+            "tess"
+          ],
+          "note": "Possible planet, No transit and Unsure verdicts. Possible planet needs at least one marked dip; a verdict is a candidate, not a confirmed planet."
+        },
+        {
+          "id": "classification-record",
+          "kind": "panel",
+          "layout": "host",
+          "mechanics": [
+            "tess",
+            "records"
+          ],
+          "note": "My classifications keeps previous verdicts and shows whether the shared pipeline accepted them. Practice curves are simulated and earn no science credit."
+        }
+      ]
+    },
+    {
       "id": "rocket-buy",
       "type": "build",
       "route": "rocket-buy",

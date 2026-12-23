@@ -153,7 +153,13 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
   if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId] && player.landedSites[plan.targetId].zone !== plan.zone) issues.push('Choose the same site where the lander touched down.')
   if (plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId] && !['aluminium', 'silicon', 'nickel'].includes(plan.mineral)) issues.push('Choose aluminium, silicon or nickel for the habitat foundation shipment.')
   if (plan.outpostKit && plan.work === 'deliver' && plan.zone !== undefined && player.landedSites?.[plan.targetId]?.zone === plan.zone) {
+    const delivered = constructionShipments(player, plan.targetId, plan.zone)
+    const existing = Object.values(delivered).reduce((sum, amount) => sum + amount, 0)
+    const manifestUnits = Object.values(planCargoManifest(plan)).reduce((sum, amount) => sum + amount, 0)
     if (constructionPartsDelivered(player, plan.targetId, plan.zone)) issues.push(`The ${plan.zone} site already has all the parts it needs for construction.`)
+    // The landing-site rover holds 10 units. The full kit is 10 units, so it can
+    // only be unloaded into an empty site hold; existing stock blocks the kit.
+    else if (existing > 0) issues.push(`This site already holds ${existing} construction units. The full kit needs ${manifestUnits} free hold slots; ship only the remaining parts instead.`)
   }
   if (!plan.outpostKit && plan.zone !== undefined && plan.work === 'deliver' && player.landedSites?.[plan.targetId]?.zone === plan.zone && Object.prototype.hasOwnProperty.call(CONSTRUCTION_PARTS_REQUIREMENTS, plan.mineral)) {
     const delivered = constructionShipments(player, plan.targetId, plan.zone)[plan.mineral] ?? 0

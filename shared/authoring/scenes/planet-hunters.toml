@@ -1,0 +1,38 @@
+#:schema ../schema/scene.schema.json
+# Planet Hunters: transit photometry classification. Edit here or in the Scene Studio (http://localhost:4320/game/studio?scene=planet-hunters).
+format = 1
+id = "planet-hunters"
+type = "exchange-lab"
+name = "Planet Hunters"
+summary = "Classify real transit light curves inside the outpost control station. Mark dips, choose a verdict, and keep every classification on record. Practice curves earn no science credit."
+qa = ["planet-hunters"]
+
+[runtime]
+surface = "dom"
+web = ["web/components/game/screens/PlanetHuntersScreen.tsx"]
+native = ["native/App/Screens/StationScreens.swift"]
+
+[preview]
+route = "tess-discovery"
+state = "ui-planet-hunters"
+
+[[objects]]
+id = "light-curve"
+kind = "instrument"
+layout = "host"
+mechanics = ["tess"]
+note = "Brightness plot for the selected transit subject. Press and drag to mark a dip, or use arrow keys and Enter."
+
+[[objects]]
+id = "verdict-actions"
+kind = "button"
+layout = "host"
+mechanics = ["tess"]
+note = "Possible planet, No transit and Unsure verdicts. Possible planet needs at least one marked dip; a verdict is a candidate, not a confirmed planet."
+
+[[objects]]
+id = "classification-record"
+kind = "panel"
+layout = "host"
+mechanics = ["tess", "records"]
+note = "My classifications keeps previous verdicts and shows whether the shared pipeline accepted them. Practice curves are simulated and earn no science credit."

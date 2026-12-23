@@ -154,6 +154,20 @@ describe('self-planned missions', () => {
     expect(constructionPartsDelivered({ deliveryReceipts: receipts }, 'mercury', 'east')).toBe(true)
     expect(constructionPartsDelivered({ deliveryReceipts: receipts }, 'mercury', 'west')).toBe(false)
   })
+  it('does not promise a full outpost kit when the site rover already holds construction stock', () => {
+    const landed = {
+      ...player(), stash: { aluminium: 4, silicon: 4, nickel: 2 },
+      landedSites: { mercury: { landedAt: 1, zone: 'prime' as const } },
+      deliveryReceipts: { partial: { targetId: 'mercury', zone: 'prime' as const, cargo: { aluminium: 2 }, at: 1 } },
+    }
+    const kitPlan: MissionPlan = { id: 'self-plan-kit', targetId: 'mercury', work: 'deliver', mineral: 'aluminium', amount: 4, createdAt: 1, zone: 'prime', outpostKit: true }
+    const blocked = planQuote(kitPlan, landed, STATIC_CATALOG)
+    expect(blocked.issues).toContain('This site already holds 2 construction units. The full kit needs 10 free hold slots; ship only the remaining parts instead.')
+    const empty = planQuote(kitPlan, { ...landed, deliveryReceipts: {} }, STATIC_CATALOG)
+    expect(empty.issues).toEqual([])
+    expect(planQuote(kitPlan, { ...landed, deliveryReceipts: { all: { targetId: 'mercury', zone: 'prime' as const, cargo: { aluminium: 4, silicon: 4, nickel: 2 }, at: 1 } } }, STATIC_CATALOG).issues)
+      .toContain('The prime site already has all the parts it needs for construction.')
+  })
   it('requires a construction-site delivery to carry the full remaining load of one material', () => {
     const landed = { ...player(), stash: { aluminium: 4, silicon: 4, nickel: 2 }, landedSites: { mercury: { landedAt: 1, zone: 'prime' as const } } }
     const site = (mineral: string, amount: number): MissionPlan => ({ id: `self-plan-site-${mineral}`, targetId: 'mercury', work: 'deliver', mineral, amount, createdAt: 1, zone: 'prime' })

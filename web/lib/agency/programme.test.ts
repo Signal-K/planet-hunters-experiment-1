@@ -19,14 +19,16 @@ describe('agency programme', () => {
       transitSatelliteLaunchedAt: 1, transitSatelliteLevel: 2, deepSpaceTelescopeBuilt: true, saturnImagerLaunchedAt: 1,
       probes: { ceres: { launchedAt: 1, readings: { '0_0': { at: 2, marked: [], deposits: [] } } } },
     }
-    const byId = Object.fromEntries(agencyProgramme(player).map(craft => [craft.id, craft]))
+    // Freeze the clock so time-based craft wear cannot change the daily data count.
+    const now = Date.UTC(2026, 10, 18)
+    const byId = Object.fromEntries(agencyProgramme(player, now).map(craft => [craft.id, craft]))
     // Two telescopes owned, one placed: only the placed one observes.
     expect(byId['ground-telescope'].owned).toBe(2)
     expect(byId['ground-telescope'].dataPerDay).toBe(1)
     expect(byId['ground-telescope'].canAdd).toBe(false)
     expect(byId['space-telescope'].dataPerDay).toBe(3)
     expect(byId['survey-probe'].dataPerDay).toBe(0) // This old probe has finished its map.
-    expect(agencySummary(player).next?.id).toBe('space-telescope') // Another craft can be launched.
+    expect(agencySummary(player, now).next?.id).toBe('space-telescope') // Another craft can be launched.
   })
 
   it('reads contributions from the records the classify screens keep', () => {
