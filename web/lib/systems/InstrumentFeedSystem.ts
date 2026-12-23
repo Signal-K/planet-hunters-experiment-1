@@ -6,6 +6,7 @@ import { dailyTessCandidates, dailyAsteroidCandidates, dailySaturnCandidates, ty
 import { isNewMoonDay } from '@/lib/data/sky-events'
 import type { Player } from '@/lib/game-types'
 import { groundTelescopeLevel } from '@/lib/ground-telescope-upgrades'
+import { TRAINING_ID_PREFIX } from '@/lib/visual-fixtures'
 
 export const TRANSIT_TELESCOPE_INSTRUMENT_ID = 'transit-telescope'
 export const DEEP_SPACE_TELESCOPE_INSTRUMENT_ID = 'deep-space-telescope'
@@ -114,7 +115,9 @@ export function transitInstrumentLevel(player: InstrumentFeedPlayer): number {
  */
 /** A daily feed is an allowance, not an endlessly refilling window. Older work never consumes today's data. */
 function remainingToday(count: number, records: Record<string, { submittedAt?: number; completedAt?: number; cells?: Record<string, unknown> }> | undefined, dateKey: string): number {
-  const done = Object.values(records ?? {}).filter(record => {
+  const done = Object.entries(records ?? {}).filter(([id, record]) => {
+    // Practice curves never consume the daily science feed allowance.
+    if (id.startsWith(TRAINING_ID_PREFIX)) return false
     if (record.cells && Object.keys(record.cells).length < 9) return false
     const at = record.completedAt ?? record.submittedAt
     return typeof at === 'number' && Number.isFinite(at) && new Date(at).toISOString().slice(0, 10) === dateKey

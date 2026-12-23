@@ -64,6 +64,35 @@ describe('mission board view', () => {
     expect(active.targets.some(target => target.id === DEEP_SPACE_TELESCOPE_TARGET_ID)).toBe(true)
   })
 
+  it('offers the Planet Hunters telescope after an outpost and removes it once the telescope is owned', () => {
+    const outposted = player({ firstOutpostPlacedAt: NOW - 86_400_000 })
+    const offered = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: outposted })
+    const mission = offered.missions.find(item => item.id === TRANSIT_TELESCOPE_MISSION_ID)
+    expect(mission?.title).toBe('Launch Planet Hunters telescope')
+    expect(mission?.unlockAt).toBe('Build an outpost')
+    expect(offered.targets.some(target => target.id === mission?.targetId)).toBe(true)
+    const steps = programChain(offered, outposted, NOW)
+    const telescopeStep = steps.find(step => step.id === TRANSIT_TELESCOPE_MISSION_ID)
+    expect(telescopeStep).toMatchObject({ kind: 'instrument', title: 'Launch Planet Hunters telescope' })
+    expect(['available', 'current']).toContain(telescopeStep?.state)
+
+    // No outpost yet: no telescope launch is offered.
+    const noOutpost = player()
+    const earlyCatalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: noOutpost })
+    expect(earlyCatalog.missions.some(item => item.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
+
+    // Telescope already owned (new or legacy save): no second launch.
+    for (const owned of [
+      { ...outposted, transitSatelliteLaunchedAt: NOW - 1000 },
+      { ...outposted, deepSpaceTelescopeBuilt: true },
+      { ...outposted, deepSpaceTelescopeLaunchedAt: NOW - 1000 },
+    ]) {
+      const ownedCatalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: owned })
+      expect(ownedCatalog.missions.some(item => item.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
+      expect(programChain(ownedCatalog, owned, NOW).some(step => step.id === TRANSIT_TELESCOPE_MISSION_ID)).toBe(false)
+    }
+  })
+
   it('keeps a resource-focus haul available without making it the current step', () => {
     const focused = player({ resourceFocus: { label: 'Mineral Vault', minerals: { aluminium: 15 } }, chartedBodies: { mercury: { chartedAt: 1, researchXpAwarded: 12 } } })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: focused })

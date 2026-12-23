@@ -1,6 +1,7 @@
 import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base'
 import { completeChainRadio, getShowerChain } from '@/lib/orionids/chain'
 import { VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
+import { planetHuntersReceiptId } from '@/lib/planet-hunters'
 import { rocketConfigForModel } from '@/lib/data/rockets'
 import { weekKey } from '@/lib/research/paths'
 import { ROCKET_PRICES } from '@/lib/data/economy'
@@ -1022,6 +1023,53 @@ function fixture(name: string): Partial<GameState> | null {
         rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
         lastCargo: null, popup: null,
       }
+
+    // SSL-934: Planet Hunters standalone mission (classify, history, weekly counters).
+    case 'ui-planet-hunters':
+    case 'ui-planet-hunters-aim':
+    case 'ui-planet-hunters-launch':
+    case 'ui-planet-hunters-locked': {
+      const now = Date.now()
+      const day = 86_400_000
+      const outposted = name !== 'ui-planet-hunters-locked'
+      const launched = name === 'ui-planet-hunters' || name === 'ui-planet-hunters-aim'
+      const weekStart = Date.parse(`${weekKey(now)}T00:00:00Z`)
+      const acceptedAt = Math.max(weekStart + 60_000, now - 3_600_000)
+      const answeredId = 'answered-subject-002'
+      return {
+        screen: 'tess-discovery',
+        ...(launched ? { visualFixture: 'tess' as const } : {}),
+        player: {
+          ...POST_ONBOARDING_PLAYER,
+          firstOutpostPlacedAt: outposted ? now - 20 * day : undefined,
+          transitSatelliteLaunchedAt: launched ? now - day : null,
+          deepSpaceTelescopeBuilt: launched,
+          deepSpaceTelescopeLaunchedAt: launched ? now - day : null,
+          telescopeAim: name === 'ui-planet-hunters' ? { transit: { week: weekKey(now), aim: { ra: 291, dec: 44 } } } : undefined,
+          // Pleiades (3_7) and Orion (5_5) were scanned in earlier weeks, so the aiming
+          // panel shows both scanned and unscanned sectors.
+          skyMap: launched ? {
+            '3_7': { week: weekKey(now - 7 * day), instrument: 'transit' },
+            '5_5': { week: weekKey(now - 14 * day), instrument: 'transit' },
+          } : undefined,
+          tessClassifications: launched ? {
+            'legacy-subject-001': { subjectId: 'legacy-subject-001', verdict: 'not_planet', ranges: [], submittedAt: now - 40 * day },
+            [answeredId]: { subjectId: answeredId, verdict: 'planet', ranges: [{ x1: 0.7, x2: 0.82 }], submittedAt: acceptedAt },
+          } : {},
+          researchRecords: launched ? {
+            [planetHuntersReceiptId(answeredId)]: {
+              receiptId: planetHuntersReceiptId(answeredId), missionId: 'planet-hunters', missionVersion: 1, track: 'science',
+              completedAt: acceptedAt, weekKey: weekKey(acceptedAt), status: 'accepted',
+              title: 'Planet Hunters', subjectId: answeredId, verdict: 'planet', provenance: 'planet-hunters:tess', resolvedAt: acceptedAt + 4000,
+            },
+          } : {},
+        },
+        tutorial: false, doneSteps: TRAINING_DONE,
+        missionId: null, targetId: null,
+        rocket: { chassis: 'hull-mk2', propulsion: 'fusion-b2', drill: 'laser-t2' },
+        lastCargo: null, popup: null,
+      }
+    }
 
     case 'ui-landing':
       return {

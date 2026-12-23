@@ -467,6 +467,14 @@
       "tickets": []
     },
     {
+      "id": "planet-hunters",
+      "name": "Planet Hunters",
+      "flow": "instruments",
+      "web": "ui-planet-hunters",
+      "tickets": ["SSL-934"],
+      "objective": "Classify a shared TESS light curve from the orbiting Planet Hunters telescope, review previous classifications, and check the weekly research counters."
+    },
+    {
       "id": "landing",
       "name": "Landing",
       "flow": "core-loop",

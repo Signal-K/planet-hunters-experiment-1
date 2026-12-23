@@ -16,6 +16,7 @@ import { DEBRIS_PRESETS, isDebrisEventActive } from './data/sky-events'
 import { fleetCondition, SERVICED_CRAFT, type ServicedCraftId } from './agency/condition'
 import { FLYBY_RESEARCH_XP } from './systems/MissionCompletionSystem'
 import { supportsSolarField } from './takeon/solarField'
+import { planetHuntersTelescopeOwned } from './planet-hunters'
 
 export const TRANSIT_TELESCOPE_TARGET_ID = 'earth-orbit-transit-telescope'
 export const TRANSIT_TELESCOPE_MISSION_ID = 'story-transit-telescope-launch'
@@ -84,8 +85,11 @@ export function buildRuntimeCatalog({
   // the satellite launch must be reachable before Free Operations unlocks.
   // Keep the mission available through an in-flight/recovery state as well.
   const shouldIncludePlanetScanSatelliteMission = !player?.planetScanSatelliteLaunchedAt || hasActivePlanetScanSatelliteMission
-  // Telescopes stay out of new work; include the row only to recover a saved flight.
-  const shouldIncludeTransitTelescopeMission = hasActiveTransitTelescopeMission
+  // SSL-934: once an outpost is operating, the agency can launch the Planet
+  // Hunters telescope into Earth orbit. A saved in-flight flight stays includable.
+  const transitTelescopeOwned = !!transitSatelliteLaunchedAt || planetHuntersTelescopeOwned(player ?? {})
+  const offerPlanetHuntersTelescope = explorationUnlocked && !!player?.firstOutpostPlacedAt && !transitTelescopeOwned
+  const shouldIncludeTransitTelescopeMission = hasActiveTransitTelescopeMission || offerPlanetHuntersTelescope
   const hasActiveSaturnImagerMission = missionId === SATURN_IMAGER_MISSION_ID || targetId === SATURN_IMAGER_TARGET_ID
   const shouldIncludeSaturnImagerMission = hasActiveSaturnImagerMission
   const existingTargetIds = new Set(catalog.targets.map(target => target.id))
@@ -166,13 +170,13 @@ export function buildRuntimeCatalog({
   const transitTelescopeMission: Mission[] = shouldIncludeTransitTelescopeMission && !existingMissionIds.has(TRANSIT_TELESCOPE_MISSION_ID)
     ? [{
         id: TRANSIT_TELESCOPE_MISSION_ID,
-        title: 'Launch Space Telescope',
-        brief: 'Launch a space telescope for Exoplanet Hunters and Asteroid discovery. Each craft adds light curves and moving-object candidates every day.',
+        title: 'Launch Planet Hunters telescope',
+        brief: 'Build and launch a space telescope into Earth orbit for Planet Hunters. Once it is online, classify real TESS light curves from Base → Planet Hunters.',
         tag: 'STORY',
         difficulty: 'L1',
         locked: false,
         sequence: missionsDone + 1,
-        unlockAt: 'Reach Free Operations',
+        unlockAt: 'Build an outpost',
         targetId: TRANSIT_TELESCOPE_TARGET_ID,
         payload: {
           type: 'satellite',
@@ -188,7 +192,7 @@ export function buildRuntimeCatalog({
         },
         programReward: {
           researchXP: 0,
-          outcome: 'Space telescope online · daily instrument feed unlocked',
+          outcome: 'Planet Hunters telescope online in Earth orbit · classify TESS light curves from Base → Planet Hunters',
         },
         payout: { francs: 0, affinity: 0 },
       }]
@@ -383,6 +387,9 @@ export function buildRuntimeCatalog({
       // selectable before Free Operations so the map's scan gate can route
       // directly into rocket assembly.
       if (mission.id === PLANET_SCAN_SATELLITE_MISSION_ID) return true
+      // SSL-934: the Planet Hunters telescope launch is an offered agency mission
+      // (and stays resolvable while it is the active flight).
+      if (mission.id === TRANSIT_TELESCOPE_MISSION_ID) return true
       // A body orbiter is a location progression step, even though it uses
       // the satellite payload pricing and debrief path.
       if (mission.id.startsWith('orbiter-')) return true

@@ -133,11 +133,30 @@ async function executeSharedCreate(op: Extract<OutboxOp, { type: 'shared-create'
   try {
     await pbShared.collection(op.collection).create(body)
   } catch (error) {
-    const failure = classifyPbError({ type: 'create', collection: op.collection, id: op.id, data: op.data }, error)
-    if (failure.kind !== 'already-applied' && failure.kind !== 'invalid') return failure
+    // A replay of our own deterministic id, or a second device submitting the
+    // same (user, subject) verdict, is a unique-constraint conflict: the shared
+    // record already exists, so the write counts as done instead of being
+    // misread as an offline or invalid failure.
+    if (!sharedCreateAlreadyApplied(op, error)) {
+      const failure = classifyPbError({ type: 'create', collection: op.collection, id: op.id, data: op.data }, error)
+      if (failure.kind !== 'already-applied' && failure.kind !== 'invalid') return failure
+    }
   }
   await deleteCaptureBlobs(keys)
   return null
+}
+
+const SHARED_UNIQUE_FIELDS: Record<string, readonly string[]> = {
+  subject_classifications: ['id', 'subject', 'user'],
+}
+
+/** True when a shared create failed only because the same record is already stored. */
+export function sharedCreateAlreadyApplied(op: Extract<OutboxOp, { type: 'shared-create' }>, error: unknown): boolean {
+  if (!(error instanceof ClientResponseError)) return false
+  if (error.status !== 400 && error.status !== 409) return false
+  const data = (error.response as PbErrorBody | undefined)?.data ?? {}
+  const fields = SHARED_UNIQUE_FIELDS[op.collection] ?? ['id']
+  return fields.some(field => data[field]?.code === 'validation_not_unique')
 }
 
 export async function executeOnPocketBase(op: OutboxOp): Promise<OutboxFailure | null> {
@@ -226,6 +245,12 @@ export function queueCommunityPost(path: string, body: Record<string, unknown>):
 
 export function queueUpdate(collection: string, id: string, data: Record<string, unknown>): void {
   if (!isIsolatedFixtureRoute()) void getOutbox().enqueue({ type: 'update', collection, id, data })
+}
+
+/** Queue a create on the shared Star Sailors backend (idempotent by client id). */
+export function queueSharedCreate(collection: string, data: Record<string, unknown>, id: string = newRecordId(), files?: Record<string, string>): Promise<void> {
+  if (isIsolatedFixtureRoute()) return Promise.resolve()
+  return getOutbox().enqueue({ type: 'shared-create', collection, id, data, ...(files ? { files } : {}) })
 }
 
 /** Turn a PocketBase error into the outbox's retry vocabulary. */

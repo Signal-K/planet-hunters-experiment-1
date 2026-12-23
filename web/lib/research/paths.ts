@@ -1,4 +1,5 @@
-import { stampDayKey, type ResearchStamps, type StampKind } from './stamps'
+import { type ResearchStamps, type StampKind } from './stamps'
+import { researchWeekKey } from './weekly'
 import { asteroidFeedOnline } from '@/lib/systems/InstrumentFeedSystem'
 import { markMapped, type SkyAim, type SkyMap } from './sky-map'
 
@@ -7,12 +8,9 @@ export type InstrumentPointing = 'transit' | 'deep-space' | 'saturn'
 export type TelescopeAim = Partial<Record<InstrumentPointing, { week: string; aim?: SkyAim; /** Saturn only: the sector the orbiter was steered to (SkyTarget id). */ sector?: string }>>
 export interface ResearchPathChoice { week: string; path: ResearchPathId; claimedSteps?: number[]; pointing?: InstrumentPointing; /** Where in the sky the week's instrument was locked (SSL-788). */ aim?: SkyAim }
 
-const DAY_MS = 86_400_000
-
-/** UTC day key of the Monday that starts the week containing `at`. Paths reset when this changes. */
+/** UTC day key of the Monday that starts the week containing `at`. Shared with weekly research receipts. */
 export function weekKey(at: number): string {
-  const offset = (new Date(at).getUTCDay() + 6) % 7
-  return stampDayKey(at - offset * DAY_MS)
+  return researchWeekKey(at)
 }
 
 /** The path locked for this week, or null when the player has not chosen yet (or chose in an earlier week). */
@@ -21,10 +19,14 @@ export function pathThisWeek(choice: ResearchPathChoice | undefined, now: number
 }
 
 
-/** A launched telescope is pointed once a week. The lock marks the sky field it falls in on the player's sky map. */
+/** A launched telescope is pointed once a week. The lock scans the 3 by 3 patch of sky fields around the aim onto the player's sky map. */
 export function pointTelescope<T extends { telescopeAim?: TelescopeAim; skyMap?: SkyMap }>(player: T, instrument: InstrumentPointing, now: number, aim?: SkyAim, sector?: string): T {
   const week = weekKey(now)
-  if (player.telescopeAim?.[instrument]?.week === week) return player
+  const current = player.telescopeAim?.[instrument]
+  // A lock holds for the week only once the telescope has its sky coordinates
+  // (Saturn locks a sector instead). An old same-week record without an aim can
+  // still be replaced, so the player is never stuck without a patch.
+  if (current?.week === week && (instrument === 'saturn' || current.aim)) return player
   return {
     ...player,
     telescopeAim: { ...(player.telescopeAim ?? {}), [instrument]: { week, ...(aim ? { aim } : {}), ...(sector ? { sector } : {}) } },

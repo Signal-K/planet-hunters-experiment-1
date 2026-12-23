@@ -1,0 +1,395 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #02030a;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90% 70% at 16% 28%, rgba(30, 19, 74, 0.5) 0%, rgba(10, 7, 30, 0.24) 38%, rgba(2, 3, 10, 0) 68%),
+    radial-gradient(70% 60% at 88% 90%, rgba(13, 32, 62, 0.34) 0%, rgba(2, 3, 10, 0) 62%),
+    linear-gradient(180deg, #03030b 0%, #050411 52%, #060510 100%);
+}
+
+.fieldStars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- Chosen sky patch view screen ---------- */
+
+.patch {
+  position: absolute;
+  z-index: 2;
+  top: 62px;
+  bottom: 16px;
+  left: max(14px, calc((100vw - 1320px) / 2 + 14px));
+  width: min(calc((100vw - 42px) * 0.35556), 454px);
+  border: 2px solid rgba(244, 239, 228, 0.72);
+  border-radius: 18px;
+  background: #060410;
+  box-shadow: 0 9px 0 #010207, 0 22px 44px rgba(0, 0, 0, 0.68);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.sky {
+  position: absolute;
+  inset: 0;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.patch[data-tone='off'] .chart {
+  opacity: 0.34;
+  filter: saturate(0.45);
+}
+
+.sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(230, 224, 255, 0.028) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    radial-gradient(115% 105% at 50% 48%, rgba(2, 2, 8, 0) 52%, rgba(2, 2, 8, 0.62) 100%);
+  pointer-events: none;
+}
+
+.grid {
+  stroke: rgba(168, 148, 255, 0.13);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.axis {
+  stroke: rgba(168, 148, 255, 0.22);
+  stroke-width: 1;
+  stroke-dasharray: 3 7;
+  vector-effect: non-scaling-stroke;
+}
+
+.chartInner {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.rangeRing {
+  fill: none;
+  stroke: rgba(168, 148, 255, 0.18);
+  stroke-width: 1;
+  stroke-dasharray: 2 8;
+  vector-effect: non-scaling-stroke;
+}
+
+.webGlow line {
+  stroke: rgba(129, 106, 255, 0.22);
+  stroke-width: 6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.web line {
+  stroke: rgba(208, 196, 255, 0.56);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.halo {
+  fill: currentColor;
+  opacity: 0.16;
+}
+
+.twinkle {
+  animation: twinkle 4.8s ease-in-out infinite alternate;
+}
+
+.earth {
+  position: absolute;
+  z-index: 2;
+  left: -58%;
+  bottom: -63%;
+  width: 150%;
+  height: auto;
+  aspect-ratio: 1;
+  opacity: 0.9;
+}
+
+.land {
+  fill: #2b5a4b;
+  opacity: 0.5;
+}
+
+.clouds {
+  fill: #dff1ff;
+  opacity: 0.2;
+  animation: cloudDrift 28s ease-in-out infinite alternate;
+}
+
+.cityLights {
+  fill: #f2c24c;
+  opacity: 0.55;
+}
+
+.craftSlot {
+  position: absolute;
+  z-index: 4;
+  left: 4px;
+  bottom: 8px;
+  width: 52%;
+  max-width: 210px;
+  filter: drop-shadow(0 7px 0 rgba(1, 2, 7, 0.72));
+  animation: craftFloat 16s ease-in-out infinite alternate;
+  transform-origin: 50% 46%;
+}
+
+.telescopeSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.craftSlot[data-offline='true'] {
+  opacity: 0.4;
+  filter: saturate(0.3) drop-shadow(0 5px 0 rgba(1, 2, 7, 0.6));
+  animation: none;
+}
+
+.beacon {
+  animation: beaconPulse 2.2s ease-in-out infinite alternate;
+}
+
+.corner {
+  position: absolute;
+  z-index: 5;
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(157, 231, 239, 0.85);
+}
+
+.corner[data-corner='tl'] { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-top-left-radius: 5px; }
+.corner[data-corner='tr'] { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-top-right-radius: 5px; }
+.corner[data-corner='bl'] { bottom: 10px; left: 10px; border-right: 0; border-top: 0; border-bottom-left-radius: 5px; }
+.corner[data-corner='br'] { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-bottom-right-radius: 5px; }
+
+/* ---------- Target reticle ---------- */
+
+.target {
+  color: #f2c24c;
+  fill: none;
+  stroke: currentColor;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+}
+
+.target[data-tone='search'] {
+  color: #58d0ea;
+}
+
+.ringOuter {
+  stroke-width: 1.6;
+  stroke-dasharray: 10 7;
+  opacity: 0.85;
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: ringTurn 42s linear infinite;
+}
+
+.ringInner {
+  stroke-width: 2.2;
+  opacity: 0.95;
+}
+
+.ticks line {
+  stroke-width: 2.2;
+  opacity: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.diamond {
+  stroke-width: 2;
+  opacity: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+
+.sweep {
+  transform-box: view-box;
+  transform-origin: 50% 50%;
+  animation: sweepTurn 13s linear infinite;
+  opacity: 0.42;
+}
+
+.sweepLine {
+  stroke-width: 2;
+  stroke-dasharray: 8 6;
+  vector-effect: non-scaling-stroke;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background:
+    linear-gradient(180deg, rgba(2, 3, 9, 0.5) 0%, rgba(2, 3, 9, 0) 20%, rgba(2, 3, 9, 0) 74%, rgba(2, 3, 9, 0.55) 100%),
+    radial-gradient(120% 100% at 50% 46%, rgba(2, 3, 9, 0) 58%, rgba(2, 3, 9, 0.42) 100%);
+}
+
+/* ---------- Small screens: the patch is the band above the console ---------- */
+
+@media (max-width: 899px) {
+  .patch {
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: auto;
+    height: 130px;
+    border: 0;
+    border-bottom: 2px solid rgba(244, 239, 228, 0.55);
+    border-radius: 0 0 18px 18px;
+    box-shadow: 0 6px 0 #010207;
+  }
+
+  /* Keep the target and constellation in the band between the top rail and
+     the console lip. */
+  .sky {
+    transform: translateY(25px);
+  }
+
+  .chartInner {
+    transform: scale(0.54);
+  }
+
+  .earth {
+    left: auto;
+    bottom: auto;
+    right: -36%;
+    top: -140%;
+    width: 118%;
+    opacity: 0.62;
+  }
+
+  .craftSlot {
+    left: auto;
+    right: 8px;
+    bottom: -4px;
+    width: 82px;
+    max-width: none;
+  }
+
+  .corner {
+    width: 12px;
+    height: 12px;
+    border-width: 2px;
+  }
+
+  .corner[data-corner='tl'] { top: 8px; left: 8px; }
+  .corner[data-corner='tr'] { top: 8px; right: 8px; }
+  .corner[data-corner='bl'] { bottom: 8px; left: 8px; }
+  .corner[data-corner='br'] { bottom: 8px; right: 8px; }
+}
+
+/* Landscape phones: the patch fills the left scene column beside the console. */
+@media (max-width: 899px) and (max-height: 520px) and (orientation: landscape) {
+  .patch {
+    top: 48px;
+    bottom: 8px;
+    left: 10px;
+    right: auto;
+    width: min(calc((100vw - 28px) * 0.31), 300px);
+    height: auto;
+    border: 2px solid rgba(244, 239, 228, 0.68);
+    border-radius: 14px;
+    box-shadow: 0 6px 0 #010207;
+  }
+
+  .sky {
+    transform: none;
+  }
+
+  .chartInner {
+    transform: none;
+  }
+
+  .earth {
+    left: -58%;
+    right: auto;
+    top: auto;
+    bottom: -66%;
+    width: 150%;
+    opacity: 0.9;
+  }
+
+  .craftSlot {
+    left: 2px;
+    right: auto;
+    bottom: 4px;
+    width: 56%;
+    max-width: 150px;
+  }
+
+  .corner[data-corner='tl'] { top: 8px; left: 8px; }
+  .corner[data-corner='tr'] { top: 8px; right: 8px; }
+}
+
+/* The aiming control panel replaces the desktop patch screen with its wide sky
+   survey viewport, so the patch view screen steps out of the way on wide screens. */
+@media (min-width: 900px) {
+  .scene[data-chooser='true'] .patch {
+    display: none;
+  }
+}
+
+@keyframes twinkle {
+  0% { opacity: 0.55; }
+  100% { opacity: 1; }
+}
+
+@keyframes ringTurn {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes sweepTurn {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes craftFloat {
+  0% { transform: translate3d(0, 0, 0) rotate(-1.4deg); }
+  100% { transform: translate3d(-8px, 9px, 0) rotate(1.5deg); }
+}
+
+@keyframes beaconPulse {
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
+}
+
+@keyframes cloudDrift {
+  0% { transform: translateX(-12px); }
+  100% { transform: translateX(14px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .twinkle,
+  .clouds,
+  .craftSlot,
+  .beacon,
+  .ringOuter,
+  .sweep {
+    animation: none;
+  }
+}

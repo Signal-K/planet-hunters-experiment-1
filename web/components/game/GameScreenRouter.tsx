@@ -19,6 +19,7 @@ import { STARTER_BASE_PLACED, STARTER_BASE_PLOTS } from '@/lib/data/starter-base
 import HubScreen from '@/components/game/screens/HubScreen'
 import AgencyWorkshopScreen from '@/components/game/screens/AgencyWorkshopScreen'
 import { transitDestination } from '@/lib/launchpad/vehicle'
+import { VISUAL_TESS_CANDIDATE } from '@/lib/visual-fixtures'
 
 const ScreenLoading = () => (
   <div className="game-screen-loading" role="status" aria-label="Loading screen">
@@ -29,17 +30,19 @@ const ScreenLoading = () => (
 const loadMissionSetupRoutes = () => import('@/components/game/MissionSetupRoutes')
 const loadMissionOperationRoutes = () => import('@/components/game/MissionOperationRoutes')
 const loadMissionHistoryScreen = () => import('@/components/game/screens/MissionHistoryScreen')
+const loadPlanetHuntersScreen = () => import('@/components/game/screens/PlanetHuntersScreen')
 
 // Every lazy screen chunk. The hub imports all of them once while online so
 // the service worker can keep them; otherwise a screen first opened offline
 // has no script to load and renders blank.
 const ALL_SCREEN_LOADERS = [
-  loadMissionSetupRoutes, loadMissionOperationRoutes, loadMissionHistoryScreen,
+  loadMissionSetupRoutes, loadMissionOperationRoutes, loadMissionHistoryScreen, loadPlanetHuntersScreen,
 ]
 
 const MissionSetupRoutes = dynamic(loadMissionSetupRoutes, { loading: ScreenLoading })
 const MissionOperationRoutes = dynamic(loadMissionOperationRoutes, { loading: ScreenLoading })
 const MissionHistoryScreen = dynamic(loadMissionHistoryScreen, { loading: ScreenLoading })
+const PlanetHuntersScreen = dynamic(loadPlanetHuntersScreen, { loading: ScreenLoading })
 import { requestMissionBoardEvent, requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { captureGameEvent } from '@/lib/posthog'
 import { dismissHubPrompt } from '@/lib/hub-prompts'
@@ -74,7 +77,7 @@ export function ScreenContent(props: ScreenContentProps) {
   // from the retired-screen fallback below, which otherwise passes as success.
   const requestedScreen = props.screen
   // Retired screens can still occur in old links or saves; keep their data intact.
-  if (['instrument-hub', 'tess-discovery', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
+  if (['instrument-hub', 'asteroid-discovery', 'saturn-storm-search', 'radio-meteors', 'probe-scan', 'probe-watch', 'sky-pointing', 'community-research'].includes(props.screen)) props = { ...props, screen: 'hub' }
   const screenRendered = requestedScreen === props.screen && GAME_SCREENS.includes(props.screen)
   const [mapScene, setMapScene] = useState<{ view: 'inner' | 'outer'; selectedLocationId: string | null }>({ view: 'inner', selectedLocationId: null })
   useEffect(() => {
@@ -395,6 +398,19 @@ function ScreenBody({
     case 'hangar': {
       return <AgencyWorkshopScreen game={game} onBack={onBackFromHangar} />
     }
+
+    case 'tess-discovery':
+      return (
+        <PlanetHuntersScreen
+          player={game.player}
+          visualCandidate={game.visualFixture === 'tess' ? VISUAL_TESS_CANDIDATE : undefined}
+          onBack={() => game.goBack('hub')}
+          onOpenProgram={() => { requestMissionBoardTab('program'); game.goToMissions() }}
+          onClassify={game.classifyPlanetHunter}
+          onReconcile={game.reconcilePlanetHunterReceipts}
+          onAim={game.aimPlanetHunterTelescope}
+        />
+      )
 
 
     default:
