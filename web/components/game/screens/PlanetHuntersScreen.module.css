@@ -632,20 +632,6 @@
 
 /* ---------- Weekly sky patch chooser: telescope control panel ---------- */
 
-/* The aiming panel takes over the full stage width so the sky viewport is wide. */
-.screen[data-chooser='true'] .stage {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.screen[data-chooser='true'] .sceneColumn {
-  display: none;
-}
-
-.screen[data-chooser='true'] .console {
-  grid-column: 1;
-  align-self: start;
-}
-
 .aimChooser {
   display: flex;
   flex-direction: column;
@@ -2167,5 +2153,584 @@
   .radar i {
     transition: none;
     animation: none;
+  }
+}
+
+/* ==========================================================================
+   70 / 30 instrument layout: the viewport is the primary focus, the console
+   rail carries the contextual text and controls. Applies on every stage.
+   ========================================================================== */
+
+.screen {
+  overflow: hidden;
+}
+
+.rig {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 12px 12px;
+  box-sizing: border-box;
+}
+
+/* Minimal contextual bar: back key, PH-1 state, help key. */
+.contextBar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 0;
+}
+
+.contextStatus {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.contextStatus .lipLabel {
+  color: rgba(244, 239, 228, 0.72);
+}
+
+.contextTools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.contextTools :global(.ln-btn) {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1.5px solid var(--ph-shadow);
+  border-radius: 10px;
+  background: var(--ph-cream);
+  color: var(--ph-ink);
+  font-weight: 800;
+  box-shadow: 0 4px 0 var(--ph-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.contextTools :global(.ln-btn:hover) {
+  filter: brightness(1.07);
+}
+
+.stage {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  gap: 10px;
+  align-items: stretch;
+  min-height: 0;
+  padding-top: 0;
+}
+
+.sceneColumn {
+  display: none;
+}
+
+/* Left: the observation viewport. */
+.viewport {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 2px solid rgba(244, 239, 228, 0.24);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(24, 52, 86, 0.5) 0%, rgba(5, 9, 18, 0) 58%),
+    var(--ph-well);
+  box-shadow: 0 8px 0 #010207, 0 16px 30px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.viewportFrame {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-color: rgba(157, 231, 239, 0.4) transparent;
+  color: #eaf3fb;
+}
+
+.viewportFrame[data-panel='classify'] {
+  overflow: hidden;
+}
+
+.viewportFrame:focus {
+  outline: none;
+}
+
+.viewportFrame:focus-visible {
+  outline: 2px solid var(--ph-gold);
+  outline-offset: -3px;
+}
+
+/* Observation fills the viewport: header, plot grows, tape readout. */
+.observation {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scopeHead {
+  flex: 0 0 auto;
+}
+
+.plotWrap {
+  flex: 1 1 auto;
+  min-height: 190px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.plotWrap > figure {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.scopeStack {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+}
+
+.scopeStack > .observation {
+  flex: 1 1 auto;
+}
+
+.tapeRow {
+  flex: 0 0 auto;
+  margin-top: 0;
+}
+
+/* Aim chooser: survey takes the whole viewport. */
+.aimChooser {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aimChooser > :last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Status wells sit centred in the viewport so they read as the primary content. */
+.viewportFrame > .statusWell {
+  flex: 1 1 auto;
+  min-height: 0;
+  justify-content: center;
+  padding: 12px 6px;
+}
+
+.viewportFrame > .logbook,
+.viewportFrame > .week {
+  padding: 0 2px 6px;
+}
+
+/* Right: contextual rail. */
+.console {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 10px 12px;
+  overflow: hidden;
+}
+
+.console .selector {
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+
+.consoleBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 2px 4px;
+  scrollbar-color: rgba(157, 231, 239, 0.35) transparent;
+}
+
+.contextCard {
+  display: grid;
+  gap: 6px;
+  padding: 10px 11px;
+  border: 1.5px solid rgba(244, 239, 228, 0.18);
+  border-radius: 10px;
+  background: rgba(5, 9, 18, 0.55);
+  font-size: 14px;
+  line-height: 1.4;
+  color: rgba(214, 229, 242, 0.92);
+}
+
+.contextCard p {
+  margin: 0;
+}
+
+.contextCard ol {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+
+.contextKicker {
+  font: 700 10.5px/1.2 var(--ln-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ph-gold);
+}
+
+.contextKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.contextKeys .key {
+  flex: 1 1 auto;
+}
+
+.consoleBody .scopePrompt {
+  margin: 0;
+  padding: 8px 10px;
+}
+
+.consoleBody .scopePrompt::before {
+  content: 'Prompt';
+  display: block;
+  margin-bottom: 2px;
+  font: 700 10.5px/1.2 var(--ln-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ph-gold);
+}
+
+.consoleBody .aimFootnote {
+  margin: 0;
+}
+
+/* Desktop-width rail: stack the verdict keys as full-width rows. */
+@media (min-width: 900px) {
+  .console .verdictDeck {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .console .verdictKey {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 50px;
+    padding: 8px 11px;
+  }
+
+  .console .verdictKey .keyLed {
+    margin-bottom: 0;
+  }
+
+  .console .verdictKey .keySub {
+    margin-left: auto;
+  }
+
+  .console .deck {
+    padding-top: 2px;
+    border-top: 0;
+  }
+
+  .console .markKeys {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .console .padKey {
+    min-height: 46px;
+    padding: 6px 9px;
+  }
+}
+
+/* Portrait tablets and phones: keep the 70/30 share, stacked vertically. */
+@media (max-width: 899px) and (orientation: portrait) {
+  .rig {
+    gap: 6px;
+    padding: 6px 8px 8px;
+  }
+
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 7fr) minmax(0, 3fr);
+    gap: 8px;
+    padding-top: 0;
+  }
+
+  .viewport {
+    border-radius: 12px;
+  }
+
+  .viewportFrame {
+    padding: 8px 9px 8px;
+    gap: 6px;
+  }
+
+  .viewportFrame > .logbook,
+  .viewportFrame > .week {
+    padding: 0 0 4px;
+  }
+
+  .console {
+    padding: 8px 8px 9px;
+    border-radius: 14px;
+  }
+
+  .console .selector {
+    margin-bottom: 6px;
+  }
+
+  .consoleBody {
+    gap: 7px;
+  }
+
+  .console .verdictDeck {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .console .simBanner {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .console .simTape p {
+    font-size: 14px;
+  }
+
+  .scopeHead {
+    gap: 2px;
+  }
+
+  .scopeTarget h2 {
+    font-size: clamp(19px, 5.6vw, 24px);
+  }
+
+  .plotWrap {
+    min-height: 150px;
+  }
+
+  .tapeHint {
+    display: none;
+  }
+
+  .aimChooser h2 {
+    font-size: 19px;
+  }
+
+  .aimStatus {
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+
+  /* Survey: two columns of compact sectors so all ten fit the 70% viewport. */
+  .viewportFrame .aimChooser {
+    overflow-y: auto;
+  }
+}
+
+/* Short laptop screens: trim rail padding so keys stay reachable without hunting. */
+@media (min-width: 900px) and (max-height: 780px) {
+  .viewportFrame {
+    padding: 9px 11px;
+  }
+
+  .console {
+    padding: 9px 9px 10px;
+  }
+
+  .console .verdictKey {
+    min-height: 46px;
+  }
+
+  .console .padKey {
+    min-height: 44px;
+  }
+}
+
+/* Landscape phones: viewport left 70%, rail right 30%, compact type. */
+@media (max-width: 899px) and (max-height: 520px) and (orientation: landscape) {
+  .rig {
+    gap: 4px;
+    padding: 4px 8px 6px;
+  }
+
+  .contextBar {
+    min-height: 40px;
+    gap: 8px;
+  }
+
+  .contextStatus .lipLabel {
+    display: none;
+  }
+
+  .stage {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 0;
+  }
+
+  .viewport {
+    border-radius: 11px;
+  }
+
+  .viewportFrame {
+    padding: 6px 8px;
+    gap: 4px;
+  }
+
+  .console {
+    padding: 6px 6px 7px;
+    border-radius: 12px;
+  }
+
+  .console .screw {
+    display: none;
+  }
+
+  .console .selector {
+    gap: 4px;
+    margin-bottom: 5px;
+    padding: 3px;
+  }
+
+  .console .rocker {
+    gap: 3px;
+    min-height: 40px;
+    padding: 4px 3px;
+    font-size: 9.5px;
+    letter-spacing: 0.03em;
+  }
+
+  .console .rockerNum {
+    padding: 1px 3px;
+    font-size: 8.5px;
+  }
+
+  .console .scopePrompt {
+    display: block;
+    padding: 5px 7px;
+    font-size: 13px;
+    line-height: 1.32;
+  }
+
+  .console .scopePrompt::before {
+    display: none;
+  }
+
+  .scopeHead .scopeKicker {
+    display: none;
+  }
+
+  .scopeTarget h2 {
+    margin-top: 0;
+    font-size: 15px;
+  }
+
+  .scopeMeta {
+    display: none;
+  }
+
+  .tapeRow {
+    margin-top: 0;
+    padding-top: 4px;
+  }
+
+  .tapeMark {
+    font-size: 11.5px;
+  }
+
+  .console .verdictDeck {
+    gap: 5px;
+  }
+
+  .console .verdictKey {
+    gap: 2px;
+    min-height: 42px;
+    padding: 4px 7px;
+  }
+
+  .console .keyLabel {
+    font-size: 12px;
+  }
+
+  .console .verdictKey .keySub {
+    display: none;
+  }
+
+  .console .keyLed {
+    width: 7px;
+    height: 7px;
+    margin-bottom: 0;
+  }
+
+  .console .deck > .disclaimer {
+    display: none;
+  }
+
+  .console .deckHint {
+    font-size: 13px;
+  }
+
+  .console .padKey {
+    min-height: 42px;
+    padding: 4px 7px;
+  }
+
+  .console .padKeySub {
+    display: none;
+  }
+
+  .console .guard {
+    gap: 6px;
+    padding: 10px 8px 8px;
+  }
+
+  .console .guardChoice {
+    font-size: 14px;
+  }
+
+  .console .guardNote {
+    font-size: 13.5px;
+    line-height: 1.35;
+  }
+
+  .aimChooser {
+    gap: 5px;
   }
 }

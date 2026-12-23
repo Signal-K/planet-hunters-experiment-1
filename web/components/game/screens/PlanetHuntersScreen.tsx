@@ -37,7 +37,7 @@ import {
 import { weeklyResearchSummary, type ResearchReceiptStatus } from '@/lib/research/weekly'
 import { formatDec, formatRa, scanFieldIds } from '@/lib/research/sky-map'
 import OrbitalScene, { type OrbitSceneMode } from './planet-hunters/OrbitalScene'
-import ScopePlot, { PLOT_PAD, PLOT_W, VIEW_W, boundsFor } from './planet-hunters/ScopePlot'
+import ScopePlot, { VIEW_W, boundsFor, plotPadFor } from './planet-hunters/ScopePlot'
 import SkySurvey from './planet-hunters/SkySurvey'
 import styles from './PlanetHuntersScreen.module.css'
 
@@ -121,6 +121,15 @@ function formatCountdown(ms: number): string {
 
 function candidateLabel(candidate: TessCandidate): string {
   return candidate.toi || candidate.host || candidate.id
+}
+
+/** Real metadata only: missing fields are left out instead of showing placeholder values. */
+function observationMeta(candidate: TessCandidate): string {
+  const parts = [`Host ${candidate.host}`]
+  if (candidate.constellation) parts.push(candidate.constellation)
+  if (candidate.sector) parts.push(candidate.sector)
+  if (candidate.signalToNoise > 0) parts.push(`S/N ${candidate.signalToNoise.toFixed(1)}`)
+  return parts.join(' · ')
 }
 
 function subjectName(subjectId: string, known: ReadonlyMap<string, string>): string {
@@ -550,10 +559,13 @@ export default function PlanetHuntersScreen({
     return Math.min(bounds.xMax, Math.max(bounds.xMin, round3(day)))
   }, [bounds])
 
-  const xToDay = useCallback((px: number): number => {
+  // px is in current SVG viewBox units; the pad depends on the narrow/wide viewBox.
+  const xToDay = useCallback((px: number, viewW: number = VIEW_W): number => {
     if (!bounds) return 0
-    const clamped = Math.min(VIEW_W - PLOT_PAD.right, Math.max(PLOT_PAD.left, px))
-    return bounds.xMin + ((clamped - PLOT_PAD.left) / PLOT_W) * (bounds.xMax - bounds.xMin)
+    const pad = plotPadFor(viewW)
+    const plotW = Math.max(1, viewW - pad.left - pad.right)
+    const clamped = Math.min(viewW - pad.right, Math.max(pad.left, px))
+    return bounds.xMin + ((clamped - pad.left) / plotW) * (bounds.xMax - bounds.xMin)
   }, [bounds])
 
   const effectiveCursor = clampDay(cursor ?? (bounds ? (bounds.xMin + bounds.xMax) / 2 : 0))
@@ -568,9 +580,11 @@ export default function PlanetHuntersScreen({
 
   const pointerDay = (event: React.PointerEvent<SVGSVGElement>): number => {
     if (!bounds) return 0
-    const rect = event.currentTarget.getBoundingClientRect()
-    const px = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * VIEW_W : PLOT_PAD.left
-    return clampDay(round3(xToDay(px)))
+    const svg = event.currentTarget
+    const viewWidth = svg.viewBox?.baseVal?.width || VIEW_W
+    const rect = svg.getBoundingClientRect()
+    const px = rect.width > 0 ? ((event.clientX - rect.left) / rect.width) * viewWidth : plotPadFor(viewWidth).left
+    return clampDay(round3(xToDay(px, viewWidth)))
   }
 
   const handlePointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
@@ -795,7 +809,8 @@ export default function PlanetHuntersScreen({
       ? { x1: Math.min(dragStartRef.current, dragCurrent), x2: Math.max(dragStartRef.current, dragCurrent) }
       : null
 
-  const renderObservation = (practice: boolean, done: boolean) => {
+  // The left viewport carries the observation itself: header, plot and mark readout.
+  const renderObservationViewport = (practice: boolean) => {
     if (!currentCandidate) return null
     return (
       <article className={styles.observation} data-testid="planet-hunters-observation">
@@ -803,23 +818,20 @@ export default function PlanetHuntersScreen({
           <div className={styles.scopeTarget}>
             <span className={styles.scopeKicker}>
               {practice ? (
-                'Training curve'
+                'Training curve · simulated'
               ) : reviewing ? (
                 'Review run · Shared observation'
               ) : (
                 <>
                   <span className={styles.scopePatch} data-testid="planet-hunters-aim">{patchName}</span>
-                  {' · Shared observation'}
+                  {' · TESS shared observation'}
                   {remaining.length > 0 ? ` · ${candidates.length - remaining.length + 1} of ${candidates.length}` : ''}
                 </>
               )}
             </span>
             <h2>{observationLabel}</h2>
-            <p className={styles.scopeMeta}>
-              Host {currentCandidate.host} · {currentCandidate.constellation} · {currentCandidate.sector} · S/N {currentCandidate.signalToNoise.toFixed(1)}
-            </p>
+            <p className={styles.scopeMeta}>{observationMeta(currentCandidate)}</p>
           </div>
-          <p className={styles.scopePrompt}>Look for a repeating dip in the star&apos;s brightness. Does this look like a planet passing in front of the star?</p>
         </div>
 
         {!hasCurve ? (
@@ -827,20 +839,22 @@ export default function PlanetHuntersScreen({
             <p>The brightness plot is unavailable for this observation. Mark it Unsure to skip it if there is not enough information to decide.</p>
           </div>
         ) : (
-          <ScopePlot
-            bounds={bounds!}
-            observationLabel={observationLabel}
-            ranges={ranges}
-            pendingRange={pendingRange}
-            cursorDay={showCursor && bounds ? effectiveCursor : null}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerCancel}
-            onKeyDown={handlePlotKeyDown}
-            onFocus={event => setPlotFocused(event.currentTarget.matches(':focus-visible'))}
-            onBlur={() => setPlotFocused(false)}
-          />
+          <div className={styles.plotWrap}>
+            <ScopePlot
+              bounds={bounds!}
+              observationLabel={observationLabel}
+              ranges={ranges}
+              pendingRange={pendingRange}
+              cursorDay={showCursor && bounds ? effectiveCursor : null}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerCancel}
+              onKeyDown={handlePlotKeyDown}
+              onFocus={event => setPlotFocused(event.currentTarget.matches(':focus-visible'))}
+              onBlur={() => setPlotFocused(false)}
+            />
+          </div>
         )}
 
         {hasCurve && (
@@ -851,39 +865,44 @@ export default function PlanetHuntersScreen({
               </span>
               <span className={styles.tapeHint}>Drag across the curve to mark a dip · keyboard: arrows, Enter</span>
             </div>
-            <div className={styles.markKeys}>
-              <button
-                type="button"
-                className={`${styles.key} ${styles.padKey} ${styles.padCream}`}
-                data-testid="planet-hunters-undo-mark"
-                disabled={done || busy || ranges.length === 0 || pendingVerdict != null}
-                onClick={() => setRanges(previous => previous.slice(0, -1))}
-              >
-                <span className={styles.keyLed} aria-hidden="true" />
-                <span className={styles.padKeyText}>
-                  <span className={styles.padKeyLabel}>Undo mark</span>
-                  <span className={styles.padKeySub}>Remove last dip</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className={`${styles.key} ${styles.padKey} ${styles.padCyan}`}
-                data-testid="planet-hunters-clear-marks"
-                disabled={done || busy || pendingVerdict != null || (ranges.length === 0 && pendingStart == null)}
-                onClick={() => { setRanges([]); setPendingStart(null) }}
-              >
-                <span className={styles.keyLed} aria-hidden="true" />
-                <span className={styles.padKeyText}>
-                  <span className={styles.padKeyLabel}>Clear marks</span>
-                  <span className={styles.padKeySub}>Remove all dips</span>
-                </span>
-              </button>
-            </div>
           </div>
         )}
       </article>
     )
   }
+
+  const renderMarkKeys = (done: boolean) => (
+    <div className={styles.markKeys}>
+      <button
+        type="button"
+        className={`${styles.key} ${styles.padKey} ${styles.padCream}`}
+        data-testid="planet-hunters-undo-mark"
+        disabled={done || busy || ranges.length === 0 || pendingVerdict != null}
+        onClick={() => setRanges(previous => previous.slice(0, -1))}
+      >
+        <span className={styles.keyLed} aria-hidden="true" />
+        <span className={styles.padKeyText}>
+          <span className={styles.padKeyLabel}>Undo mark</span>
+          <span className={styles.padKeySub}>Remove last dip</span>
+        </span>
+      </button>
+      <button
+        type="button"
+        className={`${styles.key} ${styles.padKey} ${styles.padCyan}`}
+        data-testid="planet-hunters-clear-marks"
+        disabled={done || busy || pendingVerdict != null || (ranges.length === 0 && pendingStart == null)}
+        onClick={() => { setRanges([]); setPendingStart(null) }}
+      >
+        <span className={styles.keyLed} aria-hidden="true" />
+        <span className={styles.padKeyText}>
+          <span className={styles.padKeyLabel}>Clear marks</span>
+          <span className={styles.padKeySub}>Remove all dips</span>
+        </span>
+      </button>
+    </div>
+  )
+
+  const scopePrompt = <p className={styles.scopePrompt}>Look for a repeating dip in the star&apos;s brightness. Does this look like a planet passing in front of the star?</p>
 
   const renderResult = (view: SubmitResultView) => {
     // A pending receipt settles in the background when the connection returns;
@@ -917,7 +936,8 @@ export default function PlanetHuntersScreen({
     )
   }
 
-  const renderAimChooser = () => {
+  // Aim chooser: the sky survey is the viewport; the prompt and scan note are the context rail.
+  const renderAimViewport = () => {
     const openCount = sectors.length - scannedCount
     return (
       <section className={styles.aimChooser} data-testid="planet-hunters-aim-picker">
@@ -931,27 +951,46 @@ export default function PlanetHuntersScreen({
             {openCount > 0 ? `${openCount} unscanned` : 'All scanned'}
           </span>
         </div>
-        <p className={styles.scopePrompt}>Point PH-1 at an unscanned sky sector for this week. Each weekly scan maps a 3 by 3 patch of sky fields around the aim, up to 9 fields. Neighbouring patches overlap, so spread your aims across the sky. Shared anomalies arrive in your feed through the week for you to classify. The aim locks until Monday 00:00 UTC.</p>
 
         <SkySurvey sectors={sectors} fieldsMapped={skyCoverage.mapped} onAim={onAim} />
+      </section>
+    )
+  }
 
+  const renderAimContext = () => {
+    const openCount = sectors.length - scannedCount
+    return (
+      <>
+        <p className={styles.scopePrompt}>Point PH-1 at an unscanned sky sector for this week. Each weekly scan maps a 3 by 3 patch of sky fields around the aim, up to 9 fields. Neighbouring patches overlap, so spread your aims across the sky. Shared anomalies arrive in your feed through the week for you to classify. The aim locks until Monday 00:00 UTC.</p>
         <p className={styles.aimFootnote}>
           {openCount > 0
             ? `${openCount} unscanned sector${openCount === 1 ? '' : 's'} open. Scanned sectors can be aimed at again for a repeat scan.`
             : 'All charted sectors are scanned. Pick any sector for a repeat scan.'}{' '}
           Sky map: {skyCoverage.mapped} of {skyCoverage.total} fields mapped. Each aim adds the fields in its patch that are not mapped yet.
         </p>
-      </section>
+      </>
     )
   }
 
-  const renderScope = () => {
+  const renderHowItWorks = () => (
+    <div className={styles.contextCard}>
+      <span className={styles.contextKicker}>How Planet Hunters works</span>
+      <ol>
+        <li>Build your first outpost at a landing site.</li>
+        <li>Launch PH-1, the Planet Hunters telescope, into Earth orbit.</li>
+        <li>Point it at a sky sector each week and review shared TESS light curves.</li>
+      </ol>
+      <p>Each verdict is one review signal in the shared science pool. A candidate is never shown as a confirmed planet.</p>
+    </div>
+  )
+
+  const renderViewport = () => {
     if (!unlocked) {
       return (
         <section className={styles.statusWell} data-testid="planet-hunters-locked">
           <span className={styles.statusKicker}>Outpost required</span>
           <h2>Build an outpost first</h2>
-          <p className={styles.statusMessage}>Planet Hunters launches from your agency once an outpost is operating. Build your first outpost, then return here or open the Mission Board.</p>
+          <p className={styles.statusMessage}>Planet Hunters launches from your agency once an outpost is operating. Build your first outpost, then use the next-step action at Base or open the Mission Board.</p>
           <div className={styles.statusKeys}>
             <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-open-board" onClick={onOpenProgram}>Open Mission Board</button>
           </div>
@@ -964,7 +1003,7 @@ export default function PlanetHuntersScreen({
         <section className={styles.statusWell} data-testid="planet-hunters-launch">
           <span className={styles.statusKicker}>Telescope not launched</span>
           <h2>Put the Planet Hunters telescope in Earth orbit</h2>
-          <p className={styles.statusMessage}>Your outpost is operating. Launch a space telescope from the Mission Board Storylines tab, then come back to inspect real TESS light curves.</p>
+          <p className={styles.statusMessage}>Your outpost is operating. Deploy PH-1 from the next-step action at Base (or Mission Board Storylines), then come back to inspect real TESS light curves.</p>
           <div className={styles.statusKeys}>
             <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-plan-launch" onClick={onOpenProgram}>Plan telescope launch</button>
             <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
@@ -979,46 +1018,14 @@ export default function PlanetHuntersScreen({
     if (practiceMode) {
       return (
         <div className={styles.scopeStack}>
-          <div className={styles.simBanner} data-testid="planet-hunters-practice-banner">
-            <div className={styles.simTape}>
-              <span className={styles.simKicker}>Practice · no science credit</span>
-              <p>This is a simulated light curve. It is not a real TESS observation and is never sent to the shared pipeline.</p>
-            </div>
-            <button type="button" className={`${styles.key} ${styles.padKey} ${styles.padCream}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>
-              <span className={styles.keyLed} aria-hidden="true" />
-              <span className={styles.padKeyText}>
-                <span className={styles.padKeyLabel}>Exit practice</span>
-                <span className={styles.padKeySub}>Back to real sky</span>
-              </span>
-            </button>
-          </div>
-          {trainingRecord && (
-            <p className={styles.simNotice} data-testid="planet-hunters-practice-done">
-              You already answered this practice curve: {VERDICT_LABEL[trainingRecord.verdict]}. Practice attempts are kept on this device only.
-            </p>
-          )}
-          {renderObservation(true, !!trainingRecord)}
+          {renderObservationViewport(true)}
         </div>
       )
     }
 
     if (reviewTarget && !practiceMode) {
-      const reviewLabel = reviewCandidate ? candidateLabel(reviewCandidate) : subjectName(reviewTarget.subjectId, knownLabels)
       return (
         <div className={styles.scopeStack} data-testid="planet-hunters-review">
-          <div className={styles.simBanner}>
-            <div className={styles.simTape}>
-              <span className={styles.simKicker}>Review for another player</span>
-              <p>Classify {reviewLabel} yourself first. Their readout opens after you submit your own verdict.</p>
-            </div>
-            <button type="button" className={`${styles.key} ${styles.padKey} ${styles.padCream}`} data-testid="planet-hunters-review-cancel" onClick={cancelReview}>
-              <span className={styles.keyLed} aria-hidden="true" />
-              <span className={styles.padKeyText}>
-                <span className={styles.padKeyLabel}>Cancel review</span>
-                <span className={styles.padKeySub}>Back to logbook</span>
-              </span>
-            </button>
-          </div>
           {reviewLoad === 'loading' && (
             <section className={`${styles.statusWell} ${styles.statusLoading}`} data-testid="planet-hunters-review-loading">
               <span className={styles.radar} aria-hidden="true"><i /><i /><i /></span>
@@ -1037,12 +1044,12 @@ export default function PlanetHuntersScreen({
               </div>
             </section>
           )}
-          {reviewLoad === 'ready' && renderObservation(false, false)}
+          {reviewLoad === 'ready' && renderObservationViewport(false)}
         </div>
       )
     }
 
-    if (!aimedThisWeek) return renderAimChooser()
+    if (!aimedThisWeek) return renderAimViewport()
 
     if (feedState === 'loading' || feedState === 'idle') {
       return (
@@ -1069,12 +1076,27 @@ export default function PlanetHuntersScreen({
     }
 
     if (!currentCandidate) {
+      if (!sharedUserId) {
+        return (
+          <section className={styles.statusWell} data-testid="planet-hunters-empty" data-guest="true">
+            <span className={styles.statusLamp} data-idle="true" aria-hidden="true" />
+            <span className={styles.statusKicker}>Live pool · account needed</span>
+            <h2>Sign in to review live TESS observations</h2>
+            <p className={styles.statusMessage}>Open TESS light curves are served to signed-in accounts. This guest session cannot read the shared review pool, so nothing live is listed here. You can practice on a simulated curve now; practice is clearly labelled and never earns science credit.</p>
+            <div className={styles.statusKeys}>
+              <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
+              <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-retry" onClick={() => setFeedToken(token => token + 1)}>Check again</button>
+            </div>
+            <p className={styles.statusNote}>Already signed in on another device? Reload after signing in so the shared pool can load.</p>
+          </section>
+        )
+      }
       return (
         <section className={styles.statusWell} data-testid="planet-hunters-empty">
           <span className={styles.statusLamp} data-idle="true" aria-hidden="true" />
-          <span className={styles.statusKicker}>All caught up</span>
-          <h2>No unclassified observations right now</h2>
-          <p className={styles.statusMessage}>Your telescope feed has no open TESS subjects to review. New observations arrive daily, and your previous work stays in My classifications.</p>
+          <span className={styles.statusKicker}>No open observations</span>
+          <h2>No eligible live observations right now</h2>
+          <p className={styles.statusMessage}>The shared TESS pool has no open light curves that pass review right now. A reviewable row needs open consensus (unset or unsure), no gold label, is not a calibration sample, and carries a full brightness curve. New subjects arrive as the pool updates. Try again later, or use the simulated practice curve.</p>
           <div className={styles.statusKeys}>
             <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-retry" onClick={() => setFeedToken(token => token + 1)}>Check again</button>
             <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-practice-start" onClick={startPractice}>Practice with a sample curve</button>
@@ -1084,7 +1106,77 @@ export default function PlanetHuntersScreen({
       )
     }
 
-    return renderObservation(false, false)
+    return renderObservationViewport(false)
+  }
+
+  // Right-hand 30% rail: contextual explanation, marking keys and the verdict deck.
+  const renderClassifyContext = () => {
+    if (!unlocked) return renderHowItWorks()
+    if (!telescopeOwned && !practiceMode) return renderHowItWorks()
+    if (result) {
+      return (
+        <div className={styles.contextCard}>
+          <span className={styles.contextKicker}>After you submit</span>
+          <p>Each verdict is one review signal in the shared science pool. A candidate is not a confirmed exoplanet until follow-up observations confirm it.</p>
+        </div>
+      )
+    }
+    const showObservation = practiceMode || reviewing || (aimedThisWeek && feedState === 'ready' && !!currentCandidate)
+    if (!showObservation) {
+      if (!aimedThisWeek) return renderAimContext()
+      if (feedState === 'loading' || feedState === 'idle') return <div className={styles.contextCard}><span className={styles.contextKicker}>Shared TESS pool</span><p role="status">Contacting the shared review pool…</p></div>
+      if (feedState === 'error') return <div className={styles.contextCard}><span className={styles.contextKicker}>Shared TESS pool</span><p>Your previous classifications stay in My classifications. You can retry the feed or switch to the labelled practice curve.</p></div>
+      return (
+        <div className={styles.contextCard}>
+          <span className={styles.contextKicker}>Practice is simulated</span>
+          <p>The practice curve is generated by the game. It is not a TESS observation, never writes to the shared pipeline and never earns science credit. Live observations return when the pool has an eligible open light curve.</p>
+        </div>
+      )
+    }
+    const reviewLabel = reviewCandidate ? candidateLabel(reviewCandidate) : reviewTarget ? subjectName(reviewTarget.subjectId, knownLabels) : ''
+    const practiceDoneNow = practiceMode && !!trainingRecord
+    return (
+      <>
+        {practiceMode && (
+          <div className={styles.simBanner} data-testid="planet-hunters-practice-banner">
+            <div className={styles.simTape}>
+              <span className={styles.simKicker}>Practice · no science credit</span>
+              <p>This is a simulated light curve. It is not a real TESS observation and is never sent to the shared pipeline.</p>
+            </div>
+            <button type="button" className={`${styles.key} ${styles.padKey} ${styles.padCream}`} data-testid="planet-hunters-exit-practice" onClick={exitPractice}>
+              <span className={styles.keyLed} aria-hidden="true" />
+              <span className={styles.padKeyText}>
+                <span className={styles.padKeyLabel}>Exit practice</span>
+                <span className={styles.padKeySub}>Back to real sky</span>
+              </span>
+            </button>
+          </div>
+        )}
+        {practiceDoneNow && (
+          <p className={styles.simNotice} data-testid="planet-hunters-practice-done">
+            You already answered this practice curve: {VERDICT_LABEL[trainingRecord.verdict]}. Practice attempts are kept on this device only.
+          </p>
+        )}
+        {reviewing && !practiceMode && (
+          <div className={styles.simBanner}>
+            <div className={styles.simTape}>
+              <span className={styles.simKicker}>Review for another player</span>
+              <p>Classify {reviewLabel} yourself first. Their readout opens after you submit your own verdict.</p>
+            </div>
+            <button type="button" className={`${styles.key} ${styles.padKey} ${styles.padCream}`} data-testid="planet-hunters-review-cancel" onClick={cancelReview}>
+              <span className={styles.keyLed} aria-hidden="true" />
+              <span className={styles.padKeyText}>
+                <span className={styles.padKeyLabel}>Cancel review</span>
+                <span className={styles.padKeySub}>Back to logbook</span>
+              </span>
+            </button>
+          </div>
+        )}
+        {!(reviewing && reviewLoad !== 'ready') && scopePrompt}
+        {hasCurve && !(reviewing && reviewLoad !== 'ready') && renderMarkKeys(practiceDoneNow)}
+        {renderDeck()}
+      </>
+    )
   }
 
   const renderDeck = () => {
@@ -1456,6 +1548,43 @@ export default function PlanetHuntersScreen({
     </section>
   )
 
+  const renderHistoryContext = () => (
+    <>
+      {pendingReview ? (
+        <div className={styles.contextCard}>
+          <span className={styles.contextKicker}>Consensus review</span>
+          <p>Compare your own readout with theirs before voting. Reviewers never see a running count; Support agrees, Dispute needs a short reason, Unsure skips the request.</p>
+        </div>
+      ) : (
+        <>
+          <div className={styles.contextCard}>
+            <span className={styles.contextKicker}>Your logbook</span>
+            <p>Every verdict is kept on this device and synced to your account. Receipts show whether the shared TESS pipeline accepted the submission. Practice curves are simulated and never count as science credit.</p>
+          </div>
+          <div className={styles.contextKeys}>
+            <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-console-classify" onClick={() => setPanel('classify')}>{telescopeOwned || practiceMode ? 'Classify an observation' : 'Back to telescope'}</button>
+          </div>
+        </>
+      )}
+    </>
+  )
+
+  const renderWeekContext = () => (
+    <>
+      <div className={styles.contextCard}>
+        <span className={styles.contextKicker}>Weekly rhythm</span>
+        <p>Research runs Monday 00:00 UTC to Sunday 24:00 UTC. Two different game research missions and two different validated citizen science missions in the same week fill the weekly reward. Repeating a mission keeps its history but never fills another slot.</p>
+      </div>
+      <div className={styles.contextCard}>
+        <span className={styles.contextKicker}>Why it matters</span>
+        <p>{summary.whyItMatters}</p>
+      </div>
+      <div className={styles.contextKeys}>
+        <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-console-classify" onClick={() => setPanel('classify')}>{aimedThisWeek ? 'Back to the scope' : 'Point the telescope'}</button>
+      </div>
+    </>
+  )
+
   const chooserActive = panel === 'classify' && unlocked && telescopeOwned && !practiceMode && !reviewing && !result && !aimedThisWeek
 
   const lipState = sceneMode === 'locked'
@@ -1482,30 +1611,32 @@ export default function PlanetHuntersScreen({
       </p>
 
       <div className={styles.rig}>
-        <header className={styles.topRail}>
+        <header className={styles.contextBar}>
           <button type="button" className={styles.backKey} data-testid="planet-hunters-back" onClick={onBack}>‹ Base</button>
-          <div className={styles.nameplate}>
-            <h1>Planet Hunters</h1>
-          </div>
-          <div className={styles.railTools}>{help.button}</div>
+          <span className={styles.contextStatus}>
+            <span className={styles.lipLabel}>PH-1</span>
+            <span className={styles.lipState} data-warn={sceneMode === 'locked' || sceneMode === 'launch'} data-sim={practiceMode}>
+              <span className={styles.lipLamp} data-on={sceneMode === 'active' || sceneMode === 'practice'} />
+              {lipState}
+            </span>
+          </span>
+          <div className={styles.contextTools}>{help.button}</div>
         </header>
 
         <div className={styles.stage}>
-          <div className={styles.sceneColumn} aria-hidden="true" />
+          <section className={styles.viewport} aria-label="Planet Hunters viewport">
+            <div className={styles.viewportFrame} data-panel={panel} ref={displayRef} tabIndex={-1} data-testid="planet-hunters-viewport">
+              {panel === 'classify' && renderViewport()}
+              {panel === 'history' && renderHistory()}
+              {panel === 'week' && renderWeek()}
+            </div>
+          </section>
 
-          <div className={styles.console} data-panel={panel}>
+          <aside className={styles.console} data-panel={panel} aria-label="Planet Hunters controls and notes">
             <span className={styles.screw} data-corner="tl" aria-hidden="true" />
             <span className={styles.screw} data-corner="tr" aria-hidden="true" />
             <span className={styles.screw} data-corner="bl" aria-hidden="true" />
             <span className={styles.screw} data-corner="br" aria-hidden="true" />
-
-            <div className={styles.consoleLip}>
-              <span className={styles.lipLabel}>PH-1 · Orbital photometer</span>
-              <span className={styles.lipState} data-warn={sceneMode === 'locked' || sceneMode === 'launch'} data-sim={practiceMode}>
-                <span className={styles.lipLamp} data-on={sceneMode === 'active' || sceneMode === 'practice'} />
-                {lipState}
-              </span>
-            </div>
 
             <nav className={styles.selector} aria-label="Planet Hunters instrument mode">
               <button
@@ -1540,16 +1671,12 @@ export default function PlanetHuntersScreen({
               </button>
             </nav>
 
-            <div className={styles.displayFrame}>
-              <div className={styles.display} data-panel={panel} ref={displayRef} tabIndex={-1}>
-                {panel === 'classify' && renderScope()}
-                {panel === 'history' && renderHistory()}
-                {panel === 'week' && renderWeek()}
-              </div>
+            <div className={styles.consoleBody}>
+              {panel === 'classify' && renderClassifyContext()}
+              {panel === 'history' && renderHistoryContext()}
+              {panel === 'week' && renderWeekContext()}
             </div>
-
-            {panel === 'classify' && renderDeck()}
-          </div>
+          </aside>
         </div>
       </div>
       {help.layer}

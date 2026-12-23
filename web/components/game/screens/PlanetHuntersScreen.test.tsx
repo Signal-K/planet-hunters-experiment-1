@@ -208,6 +208,41 @@ describe('PlanetHuntersScreen', () => {
     expect(pointer()).toContain('8 new fields of 9')
   })
 
+  it('explains that live observations need an account for guests and offers a labelled practice route', async () => {
+    const { props, onAim, onClassify } = screenProps({ visualCandidate: undefined })
+    await mount(<PlanetHuntersScreen {...props} />)
+    // No shared account in this environment: the feed comes back empty and the guest explanation replaces a blank screen.
+    expect(q('planet-hunters-empty')?.getAttribute('data-guest')).toBe('true')
+    expect(q('planet-hunters-empty')?.textContent).toContain('Sign in to review live TESS observations')
+    expect(q('planet-hunters-empty')?.textContent).toContain('never earns science credit')
+    expect(q('planet-hunters-plot')).toBeFalsy()
+    onAim.mockClear()
+    await click(q('planet-hunters-practice-start'))
+    expect(onAim).not.toHaveBeenCalled()
+    expect(q('planet-hunters-practice-banner')?.textContent).toContain('simulated light curve')
+    expect(q('planet-hunters-observation')).toBeTruthy()
+    expect(q('planet-hunters-plot')).toBeTruthy()
+    expect(q('planet-hunters-plot')?.getAttribute('viewBox')).toMatch(/^0 0 800 300$/)
+    expect(q('planet-hunters-aim-picker')).toBeFalsy()
+    expect(onClassify).not.toHaveBeenCalled()
+  })
+
+  it('keeps the viewport and the contextual rail separate: the prompt and verdict keys live in the rail', async () => {
+    const { props } = screenProps()
+    await mount(<PlanetHuntersScreen {...props} />)
+    // No redundant title chrome: only the back key and PH-1 state sit outside the stage.
+    expect(text()).not.toContain('Planet Hunters')
+    expect(q('planet-hunters-back')?.textContent).toBe('‹ Base')
+    const viewport = q('planet-hunters-viewport')
+    expect(viewport?.querySelector('[data-testid="planet-hunters-observation"]')).toBeTruthy()
+    expect(viewport?.querySelector('[data-testid="planet-hunters-plot"]')).toBeTruthy()
+    expect(viewport?.textContent).not.toContain('Look for a repeating dip')
+    expect(viewport?.querySelector('[data-testid="planet-hunters-verdict-planet"]')).toBeFalsy()
+    expect(q('planet-hunters-verdict-planet')).toBeTruthy()
+    expect(text()).toContain('Look for a repeating dip')
+    expect(q('planet-hunters-plot')?.getAttribute('data-narrow')).toBe('false')
+  })
+
   it('asks for a sky patch again when the saved aim is from an earlier week', async () => {
     const { props } = screenProps({
       player: player({ telescopeAim: { transit: { week: researchWeekKey(Date.now() - 8 * DAY), aim: { ra: 291, dec: 44 } } } }),
