@@ -41,6 +41,7 @@ import { isDevLauncherEnabled } from '@/lib/devAccess'
 import { captureOrionidsQueryFlag } from '@/lib/data/sky-events'
 import { lockBaseWorldPreview, sanitizeEarthBiome } from '@/lib/scene/base-world'
 import { isStageGuestAllowedOnCurrentHost, STAGE_GUEST_MODE_KEY, STAGE_GUEST_SAVE_KEY, stageGuestStorageKey } from '@/lib/stage-guest'
+import { clearGuestFieldStorage } from '@/lib/takeon/GuestSolarFieldSync'
 
 export type { Screen, Player, GameState } from '@/lib/game-types'
 
@@ -325,6 +326,11 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     try { window.localStorage.setItem(STAGE_GUEST_MODE_KEY, 'active') } catch { return false }
     stageGuestAtStartup.current = true
     setStageGuestSelected(true)
+    // A brand-new guest journey gets a clean solar-field namespace; continuing
+    // guest play keeps its scope and fields across reloads.
+    try {
+      if (window.localStorage.getItem(STAGE_GUEST_SAVE_KEY) === null) clearGuestFieldStorage(window.localStorage)
+    } catch { /* Storage is optional; nothing to clear. */ }
     const guestState = loadState(STAGE_GUEST_SAVE_KEY)
     const entryScreen = entryScreenForPath(window.location.pathname, guestState.player.placed)
     setState(entryScreen ? { ...guestState, screen: entryScreen } : guestState)

@@ -39,6 +39,17 @@ import {
 import { scheduleLandnamPush } from '@/lib/takeon/push'
 import { installProvokingVertexWorkaround } from '@/lib/pixi/provokingVertexWorkaround'
 import { planSolarRecovery, type SolarRecovery } from '@/lib/takeon/outpost-solar-recovery'
+import { installFieldPresentation } from '@/lib/takeon/fieldPresentation'
+import {
+  facedTile as plannedFacedTile,
+  placementLabel,
+  planStructurePlacement,
+  PLACEMENT_STEPS,
+  type MoveLabel,
+  type PlacementPlan,
+  type RoverDir,
+  type TilePoint,
+} from '@/lib/takeon/placeStructure'
 import styles from './TakeOnMount.module.css'
 
 export interface TakeOnFieldOrder {
@@ -55,13 +66,31 @@ export type TakeOnBlockedReason = 'cliff' | 'battery' | 'edge' | 'busy'
 export interface TakeOnRoverPose {
   x: number
   y: number
+  facing: 0 | 1 | 2 | 3
   /** True while the rover is animating between tiles. */
   moving: boolean
+  mining: boolean
   /** Battery 0..1 as a fraction of capacity. */
   battery: number
   cargoUsed: number
   cargoCapacity: number
+  cargo: Record<string, number | undefined>
+  daylight: boolean
 }
+
+export type TakeOnAutoBuildResult =
+  | { status: 'placed'; tile: TilePoint }
+  | { status: 'moving'; dir: RoverDir; label: MoveLabel; tile: TilePoint }
+  | { status: 'blocked'; tile: TilePoint; reason: string }
+  | { status: 'not-ready' }
+
+export type TakeOnAutoDepositResult =
+  | { status: 'stored'; moved: number }
+  | { status: 'moving'; dir: RoverDir; label: MoveLabel }
+  | { status: 'blocked'; reason: string }
+  | { status: 'not-ready' }
+
+export type TakeOnSaveState = { status: 'saving' | 'saved' | 'error'; error?: string }
 
 export interface TakeOnMountHandle {
   /** Stop future saves before discarding this mount's conflicted local field. */
@@ -114,6 +143,18 @@ export interface TakeOnMountHandle {
   recoverOutpostSolar: () => SolarRecovery
   /** A one-tile move that puts a buildable tile in front of the rover, or null. */
   clearPlacementMove: () => { dir: 0 | 1 | 2 | 3; label: 'up' | 'down' | 'left' | 'right' } | null
+  /** Where a structure can be placed from here, including any rover path. */
+  placementTarget: (type: StructureType) => PlacementPlan | null
+  /** Build now, or drive the first step of a safe repositioning path; explains blocks. */
+  autoBuild: (type: StructureType) => TakeOnAutoBuildResult
+  /** Deposit into a cache, or drive beside the nearest cache first. */
+  autoDeposit: () => TakeOnAutoDepositResult
+  /** CSS-pixel screen point for a world tile centre, valid as the camera moves. */
+  tileScreenPosition: (x: number, y: number) => { x: number; y: number } | null
+  /** Tile directly in front of the rover. */
+  facedTile: () => TilePoint | null
+  /** The landing site centre tile, used as the minimap destination. */
+  landingSite: () => TilePoint | null
   /** Structures currently placed on the field (read-only snapshot for sharing). */
   structures: () => { id: string; type: StructureType; x: number; y: number; facing: number; powered: boolean }[]
 }
@@ -171,6 +212,8 @@ export interface TakeOnMountProps {
   /** Host-facing route state for the safe tap-to-drive planner. */
   onRouteChange?: (steps: number) => void
   onReady?: (mission: MissionState) => void
+  /** Autosave progress for the shared HUD's save indicator and retry recovery. */
+  onSaveState?: (state: TakeOnSaveState) => void
   /** E / Space on the keyboard. When set, the host drills (so it can dig down); otherwise the mount drills. */
   onMineKey?: () => void
   onError?: (error: Error) => void
@@ -243,6 +286,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
   onEvent,
   onRouteChange,
   onReady,
+  onSaveState,
   onMineKey,
   onError,
 }, ref) {
@@ -270,8 +314,10 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
   seedCargoRef.current = seedCargo
   const seedCacheRef = useRef(seedCache)
   seedCacheRef.current = seedCache
-  const callbacksRef = useRef({ onError, onEvent, onRouteChange, onReady, onMineKey })
-  callbacksRef.current = { onError, onEvent, onRouteChange, onReady, onMineKey }
+  const callbacksRef = useRef({ onError, onEvent, onRouteChange, onReady, onSaveState, onMineKey })
+  callbacksRef.current = { onError, onEvent, onRouteChange, onReady, onSaveState, onMineKey }
+  const projectRef = useRef<((x: number, y: number, z: number) => { sx: number; sy: number }) | null>(null)
+  const lastBuildFailureRef = useRef<{ reason: string } | null>(null)
 
   // Only the target identity matters for the mount; a fresh object with the
   // same id must not remount the field.
@@ -389,6 +435,110 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
       }
       return null
     },
+    placementTarget: type => {
+      const game = gameRef.current
+      if (!game) return null
+      const sim = game.sim
+      return planStructurePlacement({
+        type,
+        structures: sim.structures,
+        rover: { pos: sim.rover.pos, facing: sim.rover.facing as RoverDir, moving: sim.rover.moveFrom !== null },
+        world: {
+          inBounds: (x, y) => sim.world.inBounds(x, y),
+          isSolid: (x, y) => sim.world.isSolid(x, y),
+          height: (x, y) => sim.world.height(x, y),
+        },
+      })
+    },
+    autoBuild: type => {
+      const game = gameRef.current
+      if (!game || readOnlyRef.current) return { status: 'not-ready' }
+      const sim = game.sim
+      if (sim.rover.moveFrom || sim.rover.mining) return { status: 'not-ready' }
+      const faced = plannedFacedTile(sim.rover.pos, sim.rover.facing as RoverDir)
+      lastBuildFailureRef.current = null
+      if (game.build(type)) return { status: 'placed', tile: faced }
+      const failure = lastBuildFailureRef.current as { reason: string } | null
+      const engineReason = failure?.reason
+      const plan = planStructurePlacement({
+        type,
+        structures: sim.structures,
+        rover: { pos: sim.rover.pos, facing: sim.rover.facing as RoverDir },
+        world: {
+          inBounds: (x, y) => sim.world.inBounds(x, y),
+          isSolid: (x, y) => sim.world.isSolid(x, y),
+          height: (x, y) => sim.world.height(x, y),
+        },
+      })
+      if (plan.reachable && plan.path.length > 0) {
+        const dir = plan.path[0]
+        if (game.move(dir)) return { status: 'moving', dir, label: placementLabel(dir), tile: plan.tile }
+      }
+      return { status: 'blocked', tile: plan.tile, reason: engineReason ?? plan.reason ?? 'The structure cannot be placed here.' }
+    },
+    autoDeposit: () => {
+      const game = gameRef.current
+      if (!game || readOnlyRef.current) return { status: 'not-ready' }
+      const sim = game.sim
+      if (sim.rover.moveFrom || sim.rover.mining) return { status: 'not-ready' }
+      const moved = game.deposit()
+      if (moved > 0) return { status: 'stored', moved }
+      const caches = sim.structures.filter(part => part.type === 'cache')
+      if (!caches.length) return { status: 'blocked', reason: 'Build a cargo cache first (2 stone).' }
+      const nearCache = (pos: TilePoint) => caches.some(cache => Math.max(Math.abs(cache.pos.x - pos.x), Math.abs(cache.pos.y - pos.y)) <= 1)
+      const start = sim.rover.pos
+      if (nearCache(start)) return { status: 'blocked', reason: 'The cache did not accept the cargo from here. Try another tile beside it.' }
+      const queue: Array<{ pos: TilePoint; facing: RoverDir; path: RoverDir[] }> = [{ pos: { x: start.x, y: start.y }, facing: sim.rover.facing as RoverDir, path: [] }]
+      const seen = new Set<string>([`${start.x},${start.y},${sim.rover.facing}`])
+      while (queue.length) {
+        const state = queue.shift()!
+        if (state.path.length >= 8) continue
+        for (const step of PLACEMENT_STEPS) {
+          const next = { x: state.pos.x + step.dx, y: state.pos.y + step.dy }
+          if (!sim.world.inBounds(next.x, next.y) || !sim.world.isSolid(next.x, next.y)) continue
+          if (sim.structures.some(part => part.pos.x === next.x && part.pos.y === next.y)) continue
+          if (Math.abs(sim.world.height(next.x, next.y) - sim.world.height(state.pos.x, state.pos.y)) > 1) continue
+          const key = `${next.x},${next.y},${step.dir}`
+          if (seen.has(key)) continue
+          seen.add(key)
+          const path = [...state.path, step.dir]
+          if (nearCache(next)) {
+            const dir = path[0]
+            if (game.move(dir)) return { status: 'moving', dir, label: placementLabel(dir) }
+          }
+          queue.push({ pos: next, facing: step.dir, path })
+        }
+      }
+      return { status: 'blocked', reason: 'Move the rover beside the cache, then store cargo.' }
+    },
+    tileScreenPosition: (x, y) => {
+      const game = gameRef.current
+      const renderer = game?.renderer as unknown as {
+        toView?: (x: number, y: number) => { x: number; y: number }
+        viewToScreen?: (u: number, v: number) => { x: number; y: number }
+        surfaceZ?: (x: number, y: number) => number
+      } | undefined
+      if (!game || !renderer?.toView) return null
+      const view = renderer.toView(x, y)
+      if (typeof renderer.viewToScreen === 'function') {
+        const screen = renderer.viewToScreen(view.x + 0.5, view.y + 0.5)
+        return { x: screen.x, y: screen.y }
+      }
+      const project = projectRef.current
+      if (!project) return null
+      const z = typeof renderer.surfaceZ === 'function' ? renderer.surfaceZ(x, y) : game.sim.world.height(x, y)
+      const p = project(view.x, view.y, z)
+      const screen = game.camera.toScreen(p.sx, p.sy)
+      return { x: screen.x, y: screen.y }
+    },
+    facedTile: () => {
+      const game = gameRef.current
+      return game ? plannedFacedTile(game.sim.rover.pos, game.sim.rover.facing as RoverDir) : null
+    },
+    landingSite: () => {
+      const site = gameRef.current?.sim.landingSite
+      return site ? { x: site.x, y: site.y } : null
+    },
     currentOrder: () => {
       const order = gameRef.current?.currentOrder()
       return order ? { type: order.type, pos: { x: order.pos.x, y: order.pos.y } } : null
@@ -410,7 +560,12 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
       if (!game) return null
       const r = game.sim.rover
       const capacity = r.stats.batteryCapacity > 0 ? r.stats.batteryCapacity : 1
-      return { x: r.pos.x, y: r.pos.y, moving: r.moveFrom !== null, battery: Math.max(0, Math.min(1, r.battery / capacity)), cargoUsed: r.cargoUsed, cargoCapacity: r.stats.cargoCapacity }
+      return {
+        x: r.pos.x, y: r.pos.y, facing: r.facing as 0 | 1 | 2 | 3,
+        moving: r.moveFrom !== null, mining: r.mining !== null,
+        battery: Math.max(0, Math.min(1, r.battery / capacity)), cargoUsed: r.cargoUsed, cargoCapacity: r.stats.cargoCapacity,
+        cargo: { ...r.cargo }, daylight: game.sim.daylight() > 0,
+      }
     },
     onBlocked: handler => {
       const game = gameRef.current
@@ -442,6 +597,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     let unbindRoutePointer: (() => void) | null = null
     let unbindPhoto: (() => void) | null = null
     let unbindDiscovery: (() => void) | null = null
+    let unbindBuildFailure: (() => void) | null = null
     let disposed = false
     let fieldIdentity: SolarFieldIdentity | undefined
 
@@ -473,7 +629,14 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
       let state: MissionState | null
       try { state = snapshot() } catch (error) { return Promise.reject(error) }
       if (!state) return Promise.resolve(null)
-      const pending = adapter.saveMission(state, roverName ?? 'Rover').then(() => state)
+      callbacksRef.current.onSaveState?.({ status: 'saving' })
+      const pending = adapter.saveMission(state, roverName ?? 'Rover').then(
+        () => { callbacksRef.current.onSaveState?.({ status: 'saved' }); return state },
+        error => {
+          callbacksRef.current.onSaveState?.({ status: 'error', error: error instanceof Error ? error.message : 'Could not save the field' })
+          throw error
+        },
+      )
       pendingSavesRef.current.add(pending)
       void pending.then(() => pendingSavesRef.current.delete(pending), () => pendingSavesRef.current.delete(pending))
       return pending
@@ -499,6 +662,8 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         // palette must exist before a saved mission referencing them resumes.
         registerLandnamSandbox(engine)
         installLandnamStructureGlyphs(engine)
+        projectRef.current = engine.project as typeof projectRef.current
+        const gridPatchFresh = installFieldPresentation(engine as unknown as Parameters<typeof installFieldPresentation>[0])
         if (rover?.id === 'field-probe') installFieldProbeGlyph(engine)
         const currentTarget = targetRef.current
         const catalogBody = currentTarget
@@ -649,6 +814,13 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           if (notification) void scheduleLandnamPush(notification).catch(reportError)
         }
         unbindHostEvents = bindTakeonHostEvents(mounted.game.events, handleHostEvent)
+        unbindBuildFailure = mounted.game.events.on('buildFailed', payload => {
+          const reason = (payload as { reason?: unknown } | undefined)?.reason
+          lastBuildFailureRef.current = { reason: typeof reason === 'string' && reason ? reason : 'The build was refused' }
+        })
+        if (gridPatchFresh) {
+          (mounted.game.renderer as unknown as { terrainLayer?: { invalidateAll?: () => void } }).terrainLayer?.invalidateAll?.()
+        }
         unbindStateChanged = mounted.game.events.on('stateChanged', () => {
           callbacksRef.current.onRouteChange?.(mounted?.game.plannedRoute().length ?? 0)
           if (saveTimer) clearTimeout(saveTimer)
@@ -767,6 +939,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
       resizeObserver?.disconnect()
       document.removeEventListener('visibilitychange', syncVisibility)
       unbindHostEvents?.()
+      unbindBuildFailure?.()
       unbindStateChanged?.()
       unbindRoutePointer?.()
       unbindPhoto?.()

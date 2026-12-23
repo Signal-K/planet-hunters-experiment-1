@@ -1,6 +1,6 @@
 import type { MissionState } from '@takeon/engine'
 import { describe, expect, it } from 'vitest'
-import { applyGuestParts, guestDeliveryRunId, GuestSolarFieldSync } from './GuestSolarFieldSync'
+import { applyGuestParts, clearGuestFieldStorage, guestDeliveryRunId, guestFieldPrefix, GuestSolarFieldSync } from './GuestSolarFieldSync'
 
 const state = {
   id: 'solar:moon:east',
@@ -39,7 +39,10 @@ describe('guest solar construction deliveries', () => {
     await reopened.saveMission({ ...state, rover: saved!.rover, coreSnapshot: saved!.coreSnapshot }, 'Mule')
     await reopened.receiveParts(state.id, 'run-1', { silicon: 4 })
     expect((await first.loadMission(state.id))?.rover.cargoUsed).toBe(4)
-    expect([...data.keys()]).toEqual([expect.stringMatching(/^landnam-stage-guest-solar-v1:/)])
+    // The scope key plus this journey's field keys live under the guest prefix.
+    expect([...data.keys()]).toHaveLength(2)
+    expect([...data.keys()].every(key => key.startsWith('landnam-stage-guest-solar-v1:'))).toBe(true)
+    expect([...data.keys()]).toContain('landnam-stage-guest-solar-v1:scope')
   })
 
   it('preserves existing run receipts and distinguishes repeat flights of the same plan', () => {
@@ -64,5 +67,72 @@ describe('guest solar construction deliveries', () => {
     expect(() => applyGuestParts({ ...state, id: 'solar:mars:east' }, 'run-2', { silicon: 4 })).toThrow('landing site')
     expect(() => applyGuestParts(state, 'run-2', { silicon: 9 })).toThrow('enough room')
     expect(state.rover.cargo).toEqual({})
+  })
+
+  it('refuses the full kit when the site hold already has stock', () => {
+    const kit = { aluminium: 4, silicon: 4, nickel: 2 }
+    const occupied = {
+      ...state,
+      rover: { ...state.rover, cargo: { silica: 4 }, cargoUsed: 4, stats: { cargoCapacity: 10 } },
+    } as unknown as MissionState
+    expect(() => applyGuestParts(occupied, 'run-kit-busy', kit)).toThrow('enough room')
+    expect(occupied.rover.cargo).toEqual({ silica: 4 })
+  })
+
+  it('gives a new guest journey its own field scope and keeps destinations isolated', async () => {
+    const makeStorage = () => {
+      const data = new Map<string, string>()
+      return {
+        storage: {
+          get length() { return data.size },
+          clear: () => data.clear(),
+          key: (n: number) => [...data.keys()][n] ?? null,
+          removeItem: (k: string) => { data.delete(k) },
+          getItem: (k: string) => data.get(k) ?? null,
+          setItem: (k: string, v: string) => { data.set(k, v) },
+        } as Storage,
+        data,
+      }
+    }
+    const first = makeStorage()
+    const journeyOne = new GuestSolarFieldSync(first.storage)
+    const prefixOne = guestFieldPrefix(first.storage)
+    await journeyOne.saveMission(state, 'Mule')
+    await journeyOne.receiveParts(state.id, 'run-one', { silicon: 4 })
+    expect((await journeyOne.loadMission(state.id))?.rover.cargo).toEqual({ silica: 4 })
+
+    // A fresh guest journey clears the old field namespace and construction
+    // resume flags; unrelated keys stay untouched.
+    first.storage.setItem('landnam:outpost-auto:solar:moon:prime', '1')
+    first.storage.setItem('unrelated-key', 'keep')
+    clearGuestFieldStorage(first.storage)
+    expect(first.storage.getItem('landnam:outpost-auto:solar:moon:prime')).toBeNull()
+    expect(first.storage.getItem('unrelated-key')).toBe('keep')
+    const journeyTwo = new GuestSolarFieldSync(first.storage)
+    const prefixTwo = guestFieldPrefix(first.storage)
+    expect(prefixTwo).not.toBe(prefixOne)
+    expect(await journeyTwo.loadMission(state.id)).toBeNull()
+    await journeyTwo.saveMission(state, 'Mule')
+    expect(await journeyTwo.recoverParts(state.id, 'run-one', { silicon: 4 })).toBeNull()
+    await journeyTwo.receiveParts(state.id, 'run-two', { silicon: 4 })
+    expect((await journeyTwo.loadMission(state.id))?.rover.cargo).toEqual({ silica: 4 })
+
+    // Different destinations never share a field, even under the same site suffix.
+    const marsState = {
+      ...state,
+      id: 'solar:mars:east',
+      coreSnapshot: JSON.stringify({ ...JSON.parse(state.coreSnapshot!), landnamTerrain: { kind: 'solar', version: 1, bodyId: 'mars', zone: 'east', seed: 42 } }),
+    } as unknown as MissionState
+    await journeyTwo.saveMission(marsState, 'Mule')
+    expect((await journeyTwo.loadMission(state.id))?.rover.cargo).toEqual({ silica: 4 })
+    expect((await journeyTwo.loadMission(marsState.id))?.rover.cargo).toEqual({})
+    await expect(journeyTwo.receiveParts('solar:mars:prime', 'run-wrong-zone', { silicon: 4 })).rejects.toThrow('not ready')
+    await expect(journeyTwo.recoverParts(state.id, 'run-two', { silicon: 4 })).resolves.toEqual({ silicon: 4 })
+    await expect(journeyTwo.recoverParts(marsState.id, 'run-two', { silicon: 4 })).resolves.toBeNull()
+
+    // A field saved under a site id with another destination's identity is refused.
+    const swapped = { ...marsState, id: 'solar:mars:east' }
+    await journeyTwo.saveMission({ ...swapped, id: 'solar:moon:east', coreSnapshot: marsState.coreSnapshot }, 'Mule')
+    await expect(journeyTwo.recoverParts('solar:moon:east', 'run-x', { silicon: 4 })).rejects.toThrow('belongs to another location')
   })
 })

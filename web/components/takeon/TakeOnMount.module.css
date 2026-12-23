@@ -19,7 +19,12 @@
 
 .error {
   position: absolute;
-  inset: auto var(--ln-s-4) var(--ln-s-4);
+  top: clamp(84px, 15%, 150px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 24px));
+  box-sizing: border-box;
+  z-index: 4;
   margin: 0;
   padding: var(--ln-s-3);
   border: 1px solid var(--ln-crit);
