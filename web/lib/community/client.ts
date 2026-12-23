@@ -70,11 +70,32 @@ async function communityPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 /** SSL-746: the player's own consensus requests and the queue of others' work to review. */
+export function fetchConsensus(): Promise<ConsensusOverview> {
+  return communityFetch('/consensus')
+}
 
+/** Ask the community to check one of the player's own classifications. */
+export function requestConsensus(project: ConsensusProject, subjectId: string, readout: ConsensusReadout): Promise<{ request: ConsensusRequest }> {
+  return communityPost('/consensus/request', { project, subjectId, readout })
+}
 
 /** Sends the reviewer's own readout and gets the requester's back. Never queued: it needs the answer now. */
+export function revealConsensus(request: string, readout: ConsensusReadout): Promise<{ request: { id: string; project: ConsensusProject; subjectId: string; readout: ConsensusReadout } }> {
+  return communityPost('/consensus/reveal', { request, readout })
+}
 
 export type ConsensusVoteResult = { kind: 'saved' } | { kind: 'queued' }
 
 /** A verdict waits in the offline outbox when the network is down; the last one sent counts. */
+export async function castConsensusVote(request: string, verdict: ConsensusVerdict, reason?: string): Promise<ConsensusVoteResult> {
+  const body = { request, verdict, reason: reason ?? '' }
+  try {
+    await communityPost('/consensus/vote', body)
+    return { kind: 'saved' }
+  } catch (error) {
+    if (error instanceof CommunityApiError && error.status !== 401 && error.status !== 403 && error.status < 502) throw error
+    queueCommunityPost('/consensus/vote', body)
+    return { kind: 'queued' }
+  }
+}
 

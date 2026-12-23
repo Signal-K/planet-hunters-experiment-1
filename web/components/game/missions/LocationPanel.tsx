@@ -13,6 +13,7 @@ import { flybyComplete, locationScanned } from '@/lib/systems/SurveyScanSystem'
 import { hasOutpostAtTarget, outpostsForPlayer } from '@/lib/systems/MiningSettlementSystem'
 import { workshopPartPrice } from '@/lib/launchpad/workshop'
 import { moonParent } from '@/lib/solar-moons'
+import { formatCompletedRunDate, type CompletedRunKind, type LocationCompletedRun } from '@/lib/location-missions'
 import { MapGlobe, MissionGlyph, ProgramStepFallback, STEP_STATE_LABEL, StepGlyph, shortName, remaining } from './mission-board-bits'
 import panel from './LocationPanel.module.css'
 
@@ -115,7 +116,8 @@ export interface LocationPanelProps {
   selectedOrbiterStep?: ProgramStep
   selectedLanderStep?: ProgramStep
   programSteps: ProgramStep[]
-  completedProgramSteps: ProgramStep[]
+  completedRuns: LocationCompletedRun[]
+  orbitalProbe: { deployedAt: number | null; rewardXp: number } | null
   agencyCards: MissionRelayCardModel[]
   displayedClientCards: Array<{ item: MissionRelayCardModel; count: number }>
   blockedHere: BlockedOffer[]
@@ -149,7 +151,7 @@ export function LocationPanel({
   landerUnlocked, landerFitted, landedAtLocation, landingRecorded, standaloneLandingRecorded, legacyLandingRecorded,
   siteLanding, partsDelivered, outpostBuilt, pickedReachable, scanInProgressHere, scanLaunched,
   agencyRocketName, agencyOrbitReach, resumeOtherMission, alternateLandingTarget, alternateLandingCharted,
-  selectedFlybyStep, selectedOrbiterStep, selectedLanderStep, programSteps, completedProgramSteps,
+  selectedFlybyStep, selectedOrbiterStep, selectedLanderStep, programSteps, completedRuns, orbitalProbe,
   agencyCards, displayedClientCards, blockedHere, structuresHere, canPlanFreeFlight, tutorialBlocked,
   outpostQuote, now, anomalyNow, constructionPanel, miningSettlementPanel, planner,
   onBackToMap, onChooseLocationTarget, onClearSourceMineral, onAccept, onPickTarget, onScanTarget,
@@ -171,6 +173,14 @@ export function LocationPanel({
       : !surfaceReady ? (selectedFlybyStep && !flybyDone ? 'flyby' : 'orbiter')
         : outpostHere || siteLanding || landedAtLocation || standaloneLandingRecorded ? 'outpost'
           : 'lander'
+  const runStage = (kind: CompletedRunKind): StageKind => kind === 'flyby' ? 'flyby' : kind === 'orbiter' ? 'orbiter' : kind === 'lander' ? 'lander' : 'scan'
+  const focusObject = (anchor: string) => {
+    const node = typeof document === 'undefined' ? null : document.getElementById(anchor)
+    if (!node) return
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    node.scrollIntoView?.({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    node.focus?.({ preventScroll: true })
+  }
   const workshopPrice = formatCurrency(workshopPartPrice('lander-module-t1', player), { compact: true })
   const workshopCostDue = !!picked && !resumeOtherMission && selectedLocationScanned && surfaceReady && !surfaceUnsupported
     && landerUnlocked && !landerFitted && !outpostHere && !landedAtLocation && !standaloneLandingRecorded && !siteLanding
@@ -265,6 +275,11 @@ export function LocationPanel({
           {outpostQuote?.issues.length && surfaceReady && !surfaceUnsupported && landerFitted ? <p className={panel.requirement} data-testid="location-plan-requirement">Flight check: {outpostQuote.issues[0]}</p> : null}
         </div>
       </section>
+      {orbitalProbe && <section id="location-orbital-probe" tabIndex={-1} className={panel.subpanel} aria-label="Orbital probe" data-testid="location-orbital-probe">
+        <h3>Orbital probe · {locationName}</h3>
+        <p>Orbital insertion probe in stable orbit{orbitalProbe.deployedAt != null ? ` since ${formatCompletedRunDate(orbitalProbe.deployedAt)}` : ''}.</p>
+        {orbitalProbe.rewardXp > 0 && <p className={panel.probeXp}>Research +{orbitalProbe.rewardXp} XP</p>}
+      </section>}
       {constructionPanel}
       {miningSettlementPanel}
       {structuresHere.length > 0 && <section className={panel.subpanel} data-testid="location-structures">
@@ -291,7 +306,24 @@ export function LocationPanel({
           <span className={panel.freeArrow} aria-hidden="true">→</span>
         </span>
       </button>}
-      {completedProgramSteps.length > 0 && <details className={panel.more} data-testid="location-mission-history"><summary>Completed here · {completedProgramSteps.length}</summary><ul>{completedProgramSteps.map(step => <li key={step.id}>{step.title}</li>)}</ul></details>}
+      {completedRuns.length > 0 && <details className={panel.more} data-testid="location-mission-history"><summary>Completed here · {completedRuns.length}</summary>
+        <ol className={panel.completedRuns}>
+          {completedRuns.map(run => <li key={run.key} className={panel.completedRun} data-testid={`location-completed-run-${run.id}`} data-kind={run.kind}>
+            <span className={panel.runBadge} data-kind={run.kind}><StageGlyph kind={runStage(run.kind)} /><span>{run.kindLabel}</span></span>
+            <div className={panel.runBody}>
+              <strong>{run.title}</strong>
+              <span className={panel.runMeta}>
+                {run.completedAt != null
+                  ? <time dateTime={new Date(run.completedAt).toISOString()}>{formatCompletedRunDate(run.completedAt)}</time>
+                  : <span>Date not recorded</span>}
+                {run.rewardXp > 0 && <span className={panel.runXp}>Research +{run.rewardXp} XP</span>}
+              </span>
+              {run.outcome && <small>{run.outcome}</small>}
+            </div>
+            {run.object && <button type="button" className="ln-btn ln-btn--secondary" data-testid={`location-revisit-${run.object.kind}-${run.id}`} onClick={() => focusObject(run.object!.anchor)}>{run.object.label}</button>}
+          </li>)}
+        </ol>
+      </details>}
       {(otherMissionCount + blockedHere.length) > 0 && <section className={panel.more} data-testid="location-other-missions">
         <h3 className={panel.moreTitle}>Other missions <span className={panel.countPill}>{otherMissionCount}</span></h3>
         <div className={panel.moreBody}>

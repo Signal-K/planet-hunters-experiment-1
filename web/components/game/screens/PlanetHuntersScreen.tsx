@@ -7,14 +7,26 @@ import type { TessCandidate, TessVerdict, TransitRange } from '@/lib/data'
 import type { LightcurvePoint } from '@/components/game/LightcurvePlot'
 import { TRAINING_TESS_CANDIDATE } from '@/lib/visual-fixtures'
 import { pbShared } from '@/lib/pb'
-import { fetchReviewableTessCandidates } from '@/lib/tess-subjects'
+import { fetchReviewableTessCandidates, fetchTessCandidate } from '@/lib/tess-subjects'
 import { useHelp } from '@/components/ui/useHelp'
+import { revealConsensus } from '@/lib/community/client'
+import {
+  consensusRequestFor,
+  PROJECT_LABEL,
+  stateLabel,
+  tessConsensusReadout,
+  type ConsensusQueueItem,
+  type ConsensusReadout,
+  type ConsensusVerdict,
+} from '@/lib/community/consensus'
+import { useConsensus } from '@/lib/community/useConsensus'
 import {
   cleanTransitRanges,
   isPracticeSubjectId,
   planetHunterCandidates,
   planetHunterReceipt,
   planetHunterSectors,
+  planetHunterSkyCoverage,
   planetHunterWeeklyAim,
   planetHuntersTelescopeOwned,
   planetHuntersUnlocked,
@@ -23,7 +35,7 @@ import {
   type PlanetHunterSubmitStatus,
 } from '@/lib/planet-hunters'
 import { weeklyResearchSummary, type ResearchReceiptStatus } from '@/lib/research/weekly'
-import { formatDec, formatRa } from '@/lib/research/sky-map'
+import { formatDec, formatRa, scanFieldIds } from '@/lib/research/sky-map'
 import OrbitalScene, { type OrbitSceneMode } from './planet-hunters/OrbitalScene'
 import ScopePlot, { PLOT_PAD, PLOT_W, VIEW_W, boundsFor } from './planet-hunters/ScopePlot'
 import SkySurvey from './planet-hunters/SkySurvey'
@@ -116,6 +128,134 @@ function subjectName(subjectId: string, known: ReadonlyMap<string, string>): str
   return known.get(subjectId) ?? subjectId
 }
 
+interface ReviewTarget {
+  requestId: string
+  subjectId: string
+}
+
+/** A reviewer who has submitted their own run and is ready to compare readouts. */
+interface PendingConsensusReview {
+  requestId: string
+  subjectId: string
+  ownReadout: ConsensusReadout
+}
+
+function ReadoutColumn({ title, readout, testId }: { title: string; readout: ConsensusReadout; testId: string }) {
+  return (
+    <div className={styles.compareCol} data-testid={testId}>
+      <h3>{title}</h3>
+      {readout.rows.map((row, index) => (
+        <div className={styles.compareRow} key={`${row.label}-${index}`}>
+          <b>{row.label}</b>
+          <span>{row.value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** The reviewer's own readout beside the requester's, then Support, Dispute or Unsure. */
+function ConsensusCompare({
+  pending,
+  problem,
+  queued,
+  vote,
+  onFinish,
+}: {
+  pending: PendingConsensusReview
+  problem: string | null
+  queued: boolean
+  vote: (requestId: string, verdict: ConsensusVerdict, reason?: string) => Promise<boolean>
+  onFinish: () => void
+}) {
+  const [theirs, setTheirs] = useState<ConsensusReadout | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [disputing, setDisputing] = useState(false)
+  const [reason, setReason] = useState('')
+  const [sending, setSending] = useState(false)
+
+  useEffect(() => {
+    let live = true
+    setFailed(false)
+    setTheirs(null)
+    revealConsensus(pending.requestId, pending.ownReadout)
+      .then(res => { if (live) setTheirs(res.request.readout) })
+      .catch(() => { if (live) setFailed(true) })
+    return () => { live = false }
+  }, [pending, attempt])
+
+  const send = async (verdict: ConsensusVerdict) => {
+    if (sending) return
+    setSending(true)
+    const ok = await vote(pending.requestId, verdict, verdict === 'dispute' ? reason : undefined)
+    setSending(false)
+    if (ok) onFinish()
+  }
+
+  if (failed) {
+    return (
+      <div className={styles.consensusCompare} data-testid="ph-consensus-compare-failed">
+        <span className={styles.scopeKicker}>Consensus review</span>
+        <h3>Could not open the other readout</h3>
+        <p className={styles.logReason}>Check your connection and try again.</p>
+        <div className={styles.consensusKeys}>
+          <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-consensus-retry" onClick={() => setAttempt(value => value + 1)}>Try again</button>
+          <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="ph-consensus-back" onClick={onFinish}>Back to logbook</button>
+        </div>
+      </div>
+    )
+  }
+  if (!theirs) {
+    return (
+      <div className={styles.consensusCompare} data-testid="ph-consensus-compare-loading">
+        <span className={styles.scopeKicker}>Consensus review</span>
+        <p className={styles.logReason} role="status">Opening their readout…</p>
+      </div>
+    )
+  }
+  return (
+    <section className={styles.consensusCompare} data-testid="ph-consensus-compare" aria-label="Consensus review">
+      <div className={styles.boardHead}>
+        <div>
+          <span className={styles.scopeKicker}>Consensus review · {PROJECT_LABEL.tess}</span>
+          <h3>Compare your run with theirs</h3>
+        </div>
+      </div>
+      <div className={styles.compareGrid}>
+        <ReadoutColumn title="Yours" readout={pending.ownReadout} testId="ph-consensus-yours" />
+        <ReadoutColumn title="Theirs" readout={theirs} testId="ph-consensus-theirs" />
+      </div>
+      {disputing ? (
+        <>
+          <textarea
+            className={styles.consensusReason}
+            data-testid="ph-consensus-reason"
+            aria-label="Why do you dispute it?"
+            placeholder="Why do you dispute it?"
+            maxLength={400}
+            value={reason}
+            onChange={event => setReason(event.target.value)}
+          />
+          <div className={styles.consensusKeys}>
+            <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="ph-consensus-dispute-back" disabled={sending} onClick={() => setDisputing(false)}>Back</button>
+            <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-consensus-send-dispute" disabled={sending || reason.trim().length < 3} onClick={() => void send('dispute')}>Send dispute</button>
+          </div>
+        </>
+      ) : (
+        <div className={styles.consensusKeys}>
+          <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="ph-consensus-support" disabled={sending} onClick={() => void send('support')}>Support</button>
+          <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="ph-consensus-dispute" disabled={sending} onClick={() => setDisputing(true)}>Dispute</button>
+          <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="ph-consensus-unsure" disabled={sending} onClick={() => void send('unsure')}>Unsure</button>
+        </div>
+      )}
+      {problem && <p className={styles.consensusProblem} role="alert">{problem}</p>}
+      <p className={styles.boardNote}>Reviewers never see a running count. Support agrees with their answer; Dispute needs a short reason; Unsure skips this request.</p>
+      {!disputing && <button type="button" className={styles.logLink} data-testid="ph-consensus-back" onClick={onFinish}>Back to logbook</button>}
+    </section>
+  )
+}
+
 function StatusChip({ record, subjectId }: { record: ReturnType<typeof planetHunterReceipt>; subjectId: string }) {
   if (isPracticeSubjectId(subjectId)) {
     return <span className={`${styles.chip} ${styles.chipPractice}`} data-testid={`ph-history-status-${subjectId}`}>Practice · no science credit</span>
@@ -151,6 +291,12 @@ export default function PlanetHuntersScreen({
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<SubmitResultView | null>(null)
   const [sharedUserId, setSharedUserId] = useState<string | null>(null)
+  const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null)
+  const [reviewCandidate, setReviewCandidate] = useState<TessCandidate | null>(null)
+  const [reviewLoad, setReviewLoad] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [reviewToken, setReviewToken] = useState(0)
+  const [pendingReview, setPendingReview] = useState<PendingConsensusReview | null>(null)
+  const [askingSubject, setAskingSubject] = useState<string | null>(null)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const dragStartRef = useRef<number | null>(null)
   const screenRef = useRef<HTMLElement | null>(null)
@@ -164,6 +310,7 @@ export default function PlanetHuntersScreen({
 
   const unlocked = planetHuntersUnlocked(player)
   const telescopeOwned = planetHuntersTelescopeOwned(player)
+  const consensus = useConsensus(panel === 'history')
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -241,6 +388,47 @@ export default function PlanetHuntersScreen({
     return () => { alive = false }
   }, [unlocked, telescopeOwned, visualCandidate, feedToken])
 
+  // SSL-746: a review run opens the requested subject in the scope. Use the feed
+  // copy when it is there, otherwise load the one shared subject by id.
+  useEffect(() => {
+    if (!reviewTarget) {
+      setReviewCandidate(null)
+      setReviewLoad('idle')
+      return
+    }
+    const inFeed = candidates.find(candidate => candidate.id === reviewTarget.subjectId)
+    if (inFeed) {
+      setReviewCandidate(inFeed)
+      setReviewLoad('ready')
+      return
+    }
+    let alive = true
+    setReviewLoad('loading')
+    fetchTessCandidate(reviewTarget.subjectId)
+      .then(candidate => {
+        if (!alive) return
+        if (candidate) {
+          setReviewCandidate(candidate)
+          setReviewLoad('ready')
+        } else {
+          setReviewCandidate(null)
+          setReviewLoad('error')
+        }
+      })
+      .catch(() => { if (alive) setReviewLoad('error') })
+    return () => { alive = false }
+  }, [reviewTarget, candidates, reviewToken])
+
+  // Bring the scope or the compare panel into view and focus it when the review step changes.
+  useEffect(() => {
+    if (!reviewTarget && !pendingReview) return
+    const timer = window.setTimeout(() => {
+      screenRef.current?.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      displayRef.current?.focus({ preventScroll: true })
+    }, 60)
+    return () => window.clearTimeout(timer)
+  }, [reviewTarget, pendingReview])
+
   const practiceCurve = useMemo(() => syntheticLightcurve(TRAINING_TESS_CANDIDATE.id, {
     periodDays: TRAINING_TESS_CANDIDATE.periodDays,
     transitEpoch: TRAINING_TESS_CANDIDATE.transitEpoch,
@@ -263,17 +451,20 @@ export default function PlanetHuntersScreen({
     const map = new Map<string, string>()
     for (const candidate of candidates) map.set(candidate.id, candidateLabel(candidate))
     if (visualCandidate) map.set(visualCandidate.id, candidateLabel(visualCandidate))
+    if (reviewCandidate) map.set(reviewCandidate.id, candidateLabel(reviewCandidate))
     return map
-  }, [candidates, visualCandidate])
+  }, [candidates, visualCandidate, reviewCandidate])
 
   const trainingRecord = player.tessClassifications?.[TRAINING_TESS_CANDIDATE.id]
-  const currentCandidate = practiceMode ? TRAINING_TESS_CANDIDATE : remaining[0] ?? null
+  const reviewing = reviewTarget != null
+  const currentCandidate = practiceMode ? TRAINING_TESS_CANDIDATE : reviewTarget ? reviewCandidate : remaining[0] ?? null
   const points = useMemo<LightcurvePoint[] | undefined>(() => {
     if (!currentCandidate) return undefined
     if (practiceMode) return practiceCurve
+    if (reviewing) return reviewCandidate?.lightcurvePoints
     if (visualCandidate && currentCandidate.id === visualCandidate.id) return visualCurve
     return currentCandidate.lightcurvePoints
-  }, [currentCandidate, practiceMode, practiceCurve, visualCandidate, visualCurve])
+  }, [currentCandidate, practiceMode, practiceCurve, reviewing, reviewCandidate, visualCandidate, visualCurve])
   const bounds = useMemo(() => boundsFor(points), [points])
   const hasCurve = !!bounds
   const observationLabel = currentCandidate ? (practiceMode ? `Practice sample · ${currentCandidate.toi}` : candidateLabel(currentCandidate)) : ''
@@ -293,6 +484,8 @@ export default function PlanetHuntersScreen({
   // Landmark sky sectors for the aiming panel, ordered by right ascension, with
   // scan state from the player's lasting sky map.
   const sectors = useMemo(() => planetHunterSectors(player.skyMap), [player.skyMap])
+  const skyCoverage = useMemo(() => planetHunterSkyCoverage(player.skyMap), [player.skyMap])
+  const weeklyScanTotal = weeklyAim ? scanFieldIds(weeklyAim.aim).length : 0
   const scannedCount = sectors.filter(sector => sector.scanned).length
   const patchName = weeklyAim?.name ?? null
   const patchSeed = practiceMode ? 'training-field' : weeklyAim?.seed ?? `week-${summary.week}`
@@ -449,6 +642,21 @@ export default function PlanetHuntersScreen({
     const verdict = pendingVerdict
     try {
       const response = await onClassify(subjectId, verdict, ranges)
+      // A review run moves straight to the side-by-side compare after the reviewer's own verdict lands.
+      if (response.ok && reviewTarget && reviewTarget.subjectId === subjectId) {
+        const reviewed = reviewTarget
+        const ownReadout = tessConsensusReadout({ verdict, ranges: cleanTransitRanges(ranges) }, label)
+        setReviewTarget(null)
+        setReviewCandidate(null)
+        setPendingReview({ requestId: reviewed.requestId, subjectId, ownReadout })
+        setRanges([])
+        setPendingStart(null)
+        setDragCurrent(null)
+        setPendingVerdict(null)
+        setResult(null)
+        setPanel('history')
+        return
+      }
       setResult({
         subjectId,
         label,
@@ -460,8 +668,10 @@ export default function PlanetHuntersScreen({
         setRanges([])
         setPendingStart(null)
         setDragCurrent(null)
+        setPendingVerdict(null)
+      } else {
+        setPendingVerdict(null)
       }
-      setPendingVerdict(null)
     } catch (error) {
       setResult({
         subjectId,
@@ -495,6 +705,44 @@ export default function PlanetHuntersScreen({
     setPracticeMode(false)
   }
 
+  const startReview = (item: ConsensusQueueItem) => {
+    if (item.project !== 'tess') return
+    clearResult()
+    setPracticeMode(false)
+    const existing = player.tessClassifications?.[item.subjectId]
+    if (existing) {
+      const label = knownLabels.get(item.subjectId) ?? subjectName(item.subjectId, knownLabels)
+      setPendingReview({
+        requestId: item.id,
+        subjectId: item.subjectId,
+        ownReadout: tessConsensusReadout({ verdict: existing.verdict, ranges: existing.ranges }, label),
+      })
+      setReviewTarget(null)
+      setPanel('history')
+      return
+    }
+    setPendingReview(null)
+    setReviewTarget({ requestId: item.id, subjectId: item.subjectId })
+    setPanel('classify')
+  }
+
+  const cancelReview = () => {
+    setReviewTarget(null)
+    setReviewCandidate(null)
+    setReviewLoad('idle')
+    setReviewToken(0)
+    clearResult()
+    setPanel('history')
+  }
+
+  const askConsensus = async (record: { subjectId: string; verdict: TessVerdict; ranges?: TransitRange[] }) => {
+    if (askingSubject) return
+    setAskingSubject(record.subjectId)
+    const label = knownLabels.get(record.subjectId) ?? subjectName(record.subjectId, knownLabels)
+    await consensus.ask(record.subjectId, tessConsensusReadout({ verdict: record.verdict, ranges: record.ranges }, label))
+    setAskingSubject(null)
+  }
+
   const openClassifyForAvailable = () => {
     setPanel('classify')
     if (unlocked && !telescopeOwned) onOpenProgram()
@@ -503,7 +751,9 @@ export default function PlanetHuntersScreen({
   const sceneMode: OrbitSceneMode = !unlocked ? 'locked' : practiceMode ? 'practice' : !telescopeOwned ? 'launch' : 'active'
   const practiceDone = practiceMode && !!trainingRecord
   const observationActive = unlocked && (telescopeOwned || practiceMode) && !result
-    && (practiceMode || (aimedThisWeek && feedState === 'ready' && !!currentCandidate))
+    && (practiceMode
+      || (reviewing && reviewLoad === 'ready' && !!reviewCandidate)
+      || (!reviewing && aimedThisWeek && feedState === 'ready' && !!currentCandidate))
   const controlsDisabled = busy || practiceDone
   const showCursor = plotFocused || pendingStart != null || dragCurrent != null
   const pendingRange = pendingStart != null && bounds
@@ -521,6 +771,8 @@ export default function PlanetHuntersScreen({
             <span className={styles.scopeKicker}>
               {practice ? (
                 'Training curve'
+              ) : reviewing ? (
+                'Review run · Shared observation'
               ) : (
                 <>
                   <span className={styles.scopePatch} data-testid="planet-hunters-aim">{patchName}</span>
@@ -646,14 +898,15 @@ export default function PlanetHuntersScreen({
             {openCount > 0 ? `${openCount} unscanned` : 'All scanned'}
           </span>
         </div>
-        <p className={styles.scopePrompt}>Point PH-1 at an unscanned sky sector for this week. Shared anomalies arrive in your feed through the week for you to classify. The aim locks until Monday 00:00 UTC.</p>
+        <p className={styles.scopePrompt}>Point PH-1 at an unscanned sky sector for this week. Each weekly scan maps a 3 by 3 patch of sky fields around the aim, up to 9 fields. Neighbouring patches overlap, so spread your aims across the sky. Shared anomalies arrive in your feed through the week for you to classify. The aim locks until Monday 00:00 UTC.</p>
 
-        <SkySurvey sectors={sectors} onAim={onAim} />
+        <SkySurvey sectors={sectors} fieldsMapped={skyCoverage.mapped} onAim={onAim} />
 
         <p className={styles.aimFootnote}>
           {openCount > 0
             ? `${openCount} unscanned sector${openCount === 1 ? '' : 's'} open. Scanned sectors can be aimed at again for a repeat scan.`
-            : 'All charted sectors are scanned. Pick any sector for a repeat scan.'}
+            : 'All charted sectors are scanned. Pick any sector for a repeat scan.'}{' '}
+          Sky map: {skyCoverage.mapped} of {skyCoverage.total} fields mapped. Each aim adds the fields in its patch that are not mapped yet.
         </p>
       </section>
     )
@@ -716,6 +969,46 @@ export default function PlanetHuntersScreen({
       )
     }
 
+    if (reviewTarget && !practiceMode) {
+      const reviewLabel = reviewCandidate ? candidateLabel(reviewCandidate) : subjectName(reviewTarget.subjectId, knownLabels)
+      return (
+        <div className={styles.scopeStack} data-testid="planet-hunters-review">
+          <div className={styles.simBanner}>
+            <div className={styles.simTape}>
+              <span className={styles.simKicker}>Review for another player</span>
+              <p>Classify {reviewLabel} yourself first. Their readout opens after you submit your own verdict.</p>
+            </div>
+            <button type="button" className={`${styles.key} ${styles.padKey} ${styles.padCream}`} data-testid="planet-hunters-review-cancel" onClick={cancelReview}>
+              <span className={styles.keyLed} aria-hidden="true" />
+              <span className={styles.padKeyText}>
+                <span className={styles.padKeyLabel}>Cancel review</span>
+                <span className={styles.padKeySub}>Back to logbook</span>
+              </span>
+            </button>
+          </div>
+          {reviewLoad === 'loading' && (
+            <section className={`${styles.statusWell} ${styles.statusLoading}`} data-testid="planet-hunters-review-loading">
+              <span className={styles.radar} aria-hidden="true"><i /><i /><i /></span>
+              <p role="status">Loading observation…</p>
+            </section>
+          )}
+          {reviewLoad === 'error' && (
+            <section className={styles.statusWell} data-testid="planet-hunters-review-error">
+              <span className={styles.statusLamp} aria-hidden="true" />
+              <span className={styles.statusKicker}>Observation unavailable</span>
+              <h2>Could not load this observation</h2>
+              <p className={styles.statusMessage}>Check your connection and try again. You can still review other entries.</p>
+              <div className={styles.statusKeys}>
+                <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-review-retry" onClick={() => setReviewToken(token => token + 1)}>Try again</button>
+                <button type="button" className={`${styles.key} ${styles.keySteel}`} data-testid="planet-hunters-review-back" onClick={cancelReview}>Back to logbook</button>
+              </div>
+            </section>
+          )}
+          {reviewLoad === 'ready' && renderObservation(false, false)}
+        </div>
+      )
+    }
+
     if (!aimedThisWeek) return renderAimChooser()
 
     if (feedState === 'loading' || feedState === 'idle') {
@@ -762,7 +1055,7 @@ export default function PlanetHuntersScreen({
   }
 
   const renderDeck = () => {
-    if (!observationActive || !currentCandidate) return null
+    if (panel !== 'classify' || !observationActive || !currentCandidate) return null
     return (
       <div className={styles.deck}>
         {!pendingVerdict && (
@@ -847,48 +1140,150 @@ export default function PlanetHuntersScreen({
     )
   }
 
+  const renderConsensusBoard = () => {
+    const overview = consensus.overview
+    const queue = (overview?.queue ?? []).filter(item => item.project === 'tess')
+    const mine = (overview?.mine ?? []).filter(request => request.project === 'tess')
+    return (
+      <section className={styles.consensusBoard} data-testid="ph-consensus" aria-label="Consensus review">
+        <div className={styles.boardHead}>
+          <div>
+            <span className={styles.scopeKicker}>Consensus</span>
+            <h3>Review other players&apos; entries</h3>
+          </div>
+          {overview && <span className={`${styles.chip} ${styles.chipLegacy}`}>{overview.required} supports to verify</span>}
+        </div>
+        {consensus.problem && <p className={styles.consensusProblem} role="alert" data-testid="ph-consensus-problem">{consensus.problem}</p>}
+        {consensus.queued && <p className={styles.logReason} data-testid="ph-consensus-queued">Your review is queued and will send when you are back online.</p>}
+        {!overview ? (
+          <p className={styles.boardNote} data-testid="ph-consensus-signed-out">Sign in and go online to review other players&apos; entries.</p>
+        ) : (
+          <>
+            <p className={styles.boardNote}>Do the work yourself first. Another player&apos;s readout opens after you submit your own verdict. Reviewers never see a running count.</p>
+            <h4 className={styles.consensusTitle}>Needs review</h4>
+            {queue.length === 0 ? (
+              <p className={styles.logReason} data-testid="ph-consensus-queue-empty">No transit entries are waiting for a review right now.</p>
+            ) : (
+              <ul className={styles.consensusList} data-testid="ph-consensus-queue">
+                {queue.map(item => (
+                  <li key={item.id} className={styles.consensusItem} data-testid={`ph-consensus-item-${item.id}`}>
+                    <div className={styles.consensusText}>
+                      <strong>{knownLabels.get(item.subjectId) ?? subjectName(item.subjectId, knownLabels)}</strong>
+                      <span>{PROJECT_LABEL[item.project]} · {formatUtcDate(Date.parse(item.createdAt))} · {item.revealed ? 'Your run is saved' : 'Your run first'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className={`${styles.key} ${styles.keyGo}`}
+                      data-testid={`ph-consensus-review-${item.id}`}
+                      onClick={() => startReview(item)}
+                    >
+                      {item.revealed ? 'Compare and vote' : 'Review'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <h4 className={styles.consensusTitle}>Your requests</h4>
+            {mine.length === 0 ? (
+              <p className={styles.logReason} data-testid="ph-consensus-mine-empty">You have not asked for consensus yet. Use Ask for review on one of your observations below.</p>
+            ) : (
+              <ul className={styles.consensusList} data-testid="ph-consensus-mine">
+                {mine.map(request => (
+                  <li key={request.id} className={styles.consensusItem} data-state={request.state} data-testid={`ph-consensus-mine-${request.subjectId}`}>
+                    <div className={styles.consensusText}>
+                      <strong>{knownLabels.get(request.subjectId) ?? subjectName(request.subjectId, knownLabels)}</strong>
+                      <span>{stateLabel(request)}{request.unsure > 0 ? ` · ${request.unsure} unsure` : ''}{request.disputes > 0 ? ` · ${request.disputes} dispute${request.disputes === 1 ? '' : 's'}` : ''} · {formatUtcDate(Date.parse(request.createdAt))}</span>
+                      {(request.reviews ?? []).slice(0, 3).map((review, index) => (
+                        <span key={index} className={styles.consensusReviewNote}>{review.verdict === 'support' ? 'Support' : review.verdict === 'dispute' ? 'Dispute' : 'Unsure'}{review.reason ? `: ${review.reason}` : ''}</span>
+                      ))}
+                    </div>
+                    <span className={styles.chip}>{stateLabel(request)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+    )
+  }
+
   const renderHistory = () => (
     <section className={styles.logbook} data-testid="planet-hunters-history">
       <div className={styles.boardHead}>
         <div>
           <span className={styles.scopeKicker}>Observation logbook</span>
-          <h2>Previous observations</h2>
+          <h2>{pendingReview ? 'Consensus review' : 'Previous observations'}</h2>
         </div>
-        <span className={styles.countPlate} data-testid="planet-hunters-history-count">{historyRecords.length}</span>
+        {!pendingReview && <span className={styles.countPlate} data-testid="planet-hunters-history-count">{historyRecords.length}</span>}
       </div>
-      <p className={styles.boardNote}>Every classification is kept, including records saved before the standalone mission returned. Older records stay as legacy entries and are never replaced.</p>
-      {historyRecords.length === 0 ? (
-        <div className={styles.logEmpty}>
-          <p>No classifications yet.</p>
-          <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-start-classifying" onClick={() => setPanel('classify')}>Classify an observation</button>
-        </div>
+      {pendingReview ? (
+        <ConsensusCompare
+          pending={pendingReview}
+          problem={consensus.problem}
+          queued={consensus.queued}
+          vote={consensus.vote}
+          onFinish={() => { setPendingReview(null); consensus.reload() }}
+        />
       ) : (
-        <ol className={styles.logList} data-testid="planet-hunters-history-list">
-          {historyRecords.map(record => {
-            const receipt = planetHunterReceipt(player, record.subjectId)
-            const rangesForRecord = record.ranges ?? []
-            return (
-              <li key={record.subjectId} className={styles.logItem} data-testid={`ph-history-${record.subjectId}`}>
-                <div className={styles.logHead}>
-                  <strong>{subjectName(record.subjectId, knownLabels)}</strong>
-                  <StatusChip record={receipt} subjectId={record.subjectId} />
-                </div>
-                <div className={styles.logMeta}>
-                  <span className={styles.logVerdict}>{VERDICT_LABEL[record.verdict] ?? record.verdict}</span>
-                  <span>{formatUtcDate(record.submittedAt)}</span>
-                  <span>{rangesForRecord.length > 0 ? `${rangesForRecord.length} dip mark${rangesForRecord.length === 1 ? '' : 's'} · ${rangesForRecord.map(range => `${Number(range.x1).toFixed(2)}–${Number(range.x2).toFixed(2)} d`).join(', ')}` : 'No dip marks'}</span>
-                </div>
-                {receipt?.reason && <p className={styles.logReason}>{receipt.reason}</p>}
-                {!receipt && !isPracticeSubjectId(record.subjectId) && (
-                  <p className={styles.logReason}>Legacy classification preserved from before the standalone mission. It still counts in your Mission Log.</p>
-                )}
-                {isPracticeSubjectId(record.subjectId) && (
-                  <p className={styles.logReason}>Practice curve · simulated observation, no science credit.</p>
-                )}
-              </li>
-            )
-          })}
-        </ol>
+        <>
+          {renderConsensusBoard()}
+          <p className={styles.boardNote}>Every classification is kept, including records saved before the standalone mission returned. Older records stay as legacy entries and are never replaced.</p>
+          {historyRecords.length === 0 ? (
+            <div className={styles.logEmpty}>
+              <p>No classifications yet.</p>
+              <button type="button" className={`${styles.key} ${styles.keyGo}`} data-testid="planet-hunters-start-classifying" onClick={() => setPanel('classify')}>Classify an observation</button>
+            </div>
+          ) : (
+            <ol className={styles.logList} data-testid="planet-hunters-history-list">
+              {historyRecords.map(record => {
+                const receipt = planetHunterReceipt(player, record.subjectId)
+                const rangesForRecord = record.ranges ?? []
+                const practiceRecord = isPracticeSubjectId(record.subjectId)
+                const myRequest = consensusRequestFor(consensus.overview, record.subjectId)
+                return (
+                  <li key={record.subjectId} className={styles.logItem} data-testid={`ph-history-${record.subjectId}`}>
+                    <div className={styles.logHead}>
+                      <strong>{subjectName(record.subjectId, knownLabels)}</strong>
+                      <StatusChip record={receipt} subjectId={record.subjectId} />
+                    </div>
+                    <div className={styles.logMeta}>
+                      <span className={styles.logVerdict}>{VERDICT_LABEL[record.verdict] ?? record.verdict}</span>
+                      <span>{formatUtcDate(record.submittedAt)}</span>
+                      <span>{rangesForRecord.length > 0 ? `${rangesForRecord.length} dip mark${rangesForRecord.length === 1 ? '' : 's'} · ${rangesForRecord.map(range => `${Number(range.x1).toFixed(2)}–${Number(range.x2).toFixed(2)} d`).join(', ')}` : 'No dip marks'}</span>
+                    </div>
+                    {receipt?.reason && <p className={styles.logReason}>{receipt.reason}</p>}
+                    {!receipt && !practiceRecord && (
+                      <p className={styles.logReason}>Legacy classification preserved from before the standalone mission. It still counts in your Mission Log.</p>
+                    )}
+                    {practiceRecord && (
+                      <p className={styles.logReason}>Practice curve · simulated observation, no science credit.</p>
+                    )}
+                    {!practiceRecord && (
+                      myRequest ? (
+                        <p className={styles.logReason} data-testid={`ph-consensus-state-${record.subjectId}`}>
+                          Consensus: {stateLabel(myRequest)}{myRequest.disputes > 0 ? ` · ${myRequest.disputes} dispute${myRequest.disputes === 1 ? '' : 's'}` : ''}
+                        </p>
+                      ) : (
+                        <div className={styles.logActions}>
+                          <button
+                            type="button"
+                            className={`${styles.key} ${styles.keySteel}`}
+                            data-testid={`ph-consensus-ask-${record.subjectId}`}
+                            disabled={askingSubject === record.subjectId}
+                            onClick={() => void askConsensus(record)}
+                          >
+                            {askingSubject === record.subjectId ? 'Sending request…' : 'Ask for review'}
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </>
       )}
     </section>
   )
@@ -916,6 +1311,9 @@ export default function PlanetHuntersScreen({
               <h3>{patchName}</h3>
               <p className={styles.skyCoords}>{formatRa(weeklyAim.aim.ra)} · {formatDec(weeklyAim.aim.dec)}</p>
               <p>{weeklyAim.landmark?.note ?? 'A custom patch of sky, locked for this week.'}</p>
+              <p className={styles.counterNote} data-testid="ph-week-scan">
+                Weekly scan maps {weeklyScanTotal} sky fields in the 3 by 3 patch around this aim. Sky map: {skyCoverage.mapped} of {skyCoverage.total} fields mapped.
+              </p>
               <p className={styles.counterNote}>
                 PH-1 stays pointed here until Monday 00:00 UTC. Open anomalies in your feed:{' '}
                 {feedState === 'ready' ? remaining.length : feedState === 'loading' || feedState === 'idle' ? 'loading' : 'feed unavailable'}. New shared observations arrive through the week.
@@ -1025,7 +1423,7 @@ export default function PlanetHuntersScreen({
     </section>
   )
 
-  const chooserActive = panel === 'classify' && unlocked && telescopeOwned && !practiceMode && !result && !aimedThisWeek
+  const chooserActive = panel === 'classify' && unlocked && telescopeOwned && !practiceMode && !reviewing && !result && !aimedThisWeek
 
   const lipState = sceneMode === 'locked'
     ? 'SYSTEM LOCKED'

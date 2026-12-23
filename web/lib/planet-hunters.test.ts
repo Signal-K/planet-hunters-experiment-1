@@ -19,6 +19,7 @@ import {
   planetHunterCandidates,
   planetHunterReceipt,
   planetHunterSectors,
+  planetHunterSkyCoverage,
   planetHunterWeeklyAim,
   planetHuntersReceiptId,
   planetHuntersTelescopeOwned,
@@ -90,12 +91,22 @@ describe('sector survey for the aiming panel', () => {
       '19_8': { week: '2026-12-21', instrument: 'transit' },
     })
     const byId = Object.fromEntries(sectors.map(sector => [sector.landmark.id, sector]))
-    expect(byId.pleiades).toMatchObject({ scanned: true, scannedWeek: '2026-12-14' })
-    expect(byId.orion).toMatchObject({ scanned: true, scannedWeek: '2026-12-07' })
-    expect(byId.cygnus).toMatchObject({ scanned: true, scannedWeek: '2026-12-21' })
-    expect(byId.virgo).toMatchObject({ scanned: false, scannedWeek: null })
+    expect(byId.pleiades).toMatchObject({ scanned: true, scannedWeek: '2026-12-14', scanTotal: 9, scanFresh: 8 })
+    expect(byId.orion).toMatchObject({ scanned: true, scannedWeek: '2026-12-07', scanTotal: 9, scanFresh: 8 })
+    expect(byId.cygnus).toMatchObject({ scanned: true, scannedWeek: '2026-12-21', scanTotal: 9, scanFresh: 8 })
+    expect(byId.virgo).toMatchObject({ scanned: false, scannedWeek: null, scanTotal: 9, scanFresh: 9 })
     const far = planetHunterSectors({ '11_0': { week: '2026-12-21', instrument: 'deep-space' } })
     expect(far.every(sector => !sector.scanned)).toBe(true)
+  })
+
+  it('counts mapped fields across the whole sky and ignores bad field ids', () => {
+    expect(planetHunterSkyCoverage(undefined)).toEqual({ mapped: 0, total: 288 })
+    const map = {
+      '3_7': { week: '2026-12-14', instrument: 'transit' as const },
+      '5_5': { week: '2026-12-07', instrument: 'transit' as const },
+      '99_1': { week: '2026-12-07', instrument: 'transit' as const },
+    }
+    expect(planetHunterSkyCoverage(map)).toEqual({ mapped: 2, total: 288 })
   })
 })
 

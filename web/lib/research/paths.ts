@@ -19,7 +19,7 @@ export function pathThisWeek(choice: ResearchPathChoice | undefined, now: number
 }
 
 
-/** A launched telescope is pointed once a week. The lock marks the sky field it falls in on the player's sky map. */
+/** A launched telescope is pointed once a week. The lock scans the 3 by 3 patch of sky fields around the aim onto the player's sky map. */
 export function pointTelescope<T extends { telescopeAim?: TelescopeAim; skyMap?: SkyMap }>(player: T, instrument: InstrumentPointing, now: number, aim?: SkyAim, sector?: string): T {
   const week = weekKey(now)
   const current = player.telescopeAim?.[instrument]

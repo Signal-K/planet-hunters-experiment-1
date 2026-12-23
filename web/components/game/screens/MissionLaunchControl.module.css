@@ -200,11 +200,15 @@
 .rocketKeyRole[data-role='not-needed'] { color: #f0d48b; }
 .rocketKeyRole[data-role='too-small'] { color: #f2a58f; }
 .rocketKey:disabled .rocketKeyRole { color: #f2a58f; }
-.rocketKey[aria-pressed='true'] { opacity: 1; filter: none; background-color: color-mix(in srgb, var(--inst-cyan) 18%, var(--inst-well)); border-color: var(--inst-cyan); }
-.rocketKey[aria-pressed='true'] .rocketKeyHead strong { color: var(--inst-ink); }
-.rocketKey[aria-pressed='true'] .rocketKeyAction { color: var(--inst-cyan); }
-.rocketKey[aria-pressed='true'] .rocketKeyPurpose,
-.rocketKey[aria-pressed='true'] .rocketKeyRole { color: var(--inst-ink); }
+/* The shared .ln-btn pressed rule paints a slate fill with dark ink. The launch
+   cards are dark instrument keys, so the selected card overrides it at a higher
+   specificity: dark fill, cyan edge and accent bar, cream title and copy. */
+button.rocketKey[aria-pressed='true'],
+button.rocketKey[aria-pressed='true']:disabled { opacity: 1; filter: none; background-color: color-mix(in srgb, var(--inst-cyan) 18%, var(--inst-well)); border-color: var(--inst-cyan); box-shadow: inset 3px 0 0 var(--inst-cyan); color: var(--inst-ink); }
+button.rocketKey[aria-pressed='true'] .rocketKeyHead strong { color: var(--inst-ink); }
+button.rocketKey[aria-pressed='true'] .rocketKeyAction { color: var(--inst-cyan); }
+button.rocketKey[aria-pressed='true'] .rocketKeyPurpose,
+button.rocketKey[aria-pressed='true'] .rocketKeyRole { color: var(--inst-ink); }
 .launchCost { flex: 1 0 100%; margin: 0; padding: 6px 8px; color: var(--inst-dim); background: var(--inst-well); font: 600 14px/1.35 var(--ln-font-body); }
 .launchCost strong { color: var(--inst-cyan); }
 .hold {

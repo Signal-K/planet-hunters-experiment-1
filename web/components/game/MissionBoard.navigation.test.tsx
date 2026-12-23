@@ -234,6 +234,56 @@ describe('location mission list', () => {
     act(() => root.unmount())
   })
 
+  it('identifies each completed Mars run with a date, badge, reward and a way back to the probe or landing site', () => {
+    const element = document.createElement('div')
+    const root = createRoot(element)
+    const player = {
+      ...DEFAULT_STATE.player, explorationUnlocked: true, missionsDone: 5, placed: ['launchpad', 'control-station'], agencyUnlocks: ['launch', 'data-hub'],
+      chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } },
+      completedMissions: [
+        { id: 'flyby-mars', title: 'Mars flyby', targetId: 'mars', completedAt: Date.parse('2026-12-20T09:00:00Z'), runId: 'flyby-1', kind: 'program' as const, researchXpAwarded: 12 },
+        { id: 'orbiter-mars', title: 'Mars orbital insertion', targetId: 'mars', completedAt: Date.parse('2026-12-21T10:30:00Z'), runId: 'orbiter-1', kind: 'program' as const, researchXpAwarded: 12 },
+        { id: 'lander-mars', title: 'Mars lander touchdown', targetId: 'mars', completedAt: Date.parse('2026-12-22T11:45:00Z'), runId: 'lander-1', kind: 'program' as const, researchXpAwarded: 12 },
+      ],
+      landedSites: { mars: { landedAt: Date.parse('2026-12-22T11:45:00Z'), zone: 'prime' as const } },
+    }
+    const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 5, player })
+    document.body.appendChild(element)
+    act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
+    const click = (id: string) => act(() => (element.querySelector(`[data-testid="map-node-${id}"]`) as HTMLButtonElement).click())
+    click('mars')
+    try {
+      const history = element.querySelector('[data-testid="location-mission-history"]')
+      expect(history).not.toBeNull()
+      expect(history?.textContent).toContain('Completed here · 3')
+      const flybyRun = element.querySelector('[data-testid="location-completed-run-flyby-mars"]')
+      expect(flybyRun?.textContent).toContain('Flyby')
+      expect(flybyRun?.textContent).toContain('20 Dec 2026')
+      expect(flybyRun?.textContent).toContain('Flyby of Mars completed')
+      expect(flybyRun?.textContent).toContain('Research +12 XP')
+      expect(flybyRun?.querySelector('button')).toBeNull()
+      const orbiterRun = element.querySelector('[data-testid="location-completed-run-orbiter-mars"]')
+      expect(orbiterRun?.textContent).toContain('Orbiter')
+      expect(orbiterRun?.textContent).toContain('21 Dec 2026')
+      expect(orbiterRun?.textContent).toContain('Stable orbit achieved at Mars')
+      const probePanel = element.querySelector('[data-testid="location-orbital-probe"]')
+      expect(probePanel?.textContent).toContain('Orbital probe · Mars')
+      expect(probePanel?.textContent).toContain('21 Dec 2026')
+      const landerRun = element.querySelector('[data-testid="location-completed-run-lander-mars"]')
+      expect(landerRun?.textContent).toContain('Lander')
+      expect(landerRun?.textContent).toContain('22 Dec 2026')
+      expect(landerRun?.textContent).toContain('Lander touchdown recorded at Mars')
+      const probeLink = element.querySelector('[data-testid="location-revisit-probe-orbiter-mars"]') as HTMLButtonElement
+      expect(probeLink.textContent).toContain('View orbital probe')
+      act(() => probeLink.click())
+      expect(document.activeElement).toBe(probePanel)
+      const siteLink = element.querySelector('[data-testid="location-revisit-site-lander-mars"]') as HTMLButtonElement
+      expect(siteLink.textContent).toContain('View landing site')
+      act(() => siteLink.click())
+      expect(document.activeElement?.id).toBe('location-outpost-site')
+    } finally { act(() => root.unmount()); element.remove() }
+  })
+
   it('shows the actual pressure-rated surface lock for Venus', () => {
     const element = document.createElement('div')
     const root = createRoot(element)

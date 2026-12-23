@@ -55,6 +55,41 @@ export const PROJECT_LABEL: Record<ConsensusProject, string> = {
   saturn: 'Saturn storm',
 }
 
+const TESS_VERDICT_TEXT: Record<string, string> = {
+  planet: 'Possible planet',
+  not_planet: 'No transit',
+  unsure: 'Unsure',
+}
+
+/**
+ * The readout a Planet Hunters player shares for their own classification.
+ * It carries only their own work: verdict and dip marks, never the answer key.
+ */
+export function tessConsensusReadout(
+  classification: { verdict: string; ranges?: readonly { x1: number; x2: number }[] },
+  subjectLabel?: string,
+): ConsensusReadout {
+  const verdict = TESS_VERDICT_TEXT[classification.verdict] ?? classification.verdict
+  const ranges = Array.isArray(classification.ranges) ? classification.ranges : []
+  const rows: ConsensusReadout['rows'] = []
+  if (subjectLabel) rows.push({ label: 'Subject', value: subjectLabel })
+  rows.push({ label: 'Verdict', value: verdict })
+  rows.push({ label: 'Dips marked', value: ranges.length === 0 ? 'None' : String(ranges.length) })
+  ranges.forEach((range, index) => {
+    rows.push({ label: `Dip ${index + 1}`, value: `${Number(range.x1).toFixed(2)} to ${Number(range.x2).toFixed(2)} d` })
+  })
+  return { verdict, rows }
+}
+
+/** The player's own consensus request for one subject, if they already asked. */
+export function consensusRequestFor(
+  overview: Pick<ConsensusOverview, 'mine'> | null | undefined,
+  subjectId: string,
+  project: ConsensusProject = 'tess',
+): ConsensusRequest | null {
+  return overview?.mine.find(request => request.project === project && request.subjectId === subjectId) ?? null
+}
+
 export function stateLabel(request: Pick<ConsensusRequest, 'state' | 'supports' | 'disputes' | 'required'>): string {
   if (request.state === 'verified') return 'Verified'
   if (request.state === 'disputed') return 'Disputed'

@@ -36,6 +36,18 @@ export async function fetchReviewableTessCandidates(): Promise<TessCandidate[]> 
     .map(toTessCandidate)
 }
 
+/** One shared TESS subject by id, for reviewing another player's consensus request. */
+export async function fetchTessCandidate(subjectId: string): Promise<TessCandidate | null> {
+  if (!subjectId) return null
+  if (stageFeedOn()) return STAGE_TESS_FEED.find(candidate => candidate.id === subjectId) ?? null
+  try {
+    const record = await pbShared.collection('subjects').getOne(subjectId, { requestKey: null })
+    return toTessCandidate(record)
+  } catch {
+    return null
+  }
+}
+
 /** The signed-in player's own shared subject_classifications rows (list rule: user = auth id). */
 export async function fetchOwnSubjectClassifications(userId: string): Promise<OwnSubjectClassificationRow[]> {
   if (stageFeedOn() || !userId) return []

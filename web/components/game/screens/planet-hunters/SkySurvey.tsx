@@ -3,11 +3,12 @@
 import { useMemo, useRef, useState } from 'react'
 import type React from 'react'
 import type { PlanetHunterSector } from '@/lib/planet-hunters'
-import { formatDec, formatRa } from '@/lib/research/sky-map'
+import { TOTAL_FIELDS, formatDec, formatRa } from '@/lib/research/sky-map'
 import styles from './SkySurvey.module.css'
 
 interface SkySurveyProps {
   sectors: PlanetHunterSector[]
+  fieldsMapped: number
   onAim: (aim: { ra: number; dec: number }) => void
 }
 
@@ -125,7 +126,7 @@ function buildCluster(seedText: string): Cluster {
   return { stars: [hero, ...others], links }
 }
 
-export default function SkySurvey({ sectors, onAim }: SkySurveyProps) {
+export default function SkySurvey({ sectors, fieldsMapped, onAim }: SkySurveyProps) {
   const clusters = useMemo(
     () => Object.fromEntries(sectors.map(sector => [sector.landmark.id, buildCluster(sector.landmark.id)])),
     [sectors],
@@ -206,11 +207,12 @@ export default function SkySurvey({ sectors, onAim }: SkySurveyProps) {
             <i key={sector.landmark.id} data-lit={sector.scanned} aria-hidden="true" />
           ))}
           <span>{scannedCount}/{sectors.length} scanned</span>
+          <span className={styles.fieldCount} data-testid="planet-hunters-aim-fields">{fieldsMapped}/{TOTAL_FIELDS} fields</span>
         </span>
       </div>
 
       <ul className={styles.sectors} aria-label="Sky sectors">
-        {sectors.map(({ landmark, scanned }, index) => {
+        {sectors.map(({ landmark, scanned, scanTotal, scanFresh }, index) => {
           const cluster = clusters[landmark.id]
           const isHot = hot.landmark.id === landmark.id
           return (
@@ -222,7 +224,7 @@ export default function SkySurvey({ sectors, onAim }: SkySurveyProps) {
                 data-testid={`planet-hunters-aim-${landmark.id}`}
                 data-scanned={scanned ? 'true' : 'false'}
                 data-hot={isHot ? 'true' : 'false'}
-                aria-label={`${scanned ? 'Scanned' : 'Open'} sector ${index + 1}: ${landmark.name}, ${formatRa(landmark.ra)}, ${formatDec(landmark.dec)}`}
+                aria-label={`${scanned ? 'Scanned' : 'Open'} sector ${index + 1}: ${landmark.name}, ${formatRa(landmark.ra)}, ${formatDec(landmark.dec)}. Weekly scan covers ${scanTotal} fields, ${scanFresh} new`}
                 onPointerEnter={() => setHotId(landmark.id)}
                 onFocus={() => setHotId(landmark.id)}
                 onClick={() => onAim({ ra: landmark.ra, dec: landmark.dec })}
@@ -277,8 +279,27 @@ export default function SkySurvey({ sectors, onAim }: SkySurveyProps) {
         <strong className={styles.readoutName}>{hot.landmark.name}</strong>
         <span className={styles.readoutMeta}>{formatRa(hot.landmark.ra)} · {formatDec(hot.landmark.dec)}</span>
         <span className={styles.readoutState}>{hot.scanned ? 'Scanned' : 'Open'}</span>
-        <p className={styles.readoutNote}>{hot.scanned ? 'Already charted. Aim here for a repeat scan.' : hot.landmark.note}</p>
-        <p className={styles.readoutHint}>Click or tap a sector to aim PH-1. Arrow keys move the pointer; Enter aims.</p>
+        <span className={styles.footprint} data-testid="planet-hunters-aim-scan" data-fresh={hot.scanFresh}>
+          <span className={styles.footprintKick}>Weekly scan</span>
+          <span className={styles.footprintCells} aria-hidden="true">
+            {Array.from({ length: hot.scanTotal }, (_, cell) => (
+              <i key={cell} data-new={cell >= hot.scanTotal - hot.scanFresh} />
+            ))}
+          </span>
+          <span className={styles.footprintText}>
+            {hot.scanFresh > 0
+              ? `${hot.scanFresh} new field${hot.scanFresh === 1 ? '' : 's'} of ${hot.scanTotal}`
+              : `All ${hot.scanTotal} fields mapped`}
+          </span>
+        </span>
+        <p className={styles.readoutNote}>
+          {hot.scanned
+            ? hot.scanFresh > 0
+              ? 'Already charted. This patch still has unmapped fields around it.'
+              : 'Already charted. Every field in this patch is mapped, so aim elsewhere to scan more sky.'
+            : hot.landmark.note}
+        </p>
+        <p className={styles.readoutHint}>Click or tap a sector to aim PH-1. Each weekly scan maps a 3 by 3 patch of sky fields. Arrow keys move the pointer; Enter aims.</p>
       </div>
     </div>
   )

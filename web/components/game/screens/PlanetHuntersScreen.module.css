@@ -1165,6 +1165,195 @@
   border-color: #0b2536;
 }
 
+/* SSL-746: consensus review inside the logbook. Text is at least 14px and taps at least 44px. */
+
+.consensusBoard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--ph-card);
+  border: 1.5px solid rgba(244, 239, 228, 0.22);
+  border-left: 4px solid var(--ph-gold);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+}
+
+.consensusBoard h3,
+.consensusCompare h3 {
+  margin: 2px 0 0;
+  font-family: var(--ln-font-display);
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ph-cream);
+}
+
+.consensusTitle {
+  margin: 4px 0 0;
+  font: 700 11px/1.2 var(--ln-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ph-cyan-soft);
+}
+
+.consensusList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.consensusItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  background: rgba(8, 16, 34, 0.4);
+  border: 1.5px solid rgba(244, 239, 228, 0.2);
+  border-radius: 8px;
+}
+
+.consensusItem[data-state='verified'] { border-color: #6ee0a0; }
+.consensusItem[data-state='disputed'] { border-color: #e0805c; }
+
+.consensusText {
+  flex: 1 1 190px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.consensusText strong {
+  font-size: 14.5px;
+  line-height: 1.25;
+  color: var(--ph-cream);
+  overflow-wrap: anywhere;
+}
+
+.consensusText span {
+  font: 600 12px/1.4 var(--ln-font-mono);
+  color: rgba(180, 210, 232, 0.82);
+  overflow-wrap: anywhere;
+}
+
+.consensusText .consensusReviewNote {
+  font: 600 14px/1.35 var(--ln-font-body);
+  color: #d6e5f2;
+}
+
+.consensusItem .chip { flex: 0 0 auto; }
+
+.consensusProblem {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ph-gold);
+}
+
+.logActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.consensusCompare {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.compareGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.compareCol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px;
+  background: var(--ph-card);
+  border: 1.5px solid rgba(244, 239, 228, 0.2);
+  border-radius: 8px;
+}
+
+.compareCol h3 {
+  margin: 0 0 2px;
+  font: 700 11px/1.2 var(--ln-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ph-cyan-soft);
+}
+
+.compareRow {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #f4efe4;
+  overflow-wrap: anywhere;
+}
+
+.compareRow b {
+  font: 700 11px/1.3 var(--ln-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(180, 210, 232, 0.82);
+}
+
+.consensusKeys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.consensusKeys .key { flex: 1 1 120px; }
+
+.consensusReason {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(244, 239, 228, 0.4);
+  border-radius: 8px;
+  background: #08111e;
+  color: #f4efe4;
+  font: 600 15px/1.35 var(--ln-font-body);
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.consensusReason:focus-visible {
+  outline: 3px solid var(--ph-gold);
+  outline-offset: 2px;
+}
+
+.logLink {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: var(--ph-cyan-soft);
+  font: 700 14px/1.2 var(--ln-font-body);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 520px) {
+  .compareGrid { grid-template-columns: 1fr; }
+}
+
 /* ---------- Weekly research ---------- */
 
 .week {

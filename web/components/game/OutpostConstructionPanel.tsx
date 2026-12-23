@@ -50,7 +50,7 @@ export function OutpostConstructionPanel({ target, zone, guest, owner, receipts,
   }, [id, zone, guest, owner, attempt])
   if (cargoOpen && player && catalog && onSavePlan && onAccept) return createPortal(<OutpostCargoLoader target={target} zone={zone} player={player} catalog={catalog}
     onClose={() => setCargoOpen(false)} onSavePlan={onSavePlan} onAccept={onAccept} />, document.body)
-  if (!site) return <section className={panelStyles.subpanel} aria-label="Outpost construction stock" data-testid="moon-construction-stock">
+  if (!site) return <section id="location-outpost-site" tabIndex={-1} className={panelStyles.subpanel} aria-label="Outpost construction stock" data-testid="moon-construction-stock">
     <h3>Outpost site · {zone}</h3>
     <p role="status">{error || 'Checking site stock…'} {error && <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setAttempt(n => n + 1)}>Retry</button>}</p>
     {canAct && openLoader && !shipmentReady && <button type="button" className="ln-btn ln-btn--primary" data-testid="location-next-parts" onClick={openLoader}>Load the outpost rocket</button>}
@@ -59,7 +59,7 @@ export function OutpostConstructionPanel({ target, zone, guest, owner, receipts,
   const ready = shipmentReady && minerals.every(m => stock.shortages[m] === 0)
   if (building) return createPortal(<PlayerOutpostField target={target} siteId={id} adapter={site.adapter} localOnly={guest} requireDeliveredParts
     partsDelivered={shipmentReady} fromDestination onBack={() => { setBuilding(false); setSite(undefined); setAttempt(n => n + 1) }} />, document.body)
-  return <section className={panelStyles.subpanel} aria-label="Outpost construction stock" data-testid="moon-construction-stock">
+  return <section id="location-outpost-site" tabIndex={-1} className={panelStyles.subpanel} aria-label="Outpost construction stock" data-testid="moon-construction-stock">
     <h3>Outpost site · {zone}</h3>
     {stock.habitat ? <p>Habitat built.</p> : stock.frame ? <><p>{stock.hasPower ? 'Habitat powered.' : 'Power needed.'}</p>
       {!stock.hasPower && <div className={panelStyles.stockRow}>{stock.power.map(p => <span key={p.resource} className={panelStyles.stockChip} data-ok={p.available >= p.required}>{p.resource} {p.available}/{p.required}</span>)}</div>}</> : <>

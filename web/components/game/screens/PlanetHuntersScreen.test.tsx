@@ -167,6 +167,8 @@ describe('PlanetHuntersScreen', () => {
     await mount(<PlanetHuntersScreen {...props} />)
     expect(q('planet-hunters-aim-viewport')).toBeTruthy()
     expect(q('planet-hunters-aim-coverage')?.textContent).toContain('1/10 scanned')
+    expect(q('planet-hunters-aim-fields')?.textContent).toBe('1/288 fields')
+    expect(q('planet-hunters-aim-scan')?.textContent).toContain('9 new fields of 9')
     expect(q('planet-hunters-aim-pleiades')?.getAttribute('data-scanned')).toBe('true')
     expect(q('planet-hunters-aim-pleiades')?.textContent).toContain('Scanned')
     expect(q('planet-hunters-aim-orion')?.getAttribute('data-scanned')).toBe('false')
@@ -188,6 +190,7 @@ describe('PlanetHuntersScreen', () => {
     const pointer = () => q('planet-hunters-aim-pointer')?.textContent ?? ''
     expect(pointer()).toContain('Andromeda')
     expect(pointer()).toContain('Open')
+    expect(pointer()).toContain('9 new fields of 9')
     const andromeda = q('planet-hunters-aim-andromeda')
     await act(async () => { andromeda!.focus() })
     expect(andromeda?.getAttribute('data-hot')).toBe('true')
@@ -202,6 +205,7 @@ describe('PlanetHuntersScreen', () => {
     await act(async () => { pleiades!.focus() })
     expect(pointer()).toContain('Pleiades')
     expect(pointer()).toContain('Scanned')
+    expect(pointer()).toContain('8 new fields of 9')
   })
 
   it('asks for a sky patch again when the saved aim is from an earlier week', async () => {
@@ -224,6 +228,8 @@ describe('PlanetHuntersScreen', () => {
     expect(q('ph-week-sky')?.textContent).toContain('19h 24m')
     expect(q('ph-week-sky')?.textContent).toContain('+44°')
     expect(q('ph-week-sky')?.textContent).toContain('Telescope pointed')
+    expect(q('ph-week-scan')?.textContent).toContain('9 sky fields')
+    expect(q('ph-week-scan')?.textContent).toContain('of 288 fields mapped')
   })
 
   it('requires a marked dip for Possible planet, then submits one rounded range and shows the receipt', async () => {
@@ -328,6 +334,23 @@ describe('PlanetHuntersScreen', () => {
     // Newest verdict is listed first; legacy work stays at the end.
     const listText = q('planet-hunters-history-list')?.textContent ?? ''
     expect(listText.indexOf(TRAINING_TESS_CANDIDATE.toi)).toBeLessThan(listText.indexOf('legacy-subject'))
+  })
+
+  it('offers consensus review in the logbook and Ask for review only on real classifications', async () => {
+    const { props } = screenProps({
+      player: player({
+        tessClassifications: {
+          'subject-real': { subjectId: 'subject-real', verdict: 'not_planet', ranges: [], submittedAt: NOW - DAY },
+          [TRAINING_TESS_CANDIDATE.id]: { subjectId: TRAINING_TESS_CANDIDATE.id, verdict: 'not_planet', ranges: [], submittedAt: NOW },
+        },
+      }),
+    })
+    await mount(<PlanetHuntersScreen {...props} />)
+    await click(q('ph-tab-history'))
+    expect(q('ph-consensus')?.textContent).toContain('Review other players')
+    expect(q('ph-consensus-signed-out')?.textContent).toContain('Sign in and go online')
+    expect(q('ph-consensus-ask-subject-real')).toBeTruthy()
+    expect(q(`ph-consensus-ask-${TRAINING_TESS_CANDIDATE.id}`)).toBeFalsy()
   })
 
   it('shows weekly counters, gated reward, pilot mission and previous weeks', async () => {

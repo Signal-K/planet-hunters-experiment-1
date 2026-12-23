@@ -55,7 +55,7 @@ import discoveryStyles from './control-station/ControlStationConsole.module.css'
 import { formatViewingWindow, localSkyEventWindow, ORIONIDS_EPHEMERIS } from '@/lib/data/sky-event-window'
 import LocationScan from './screens/LocationScan'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
-import { agencyStepLocation } from '@/lib/location-missions'
+import { agencyStepLocation, locationCompletedRuns, orbitalProbeAt } from '@/lib/location-missions'
 import type { Mission } from '@/lib/data/types'
 import { flybyComplete, locationScanned, surveyScanned, scanInstrumentLaunched } from '@/lib/systems/SurveyScanSystem'
 import { hasFlybyMission, locationStage, missionLocationGate, orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
@@ -448,6 +448,8 @@ export default function MissionBoard({
   const programSteps = allProgramSteps.filter(step => step.state !== 'done')
   const completedProgramSteps = allProgramSteps.filter(step => step.state === 'done')
   const completedAtLocation = picked ? (player.completedMissions ?? []).filter(record => record.targetId === picked.id) : []
+  const completedRuns = picked ? locationCompletedRuns(completedProgramSteps, player, catalog.missions, picked.id) : []
+  const orbitalProbe = picked ? orbitalProbeAt(player, catalog.missions, picked.id) : null
   const selectedFlybyStep = picked ? locationStepsUnfiltered.find(step => step.id === `flyby-${picked.id}`) : undefined
   const selectedOrbiterStep = picked ? locationStepsUnfiltered.find(step => step.id === `orbiter-${picked.id}`) : undefined
   const selectedLanderStep = picked ? locationStepsUnfiltered.find(step => step.id === `lander-${picked.id}`) : undefined
@@ -728,7 +730,8 @@ export default function MissionBoard({
         selectedOrbiterStep={selectedOrbiterStep}
         selectedLanderStep={selectedLanderStep}
         programSteps={programSteps}
-        completedProgramSteps={completedProgramSteps}
+        completedRuns={completedRuns}
+        orbitalProbe={orbitalProbe}
         agencyCards={agencyCards}
         displayedClientCards={displayedClientCards}
         blockedHere={blockedHere}

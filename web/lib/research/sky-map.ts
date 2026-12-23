@@ -1,13 +1,18 @@
 /**
  * The whole sky as the telescopes see it (SSL-788). A pointing is a real position: right ascension 0 to 360
- * degrees (wrapping) and declination -90 to +90. The sky is cut into equal fields; every lock marks the field it
- * lands in, and a player's mapped fields accumulate across weeks until the whole sky is covered.
+ * degrees (wrapping) and declination -90 to +90. The sky is cut into equal fields; every lock scans the 3 by 3
+ * patch of fields around the aim, and a player's mapped fields accumulate across weeks until the whole sky is covered.
  */
 
 export const FIELD_DEG = 15
 export const RA_FIELDS = 360 / FIELD_DEG
 export const DEC_FIELDS = 180 / FIELD_DEG
 export const TOTAL_FIELDS = RA_FIELDS * DEC_FIELDS
+
+/** A scan covers every field within one step of the aimed field: a 3 by 3 patch, like a scanner revealing adjacent sectors. */
+export const SCAN_REACH = 1
+export const SCAN_PATCH_SIDE = SCAN_REACH * 2 + 1
+export const SCAN_PATCH_MAX = SCAN_PATCH_SIDE * SCAN_PATCH_SIDE
 
 export interface SkyAim { ra: number; dec: number }
 export type SkyInstrument = 'transit' | 'deep-space' | 'saturn'
@@ -43,11 +48,36 @@ export function mappedCount(map: SkyMap | undefined): number {
 }
 
 
-/** Record a lock. A field already mapped keeps its first record. */
+/**
+ * Every field a scan covers: a 3 by 3 patch centred on the aimed field.
+ * Right ascension wraps around the sky; the poles cut the patch short.
+ */
+export function scanFieldIds(aim: SkyAim): string[] {
+  const [ra, dec] = fieldId(aim).split('_').map(Number)
+  const ids: string[] = []
+  for (let stepDec = -SCAN_REACH; stepDec <= SCAN_REACH; stepDec += 1) {
+    const d = dec + stepDec
+    if (d < 0 || d >= DEC_FIELDS) continue
+    for (let stepRa = -SCAN_REACH; stepRa <= SCAN_REACH; stepRa += 1) {
+      const r = ((ra + stepRa) % RA_FIELDS + RA_FIELDS) % RA_FIELDS
+      ids.push(`${r}_${d}`)
+    }
+  }
+  return ids
+}
+
+/** Fields a scan would add to the sky map: the ones not mapped yet. */
+export function freshScanFields(map: SkyMap | undefined, aim: SkyAim): string[] {
+  return scanFieldIds(aim).filter(id => !map?.[id])
+}
+
+/** Record a scan. Every field in the patch is marked; a field already mapped keeps its first record. */
 export function markMapped(map: SkyMap | undefined, aim: SkyAim, week: string, instrument: SkyInstrument): SkyMap {
-  const id = fieldId(aim)
-  if (map?.[id]) return map
-  return { ...(map ?? {}), [id]: { week, instrument } }
+  const missing = freshScanFields(map, aim)
+  if (missing.length === 0) return map ?? {}
+  const next: SkyMap = { ...(map ?? {}) }
+  for (const id of missing) next[id] = { week, instrument }
+  return next
 }
 
 /** Fields mapped on either side of a sync: the earlier week wins for a field both have. */

@@ -132,6 +132,13 @@
   margin-left: 5px;
 }
 
+.coverage .fieldCount {
+  margin-left: 0;
+  padding-left: 8px;
+  border-left: 1px solid rgba(88, 208, 234, 0.34);
+  color: rgba(244, 239, 228, 0.84);
+}
+
 .sectors {
   position: relative;
   z-index: 1;
@@ -419,6 +426,53 @@
   color: var(--ph-gold);
 }
 
+.footprint {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  width: 100%;
+  margin-top: 3px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(168, 148, 255, 0.2);
+}
+
+.footprintKick {
+  font: 700 10px/1.2 var(--ln-font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(196, 178, 255, 0.82);
+}
+
+.footprintCells {
+  display: inline-grid;
+  grid-template-columns: repeat(3, 8px);
+  gap: 2px;
+}
+
+.footprintCells i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1px solid rgba(88, 208, 234, 0.6);
+  background: rgba(88, 208, 234, 0.24);
+}
+
+.footprintCells i[data-new='true'] {
+  border-color: rgba(242, 194, 76, 0.9);
+  background: var(--ph-gold);
+}
+
+.footprintText {
+  font-size: 14px;
+  line-height: 1.3;
+  color: #d6e5f2;
+}
+
+.footprint[data-fresh='0'] .footprintText {
+  color: rgba(244, 239, 228, 0.78);
+}
+
 .readoutNote {
   flex: 1 1 100%;
   margin: 2px 0 0;
@@ -567,7 +621,8 @@
   }
 
   .readoutNote,
-  .readoutHint {
+  .readoutHint,
+  .footprint {
     display: none;
   }
 }
