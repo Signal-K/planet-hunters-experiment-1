@@ -2635,13 +2635,6 @@
     gap: 6px;
     padding: 7px 8px;
   }
-
-  .console .simTape p {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
 }
 
 /* Short laptop screens: trim rail padding so keys stay reachable without hunting. */
