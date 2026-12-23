@@ -3,7 +3,6 @@
 import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useHelp } from '@/components/ui/useHelp'
 import { defaultSpec, type ResourceKey, type StructureType } from '@takeon/engine'
 import type { MineralMeta, Mission, Target } from '@/lib/data'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
@@ -12,13 +11,15 @@ import { manifestMatchesPlan, planCargoManifest } from '@/lib/mission-planner'
 import { LANDNAM_TO_TAKEON_MINERAL } from '@/lib/takeon/minerals'
 import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
 import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
+import { cargoUnits as countCargoUnits, holdRoom } from '@/lib/takeon/deliveryHold'
 import PlayerOutpostField from './PlayerOutpostField'
 import { formatCurrency, formatCountdown } from '@/lib/format'
-import { SceneMeter, SceneMeterHead, SceneNote, ScenePrimary, SceneRow, SceneRows, SceneVignette } from '@/components/game/hud/SceneChrome'
-import PostLandingHud, { HudActions, HudHeader, HudPanel, HudSteps, type HudStep } from '@/components/game/hud/PostLandingHud'
+import { SceneVignette } from '@/components/game/hud/SceneChrome'
+import RoverHud, { type HudAction, type HudStep } from '@/components/game/hud/RoverHud'
 import FieldMinimap, { fieldMapKindForStructure, type FieldMapPoint } from '@/components/game/hud/FieldMinimap'
-import TakeOnMount, { type TakeOnMountHandle } from '@/components/takeon/TakeOnMount'
+import TakeOnMount, { type TakeOnMountHandle, type TakeOnRoverPose, type TakeOnSaveState } from '@/components/takeon/TakeOnMount'
 import { takeonBodyForTarget } from '@/lib/takeon/bodies'
+import { blockedMoveMessage, holdResourceItems } from '@/lib/rover/roverHud'
 import { captureGameEvent } from '@/lib/posthog'
 import styles from './DeliveryScreen.module.css'
 
@@ -45,6 +46,8 @@ interface DeliveryScreenProps {
   rocketImageSrc?: string
 }
 
+const wait = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms))
+
 export default function DeliveryScreen({
   scene,
   target,
@@ -63,7 +66,6 @@ export default function DeliveryScreen({
   ownerId, storedCargo, onPartsStored,
   rocketImageSrc,
 }: DeliveryScreenProps) {
-  const help = useHelp('delivery')
   const [now, setNow] = useState(0)
   const completedRef = useRef(false)
   const progress = deliveryUnloadProgress(startedAt, now)
@@ -78,6 +80,16 @@ export default function DeliveryScreen({
   const cargoUnits = cargoEntries.reduce((total, [, amount]) => total + amount, 0)
   const transportFee = mission.payout.francs - Math.round(mission.payout.francs * 0.5)
   const ownDelivery = mission.customPlan?.work === 'deliver'
+  const additions = useMemo(() => {
+    const mapped: Record<string, number> = {}
+    for (const [id, amount] of Object.entries(cargo)) {
+      if (!amount) continue
+      const resource = LANDNAM_TO_TAKEON_MINERAL[id]
+      if (!resource) continue
+      mapped[resource] = (mapped[resource] ?? 0) + amount
+    }
+    return mapped
+  }, [cargo])
 
   useEffect(() => {
     setNow(Date.now())
@@ -91,9 +103,15 @@ export default function DeliveryScreen({
   const [takeonError, setTakeonError] = useState(false)
   const [takeonAttempt, setTakeonAttempt] = useState(0)
   const [dumpError, setDumpError] = useState<string | null>(null)
+  const [recoveryHint, setRecoveryHint] = useState<string | null>(null)
+  const [unloading, setUnloading] = useState(false)
+  const [saveState, setSaveState] = useState<TakeOnSaveState | { status: 'idle' }>({ status: 'idle' })
   const [outpostOpen, setOutpostOpen] = useState(false)
-  const [liveRover, setLiveRover] = useState<{ x: number; y: number } | null>(null)
+  const [habitatBuilt, setHabitatBuilt] = useState(false)
+  const [livePose, setLivePose] = useState<TakeOnRoverPose | null>(null)
   const [liveStructures, setLiveStructures] = useState<Array<{ id: string; type: StructureType; x: number; y: number }>>([])
+  const [landingPoint, setLandingPoint] = useState<{ x: number; y: number } | null>(null)
+  const [moveNote, setMoveNote] = useState('')
   const seedCargo = useMemo(() => {
     const seeded: Partial<Record<ResourceKey, number>> = {}
     for (const [id, amount] of Object.entries(cargo)) {
@@ -125,21 +143,29 @@ export default function DeliveryScreen({
   // tearing down and remounting the whole Takeon scene in a tight loop.
   const handleTakeonReady = useCallback(() => { takeonStarted.current = true; setTakeonError(false); setTakeonReady(true) }, [])
   const handleTakeonError = useCallback(() => { if (!takeonStarted.current) setTakeonError(true) }, [])
+  const handleSaveState = useCallback((next: TakeOnSaveState) => setSaveState(next), [])
 
-  // The shared minimap reads rover and structure positions from the live field.
+  // The shared HUD reads rover, structures and destination from the live field.
   // Optional calls keep test and timer mounts without a full field handle safe.
   useEffect(() => {
     if (!useTakeonDropoff || !takeonReady || outpostOpen) return
     const syncMap = () => {
-      const pose = takeonRef.current?.rover?.()
-      setLiveRover(pose ? { x: pose.x, y: pose.y } : null)
+      setLivePose(takeonRef.current?.rover?.() ?? null)
+      setLandingPoint(takeonRef.current?.landingSite?.() ?? null)
       const structures = takeonRef.current?.structures?.() ?? []
       setLiveStructures(structures.map(({ id, type, x, y }) => ({ id, type, x, y })))
     }
     syncMap()
-    const id = window.setInterval(syncMap, 900)
-    return () => window.clearInterval(id)
-  }, [useTakeonDropoff, takeonReady, outpostOpen])
+    const off = takeonRef.current?.onBlocked?.(reason => setMoveNote(blockedMoveMessage(reason)))
+    const id = window.setInterval(syncMap, 600)
+    return () => { window.clearInterval(id); off?.() }
+  }, [useTakeonDropoff, takeonReady, outpostOpen, takeonAttempt, dumped])
+
+  useEffect(() => {
+    if (!moveNote) return
+    const id = window.setTimeout(() => setMoveNote(''), 4000)
+    return () => window.clearTimeout(id)
+  }, [moveNote])
 
   const [checkedReceipt, setCheckedReceipt] = useState(!solarSiteId)
   const [receiptAttempt, setReceiptAttempt] = useState(0)
@@ -173,12 +199,76 @@ export default function DeliveryScreen({
     return () => { active = false }
   }, [solarSiteId, runId, ownerId, plan, storedCargo, solarFieldAdapter, confirmReceipt, receiptAttempt])
 
+  /**
+   * The landing-site rover must have room for the whole kit before the site
+   * accepts it. If it does not, free space in the real field: store cargo in
+   * an adjacent cache (or build a 2-stone cache and drive to it), then retry.
+   * Nothing is discarded, and no receipt is written until the kit fits.
+   */
+  const freeSiteHoldForKit = useCallback(async (): Promise<string | null> => {
+    const field = takeonRef.current
+    if (!field?.currentState) return null
+    for (let attempt = 0; attempt < 14; attempt++) {
+      const current = field.currentState()
+      if (!current) return 'The landing-site rover is not ready. Retry in a moment.'
+      const capacity = current.rover.stats.cargoCapacity ?? field.rover?.()?.cargoCapacity ?? 10
+      const room = holdRoom({ cargo: current.rover.cargo, capacity, additions, declaredUsed: current.rover.cargoUsed })
+      if (room.fits) return null
+      const deposit = field.autoDeposit?.()
+      if (deposit?.status === 'stored') {
+        setRecoveryHint(`Stored ${deposit.moved} units in the site cache to make room for the kit.`)
+        continue
+      }
+      if (deposit?.status === 'moving') {
+        setRecoveryHint(`Moving the site rover ${deposit.label} beside the cargo cache…`)
+        await wait(420)
+        continue
+      }
+      if (deposit?.status === 'not-ready') { await wait(220); continue }
+      const hasCache = (field.structures?.() ?? []).some(item => item.type === 'cache')
+      if (!hasCache) {
+        const build = field.autoBuild?.('cache')
+        if (build?.status === 'placed') {
+          setRecoveryHint('Built a cargo cache to make room for the kit.')
+          await wait(260)
+          continue
+        }
+        if (build?.status === 'moving') {
+          setRecoveryHint(`Moving the site rover ${build.label} to build a cargo cache…`)
+          await wait(420)
+          continue
+        }
+        if (build?.status === 'not-ready') { await wait(220); continue }
+        if (build?.status === 'blocked') {
+          return `The site rover holds ${room.used}/${room.capacity} units and the kit needs ${room.overflow} more slots. Could not build a cargo cache: ${build.reason}`
+        }
+      }
+      if (deposit?.status === 'blocked') {
+        return `The site rover holds ${room.used}/${room.capacity} units and the kit needs ${room.overflow} more slots. ${deposit.reason}`
+      }
+      return `The site rover holds ${room.used}/${room.capacity} units and the kit needs ${room.overflow} more slots. Store site cargo in a cache, then retry.`
+    }
+    const current = field.currentState()
+    if (!current) return 'Could not make room in the site rover hold. Retry in a moment.'
+    const room = holdRoom({ cargo: current.rover.cargo, capacity: current.rover.stats.cargoCapacity ?? 10, additions, declaredUsed: current.rover.cargoUsed })
+    if (room.fits) return null
+    return `The site rover still holds ${room.used}/${room.capacity} units and the kit needs ${room.overflow} more slots. Store more cargo in the cache, then retry.`
+  }, [additions])
+
   const handleDump = useCallback(() => {
     if (!takeonReady || !checkedReceipt || dumped || inFlight.current) return
     if (solarSiteId) {
       inFlight.current = true
+      setUnloading(true)
+      setRecoveryHint(null)
       void (async () => {
         try {
+          const roomError = await freeSiteHoldForKit()
+          if (roomError) {
+            captureGameEvent('delivery_cargo_dump_failed', { cargo_units: cargoUnits, reason: 'hold' })
+            setDumpError(roomError)
+            return
+          }
           const saved = await takeonRef.current?.saveNow()
           if (!saved) throw new Error('The saved landing site is not ready')
           await takeonRef.current?.stopSaving()
@@ -193,13 +283,20 @@ export default function DeliveryScreen({
             confirmReceipt(runId, receipt)
           }
           setDumpError(null)
+          setRecoveryHint(null)
         } catch (error) {
-          setDumpError(error instanceof Error ? error.message : 'Could not save construction parts at this site. Retry.')
-          setTakeonReady(false)
-          setCheckedReceipt(false)
-          setReceiptAttempt(attempt => attempt + 1)
-          setTakeonAttempt(attempt => attempt + 1)
-        } finally { inFlight.current = false }
+          const message = error instanceof Error ? error.message : 'Could not save construction parts at this site. Retry.'
+          captureGameEvent('delivery_cargo_dump_failed', { cargo_units: cargoUnits })
+          if (message.includes('does not have enough room')) {
+            setDumpError(`${message}. Store site cargo in a cache to make room, then retry.`)
+          } else {
+            setDumpError(message)
+            setTakeonReady(false)
+            setCheckedReceipt(false)
+            setReceiptAttempt(attempt => attempt + 1)
+            setTakeonAttempt(attempt => attempt + 1)
+          }
+        } finally { inFlight.current = false; setUnloading(false) }
       })()
       return
     }
@@ -212,9 +309,9 @@ export default function DeliveryScreen({
       setDumped(true)
     } else {
       captureGameEvent('delivery_cargo_dump_failed', { cargo_units: cargoUnits })
-      setDumpError(cargoUnits > 0 ? 'PARK BESIDE THE DEPOT CACHE' : 'NO CARGO IN ROVER HOLD')
+      setDumpError(cargoUnits > 0 ? 'Park beside the depot cache, then unload.' : 'No cargo in the rover hold.')
     }
-  }, [cargo, cargoUnits, checkedReceipt, confirmReceipt, dumped, ownerId, runId, solarFieldAdapter, solarSiteId, takeonReady])
+  }, [cargo, cargoUnits, checkedReceipt, confirmReceipt, dumped, freeSiteHoldForKit, ownerId, runId, solarFieldAdapter, solarSiteId, takeonReady])
 
   // The interactive Takeon dropoff (useTakeonDropoff) doesn't use `now` at
   // all — `progress`/`remainingMs` are dead in that branch — but this timer
@@ -252,22 +349,19 @@ export default function DeliveryScreen({
     return () => window.clearTimeout(id)
   }, [useTakeonDropoff, progress, onComplete])
 
-  const manifest = (
-    <SceneRows testId="delivery-cargo-hold">
-      {cargoEntries.map(([id, amount]) => {
-        const mineral = minerals[id]
-        return <SceneRow key={id} swatch={mineral?.color ?? '#7a879a'} label={mineral?.name ?? id} value={`${amount} U`} />
-      })}
-    </SceneRows>
-  )
-  const fee = (
-    <div data-testid="delivery-service-fee">
-      <SceneRow label="TRANSPORT SERVICE FEE" sub="Settles at Earth debrief" value={formatCurrency(transportFee)} />
-    </div>
-  )
+  const manifestRows = cargoEntries.map(([id, amount]) => {
+    const mineral = minerals[id]
+    return <li key={id}><span className="delivery-mineral" style={{ color: mineral?.color ?? '#9fb2c7' }} aria-hidden="true" /> <span>{mineral?.name ?? id}</span> <b>{amount} U</b></li>
+  })
+
+  const siteCargo = livePose?.cargo ?? (dumped && solarSiteId ? additions : {})
+  const resourceItems = holdResourceItems(siteCargo)
+  const resourceUsed = livePose?.cargoUsed ?? countCargoUnits(siteCargo)
+  const resourceCapacity = livePose?.cargoCapacity ?? 10
 
   const mapPoints: FieldMapPoint[] = [
-    ...(liveRover ? [{ id: 'rover', x: liveRover.x, y: liveRover.y, kind: 'rover' as const }] : []),
+    ...(livePose ? [{ id: 'rover', x: livePose.x, y: livePose.y, kind: 'rover' as const }] : []),
+    ...(landingPoint ? [{ id: 'destination', x: landingPoint.x, y: landingPoint.y, kind: 'destination' as const }] : []),
     ...liveStructures.flatMap(item => {
       const kind = fieldMapKindForStructure(item.type)
       return kind ? [{ id: item.id, x: item.x, y: item.y, kind }] : []
@@ -276,53 +370,154 @@ export default function DeliveryScreen({
   const targetLabel = target.name.split(' ').pop() ?? target.name
   const deliverySteps: HudStep[] = [
     { id: 'transfer', label: 'Transfer', value: dumped ? 'Stored' : 'Unload', state: dumped ? 'done' : 'active' },
-    { id: 'outpost', label: 'Outpost', value: roverReturned ? 'Rover safe' : dumped ? 'Rover return' : 'Next', state: roverReturned ? 'done' : dumped ? 'active' : 'wait' },
+    { id: 'outpost', label: 'Outpost', value: roverReturned ? 'Rover safe' : dumped ? (habitatBuilt ? 'Built' : 'Next') : 'Next', state: roverReturned || habitatBuilt ? 'done' : dumped ? 'active' : 'wait' },
   ]
   const timedSteps: HudStep[] = [
     { id: 'transfer', label: 'Transfer', value: progress >= 1 ? 'Secured' : 'Unload', state: progress >= 1 ? 'done' : 'active' },
     { id: 'outpost', label: 'Outpost', value: progress >= 1 ? 'Next' : 'Wait', state: progress >= 1 ? 'active' : 'wait' },
   ]
 
+  const helpContent = <div className={styles.menuCopy}>
+    <p><strong>Hand over the cargo</strong></p>
+    <p>{solarSiteId
+      ? 'Unload the construction kit at the saved landing site. The kit needs 10 free units in the site rover hold. If the hold is full, the rover stores site cargo in a cache or builds a 2-stone cache first.'
+      : 'Drive the landing-site rover beside the depot cache, then unload the cargo. The rover returns to the ship when the hold is empty.'}</p>
+    <p>D-pad or arrow keys / W A S D move the rover. Tap the ground to drive there.</p>
+  </div>
+  const cargoMenu = <div className={styles.menuCopy}>
+    <p><strong>Flight cargo</strong></p>
+    {cargoEntries.length > 0
+      ? <ul className={styles.cargoList} data-testid="delivery-cargo-hold">{manifestRows}</ul>
+      : <p>{dumped ? 'Ship hold empty.' : 'Empty flight hold.'}</p>}
+    {solarSiteId && <p>Site rover hold: {resourceUsed}/{resourceCapacity} units{resourceItems.length > 0 ? ` (${resourceItems.map(item => `${item.label} ${item.amount}`).join(', ')})` : ' (empty)'}.</p>}
+    {!useTakeonDropoff && <p>Hold remaining: {Math.max(0, Math.round(cargoUnits * (1 - progress)))} U.</p>}
+    {!ownDelivery && <p data-testid="delivery-service-fee">Transport service fee: {formatCurrency(transportFee)} (settles at Earth debrief).</p>}
+  </div>
+
   if (useTakeonDropoff) {
-    if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} localOnly={stageGuestMode} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={() => setOutpostOpen(false)} />
+    if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} localOnly={stageGuestMode} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={() => setOutpostOpen(false)} onHabitatVerified={() => setHabitatBuilt(true)} />
+    const movementReason = unloading
+      ? (recoveryHint ?? 'Unloading cargo…')
+      : !checkedReceipt
+        ? 'Checking the delivery receipt…'
+        : takeonError
+          ? 'Surface unavailable — retry the surface first.'
+          : !takeonReady
+            ? 'Preparing the rover and landing site…'
+            : solarSiteId && dumped
+              ? 'Cargo stored — the site rover is locked while the site is saved.'
+              : undefined
+    const movementDisabled = !!movementReason || !takeonRef.current
+    const actions: Array<HudAction | null> = []
+    if (!checkedReceipt) {
+      if (dumpError) actions.push({ id: 'retry-check', label: 'Retry delivery check', testId: 'delivery-retry-check', onSelect: () => setReceiptAttempt(n => n + 1) })
+    } else if (!dumped) {
+      if (takeonError) {
+        actions.push({ id: 'retry-surface', label: 'Retry surface', testId: 'delivery-retry-surface', onSelect: () => { setTakeonError(false); setTakeonAttempt(attempt => attempt + 1) } })
+      } else {
+        actions.push({
+          id: 'dump', label: unloading ? 'Unloading cargo…' : dumpError ? 'Retry unload cargo' : takeonReady ? (solarSiteId ? 'Unload kit at building site' : 'Dump cargo at building site') : 'Preparing rover',
+          testId: 'delivery-dump-cargo',
+          disabled: !takeonReady || unloading,
+          reason: !takeonReady ? 'Preparing the rover and landing site…' : unloading ? (recoveryHint ?? 'Unloading cargo…') : undefined,
+          onSelect: handleDump,
+        })
+      }
+    } else if (!roverReturned) {
+      if (solarSiteId && solarPartsComplete && !habitatBuilt) {
+        actions.push({ id: 'open-outpost', label: 'Open site construction', testId: 'delivery-open-outpost', onSelect: () => setOutpostOpen(true) })
+        actions.push({ id: 'return-rover', label: 'Return rover to ship', testId: 'delivery-return-rover', onSelect: () => setRoverReturned(true) })
+      } else {
+        actions.push({ id: 'return-rover', label: 'Return rover to ship', testId: 'delivery-return-rover', onSelect: () => setRoverReturned(true) })
+      }
+    }
+    const contextStatus = unloading
+      ? (recoveryHint ?? 'Unloading cargo at the building site…')
+      : !checkedReceipt
+        ? (dumpError ?? 'Checking the delivery receipt…')
+        : !dumped
+          ? (takeonError
+              ? 'Surface unavailable. Retry the surface; cargo remains on the mission.'
+              : dumpError
+                ? dumpError
+                : takeonReady
+                  ? (solarSiteId
+                      ? `Unload the outpost kit at the building site. Site rover hold ${resourceUsed}/${resourceCapacity}.`
+                      : 'Drive beside the depot cache to unload the ship cargo.')
+                  : 'Preparing the rover and landing site…')
+          : roverReturned
+            ? 'Rover redocked · launch ready.'
+            : solarSiteId && solarPartsComplete && !habitatBuilt
+              ? 'Parts stored at the site. Open site construction to build the outpost, or return the rover to the ship.'
+              : habitatBuilt
+                ? 'Outpost built. Return the rover to the ship.'
+                : solarSiteId ? 'Parts stored at site. Return the rover to the ship.' : 'Cargo unloaded. Return the rover to the ship.'
+    const summary = !checkedReceipt
+      ? (dumpError ? 'Receipt check failed' : 'Checking delivery receipt')
+      : unloading
+        ? 'Unloading cargo…'
+        : dumpError && !dumped
+          ? 'Unload needs attention'
+          : takeonError && !dumped
+            ? 'Surface unavailable'
+            : !takeonReady && !dumped
+              ? 'Preparing rover'
+              : roverReturned
+                ? 'Rover redocked · launch ready'
+                : dumped
+                  ? (habitatBuilt ? 'Outpost built' : solarSiteId ? (solarPartsComplete ? 'Parts stored · build outpost' : 'Parts stored at site') : 'Cargo unloaded')
+                  : 'Drive to the building site'
+    const anchor = landingPoint ?? (livePose ? { x: livePose.x, y: livePose.y } : null)
     return (
       <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
-        <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating" overlay={help.layer}>
-          <PostLandingHud
-            topLeft={<HudHeader back="Back" onBack={onBack} title={`Cargo · ${targetLabel}`} lamp={roverReturned ? 'done' : dumped ? 'active' : 'on'} help={help.button}>
-              <HudSteps steps={deliverySteps} />
-            </HudHeader>}
+        <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating">
+          <RoverHud
+            label={`Cargo transfer at ${target.name}`}
+            title={`Cargo · ${targetLabel}`}
+            lamp={roverReturned ? 'done' : dumped ? 'active' : saveState.status === 'error' ? 'warn' : 'on'}
+            steps={deliverySteps}
+            stepsTestId="delivery-steps"
+            status={summary}
+            statusTestId="delivery-status"
+            save={{ state: saveState.status, testId: 'delivery-save' }}
+            notice={dumped && solarSiteId
+              ? <p className={styles.noticeText} data-testid="delivery-empty-note">Ship hold empty.{solarPartsComplete ? ' Parts stored at site.' : ''}</p>
+              : dumped
+                ? <p className={styles.noticeText}>Cargo unloaded.</p>
+                : roverReturned
+                  ? <p className={styles.noticeText}>Rover secured.</p>
+                  : undefined}
+            menu={{
+              backLabel: 'Back',
+              onBack,
+              backDisabled: unloading,
+              backTestId: 'delivery-back',
+              help: helpContent,
+              cargo: cargoMenu,
+              onToggleView: takeonReady && !takeonError && !(solarSiteId && dumped) ? () => takeonRef.current?.toggleView?.() : undefined,
+              viewDisabledReason: 'View switching is not available while the transfer is locked.',
+            }}
             minimap={<FieldMinimap title="Site map" points={mapPoints} emptyLabel="Waiting for rover" />}
-            bottomLeft={<HudPanel label="Cargo status">
-              <div className={styles.cardHead}>
-                {rocketImageSrc && <img className={styles.landedShip} src={rocketImageSrc} alt="" />}
-                <SceneMeterHead kicker={roverReturned ? 'ROVER REDOCKED' : dumped ? solarSiteId ? 'PARTS STORED AT SITE' : 'MINERALS UNLOADED' : 'DRIVE TO THE BUILDING SITE'} value={roverReturned ? 'LAUNCH READY' : dumped ? 'UNLOADED' : 'MANUAL'} />
-              </div>
-              {dumped && solarSiteId ? <SceneNote>Ship hold empty.</SceneNote> : manifest}
-              {!ownDelivery && fee}
-              {dumpError && <SceneNote>{dumpError}</SceneNote>}
-              {takeonError && <SceneNote>Surface unavailable. Cargo remains on the mission.</SceneNote>}
-              {dumped && !roverReturned && <SceneNote>{solarSiteId && solarPartsComplete ? 'Parts stored at site.' : 'Cargo unloaded.'}</SceneNote>}
-              {roverReturned && <SceneNote>Rover secured.</SceneNote>}
-              <HudActions>
-                {!checkedReceipt ? (
-                  <ScenePrimary disabled={!dumpError} onClick={() => setReceiptAttempt(n => n + 1)}>{dumpError ? 'Retry delivery check' : 'Checking delivery receipt'}</ScenePrimary>
-                ) : !dumped ? (
-                  <ScenePrimary testId="delivery-dump-cargo" disabled={!takeonReady && !takeonError} onClick={takeonError ? () => { setTakeonError(false); setTakeonAttempt(attempt => attempt + 1) } : handleDump}>
-                    {takeonError ? 'Retry surface' : takeonReady ? 'Dump cargo at building site' : 'Preparing rover'}
-                  </ScenePrimary>
-                ) : solarSiteId && solarPartsComplete && !roverReturned ? (
-                  <>
-                    <ScenePrimary testId="delivery-open-outpost" onClick={() => setOutpostOpen(true)}>Open site construction</ScenePrimary>
-                    <button type="button" className="ln-btn ln-btn--secondary" data-testid="delivery-return-rover" disabled={roverReturned} onClick={() => setRoverReturned(true)}>Return rover to ship</button>
-                  </>
-                ) : (
-                  <ScenePrimary testId="delivery-return-rover" disabled={roverReturned} onClick={() => setRoverReturned(true)}>
-                    {roverReturned ? 'Rover redocked · launch ready' : 'Return rover to ship'}
-                  </ScenePrimary>
-                )}
-              </HudActions>
-            </HudPanel>}
+            movement={{
+              onMove: movementDisabled ? undefined : dir => {
+                setMoveNote('')
+                const field = takeonRef.current
+                if (field?.move && !field.move(dir)) setMoveNote(previous => previous || blockedMoveMessage('busy'))
+              },
+              disabled: movementDisabled,
+              reason: movementReason,
+              note: moveNote || undefined,
+            }}
+            resources={{ label: 'Site hold', items: resourceItems, used: resourceUsed, capacity: resourceCapacity, emptyLabel: 'Empty', testId: 'delivery-hold' }}
+            context={{
+              anchor,
+              project: (x, y) => takeonRef.current?.tileScreenPosition?.(x, y) ?? null,
+              actions,
+              status: contextStatus,
+              statusTestId: 'delivery-context-status',
+              markerTone: dumpError || takeonError ? 'warn' : 'target',
+              ariaLabel: 'Cargo actions',
+            }}
           >
             <div className={styles.stage}>
               {checkedReceipt && <TakeOnMount
@@ -343,13 +538,13 @@ export default function DeliveryScreen({
                 seedCache={!solarSiteId}
                 startView="iso"
                 onReady={handleTakeonReady}
+                onSaveState={handleSaveState}
                 onError={handleTakeonError}
-                className={styles.takeonMount}
+                className={`${styles.takeonMount} ${styles.hudField}`}
               />}
-              {!dumped && <div className={`${styles.siteLock} lock-on`} data-testid="delivery-site-lock" aria-hidden="true" />}
             </div>
             <SceneVignette />
-          </PostLandingHud>
+          </RoverHud>
         </ScreenFrame>
       </div>
     )
@@ -357,18 +552,42 @@ export default function DeliveryScreen({
 
   return (
     <div className={`game-screen ln-scene-delivery ${styles.screen}`} data-testid="delivery-screen">
-      <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating" overlay={help.layer}>
-        <PostLandingHud
-          topLeft={<HudHeader back="Back" onBack={onBack} title={`Cargo · ${targetLabel}`} lamp={progress >= 1 ? 'done' : 'on'} help={help.button}>
-            <HudSteps steps={timedSteps} />
-          </HudHeader>}
+      <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating">
+        <RoverHud
+          label={`Cargo transfer at ${target.name}`}
+          title={`Cargo · ${targetLabel}`}
+          lamp={progress >= 1 ? 'done' : 'active'}
+          steps={timedSteps}
+          stepsTestId="delivery-steps"
+          status={progress >= 1 ? 'Transfer complete · launch ready' : `Unloading cargo · ${progressPct}%`}
+          statusTestId="delivery-status"
+          notice={<div className={styles.progressWrap} data-testid="delivery-progress" role="progressbar" aria-label="Cargo unload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
+            <span className={styles.progressTrack}><span className={styles.progressFill} style={{ width: `${progressPct}%` }} /></span>
+            <span className={styles.progressText}>{progress >= 1 ? 'SECURED' : formatCountdown(remainingMs)} · {progressPct}%</span>
+          </div>}
+          menu={{
+            backLabel: 'Back',
+            onBack,
+            backTestId: 'delivery-back',
+            help: helpContent,
+            cargo: cargoMenu,
+            onToggleView: undefined,
+            viewDisabledReason: 'View switching is not available on this leg.',
+          }}
           minimap={<FieldMinimap title="Site map" points={[]} emptyLabel="Transfer view" />}
-          bottomLeft={<HudPanel label="Cargo status">
-            <SceneMeter kicker={progress >= 1 ? 'TRANSFER VERIFIED' : 'UNLOAD IN PROGRESS'} value={progress >= 1 ? 'SECURED' : formatCountdown(remainingMs)} pct={progressPct} caption="SHIP HOLD → CONTRACT DEPOT" captionValue={`${progressPct}%`} testId="delivery-progress" />
-            {manifest}
-            <SceneRows><SceneRow label="HOLD REMAINING" value={`${Math.max(0, Math.round(cargoUnits * (1 - progress)))} U`} /></SceneRows>
-            {fee}
-          </HudPanel>}
+          movement={{
+            onMove: undefined,
+            disabled: true,
+            reason: 'Cargo transfer runs automatically on this leg.',
+          }}
+          resources={{
+            label: 'Ship hold',
+            items: holdResourceItems(Object.fromEntries(cargoEntries)),
+            used: Math.max(0, Math.round(cargoUnits * (1 - progress))),
+            capacity: cargoUnits,
+            emptyLabel: progress >= 1 ? 'Empty' : 'Empty',
+            testId: 'delivery-hold',
+          }}
         >
           <div className={styles.stage}>
             <TakeOnMount
@@ -382,7 +601,7 @@ export default function DeliveryScreen({
             />
           </div>
           <SceneVignette />
-        </PostLandingHud>
+        </RoverHud>
       </ScreenFrame>
     </div>
   )

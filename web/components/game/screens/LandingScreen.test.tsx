@@ -42,4 +42,28 @@ describe('landing handoff', () => {
     expect(done).toHaveBeenCalledTimes(1)
     await act(async () => root.unmount())
   })
+
+  it('keeps the four fixed movement slots disabled with a reason during descent and orders the shared menu', async () => {
+    vi.useFakeTimers()
+    ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    const onBack = vi.fn()
+    const root = createRoot(host)
+    await act(async () => root.render(<LandingScreen scene={scene} target={TARGETS[0]} mode="descend" startedAt={Date.now()} onBack={onBack} onContinue={() => {}} />))
+    expect([...host.querySelectorAll('[data-testid="hud-dpad"] button')].map(button => [button.getAttribute('data-dir'), (button as HTMLButtonElement).disabled])).toEqual([
+      ['up', true], ['left', true], ['right', true], ['down', true],
+    ])
+    expect(host.textContent).toContain('The landing sequence is automatic — movement unlocks on the surface.')
+    expect(host.querySelector('[data-testid="landing-progress"]')?.getAttribute('role')).toBe('progressbar')
+    expect(host.querySelector('[data-testid="field-minimap"]')).toBeTruthy()
+    expect(host.querySelectorAll('button')).toHaveLength(5)
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="hud-menu"]')!.click())
+    expect([...host.querySelectorAll<HTMLButtonElement>('[data-testid="hud-menu-panel"] button')].map(button => [button.textContent, button.disabled])).toEqual([
+      ['Back', false], ['Help', false], ['Change view', true], ['Cargo', false],
+    ])
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="landing-back"]')!.click())
+    expect(onBack).toHaveBeenCalledTimes(1)
+    await act(async () => root.unmount())
+  })
 })

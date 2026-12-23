@@ -3,7 +3,6 @@
 import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 
 import { useEffect, useRef, useState } from 'react'
-import { useHelp } from '@/components/ui/useHelp'
 import type { Target } from '@/lib/data'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import type { MissionZone } from '@/lib/data/mission-zone'
@@ -15,8 +14,8 @@ import {
 import type { LandingSequenceMode } from '@/lib/engine/scripts/LandingController'
 import { formatCountdown } from '@/lib/format'
 import LandingScene from './LandingScene'
-import { SceneMeter, SceneVignette } from '@/components/game/hud/SceneChrome'
-import PostLandingHud, { HudHeader, HudPanel } from '@/components/game/hud/PostLandingHud'
+import { SceneVignette } from '@/components/game/hud/SceneChrome'
+import RoverHud, { type HudStep } from '@/components/game/hud/RoverHud'
 import FieldMinimap from '@/components/game/hud/FieldMinimap'
 import styles from './LandingScreen.module.css'
 
@@ -64,7 +63,6 @@ const COPY: Record<LandingSequenceMode, {
 export default function LandingScreen({ scene, target, zone, mode, startedAt, landerFitted = false, landerName, landerImage, rocketId, onBack, onContinue }: LandingScreenProps) {
   // A saved run can reopen this screen with no descent clock (Belt Courier
   // stalled at 0% and a frozen 00:08). That run is already due: land it.
-  const help = useHelp('landing')
   const clockMissing = startedAt == null || !Number.isFinite(startedAt)
   const [now, setNow] = useState(() => Date.now())
   const durationMs = mode === 'descend' ? LANDING_DESCEND_DURATION_MS : LANDING_ASCEND_DURATION_MS
@@ -109,20 +107,61 @@ export default function LandingScreen({ scene, target, zone, mode, startedAt, la
     }
   }, [ready])
 
+  const steps: HudStep[] = mode === 'descend'
+    ? [
+        { id: 'descent', label: copy.title, value: ready ? 'landed' : `${progressPct}%`, state: ready ? 'done' : 'active' },
+        { id: 'surface', label: 'Surface', value: ready ? 'next' : 'wait', state: ready ? 'active' : 'wait' },
+      ]
+    : [
+        { id: 'ascent', label: copy.title, value: ready ? 'docked' : `${progressPct}%`, state: ready ? 'done' : 'active' },
+        { id: 'orbit', label: 'Orbit', value: ready ? 'next' : 'wait', state: ready ? 'active' : 'wait' },
+      ]
+
+  const helpContent = <div className={styles.menuCopy}>
+    <p><strong>Landing and ascent</strong></p>
+    <p>The {mode === 'descend' ? 'lander descends' : 'lander climbs to orbit'} automatically. {copy.progressLabel} shows the remaining time.</p>
+    <p>Nothing to steer. When the sequence finishes, the next surface stage opens automatically.</p>
+  </div>
+  const cargoMenu = <div className={styles.menuCopy}>
+    <p>Cargo stays secured aboard the lander during {mode === 'descend' ? 'descent' : 'ascent'}.</p>
+    <p>Mission target: {target.name}{zone ? ` · ${zone} site` : ''}.</p>
+  </div>
+
   return (
     <div className={`game-screen ln-scene-landing ${styles.screen}`} data-testid="landing-screen">
-      <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating" overlay={help.layer}>
-        <PostLandingHud
-          topLeft={<HudHeader back="Back" onBack={onBack} title={`Landing · ${targetLabel}`} lamp={ready ? 'done' : 'on'} help={help.button} />}
+      <ScreenFrame surface="rocket-travel" scene={scene} chrome="floating">
+        <RoverHud
+          label={`Landing at ${target.name}`}
+          title={`Landing · ${targetLabel}`}
+          lamp={ready ? 'done' : 'active'}
+          steps={steps}
+          stepsTestId="landing-steps"
+          status={ready ? copy.ready : stage}
+          statusTestId="landing-status"
+          notice={<div className={styles.progressWrap} data-testid="landing-progress" role="progressbar" aria-label={`${copy.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
+            <span className={styles.progressTrack}><span className={styles.progressFill} style={{ width: `${progressPct}%` }} /></span>
+            <span className={styles.progressText}>{ready ? 'READY' : formatCountdown(remainingMs)} · {copy.progressLabel} {progressPct}%</span>
+          </div>}
+          menu={{
+            backLabel: 'Back',
+            onBack,
+            backTestId: 'landing-back',
+            help: helpContent,
+            cargo: cargoMenu,
+            onToggleView: undefined,
+            viewDisabledReason: 'View switching is not available during landing.',
+          }}
           minimap={<FieldMinimap title="Site map" landing={{ progress, mode: mode === 'descend' ? 'descend' : 'ascend' }} />}
-          bottomLeft={<HudPanel label="Landing status">
-            <SceneMeter kicker={ready ? copy.ready : stage} value={ready ? 'READY' : formatCountdown(remainingMs)} pct={progressPct} caption={copy.progressLabel} captionValue={`${progressPct}%`} testId="landing-progress" />
-          </HudPanel>}
+          movement={{
+            onMove: undefined,
+            disabled: true,
+            reason: 'The landing sequence is automatic — movement unlocks on the surface.',
+          }}
         >
           <LandingScene target={target} zone={zone} progress={progress} mode={mode} landerFitted={landerFitted} landerImage={landerImage} rocketId={rocketId} />
           <SceneVignette />
-          <div aria-hidden="true" data-testid="landing-fade" style={{ position: 'absolute', inset: 0, background: '#02040b', opacity: leaving || !arrived ? 1 : 0, transition: `opacity ${leaving ? 1400 : 700}ms ease`, pointerEvents: 'none', zIndex: 5 }} />
-        </PostLandingHud>
+          <div aria-hidden="true" data-testid="landing-fade" style={{ position: 'absolute', inset: 0, background: '#02040b', opacity: leaving || !arrived ? 1 : 0, transition: `opacity ${leaving ? 1400 : 700}ms ease`, pointerEvents: 'none', zIndex: 20 }} />
+        </RoverHud>
       </ScreenFrame>
     </div>
   )

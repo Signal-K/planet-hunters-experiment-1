@@ -1,6 +1,16 @@
 .screen { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #02040b; color: #e8f1ff; }
 .stage { position: absolute; inset: 0; }
 .takeonMount { position: absolute; inset: 0; }
-.siteLock { position: absolute; left: 58%; top: 42%; width: 72px; height: 72px; z-index: 2; pointer-events: none; }
-.cardHead { display: grid; gap: 4px; }
-.landedShip { width: 40px; height: 40px; object-fit: contain; }
+/* Errors are shown once, in the contextual HUD card, so they never cover the controls. */
+.hudField p[role='alert'] { display: none; }
+.noticeText { margin: 0; color: #c7d5e4; font: 600 11px/1.35 var(--ln-font-body, system-ui); }
+.menuCopy { display: grid; gap: 6px; }
+.menuCopy p { margin: 0; }
+.cargoList { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cargoList li { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid rgba(156, 194, 224, 0.2); border-radius: 5px; background: rgba(16, 30, 46, 0.6); }
+.cargoList b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.cargoList :global(.delivery-mineral) { width: 8px; height: 8px; border-radius: 2px; background: currentColor; }
+.progressWrap { display: grid; gap: 3px; min-width: 140px; }
+.progressTrack { display: block; height: 5px; border-radius: 3px; background: rgba(156, 194, 224, 0.22); overflow: hidden; }
+.progressFill { display: block; height: 100%; background: linear-gradient(90deg, #58d5f2, #ffd27a); border-radius: 3px; transition: width 120ms linear; }
+.progressText { color: #c7d5e4; font: 700 10px/1.2 var(--ln-font-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
