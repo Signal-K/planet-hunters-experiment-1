@@ -2,6 +2,7 @@
 
 import { defaultSpec, POWER_RANGE, type MissionState, type StructureType, type SyncAdapter } from '@takeon/engine'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { planetHuntersTelescopeInFlight, planetHuntersTelescopeOwned } from '@/lib/planet-hunters'
 import type { Target } from '@/lib/data'
 import { useGame } from '@/game-context'
 import TakeOnMount, { type TakeOnMountHandle, type TakeOnRoverPose, type TakeOnSaveState } from '@/components/takeon/TakeOnMount'
@@ -38,6 +39,8 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const [autoStarted, setAutoStarted] = useState(false)
   const [autoPaused, setAutoPaused] = useState<AutoPause | null>(null)
   const [verified, setVerified] = useState(false)
+  const [telescopeUnlocked, setTelescopeUnlocked] = useState(false)
+  const telescopeNoticeShownRef = useRef(false)
   const [leaving, setLeaving] = useState(false)
   const [moveNote, setMoveNote] = useState('')
   const mountedRef = useRef(true)
@@ -175,12 +178,23 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       if (!committed) throw new Error(localOnly
         ? 'Habitat not confirmed in this browser save. Save again, then retry.'
         : 'Habitat not confirmed by the server. Reconnect, then retry.')
+      const currentPlayer = game.player
+      const alreadyHasTelescope = !!currentPlayer && (planetHuntersTelescopeOwned(currentPlayer) || planetHuntersTelescopeInFlight(currentPlayer))
       verifiedRef.current = true
       verifyFailedRef.current = false
       onHabitatVerified?.()
       if (mountedRef.current) {
         setVerified(true)
-        setStatus('Outpost built · Clients open')
+        if (!alreadyHasTelescope) {
+          setTelescopeUnlocked(true)
+          setStatus('Outpost built · Clients open · Planet Hunters telescope unlocked')
+          if (!telescopeNoticeShownRef.current) {
+            telescopeNoticeShownRef.current = true
+            game.addToast?.('Outpost built · Planet Hunters telescope unlocked — deploy it from Base', 'ok')
+          }
+        } else {
+          setStatus('Outpost built · Clients open')
+        }
       }
     } catch (error) {
       verifyFailedRef.current = true
@@ -194,7 +208,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         if (mountedRef.current) void finishLeave()
       }
     }
-  }, [adapter, fieldId, finishLeave, game.markFirstOutpostPlaced, localOnly, onHabitatVerified, target.id])
+  }, [adapter, fieldId, finishLeave, game.addToast, game.markFirstOutpostPlaced, game.player, localOnly, onHabitatVerified, target.id])
 
   const syncState = useCallback(() => {
     const field = ref.current
@@ -587,6 +601,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         ? <div data-testid="outpost-built" className={styles.built}>
             <i className="inst-lamp" data-state="done" aria-hidden="true" /> Outpost built · Clients open
             <span className={styles.builtGrant}>Grant {formatCurrency(FIRST_OUTPOST_CLIENT_GRANT, { compact: true })}</span>
+            {telescopeUnlocked && <span data-testid="outpost-telescope-unlocked">Planet Hunters telescope unlocked · deploy it from Base</span>}
           </div>
         : !authenticatedField
           ? <div data-testid="outpost-account-notice" className={styles.notice}>

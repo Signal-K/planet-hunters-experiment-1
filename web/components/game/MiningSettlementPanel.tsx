@@ -25,9 +25,9 @@ function minutesText(ms: number): string {
 }
 
 /** Station a loaded rover at a built outpost; in the early game each cycle auto-converts to building supplies. */
-export function MiningSettlementPanel({ target, zone, siteId, player, canAct, onLoadRover, onStartRoverDispatch }: {
+export function MiningSettlementPanel({ target, zone, siteId, player, canAct, onStartRoverDispatch }: {
   target: Target; zone: MissionZone; siteId: string; player: Player; canAct: boolean
-  onLoadRover?: () => void; onStartRoverDispatch?: (vehicleId: string) => void
+  onStartRoverDispatch?: (vehicleId: string) => void
 }) {
   const [roverId, setRoverId] = useState('')
   const [now, setNow] = useState<number | null>(null)
@@ -57,9 +57,7 @@ export function MiningSettlementPanel({ target, zone, siteId, player, canAct, on
           {loadedRovers.map((vehicle, index) => <option key={vehicle.id} value={vehicle.id}>{roverDispatchVehicleLabel(vehicle, index, loadedRovers.length)}</option>)}
         </select></label>
         <button type="button" className="ln-btn ln-btn--primary" data-testid="establish-mining-settlement" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { if (!roverId) return; onStartRoverDispatch?.(roverId); setRoverId('') }}>Station rover · {zone} site</button>
-      </> : <>
-        {canAct && onLoadRover && <button type="button" className="ln-btn ln-btn--primary" onClick={onLoadRover}>Load a rover payload</button>}
-      </>}
+      </> : <p className={panelStyles.compactNote}>No rover staged for this site. A surface rover arrives with a mining flight that carries a rover payload.</p>}
     </>}
   </section>
 }

@@ -11,7 +11,7 @@ import AnomalyFlight from '@/components/game/screens/AnomalyFlight'
 import TakeOnPocket from '@/components/takeon/TakeOnPocket'
 import { stableSeed } from '@/lib/data/biomes'
 import { pbLandnam } from '@/lib/pb-landnam'
-import { agencyReachOrbit, agencyRocket, agencyTargets, canAgencyReachTarget } from '@/lib/rockets'
+import { agencyTargets, canAgencyReachTarget } from '@/lib/rockets'
 import { formatCurrency } from '@/lib/format'
 import type { Catalog } from '@/lib/catalog'
 import type { Player } from '@/lib/game-types'
@@ -36,6 +36,7 @@ import {
   contractWswMark,
   eventsBoard,
   programChain,
+  visibleStorylineSteps,
   type ProgramStep,
   type SkyBoardCard,
 } from '@/lib/mission-board-view'
@@ -48,7 +49,11 @@ import { contractGroup, type ContractGroup } from '@/lib/contract-groups'
 import { orionidsArchiveUnlocked, orionidsRunAvailable } from '@/lib/orionids/access'
 import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 import { OutpostConstructionPanel } from './OutpostConstructionPanel'
+import { OutpostOperationsPanel } from './OutpostOperationsPanel'
 import { MiningSettlementPanel } from './MiningSettlementPanel'
+import { hasOutpostAtTarget, outpostsForPlayer } from '@/lib/systems/MiningSettlementSystem'
+import { planetHuntersTelescopeInFlight, planetHuntersTelescopeOwned } from '@/lib/planet-hunters'
+import { TRANSIT_TELESCOPE_MISSION_ID } from '@/lib/runtimeCatalog'
 import { solarFieldId } from '@/lib/takeon/SolarFieldSync'
 import styles from './MissionBoard.module.css'
 import discoveryStyles from './control-station/ControlStationConsole.module.css'
@@ -329,13 +334,14 @@ export default function MissionBoard({
   const [sourceMineral, setSourceMineral] = useState<string | null>(() => pendingMissionBoardMineral())
   const [tab, setTab] = useState<MissionBoardTab>(() => {
     const requested = pendingMissionBoardTab()
-    return requested === 'events' && player.explorationUnlocked ? requested : 'free'
+    if (requested === 'events') return player.explorationUnlocked ? requested : 'free'
+    return requested ?? 'free'
   })
   const { now, orionidsNow } = boardClock()
   const localOrionids = useMemo(() => localSkyEventWindow(ORIONIDS_EPHEMERIS, player.skyEventLocation), [player.skyEventLocation])
   const allSteps = useMemo(() => programChain(catalog, player, now), [catalog, player, now])
   const steps = useMemo(() => allSteps.filter(step => step.kind !== 'mining' && step.kind !== 'prospecting' && step.kind !== 'focus'), [allSteps])
-  const storylineSteps = useMemo(() => canPlanFreeFlight ? allSteps : allSteps.filter(step => step.kind === 'instrument'), [allSteps, canPlanFreeFlight])
+  const storylineSteps = useMemo(() => visibleStorylineSteps(allSteps, { freeOperations: canPlanFreeFlight }), [allSteps, canPlanFreeFlight])
   const events = useMemo(
     () => eventsBoard(now, player.badges, orionidsNow, player.orionidsFinds, player.meteoriteMastery ?? 0, player.orionidsEventStage ?? 0, orionidsRunAvailable(player, orionidsNow), player),
     [now, orionidsNow, player.badges, player.meteoriteMastery, player.orionidsEventStage, player.orionidsFinds, player.orionidsFragments, player.researchPurchases, player.showerChains, player.radioMeteorClassifications],
@@ -409,7 +415,6 @@ export default function MissionBoard({
   const displayedClientCards = collapseIdenticalDailyOffers(clientCards)
   const shownOfferIds = useMemo(() => [...visibleCards.map(card => card.mission.id), ...steps.map(step => step.id)], [visibleCards, steps])
   const blockedOffers = player.explorationUnlocked && !clientsLocked ? blockedBoardOffers(catalog, player, shownOfferIds) : []
-  const blockedHere = pickedId ? blockedOffers.filter(offer => offer.targetIds.includes(pickedId)) : []
   // A run tied to one body (a probe's targeted run) is offered only there.
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
   const mapTargets = sourceMineral ? mineralSources : catalog.targets.filter(isMapBody)
@@ -419,8 +424,6 @@ export default function MissionBoard({
   const scanLaunched = scanInstrumentLaunched(player)
   const scanInProgressHere = !!picked && player.activeScan?.targetId === picked.id
   const pickedReachable = !!picked && canAgencyReachTarget(player, picked)
-  const agencyRocketName = agencyRocket(player).name
-  const agencyOrbitReach = agencyReachOrbit(player)
   const surfaceReady = !!picked && locationStage(player, picked.id, hasFlybyMission(catalog, picked.id)) === 'surface'
   const surfaceUnavailable = picked?.id === 'venus'
     ? 'Venus is orbit-only: no pressure-rated landing kit is available in the Workshop, so landers and outposts are not supported there.'
@@ -458,7 +461,12 @@ export default function MissionBoard({
   const standaloneLandingRecorded = !!picked && Number.isFinite(player.landedSites?.[picked.id]?.landedAt) && (player.landedSites?.[picked.id]?.landedAt ?? 0) > 0
   const siteLanding = picked && standaloneLandingRecorded ? player.landedSites?.[picked.id] : undefined
   const pickedSiteId = picked && standaloneLandingRecorded ? solarFieldId(picked.id, player.landedSites![picked.id].zone) : null
-  const pickedOutpost = pickedSiteId ? player.outposts?.[pickedSiteId] : undefined
+  const outpostsAfterFirst = outpostsForPlayer(player.outposts, player.firstOutpostPlacedAt, player.landedSites)
+  const pickedOutpost = pickedSiteId ? outpostsAfterFirst[pickedSiteId] : undefined
+  const outpostEstablishedHere = !!picked && outpostBuilt && hasOutpostAtTarget({ outposts: outpostsAfterFirst }, picked.id)
+  const telescopeFlightOpen = planetHuntersTelescopeInFlight(player)
+  const telescopeOwned = planetHuntersTelescopeOwned(player)
+  const telescopeLaunchAvailable = canPlanFreeFlight && !telescopeOwned && !telescopeFlightOpen && catalog.missions.some(mission => mission.id === TRANSIT_TELESCOPE_MISSION_ID)
   const legacyLandingRecorded = landingRecorded && !standaloneLandingRecorded
   const alternateLandingTarget = picked ? plannerTargets(player, catalog, 'mine')
     .find(target => target.id !== picked.id && target.id !== 'venus' && supportsSolarField(target.id)) : undefined
@@ -482,7 +490,6 @@ export default function MissionBoard({
     setMoonParentId(moonParent(target.id) ?? null)
     setRunId(null)
   }
-  const explorationStatus = !selectedLocationScanned ? 'Uncharted' : landingRecorded ? 'Surface explored' : picked && orbiterComplete(player, picked.id) ? 'Orbit established' : picked && flybyComplete(player, picked.id) ? 'Flyby complete' : 'Charted'
   useEffect(() => clearMissionBoardTab(), [])
 
   const startStep = (step: ProgramStep) => {
@@ -670,9 +677,13 @@ export default function MissionBoard({
 
   const abortPenalty = Math.round((player.activeMission?.mission?.payout.francs ?? 0) * 0.1)
   const abortDescription = `Stop the current flight and return to Base? Unclaimed cargo and payout are lost.${abortPenalty > 0 ? ` A ${formatCurrency(abortPenalty)} penalty applies.` : ''} Delivered cargo and site stock stay on site.`
-  const constructionPanel = siteLanding && picked && <OutpostConstructionPanel key={JSON.stringify([picked.id, siteLanding.zone, localOnly, ownerId])} target={picked} zone={siteLanding.zone} guest={localOnly} owner={ownerId} receipts={player.deliveryReceipts} stash={player.stash} player={player} catalog={catalog} onSavePlan={onSavePlan} onAccept={onAccept} canAct={!player.activeMission} onPlan={!plannerOpen ? openPartsPlan : undefined} />
+  // Once a habitat stands on the site, the standalone construction card is retired; the Outpost tab carries the next work.
+  const constructionPanel = siteLanding && picked && !outpostEstablishedHere && <OutpostConstructionPanel key={JSON.stringify([picked.id, siteLanding.zone, localOnly, ownerId])} target={picked} zone={siteLanding.zone} guest={localOnly} owner={ownerId} receipts={player.deliveryReceipts} stash={player.stash} player={player} catalog={catalog} onSavePlan={onSavePlan} onAccept={onAccept} canAct={!player.activeMission} onPlan={!plannerOpen ? openPartsPlan : undefined} />
   const miningSettlementPanel = picked && pickedSiteId && pickedOutpost && supportsSolarField(picked.id)
-    ? <MiningSettlementPanel key={pickedSiteId} target={picked} zone={pickedOutpost.zone} siteId={pickedSiteId} player={player} canAct={!player.activeMission} onLoadRover={!plannerOpen ? openOutpostPlan : undefined} onStartRoverDispatch={onStartRoverDispatch} />
+    ? <MiningSettlementPanel key={pickedSiteId} target={picked} zone={pickedOutpost.zone} siteId={pickedSiteId} player={player} canAct={!player.activeMission} onStartRoverDispatch={onStartRoverDispatch} />
+    : null
+  const outpostPanel = picked && pickedOutpost && supportsSolarField(picked.id)
+    ? <OutpostOperationsPanel key={`outpost-${pickedSiteId}`} target={picked} zone={pickedOutpost.zone} guest={localOnly} owner={ownerId} telescopeAvailable={telescopeLaunchAvailable} telescopeInFlight={telescopeFlightOpen} telescopeOwned={telescopeOwned} onChooseFollowUp={() => chooseTab('contracts')} onLaunchTelescope={telescopeLaunchAvailable ? () => onAccept(TRANSIT_TELESCOPE_MISSION_ID) : undefined} />
     : null
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
@@ -703,7 +714,6 @@ export default function MissionBoard({
         locationName={locationName}
         locationMoons={locationMoons}
         sourceMineralName={sourceMineralName}
-        explorationStatus={explorationStatus}
         selectedLocationScanned={selectedLocationScanned}
         selectedLocationSurveyed={selectedLocationSurveyed}
         surfaceReady={surfaceReady}
@@ -721,8 +731,6 @@ export default function MissionBoard({
         pickedReachable={pickedReachable}
         scanInProgressHere={scanInProgressHere}
         scanLaunched={scanLaunched}
-        agencyRocketName={agencyRocketName}
-        agencyOrbitReach={agencyOrbitReach}
         resumeOtherMission={resumeOtherMission}
         alternateLandingTarget={alternateLandingTarget}
         alternateLandingCharted={alternateLandingCharted}
@@ -734,15 +742,16 @@ export default function MissionBoard({
         orbitalProbe={orbitalProbe}
         agencyCards={agencyCards}
         displayedClientCards={displayedClientCards}
-        blockedHere={blockedHere}
         structuresHere={structuresHere}
         canPlanFreeFlight={canPlanFreeFlight}
+        telescopeLaunchAvailable={telescopeLaunchAvailable}
         tutorialBlocked={tutorialBlocked}
         outpostQuote={outpostQuote}
         now={now}
         anomalyNow={anomalyNow}
         constructionPanel={constructionPanel}
         miningSettlementPanel={miningSettlementPanel}
+        outpostPanel={outpostPanel}
         planner={plannerOpen && pickedId ? <LocationPlanner
           player={player}
           catalog={catalog}
@@ -766,7 +775,8 @@ export default function MissionBoard({
         onClose={onClose}
         onOpenLanderWorkshop={openLanderWorkshop}
         onOpenOutpostPlan={openOutpostPlan}
-        onPlanFreeFlight={() => { setPlannerForOutpost(false); setPlannerForParts(false); setPlannerOpen(true) }}
+        onPlanMiningFlight={() => { setPlannerForOutpost(false); setPlannerForParts(false); setPlannerOpen(true) }}
+        onLaunchTelescope={telescopeLaunchAvailable ? () => onAccept(TRANSIT_TELESCOPE_MISSION_ID) : undefined}
         onChooseTab={chooseTab}
       /> : <div className={styles.missionConsoleWelcome} data-testid={freshOpening ? 'map-first-scan-prompt' : undefined}>
         <span className={styles.missionConsoleWelcomeKicker}>{freshOpening ? 'Start here' : 'Solar system'}</span>
@@ -841,7 +851,7 @@ export default function MissionBoard({
                 <span>Fly a matching mission to earn the badge.</span>
                 <button type="button" className="ln-btn ln-btn--ghost" onClick={() => setContractEventFilter(null)}>Show all contracts</button>
               </div>}
-              {contractGroupIds.length === 0 && <p className={styles.consoleNote}>No contracts match this view today.{canPlanFreeFlight && <> <button type="button" className="ln-btn ln-btn--secondary" onClick={openPlannerFromIndex}>Plan a free flight</button></>}</p>}
+              {contractGroupIds.length === 0 && <p className={styles.consoleNote}>No contracts match this view today.{canPlanFreeFlight && <> <button type="button" className="ln-btn ln-btn--secondary" onClick={openPlannerFromIndex}>Plan a mining flight</button></>}</p>}
               {contractGroupIds.map(targetId => {
                 const targetName = targetId === 'any' ? 'Any location' : catalog.targets.find(target => target.id === targetId)?.name ?? targetId
                 const groupCards = contractCards.filter(item => (item.targetIds[0] ?? 'any') === targetId)
@@ -881,11 +891,11 @@ export default function MissionBoard({
               })}
             </> : <>
               <div className={styles.consoleHead}>
-                <div><span className={styles.consoleKicker}>Flight chains</span><h1>Storylines &amp; free flights</h1></div>
+                <div><span className={styles.consoleKicker}>Next actions</span><h1>Storylines &amp; self-directed flights</h1></div>
                 <span className={styles.consoleCount}>{storylineSteps.length} steps</span>
               </div>
               {storylineGroups.map(([locationId, groupSteps]) => {
-                const targetName = locationId === 'any' ? 'Free flights' : locationId === 'earth' ? 'Earth' : catalog.targets.find(target => target.id === locationId)?.name ?? locationId
+                const targetName = locationId === 'any' ? 'Self-directed flights' : locationId === 'earth' ? 'Earth' : catalog.targets.find(target => target.id === locationId)?.name ?? locationId
                 return <section key={locationId} className={styles.indexGroup} data-testid={`storyline-group-${locationId}`}>
                   <h2>{targetName}<small>{groupSteps.filter(step => step.state === 'done').length}/{groupSteps.length}</small></h2>
                   <div className={styles.indexGrid}>

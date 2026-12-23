@@ -25,12 +25,12 @@ import type { HubPromptKey } from '@/lib/hub-prompts'
 import { useTimeOfDay } from '@/lib/hooks/useTimeOfDay'
 import { HubTerrainScene } from '@/components/game/hub/HubTerrainScene'
 import { missionResumeScreen } from '@/lib/mission-resume'
-import { requestMissionBoardScan, requestMissionBoardSite } from '@/lib/mission-board-nav'
+import { requestMissionBoardScan, requestMissionBoardSite, requestMissionBoardTab } from '@/lib/mission-board-nav'
 import { SCENE_NAMES } from '@/lib/ui-strings'
 import { agencyRocket } from '@/lib/rockets'
 import { nextStep } from '@/lib/next-step'
 import { useResearchPassport } from '@/lib/research/useResearchPassport'
-import { planetHuntersTelescopeOwned, planetHuntersUnlocked } from '@/lib/planet-hunters'
+import { hasRealTessClassification, planetHuntersTelescopeInFlight, planetHuntersTelescopeOwned, planetHuntersUnlocked } from '@/lib/planet-hunters'
 import { PASSPORT_GOAL, weeklyRocketPart } from '@/lib/data/weeklyRocketParts'
 import { BatteryCharging, Building2, Gem, Orbit, RadioTower, Rocket, Snowflake, type LucideIcon } from 'lucide-react'
 import MapPlanet3D from './MapPlanet3D'
@@ -173,13 +173,22 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
   const launchScreen = player.pendingLaunch ? 'fab' : player.activeMission ? missionResumeScreen(player) : 'missions'
   const sameAction = guide.screen === launchScreen && !player.pendingLaunch && (guide.id === 'resume' || (guide.screen === 'missions' && !guide.targetId))
   const openGuide = () => {
+    if (guide.screen === 'missions') requestMissionBoardTab(guide.boardTab ?? 'free')
     if (guide.screen !== 'missions' || !guide.targetId) { onOpenScene(guide.screen); return }
     if (guide.id === 'finish-scan' || guide.id === 'chart' || guide.id === 'launch-scanner') requestMissionBoardScan(guide.targetId)
     else requestMissionBoardSite('free', guide.targetId)
     onOpenScene('missions')
   }
+  const telescopeFlightOpen = planetHuntersTelescopeInFlight(player)
+  const telescopeOwned = planetHuntersTelescopeOwned(player)
+  const telescopeNotice = planetHuntersUnlocked(player) && !telescopeOwned && !telescopeFlightOpen
+    ? [{ id: 'planet-hunters-telescope', title: 'Planet Hunters telescope unlocked', body: 'Your outpost is operating. Deploy PH-1 into Earth orbit from the next step below, then classify real TESS light curves.' }]
+    : telescopeOwned && !hasRealTessClassification(player)
+      ? [{ id: 'planet-hunters-observe', title: 'Planet Hunters telescope online', body: 'PH-1 is in orbit. Open Planet Hunters to point it at a sky sector and review a real light curve.' }]
+      : []
   const statusNotices = [
     ...(player.activeMission ? [{ id: 'active-mission', title: 'Mission in progress', body: 'Your spacecraft is away. Jump in or abort the flight from Base.' }] : []),
+    ...telescopeNotice,
     ...(player.scanFollowUp ? [{ id: 'scan-follow-up', title: 'Scan follow-up ready', body: 'A recent scan has a research follow-up waiting for review.' }] : []),
     ...(padWorn ? [{ id: 'launchpad-service', title: 'Launchpad service needed', body: 'Service the pad before preparing another launch.' }] : []),
   ]
@@ -241,7 +250,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
       id: 'planet-hunters',
       icon: 'research' as const,
       label: 'Planet Hunters',
-      detail: planetHuntersTelescopeOwned(player) ? 'Classify space telescope light curves' : 'Launch a telescope, then classify light curves',
+      detail: telescopeOwned ? 'Classify space telescope light curves' : telescopeFlightOpen ? 'Telescope launch in progress' : 'Telescope unlocked · launch it, then classify light curves',
       onSelect: () => { setMenuOpen(false); onOpenScene('tess-discovery') },
     }] : []),
     { id: 'friends', icon: 'friends', label: 'Friends', detail: 'Calls, requests, gifts and visits', onSelect: openFriends },

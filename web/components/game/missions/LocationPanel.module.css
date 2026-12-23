@@ -912,3 +912,97 @@
 @media (prefers-reduced-motion: reduce) {
   .panel { animation: none; }
 }
+
+/* ---------- Contextual tabs, outpost operations and self-directed flights ---------- */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tab {
+  appearance: none;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--map-border-strong);
+  border-radius: 4px;
+  background: var(--map-surface-raised);
+  color: var(--map-muted);
+  font: 700 14px/1.1 var(--ln-font-body, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  border-color: var(--map-bright-ink);
+  background: var(--map-bright-ink);
+  color: var(--map-accent-fill);
+  box-shadow: 0 2px 0 var(--map-shadow);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--map-focus);
+  outline-offset: 2px;
+}
+
+.tabPanel,
+.completedHistory {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+
+.tabNote {
+  margin: 0;
+  color: var(--map-muted);
+  font: 500 14px/1.4 var(--ln-font-body, system-ui, sans-serif);
+}
+
+.moonList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.moonList button {
+  min-height: 44px;
+}
+
+.planning {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px dashed var(--map-border-strong);
+  border-radius: 4px;
+  background: var(--map-surface-raised);
+}
+
+.planningCopy {
+  display: grid;
+  gap: 2px;
+}
+
+.planningCopy strong {
+  color: var(--map-ink);
+  font: 700 14px/1.3 var(--ln-font-body, system-ui, sans-serif);
+}
+
+.planningCopy small {
+  color: var(--map-muted);
+  font: 600 14px/1.35 var(--ln-font-body, system-ui, sans-serif);
+}
+
+.planning button {
+  justify-self: start;
+  min-height: 44px;
+}
+
+@media (min-width: 1100px) {
+  .tabs,
+  .planning,
+  .tabPanel,
+  .completedHistory,
+  .body > .subpanel {
+    grid-column: 1 / -1;
+  }
+}
