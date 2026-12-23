@@ -8,6 +8,8 @@ created: 2026-10-30
 
 # Rover and laser mining share one control setup (2026-10-30)
 
+> Superseded for rover stages 23 Dec 2026 by `notes/decisions/Contextual rover HUD anchors actions to the world (2026-12-23).md`. Laser mining keeps `MiningControls.tsx`; rover surface stages use `RoverHud.tsx` and `FieldMinimap.tsx`.
+
 Liam: "Try and create a uniform control setup between the mining laser scenes and the takeon. So dpad,
 buttons, etc."
 
