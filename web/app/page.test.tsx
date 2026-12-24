@@ -22,13 +22,24 @@ describe('Landnam landing page', () => {
     },
   )
 
-  it('lets a visitor see the growing Earth Base before entering operations', () => {
+  it('preserves the signup and existing agency entry routes without reset actions', () => {
     const markup = renderToStaticMarkup(<Home />)
     expect(markup).toContain('data-testid="landnam-landing"')
-    expect(markup).toContain('Base growing from one launchpad')
+    expect(markup).toMatch(/data-testid="landing-create-account"[^>]*href="\/game\?gate=signup"/)
+    expect(markup).toMatch(/data-testid="landing-enter-operations"[^>]*href="\/game"/)
+    expect(markup).toMatch(/data-testid="landing-sign-in"[^>]*href="\/game"/)
+    expect(markup).toContain('Start playing')
     expect(markup).toContain('Continue')
-    expect(markup).toContain('Start new game')
-    expect(markup).toContain('/game')
-    expect(markup).not.toContain('redirect')
+    expect(markup).not.toContain('Start new game')
+    expect(markup).not.toContain('reset')
+  })
+
+  it('describes the playable launch-to-discovery journey and does not promise the locked galaxy', () => {
+    const markup = renderToStaticMarkup(<Home />)
+    for (const text of ['Launch', 'Explore', 'Settle', 'Discover', 'Moon', 'Mercury', 'Venus', 'Mars', 'habitat', 'instruments']) {
+      expect(markup).toContain(text)
+    }
+    expect(markup).not.toContain('settle the galaxy')
+    expect(markup).toContain('/game/assets/scenes/instrument-hub/courtyard-dusk.webp')
   })
 })
