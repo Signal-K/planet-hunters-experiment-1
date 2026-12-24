@@ -1,6 +1,7 @@
 'use client'
 import { isLocationClientMission } from '@/lib/mission-order'
 import { idleOrder, type IdleAction } from '@/lib/systems/IdleClientMining'
+import { initialMapSelection, missionMapSelectionKey, readMapSelection, rememberMapSelection } from '@/lib/mission-map-selection'
 import { isInnerSystemBody } from '@/lib/inner-system'
 
 
@@ -380,7 +381,7 @@ export default function MissionBoard({
     if (!locationScanned(player, 'moon')) ids.add('moon')
     return new Set<string>([...ids].filter(isInnerSystemBody))
   }, [visibleCards, catalog, freeRuns, player, steps])
-  const requestedTargetId = requestedSite?.targetId ?? initialPlan?.targetId
+  const requestedTargetId = requestedSite?.targetId
   const mineralSources = useMemo(() => sourceMineral
     ? catalog.targets.filter(t => isMapBody(t) && mapReachableIds.has(t.id) && t.minerals.includes(sourceMineral)).sort((a, b) => a.orbit - b.orbit)
     : [], [catalog.targets, mapReachableIds, sourceMineral])
@@ -390,8 +391,19 @@ export default function MissionBoard({
     && Object.keys(player.chartedBodies ?? {}).length === 0 && Object.keys(player.probes ?? {}).length === 0
   const guideTargetId = freshOpening ? undefined : nextStep(player).targetId
   const guideTarget = guideTargetId ? catalog.targets.find(target => target.id === guideTargetId) : undefined
-  const initialPickedId = (initialRequestedTarget && isMapBody(initialRequestedTarget) && isInnerSystemBody(initialRequestedTarget.id) ? initialRequestedTarget.id : null) ?? (guideTarget && isMapBody(guideTarget) && isInnerSystemBody(guideTarget.id) ? guideTarget.id : null) ?? (pendingMissionBoardTab() === 'program' ? 'earth' : null) ?? mineralSources[0]?.id ?? null
+  const selectionKey = missionMapSelectionKey(ownerId, localOnly)
+  const priorSelection = readMapSelection(selectionKey)
+  const selectable = (id: string) => catalog.targets.some(t=>t.id===id && isMapBody(t))
+  const initialPickedId = initialMapSelection(player,selectable,{explicit:initialRequestedTarget?.id, source:mineralSources[0]?.id, remembered:priorSelection, plan:initialPlan?.targetId, guide:guideTarget?.id})
+    ?? (pendingMissionBoardTab() === 'program' ? 'earth' : null)
   const [pickedId, setPickedId] = useState<string | null>(initialPickedId)
+  const selectedExplicitly = useRef(!!(initialRequestedTarget || priorSelection || sourceMineral))
+  const chooseDestination = (id: string) => {
+    if (id !== 'earth' && (!isInnerSystemBody(id) || !selectable(id))) return
+    selectedExplicitly.current = true
+    rememberMapSelection(selectionKey,id)
+    setPickedId(id)
+  }
   const [mapView, setMapView] = useState<MapView>(() => mapViewForTarget(catalog.targets, initialPickedId))
   const [moonParentId, setMoonParentId] = useState<string | null>(() => moonParent(initialPickedId ?? '') ?? null)
   const locationStepsUnfiltered = pickedId ? steps.filter(step => agencyStepLocation(step, catalog.missions) === pickedId) : []
@@ -499,12 +511,23 @@ export default function MissionBoard({
     setPlannerOpen(false)
     setPlannerForOutpost(false)
     setPlannerForParts(false)
-    setPickedId(target.id)
+    chooseDestination(target.id)
     setMapView(mapViewForTarget(catalog.targets, target.id))
     setMoonParentId(moonParent(target.id) ?? null)
     setRunId(null)
   }
-  useEffect(() => clearMissionBoardTab(), [])
+  useEffect(() => {
+    if (initialRequestedTarget?.id) rememberMapSelection(selectionKey,initialRequestedTarget.id)
+    clearMissionBoardTab()
+  }, [])
+  // Cloud/account hydration may reveal real work after mount. Never replace a
+  // person’s explicit click (including an explicit return to the map).
+  useEffect(() => {
+    if (selectedExplicitly.current || !initialPickedId || initialPickedId===pickedId) return
+    setPickedId(initialPickedId)
+    setMapView(mapViewForTarget(catalog.targets,initialPickedId))
+    setMoonParentId(moonParent(initialPickedId) ?? null)
+  },[initialPickedId,catalog.targets,pickedId])
 
   const startStep = (step: ProgramStep) => {
     if (step.state === 'locked' || step.state === 'done') return
@@ -579,7 +602,7 @@ export default function MissionBoard({
     setPlannerOpen(false)
     setPlannerForOutpost(false)
     setPlannerForParts(false)
-    setPickedId(targetId)
+    chooseDestination(targetId)
     setMapView(targetId === 'earth' ? 'inner' : mapViewForTarget(catalog.targets, targetId))
     setMoonParentId(moonParent(targetId) ?? null)
     setRunId(null)
@@ -687,7 +710,7 @@ export default function MissionBoard({
 
   const scanAnomaly = anomalies.find(target => target.id === scanTarget)
   const scanningTarget = catalog.targets.find(target => target.id === scanTarget) ?? (scanAnomaly ? { ...catalog.targets.find(target => target.type === 'asteroid')!, id: scanAnomaly.id, name: scanAnomaly.type === 'comet' ? 'Comet' : 'Near-Earth asteroid' } : null)
-  if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onAimScan={onAimScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else setPickedId(scanningTarget.id); setScanTarget(null) }} />
+  if (scanningTarget) return <LocationScan target={scanningTarget} kind={scanAnomaly?.type} player={player} onStart={onStartScan} onAimScan={onAimScan} onCapture={onCaptureScan} onResolve={onResolveScan} onSurveyMissionComplete={onSurveyMissionComplete} onLaunchSatellite={targetId => onAccept('story-planet-scan-satellite-launch', targetId)} onClose={() => { if (scanAnomaly) setAnomalyId(scanAnomaly.id); else chooseDestination(scanningTarget.id); setScanTarget(null) }} />
 
   const abortPenalty = Math.round((player.activeMission?.mission?.payout.francs ?? 0) * 0.1)
   const abortDescription = `Stop the current flight and return to Base? Unclaimed cargo and payout are lost.${abortPenalty > 0 ? ` A ${formatCurrency(abortPenalty)} penalty applies.` : ''} Delivered cargo and site stock stay on site.`
@@ -704,10 +727,10 @@ export default function MissionBoard({
       <ScreenFrame surface="solar-system-map" scene={{ kind: 'solar-system-map', view: 'inner', selectedLocationId: pickedId }} chrome="floating">
       {tab === 'free' ? <div className={styles.mapLayout} data-mission-console={locationName ? 'open' : 'closed'}>
         <div className={styles.mapStage}>
-      <GalaxyMap showOuterSystem={false} showAsteroidBelt={false} liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} balance={player.francs} infrastructureTargets={[...Object.keys(player.probes ?? {}), ...Object.keys(player.remoteStorage ?? {})]} anomalies={pocketFixture ? liveAnomalies : []} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={mapView} locationOpen={tab === 'free' && !!locationName} selectParentsDirectly moonParentId={moonParentId} onOpenMoons={id => { setMapView('moons'); setMoonParentId(id); setPlannerOpen(false); setPickedId(null); setRunId(null) }} onView={next => { setMapView(next); setPlannerOpen(false); setPickedId(null); setRunId(null) }}
+      <GalaxyMap showOuterSystem={false} showAsteroidBelt={false} liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} balance={player.francs} infrastructureTargets={[...Object.keys(player.probes ?? {}), ...Object.keys(player.remoteStorage ?? {})]} anomalies={pocketFixture ? liveAnomalies : []} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={mapView} locationOpen={tab === 'free' && !!locationName} selectParentsDirectly moonParentId={moonParentId} onOpenMoons={id => { setMapView('moons'); setMoonParentId(id); setPlannerOpen(false); selectedExplicitly.current=true; setPickedId(null); setRunId(null) }} onView={next => { setMapView(next); setPlannerOpen(false); selectedExplicitly.current=true; setPickedId(null); setRunId(null) }}
         selectedId={tab === 'free' && mapView !== 'moons' ? pickedId : null} onPick={id => {
           if (id === 'earth') onClose()
-          else if (isInnerSystemBody(id)) { setPlannerOpen(false); setPickedId(id); setRunId(null) }
+          else if (isInnerSystemBody(id)) { setPlannerOpen(false); chooseDestination(id); setRunId(null) }
         }} />
       {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Active trips and scans">
         {player.activeScan && (isTrackedScan(player.activeScan.targetId) ? <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume location scan · {player.activeScan.readings ?? 0}/3</button> : <button type="button" className="ln-btn ln-btn--secondary" onClick={onCancelScan}>Clear expired target scan</button>)}
@@ -721,7 +744,7 @@ export default function MissionBoard({
             {missionKind === 'agency' && locationName && <button type="button" className="ln-btn ln-btn--ghost ln-btn--compact" data-testid="all-agency-missions" onClick={()=>chooseTab('program')}>All agency missions</button>}
           </nav>
           {locationName && missionKind === 'client' && pickedOutpost && !plannerOpen ? <section className={styles.clientQuick} data-testid="location-client-jobs">
-            <header><strong>{locationName} · {pickedOutpost.zone}</strong><button type="button" className="ln-btn ln-btn--ghost ln-btn--compact" onClick={()=>{setPickedId(null);setRunId(null)}}>‹ Map</button></header>
+            <header><strong>{locationName} · {pickedOutpost.zone}</strong><button type="button" className="ln-btn ln-btn--ghost ln-btn--compact" onClick={()=>{selectedExplicitly.current=true;setPickedId(null);setRunId(null)}}>‹ Map</button></header>
             {miningSettlementPanel}
             {outpostPanel}
           </section> : locationName ? <LocationPanel
@@ -782,7 +805,7 @@ export default function MissionBoard({
           onReview={onAccept}
           onScan={id => { setPlannerOpen(false); setPlannerForOutpost(false); setPlannerForParts(false); setScanTarget(id) }}
         /> : null}
-        onBackToMap={() => { setPlannerOpen(false); setPickedId(null); setRunId(null) }}
+        onBackToMap={() => { setPlannerOpen(false); selectedExplicitly.current=true; setPickedId(null); setRunId(null) }}
         onChooseLocationTarget={chooseLocationTarget}
         onClearSourceMineral={() => setSourceMineral(null)}
         onAccept={onAccept}

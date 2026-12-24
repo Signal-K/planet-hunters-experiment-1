@@ -60,6 +60,7 @@ describe('solar system navigation', () => {
     render('system', undefined, ['mars'])
     const mars = element.querySelector('[data-testid="map-node-mars"]')
     expect(mars).not.toBeNull()
+    expect(mars?.getAttribute('data-texture')).toBe('mars')
     expect(mars?.querySelector('canvas')).toBeNull()
     expect(mars?.querySelector('svg clipPath')).toBeNull()
     expect(element.querySelector('[data-testid="map-node-neptune"]')).toBeNull()
@@ -527,8 +528,7 @@ describe('full solar system mission access', () => {
       const localMining = element.querySelector('[data-testid="local-client-mining"]')
       expect(localMining?.textContent).toContain("Station a rover")
       expect(localMining?.textContent).toContain("6 Uranium")
-      clickTestId('index-back-map')
-      clickTestId('map-node-mars')
+      expect(element.querySelector('[data-testid="map-node-mars"]')?.getAttribute('aria-pressed')).toBe('true')
       expect(element.querySelector('[data-testid="location-client-jobs"]')).not.toBeNull()
       expect(element.querySelector('[data-testid="location-plan-mining-flight"]')).toBeNull()
       clickTestId('mission-board-storylines')
@@ -781,5 +781,29 @@ describe('live event map handoff', () => {
       click('events-back-map')
       expect(element.querySelector('[data-testid="mission-board-events"]')).toBeNull()
     } finally { act(() => root.unmount()); clock.mockRestore() }
+  })
+})
+
+describe('saved destination selection',()=>{
+  it('prioritises a physical Mars outpost on initial opening, remembers explicit Mercury choice on remount, and keeps locks',()=>{
+    const ownerId='test-map-selection-unique'
+    const player={...structuredClone(DEFAULT_STATE.player),explorationUnlocked:true,missionsDone:9,
+      outposts:{'solar:mars:prime':{targetId:'mars',zone:'prime' as const,builtAt:3}},
+      landedSites:{mars:{landedAt:2,zone:'prime' as const}},chartedBodies:{moon:{chartedAt:1,researchXpAwarded:12},mars:{chartedAt:2,researchXpAwarded:12}},firstOutpostPlacedAt:3}
+    const catalog=buildRuntimeCatalog({catalog:STATIC_CATALOG,explorationUnlocked:true,missionsDone:9,player})
+    const element=document.createElement('div'),root=createRoot(element)
+    const render=()=>act(()=>root.render(<MissionBoard ownerId={ownerId} catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={()=>{}} onSelectMission={()=>{}} onAccept={()=>{}} onClose={()=>{}} onOpenEvent={()=>{}} tutorialBlocked={false} onboardingComplete/>))
+    try{
+      render()
+      expect(element.querySelector('[data-testid="map-node-mars"]')?.getAttribute('aria-pressed')).toBe('true')
+      expect(element.querySelector('[data-testid="location-client-jobs"]')?.textContent).toContain('Mars')
+      act(()=>(element.querySelector('[data-testid="map-node-mercury"]') as HTMLButtonElement).click())
+      expect(element.querySelector('[data-testid="map-node-mercury"]')?.getAttribute('aria-pressed')).toBe('true')
+      act(()=>root.render(null))
+      render()
+      expect(element.querySelector('[data-testid="map-node-mercury"]')?.getAttribute('aria-pressed')).toBe('true')
+      expect((element.querySelector('[data-testid="map-view-outer"]') as HTMLButtonElement).disabled).toBe(true)
+      expect((element.querySelector('[data-testid="map-view-belt"]') as HTMLButtonElement).disabled).toBe(true)
+    }finally{act(()=>root.unmount());window.localStorage.removeItem('landnam:map-selection:v1:owner:'+ownerId)}
   })
 })

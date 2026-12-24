@@ -79,6 +79,7 @@ const BELT_PLACES: Record<string, Point> = {
 const TEXTURES = {
   earth: '/game/assets/map/planet_earth.png',
   rock: '/game/assets/map/planet_rock.png',
+  mars: '/game/assets/map/planet_rock.png',
   gas: '/game/assets/map/planet_gas.png',
   ice: '/game/assets/map/planet_ice.png',
 } as const
@@ -191,6 +192,7 @@ function beltLayout(list: Target[]): Record<string, Point> {
 
 function textureFor(target?: Target): TextureKey {
   if (!target || target.id === 'earth') return 'earth'
+  if (target.id === 'mars') return 'mars'
   if (target.id === 'uranus' || target.id === 'neptune' || target.id === 'europa' || target.id === 'enceladus' || target.id === 'titan') return 'ice'
   if (target.id === 'jupiter' || target.id === 'saturn' || target.id === 'venus') return 'gas'
   return 'rock'
@@ -394,6 +396,7 @@ function fallbackPlanet(ctx: CanvasRenderingContext2D, x: number, y: number, r: 
   const palettes: Record<TextureKey, [string, string, string]> = {
     earth: ['#1b5f8f', '#3f8a5c', '#d9edf5'],
     rock: ['#6e6257', '#a88768', '#d2b79a'],
+    mars: ['#ab472c', '#d77d44', '#f1af76'],
     gas: ['#d8bd8c', '#b17a52', '#e8dcc2'],
     ice: ['#4f8198', '#9bc6d8', '#e8f5fa'],
   }
@@ -422,7 +425,7 @@ function drawPlanet(ctx: CanvasRenderingContext2D, node: SceneNode, px: Point, t
   const { x, y } = px
   // atmosphere glow
   const glow = ctx.createRadialGradient(x, y, r * 0.7, x, y, r * 1.85)
-  const glowColor = node.texture === 'earth' ? '96,170,255' : node.texture === 'gas' ? '226,194,150' : node.texture === 'ice' ? '140,205,235' : '176,184,198'
+  const glowColor = node.texture === 'mars' ? '224,123,74' : node.texture === 'earth' ? '96,170,255' : node.texture === 'gas' ? '226,194,150' : node.texture === 'ice' ? '140,205,235' : '176,184,198'
   glow.addColorStop(0, `rgba(${glowColor},.26)`)
   glow.addColorStop(0.5, `rgba(${glowColor},.08)`)
   glow.addColorStop(1, `rgba(${glowColor},0)`)
@@ -475,6 +478,19 @@ function drawPlanet(ctx: CanvasRenderingContext2D, node: SceneNode, px: Point, t
     ctx.restore()
   } else {
     fallbackPlanet(ctx, x, y, r, node.texture)
+  }
+  // Give Mars a distinct oxidised-rock hue even when using the common rocky
+  // texture. Multiply preserves the source image's crater relief, and a warm
+  // transparent layer lifts darker greys without obscuring geography.
+  if (node.texture === 'mars' && img?.complete && img.naturalWidth > 0) {
+    ctx.save()
+    ctx.globalCompositeOperation='multiply'
+    ctx.fillStyle='#e79060'
+    ctx.fillRect(x-r,y-r,2*r,2*r)
+    ctx.globalCompositeOperation='source-over'
+    ctx.fillStyle='rgba(191,64,30,.23)'
+    ctx.fillRect(x-r,y-r,2*r,2*r)
+    ctx.restore()
   }
   // terminator and highlight
   const shade = ctx.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.05, x, y, r * 1.08)
@@ -823,6 +839,7 @@ export function GalaxyMap({
       'data-selected': node.id === selectedId || undefined,
       'data-route': stops.includes(node.id) || undefined,
       'data-planet': node.id,
+      'data-texture': node.texture,
       'data-testid': `map-node-${node.id}`,
       'aria-label': node.label,
     }
