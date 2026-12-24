@@ -1,3 +1,4 @@
+import { isLocationClientMission } from '@/lib/mission-order'
 import { agencyTargets } from '@/lib/rockets'
 import { useState } from 'react'
 import { feasibleTargetsFor, SELF_DIRECTED_START_MISSIONS_DONE, isMissionBoardMission, tutorialClientMissionOptions } from '@/lib/data'
@@ -71,6 +72,7 @@ export function useMissionRelayModels({
     ? [...poolMissions, ...MISSIONS.filter(m => !(m.client && m.id.startsWith('self-directed-')))]
     : MISSIONS
   const rawAvailable = boardMissions.filter(m => {
+    if (isLocationClientMission(m)) return false
     if (!isMissionBoardMission(m, explorationUnlocked)) return false
     if (m.client && !CLIENTS[m.client]) return false
     return explorationUnlocked || m.sequence === sequence

@@ -15,7 +15,7 @@ import PlayerOutpostField from './screens/PlayerOutpostField'
  * offers this once a habitat exists: visit the site to resume work, or pick a
  * follow-up mission (client contracts, or the Planet Hunters telescope launch).
  */
-export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAvailable, telescopeInFlight, telescopeOwned, onChooseFollowUp, onLaunchTelescope }: {
+export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAvailable, telescopeInFlight, telescopeOwned, roverOnClientJob, onChooseFollowUp, onLaunchTelescope }: {
   target: Target
   zone: MissionZone
   guest: boolean
@@ -23,6 +23,7 @@ export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAv
   telescopeAvailable: boolean
   telescopeInFlight: boolean
   telescopeOwned: boolean
+  roverOnClientJob?: boolean
   onChooseFollowUp: () => void
   onLaunchTelescope?: () => void
 }) {
@@ -32,7 +33,7 @@ export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAv
   const id = solarFieldId(target.id, zone)
 
   const resumeWork = async () => {
-    if (busy) return
+    if (busy || roverOnClientJob) return
     setBusy(true)
     setError('')
     try {
@@ -70,7 +71,7 @@ export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAv
         ? <p className={panelStyles.compactNote}>Planet Hunters telescope launch in progress.</p>
         : null}
     <div className={panelStyles.actions}>
-      <button type="button" className="ln-btn ln-btn--primary" data-testid="location-outpost-resume" disabled={busy} onClick={() => void resumeWork()}>{busy ? 'Opening site…' : 'Resume work · visit site'}</button>
+      <button type="button" className="ln-btn ln-btn--primary" data-testid="location-outpost-resume" disabled={busy || roverOnClientJob} onClick={() => void resumeWork()}>{roverOnClientJob ? 'Site rover on client job' : busy ? 'Opening site…' : 'Resume work · visit site'}</button>
       <button type="button" className="ln-btn ln-btn--secondary" data-testid="location-outpost-follow-up" onClick={onChooseFollowUp}>Choose a follow-up mission</button>
       {telescopeAvailable && onLaunchTelescope && <button type="button" className="ln-btn ln-btn--secondary" data-testid="location-outpost-telescope" onClick={onLaunchTelescope}>Launch Planet Hunters telescope</button>}
     </div>

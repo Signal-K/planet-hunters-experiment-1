@@ -1,4 +1,5 @@
 'use client'
+import { isLegacyClientRun } from '@/lib/release-route-recovery'
 import { releaseRouteAllowed } from '@/lib/inner-system'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -214,7 +215,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
     }] : []),
     ...(player.pausedMissionRuns ?? []).map((run, index) => {
       const model = rocketModelForConfig(run.rocket)
-      return { id: run.key || `paused-flight-${index}`, name: model.name, destination: targets.find(target => target.id === run.targetId)?.name ?? run.targetId, status: run.missionPhase === 'transit' ? 'IN TRANSIT' : 'PAUSED', image: model.img, runKey: run.key, runLocked: !releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.customPlan?.targetId) }
+      return { id: run.key || `paused-flight-${index}`, name: model.name, destination: targets.find(target => target.id === run.targetId)?.name ?? run.targetId, status: run.missionPhase === 'transit' ? 'IN TRANSIT' : 'PAUSED', image: model.img, runKey: run.key, runLocked: isLegacyClientRun(run.activeMission) || !releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.customPlan?.targetId) }
     }),
   ]
   const instrumentUnits: AgencyOrbitUnit[] = [
@@ -419,7 +420,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
             {(player.pausedMissionRuns ?? []).map(run => {
               const destination = targets.find(target => target.id === run.targetId)?.name ?? run.targetId
               const label = run.activeMission?.label ?? `flight to ${destination}`
-              return <button key={run.key} type="button" className="ln-btn ln-btn--secondary" data-testid={`launchpad-resume-run-${run.key}`} aria-label={`Resume paused flight: ${label}`} onClick={() => { if (!onResumeRun) return; setLaunchpadOpen(false); onResumeRun(run.key) }} disabled={!onResumeRun || !releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.targetId, run.activeMission?.target?.id, run.activeMission?.mission?.customPlan?.targetId)}>{releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.targetId, run.activeMission?.target?.id, run.activeMission?.mission?.customPlan?.targetId) ? `Resume ${label}` : `Locked this release · ${label}`}</button>
+              return <button key={run.key} type="button" className="ln-btn ln-btn--secondary" data-testid={`launchpad-resume-run-${run.key}`} aria-label={`Resume paused flight: ${label}`} onClick={() => { if (!onResumeRun) return; setLaunchpadOpen(false); onResumeRun(run.key) }} disabled={!onResumeRun || isLegacyClientRun(run.activeMission) || !releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.targetId, run.activeMission?.target?.id, run.activeMission?.mission?.customPlan?.targetId)}>{isLegacyClientRun(run.activeMission) ? `Legacy client flight parked · ${label}` : releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.targetId, run.activeMission?.target?.id, run.activeMission?.mission?.customPlan?.targetId) ? `Resume ${label}` : `Locked this release · ${label}`}</button>
             })}
           </div>
         </div>}

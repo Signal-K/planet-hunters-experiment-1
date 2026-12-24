@@ -177,6 +177,7 @@ export interface Player {
   outposts?: Record<string, OutpostRecord>
   /** Rovers stationed at outposts as mining settlements, keyed by the same site id. */
   miningSettlements?: Record<string, MiningSettlement>
+  idleClientSites?: import('./systems/IdleClientMining').IdleSites
   /** Launch of the dedicated planetary survey satellite, independent of science telescopes. */
   planetScanSatelliteLaunchedAt?: number | null
   skyEventLocation?: PlayerLocation | null
@@ -603,7 +604,8 @@ export interface GameActions {
   onPartsStored: (id: string, cargo: Record<string, number>) => void
   onDeliveryUnloadComplete: () => void
   onReturnArrived: () => void
-  onStartRoverDispatch: (vehicleId: string) => void
+  onStartRoverDispatch: (vehicleId: string, siteId?: string) => void
+  onIdleClientAction: (siteId: string, action: import('./systems/IdleClientMining').IdleAction) => Promise<void>
   onAdvanceRoverDispatch: (now?: number) => void
   /** Spend hauled ore on the next Laser Capacitor level; no-ops unless the player is still at `expectedLevel` and has the ore spare beyond `reservedUnits`. */
   onSellToClient: (clientId: string, level: number, mineral: string, amount: number) => void

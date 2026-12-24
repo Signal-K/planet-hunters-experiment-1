@@ -1,4 +1,4 @@
-import { snapshotActiveMission } from '@/lib/release-route-recovery'
+import { snapshotActiveMission, isLegacyClientRun } from '@/lib/release-route-recovery'
 import { releaseStateRouteAllowed, releaseRouteAllowed, RELEASE_REGION_LOCK } from '@/lib/inner-system'
 import { communityWorlds } from '@/lib/agency/community'
 import { recordAgencyLaunch } from '@/lib/agency/fleet'
@@ -304,7 +304,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   const resumeMissionRun = useCallback((key: string) => {
     setState(s => {
       const selected = s.player.pausedMissionRuns?.find(run => run.key === key)
-      if (!selected || !releaseRouteAllowed(selected.targetId, selected.deliveryTargetId, selected.activeMission?.mission?.targetId, selected.activeMission?.mission?.deliveryTargetId, selected.activeMission?.mission?.customPlan?.targetId, selected.activeMission?.target?.id)) return s
+      if (!selected || isLegacyClientRun(selected.activeMission) || !releaseRouteAllowed(selected.targetId, selected.deliveryTargetId, selected.activeMission?.mission?.targetId, selected.activeMission?.mission?.deliveryTargetId, selected.activeMission?.mission?.customPlan?.targetId, selected.activeMission?.target?.id)) return s
       const currentRun = snapshotActiveMission(s)
       const currentSettled = !!currentRun && isSettledMissionRun(s.player, {
         runId: currentRun.missionRunId,
@@ -338,6 +338,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       ?? missionForSavedPlan(stateRef.current.player.missionPlans?.[id], catalog)
       ?? entryMission
       ?? null
+    if (pickedMission && isLocationClientMission(pickedMission)) { addToast('Client mining now runs from your outpost. Visit its Mining settlement.', 'warn'); return }
     // The planner, mission pick and launch all use the same location order. A
     // surface plan on a charted body needs the flyby before it can be
     // prepared, so name that step here instead of failing later at cargo load.
@@ -490,6 +491,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     }
     const current = stateRef.current
     const missionNow = purchaseMission(current, catalog)
+    if (missionNow && isLocationClientMission(missionNow)) { addToast('Legacy client flight parked. Use your outpost rover instead.', 'warn'); return }
     const currentTarget = current.targetId ? catalog.targets.find(target => target.id === current.targetId) ?? null : null
     const purchaseOptions = { allowUnfit: options?.allowUnfit, target: currentTarget }
     const refusal = rocketPurchaseRefusal(current, rocket, missionNow, purchaseOptions)
@@ -511,6 +513,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     }
     setState(s => {
       const mission = purchaseMission(s, catalog)
+      if (mission && isLocationClientMission(mission)) return s
       const target = s.targetId ? catalog.targets.find(candidate => candidate.id === s.targetId) ?? null : null
       const guardedRefusal = rocketPurchaseRefusal(s, rocket, mission, { allowUnfit: options?.allowUnfit, target })
       if (guardedRefusal) return s
@@ -586,10 +589,12 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   const onFabricateRocketPart = useCallback((rocketId: string, componentId: string) => {
     setState(s => {
       if (s.screen !== 'rocket-buy' || !s.missionId || !s.targetId) return s
+      const mission = purchaseMission(s, catalog)
+      if (mission && isLocationClientMission(mission)) return s
       if (!ROCKET_MODELS.some(rocket => rocket.id === rocketId)) return s
       return applyFabricateRocketPart(s, rocketId, componentId)
     })
-  }, [setState])
+  }, [setState, catalog])
 
   const onAssembleFabricatedRocket = useCallback((rocketId: string) => {
     setState(s => {
@@ -600,6 +605,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
         ?? s.player.dailyClientPool?.missions.find(m => m.id === s.missionId)
         ?? null
       const target = s.targetId ? catalog.targets.find(candidate => candidate.id === s.targetId) ?? null : null
+      if (mission && isLocationClientMission(mission)) return s
       // Building from scratch consumes only fabricated parts, so mission fit does not block assembly.
       if (mission && target && vehiclePurchaseBlock({ mission, target, modelId: rocketId, player: s.player, catalog, allowUnfit: true })) return s
       if (s.player.stagedRockets?.some(vehicle => vehicle.rocketId === rocket.id && vehicle.missionId === s.missionId && vehicle.targetId === s.targetId)) {
@@ -619,6 +625,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       ?? current.player.dailyClientPool?.missions.find(m => m.id === current.missionId)
       ?? null
     if (!currentMission) return
+    if (isLocationClientMission(currentMission)) { addToast('This legacy client flight is parked. Use local outpost mining instead; no launch fee was charged.', 'warn'); return }
     const currentTarget = catalog.targets.find(t => t.id === current.targetId)
     // The location order comes first: an unmet chart or flyby is the reason
     // this launch is blocked, and it has its own line. Cargo load must not
@@ -791,9 +798,9 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     // notification would cover the next task if the player advances quickly.
   }, [setState])
 
-  const onStartRoverDispatch = useCallback((vehicleId: string) => {
+  const onStartRoverDispatch = useCallback((vehicleId: string, siteId?: string) => {
     setState(s => {
-      const player = dispatchRoverToOutpost(s.player, vehicleId, Date.now())
+      const player = dispatchRoverToOutpost(s.player, vehicleId, Date.now(), siteId)
       return player ? { ...s, player } : s
     })
   }, [setState])
@@ -956,7 +963,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     if (!releaseStateRouteAllowed(current)) { addToast(RELEASE_REGION_LOCK, 'warn'); return }
     if (current.screen !== 'debrief' || !current.missionId || !current.targetId || !current.lastCargo) return
     const settlementMission = current.player.activeMission?.mission ?? missionById(current, catalog, current.missionId)
-    if (settlementMission && isLocationClientMission(settlementMission) && missionPickGate(current.player, catalog, settlementMission, current.targetId)) return
+    if (settlementMission && isLocationClientMission(settlementMission)) { addToast('Legacy client flight preserved, not settled. Use near-outpost mining for new client jobs.', 'warn'); return }
     const currentRunId = missionRunIdForCompletion(current.player, current.missionId)
     if (isSettledMissionRun(current.player, {
       runId: currentRunId,

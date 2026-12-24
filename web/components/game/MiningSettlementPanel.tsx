@@ -14,6 +14,8 @@ import {
   settlementNextCycleAt,
   settlementSupplyOutput,
 } from '@/lib/systems/MiningSettlementSystem'
+import { LocalClientMiningPanel } from './LocalClientMiningPanel'
+import type { IdleAction } from '@/lib/systems/IdleClientMining'
 import panelStyles from './missions/LocationPanel.module.css'
 
 function batchText(batch: Record<string, number>): string {
@@ -25,9 +27,10 @@ function minutesText(ms: number): string {
 }
 
 /** Station a loaded rover at a built outpost; in the early game each cycle auto-converts to building supplies. */
-export function MiningSettlementPanel({ target, zone, siteId, player, canAct, onStartRoverDispatch }: {
+export function MiningSettlementPanel({ target, zone, siteId, player, canAct, onStartRoverDispatch, onIdleClientAction }: {
   target: Target; zone: MissionZone; siteId: string; player: Player; canAct: boolean
-  onStartRoverDispatch?: (vehicleId: string) => void
+  onStartRoverDispatch?: (vehicleId: string, siteId?: string) => void
+  onIdleClientAction?: (siteId: string, action: IdleAction) => Promise<void>
 }) {
   const [roverId, setRoverId] = useState('')
   const [now, setNow] = useState<number | null>(null)
@@ -44,20 +47,21 @@ export function MiningSettlementPanel({ target, zone, siteId, player, canAct, on
   const legacyLine = legacyJob && <p role="status">Final rover return from {target.name} · {legacyJob.zone} site · {Object.entries(legacyJob.cargo).map(([mineral, amount]) => `${amount} ${(MINERAL_META[mineral]?.name ?? mineral).toLowerCase()}`).join(', ')} · due {new Date(legacyJob.dueAt).toLocaleString()}.</p>
   return <section className={panelStyles.subpanel} aria-label="Mining settlement" data-testid="mining-settlement">
     <h3>Mining settlement</h3>
+    <LocalClientMiningPanel siteId={siteId} player={player} onAction={onIdleClientAction}/>
     {settlement ? <>
       <p role="status" data-testid="mining-settlement-active">Rover stationed · {settlement.cycles} cycle{settlement.cycles === 1 ? '' : 's'}{nextText ? ` · next supply in ${nextText}` : ''}</p>
-      <p className={panelStyles.supplyLine}>+{batchText(supplies)} / hour</p>
+      <p className={panelStyles.supplyLine}>{settlement.roverId.startsWith('field-rover:') ? 'Existing site rover · ready for local client work' : Object.values(player.idleClientSites?.[siteId]?.jobs ?? {}).some(job => job.status === 'active') ? 'Client job in progress · building supply cycle paused' : `+${batchText(supplies)} / hour`}</p>
       {legacyLine}
     </> : <>
-      <p role="status" className={panelStyles.compactNote}>No rover staged.</p>
+
       {legacyLine}
       {loadedRovers.length ? <>
-        <label>Loaded rover<select aria-label={`Loaded ${target.name} rover`} value={roverId} onChange={event => setRoverId(event.target.value)}>
+        <label>Already shipped rover (optional)<select aria-label={`Loaded ${target.name} rover`} value={roverId} onChange={event => setRoverId(event.target.value)}>
           <option value="">Select a loaded rover</option>
           {loadedRovers.map((vehicle, index) => <option key={vehicle.id} value={vehicle.id}>{roverDispatchVehicleLabel(vehicle, index, loadedRovers.length)}</option>)}
         </select></label>
-        <button type="button" className="ln-btn ln-btn--primary" data-testid="establish-mining-settlement" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { if (!roverId) return; onStartRoverDispatch?.(roverId); setRoverId('') }}>Station rover · {zone} site</button>
-      </> : <p className={panelStyles.compactNote}>No rover staged for this site. A surface rover arrives with a mining flight that carries a rover payload.</p>}
+        <button type="button" className="ln-btn ln-btn--primary" data-testid="establish-mining-settlement" disabled={!canAct || !roverId || !onStartRoverDispatch} onClick={() => { if (!roverId) return; onStartRoverDispatch?.(roverId, siteId); setRoverId('') }}>Station rover · {zone} site</button>
+      </> : <p className={panelStyles.compactNote}>The rover at this outpost can be reused without launching another ship.</p>}
     </>}
   </section>
 }

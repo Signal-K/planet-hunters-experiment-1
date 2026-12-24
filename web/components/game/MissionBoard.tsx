@@ -1,4 +1,6 @@
 'use client'
+import { isLocationClientMission } from '@/lib/mission-order'
+import { idleOrder, type IdleAction } from '@/lib/systems/IdleClientMining'
 import { isInnerSystemBody } from '@/lib/inner-system'
 
 
@@ -99,7 +101,8 @@ interface MissionBoardProps {
   onClose: () => void
   onOpenWorkshop?: (missionId: string, targetId: string) => void
   onSavePlan?: (plan: MissionPlan) => void
-  onStartRoverDispatch?: (vehicleId: string) => void
+  onStartRoverDispatch?: (vehicleId: string, siteId?: string) => void
+  onIdleClientAction?: (siteId: string, action: IdleAction) => Promise<void>
   onOpenEvent: (eventId: string) => void
   onPickTarget?: (id: string) => void
   onRedeemFragments?: () => void
@@ -225,7 +228,7 @@ function EventSpecials({ eventId, player, onStart }: { eventId: string; player: 
 
 export default function MissionBoard({
   catalog, player, localOnly = false, ownerId, initialPlan, cards, onAccept, onClose, onOpenWorkshop, onOpenEvent, onPickTarget, onStartScan, onAimScan, onCaptureScan, onResolveScan, onSurveyMissionComplete, onCancelScan, onSavePlan,
-  onResumeCurrentMission, onAbandonCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, onStartRoverDispatch, tutorialBlocked, onboardingComplete, onSceneChange,
+  onResumeCurrentMission, onAbandonCurrentMission, onRedeemFragments, onCombineFragments, onCreditFrancs, onStartRoverDispatch, onIdleClientAction, tutorialBlocked, onboardingComplete, onSceneChange,
 }: MissionBoardProps) {
   const [confirmingAbort, setConfirmingAbort] = useState(false)
   const [scanTarget, setScanTarget] = useState<string | null>(() => {
@@ -326,7 +329,7 @@ export default function MissionBoard({
   const outpostBuilt = clientContractsUnlocked(player)
   const canPlanFreeFlight = player.explorationUnlocked && outpostBuilt
   const clientsLocked = !outpostBuilt
-  const visibleCards = useMemo(() => clientsLocked ? cards.filter(card => !card.client) : cards, [cards, clientsLocked])
+  const visibleCards = useMemo(() => cards.filter(card => !isLocationClientMission(card.mission) && (!clientsLocked || !card.client)), [cards, clientsLocked])
   const [mapEventOpen, setMapEventOpen] = useState(false)
   const [focusedEventId, setFocusedEventId] = useState(() => pendingMissionBoardEvent())
   const [eventNotice, setEventNotice] = useState<string | null>(null)
@@ -416,7 +419,7 @@ export default function MissionBoard({
   const clientCards = locationCards.filter(item => item.client)
   const displayedClientCards = collapseIdenticalDailyOffers(clientCards)
   const shownOfferIds = useMemo(() => [...visibleCards.map(card => card.mission.id), ...steps.map(step => step.id)], [visibleCards, steps])
-  const blockedOffers = player.explorationUnlocked && !clientsLocked ? blockedBoardOffers(catalog, player, shownOfferIds) : []
+  const blockedOffers = player.explorationUnlocked && !clientsLocked ? blockedBoardOffers(catalog, player, shownOfferIds).filter(offer => !isLocationClientMission(offer.mission)) : []
   // A run tied to one body (a probe's targeted run) is offered only there.
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
   const mapTargets = sourceMineral ? mineralSources : catalog.targets.filter(target => isMapBody(target) && isInnerSystemBody(target.id))
@@ -690,10 +693,10 @@ export default function MissionBoard({
   // Once a habitat stands on the site, the standalone construction card is retired; the Outpost tab carries the next work.
   const constructionPanel = siteLanding && picked && !outpostEstablishedHere && <OutpostConstructionPanel key={JSON.stringify([picked.id, siteLanding.zone, localOnly, ownerId])} target={picked} zone={siteLanding.zone} guest={localOnly} owner={ownerId} receipts={player.deliveryReceipts} stash={player.stash} player={player} catalog={catalog} onSavePlan={onSavePlan} onAccept={onAccept} canAct={!player.activeMission} onPlan={!plannerOpen ? openPartsPlan : undefined} />
   const miningSettlementPanel = picked && pickedSiteId && pickedOutpost && supportsSolarField(picked.id)
-    ? <MiningSettlementPanel key={pickedSiteId} target={picked} zone={pickedOutpost.zone} siteId={pickedSiteId} player={player} canAct={!player.activeMission} onStartRoverDispatch={onStartRoverDispatch} />
+    ? <MiningSettlementPanel key={pickedSiteId} target={picked} zone={pickedOutpost.zone} siteId={pickedSiteId} player={player} canAct={!player.activeMission} onStartRoverDispatch={onStartRoverDispatch} onIdleClientAction={onIdleClientAction} />
     : null
   const outpostPanel = picked && pickedOutpost && supportsSolarField(picked.id)
-    ? <OutpostOperationsPanel key={`outpost-${pickedSiteId}`} target={picked} zone={pickedOutpost.zone} guest={localOnly} owner={ownerId} telescopeAvailable={telescopeLaunchAvailable} telescopeInFlight={telescopeFlightOpen} telescopeOwned={telescopeOwned} onChooseFollowUp={() => chooseTab('contracts')} onLaunchTelescope={telescopeLaunchAvailable ? () => onAccept(TRANSIT_TELESCOPE_MISSION_ID) : undefined} />
+    ? <OutpostOperationsPanel key={`outpost-${pickedSiteId}`} target={picked} zone={pickedOutpost.zone} guest={localOnly} owner={ownerId} telescopeAvailable={telescopeLaunchAvailable} telescopeInFlight={telescopeFlightOpen} telescopeOwned={telescopeOwned} roverOnClientJob={!!pickedSiteId && Object.values(player.idleClientSites?.[pickedSiteId]?.jobs ?? {}).some(job => job.status === 'active' && job.roverId.startsWith('field-rover:'))} onChooseFollowUp={() => chooseTab('contracts')} onLaunchTelescope={telescopeLaunchAvailable ? () => onAccept(TRANSIT_TELESCOPE_MISSION_ID) : undefined} />
     : null
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
@@ -853,7 +856,7 @@ export default function MissionBoard({
             {tab === 'contracts' ? <>
               <div className={styles.consoleHead}>
                 <div><span className={styles.consoleKicker}>Mission console</span><h1>All contracts</h1></div>
-                <span className={styles.consoleCount}>{visibleCards.length} contracts</span>
+                <span className={styles.consoleCount}>{Object.keys(player.outposts ?? {}).filter(id => !!idleOrder(id)).length} local sites</span>
               </div>
               {clientsLocked && <p className={styles.consoleNote} role="status" data-testid="contracts-outpost-locked">Build an outpost to unlock client contracts.</p>}
               {contractEventFilter && <div className={styles.indexFilter} data-testid={`event-contract-filter-${contractEventFilter}`} role="status">
@@ -861,7 +864,12 @@ export default function MissionBoard({
                 <span>Fly a matching mission to earn the badge.</span>
                 <button type="button" className="ln-btn ln-btn--ghost" onClick={() => setContractEventFilter(null)}>Show all contracts</button>
               </div>}
-              {contractGroupIds.length === 0 && <p className={styles.consoleNote}>No contracts match this view today.{canPlanFreeFlight && <> <button type="button" className="ln-btn ln-btn--secondary" onClick={openPlannerFromIndex}>Plan a mining flight</button></>}</p>}
+              {!clientsLocked && <p className={styles.consoleNote}>Client work is now near your outpost. Station a rover, fit its drill, scan, and send it to mine automatically.</p>}
+              {Object.entries(player.outposts ?? {}).filter(([siteId]) => !!idleOrder(siteId)).map(([siteId, outpost]) => {
+                const target = catalog.targets.find(t => t.id === outpost.targetId)
+                return target ? <section className={styles.indexGroup} key={siteId} data-testid={`client-site-${siteId}`}><h2>{target.name} · {outpost.zone}</h2><MiningSettlementPanel siteId={siteId} target={target} zone={outpost.zone} player={player} canAct={!player.activeMission} onStartRoverDispatch={onStartRoverDispatch} onIdleClientAction={onIdleClientAction}/></section> : null
+              })}
+              {contractGroupIds.length === 0 && <p className={styles.consoleNote}>No other contracts match this view today.{canPlanFreeFlight && <> <button type="button" className="ln-btn ln-btn--secondary" onClick={openPlannerFromIndex}>Plan a mining flight</button></>}</p>}
               {contractGroupIds.map(targetId => {
                 const targetName = targetId === 'any' ? 'Any location' : catalog.targets.find(target => target.id === targetId)?.name ?? targetId
                 const groupCards = contractCards.filter(item => (item.targetIds[0] ?? 'any') === targetId)

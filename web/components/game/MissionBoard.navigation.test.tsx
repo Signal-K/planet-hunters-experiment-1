@@ -513,15 +513,18 @@ describe('full solar system mission access', () => {
     return { element, root, accept, clickTestId }
   }
 
-  it('opens client contracts and self-directed mining planning after the first outpost', () => {
-    const player = exploring({ firstOutpostPlacedAt: 1, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } })
+  it('shows local client mining at built outposts, hides legacy client flights, and retains self-directed planning', () => {
+    const player = exploring({ firstOutpostPlacedAt: 1, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } }, landedSites: {mars:{landedAt:1,zone:'prime'}}, outposts:{'solar:mars:prime':{targetId:'mars',zone:'prime',builtAt:1}} })
     const clientCard = { mission: STATIC_CATALOG.missions[0], client: Object.values(STATIC_CATALOG.clients)[0] ?? null, targetCount: 1, targetIds: ['itokawa'], displayPayout: 1000000, unlocked: true, isStoryMission: false, cardState: 'available' as const, lockedDetail: undefined, routeLabel: undefined }
     const { element, root, clickTestId } = renderBoard(player, vi.fn(), [clientCard])
     try {
       clickTestId('mission-board-contracts')
       expect(element.querySelector('[data-testid="contracts-outpost-locked"]')).toBeNull()
-      expect(element.querySelector(`[data-testid="contract-card-${STATIC_CATALOG.missions[0].id}"]`)).not.toBeNull()
-      expect(element.querySelector(`[data-testid="contract-select-${STATIC_CATALOG.missions[0].id}"]`)).not.toBeNull()
+      expect(element.querySelector(`[data-testid="contract-card-${STATIC_CATALOG.missions[0].id}"]`)).toBeNull()
+      expect(element.querySelector(`[data-testid="contract-select-${STATIC_CATALOG.missions[0].id}"]`)).toBeNull()
+      const localMining = element.querySelector('[data-testid="local-client-mining"]')
+      expect(localMining?.textContent).toContain("Station a rover")
+      expect(localMining?.textContent).toContain("6 Uranium")
       clickTestId('index-back-map')
       clickTestId('map-node-mars')
       const planMining = element.querySelector('[data-testid="location-plan-mining-flight"]') as HTMLButtonElement

@@ -1,3 +1,4 @@
+import { isLocationClientMission } from '@/lib/mission-order'
 import type { GameState, MissionRunSnapshot } from '@/lib/game-types'
 import { releaseStateRouteAllowed } from '@/lib/inner-system'
 import { clearActiveRunPlayer } from '@/lib/systems/MissionRunLifecycle'
@@ -55,6 +56,23 @@ export function pauseOutOfReleaseRoute(state: GameState): GameState {
       solarCargoReturn: undefined,
       dailyClientPool: state.player.dailyClientPool ? { ...state.player.dailyClientPool, acceptedId: null } : undefined,
       pausedMissionRuns: snapshot ? [...(state.player.pausedMissionRuns ?? []).filter(run => run.key !== snapshot.key), snapshot] : state.player.pausedMissionRuns,
+    },
+  }
+}
+
+/** Former client flight terms remain in the parked snapshot, never paid by the new local flow. */
+export function isLegacyClientRun(run: GameState['player']['activeMission']): boolean {
+  return !!run && (typeof run.id === 'string' && run.id.startsWith('dcp-') || (!!run.mission && isLocationClientMission(run.mission)))
+}
+export function parkLegacyClientRun(state: GameState): GameState {
+  if (!isLegacyClientRun(state.player.activeMission)) return state
+  const snapshot = snapshotActiveMission(state)
+  if (!snapshot) return { ...state, screen: 'hub' }
+  return {
+    ...state, screen: 'hub', missionId: null, targetId: null, deliveryTargetId: null, lastCargo: null, deliveredCargo: null,
+    player: {
+      ...clearActiveRunPlayer(state.player),
+      pausedMissionRuns: [...(state.player.pausedMissionRuns ?? []).filter(run => run.key !== snapshot.key), snapshot],
     },
   }
 }

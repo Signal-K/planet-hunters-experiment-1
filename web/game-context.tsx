@@ -4,6 +4,10 @@ import { accentColour, accentGradient } from '@/lib/launchpad/workshop'
 import { rocketBuilderStats, asLoadout } from '@/lib/launchpad/rocketBuilder'
 import { activeVehicleFor } from '@/lib/launchpad/vehicle'
 
+import { idleClientAction, settleIdleClients, idleSiteGate, applyIdleClientServer, adoptFieldRover, fieldHoldFitsIdleOrder, type IdleAction } from '@/lib/systems/IdleClientMining'
+import { SolarFieldSync } from '@/lib/takeon/SolarFieldSync'
+import { GuestSolarFieldSync } from '@/lib/takeon/GuestSolarFieldSync'
+import { loadIdleClientSite, sendIdleClientAction } from '@/lib/systems/IdleClientMiningApi'
 import { stampLedger } from '@/lib/sync/ledger'
 import { deviceId } from '@/lib/sync/deviceId'
 import { cacheSave, dropCachedSave, readCachedSave } from '@/lib/offline/stateCache'
@@ -22,7 +26,6 @@ import { useUIActions } from '@/lib/contexts/useUIActions'
 import { useAuthSync } from '@/lib/contexts/useAuthSync'
 import { useCatalogSync } from '@/lib/contexts/useCatalogSync'
 import { useDailyEconomySync } from '@/lib/contexts/useDailyEconomySync'
-import { useDailyClientPoolSync } from '@/lib/contexts/useDailyClientPoolSync'
 import { useGameLoop } from '@/lib/contexts/useGameLoop'
 import { useGamePersistence } from '@/lib/contexts/useGamePersistence'
 import { useTutorialActions } from '@/lib/contexts/useTutorialActions'
@@ -291,7 +294,8 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
   }, [setState])
   const { catalog } = useCatalogSync(state, setState, hydrated, localOnly, ui.addToast)
   useDailyEconomySync(setState, hydrated, localOnly)
-  useDailyClientPoolSync(setState, hydrated, localOnly, !!state.player.explorationUnlocked && !!state.player.firstOutpostPlacedAt, state.player.missionsDone, state.player.clientMissions)
+  // Keep accepted historic pool terms intact until legacy contract recovery is implemented.
+  // New customer work is generated only at individual outposts.
   const runtimeCatalog = useRuntimeCatalog(catalog, state)
   useEffect(() => {
     document.documentElement.dataset.agencyGradient = accentGradient(state.player, runtimeCatalog.targets).join(',')
@@ -312,6 +316,57 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
     // Remote hydration can land after `hydrated` flips true; re-check when the
     // settlement or legacy job records arrive or advance so due cycles pay at once.
   }, [hydrated, loop.onAdvanceRoverDispatch, state.player.miningSettlements, state.player.roverDispatchJobs])
+  const idleBusy = useRef(new Set<string>())
+  const onIdleClientAction = useCallback(async (siteId: string, action: IdleAction) => {
+    if (idleBusy.current.has(siteId)) throw new Error('Your outpost is syncing; try again in a moment.')
+    idleBusy.current.add(siteId)
+    try {
+      if (action === 'station') {
+        const owner = auth.authUserId
+        if (!localOnly && (!owner || pbLandnam.authStore.record?.id !== owner)) throw new Error('Reconnect to verify the rover at your outpost.')
+        const field = await (localOnly ? new GuestSolarFieldSync() : new SolarFieldSync()).loadMission(siteId)
+        if (!localOnly && pbLandnam.authStore.record?.id !== owner) throw new Error('Account changed before the rover was verified.')
+        const checked = adoptFieldRover(stateRef.current, siteId, field, Date.now())
+        if (checked === stateRef.current) throw new Error('No compatible saved rover and habitat at this exact site. Visit the outpost and save it first.')
+        setState(s => adoptFieldRover(s, siteId, field, Date.now()))
+      } else if (localOnly) {
+        if (action === 'dispatch' && stateRef.current.player.miningSettlements?.[siteId]?.roverId.startsWith('field-rover:')) {
+          const field = await new GuestSolarFieldSync().loadMission(siteId)
+          if (!fieldHoldFitsIdleOrder(siteId, field)) throw new Error('The site rover has insufficient free cargo space. Make room in its hold before sending it.')
+        }
+        setState(s => idleClientAction(s, siteId, action, Date.now()))
+      } else {
+        const owner = auth.authUserId
+        if (!owner) throw new Error('Connect your account to schedule client mining.')
+        const result = await sendIdleClientAction(stateRef.current, siteId, action, owner)
+        if (pbLandnam.authStore.record?.id === owner) setState(s => applyIdleClientServer(s, siteId, result.site, result.grants))
+      }
+    } finally { idleBusy.current.delete(siteId) }
+  }, [localOnly, auth.authUserId, setState])
+  useEffect(() => {
+    if (!hydrated || isPreview.current) return
+    let alive = true
+    const tick = async () => {
+      if (document.hidden) return
+      if (localOnly) { setState(s => settleIdleClients(s, Date.now())); return }
+      const owner = auth.authUserId
+      if (!owner) return
+      for (const siteId of Object.keys(stateRef.current.player.miningSettlements ?? {})) {
+        if (!alive || idleBusy.current.has(siteId) || idleSiteGate(stateRef.current.player, siteId)) continue
+        idleBusy.current.add(siteId)
+        try {
+          const result = await loadIdleClientSite(siteId)
+          if (alive && pbLandnam.authStore.record?.id === owner) setState(s => applyIdleClientServer(s, siteId, result.site, result.grants))
+        } catch { /* retry on next active interval; never fabricate a receipt */ }
+        finally { idleBusy.current.delete(siteId) }
+      }
+    }
+    void tick()
+    const interval = window.setInterval(() => void tick(), 30_000)
+    const onVisible = () => { if (!document.hidden) void tick() }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { alive = false; window.clearInterval(interval); document.removeEventListener('visibilitychange', onVisible) }
+  }, [hydrated, localOnly, auth.authUserId, setState])
   const tutorial = useTutorialActions(setState)
   const economy = useEconomyActions(setState, useCallback(() => runtimeCatalog.missions, [runtimeCatalog.missions]))
 
@@ -552,6 +607,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
       onDeliveryUnloadComplete: loop.onDeliveryUnloadComplete,
       onReturnArrived: loop.onReturnArrived,
       onStartRoverDispatch: loop.onStartRoverDispatch,
+      onIdleClientAction,
       onAdvanceRoverDispatch: loop.onAdvanceRoverDispatch,
       onLandingTouchdown: loop.onLandingTouchdown,
       onRedockComplete: loop.onRedockComplete,

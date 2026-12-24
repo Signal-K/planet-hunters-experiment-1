@@ -1,6 +1,6 @@
 'use client'
 
-import { hasFlybyMission, missionLocationGate } from '@/lib/mission-order'
+import { hasFlybyMission, missionLocationGate, isLocationClientMission } from '@/lib/mission-order'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import { planQuote } from '@/lib/mission-planner'
 import { padNeedsService } from '@/lib/data/building-levels'
@@ -82,6 +82,7 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       onOpenWorkshop={(missionId, targetId) => game.onPickMission(missionId, targetId, 'workshop')}
       onSavePlan={plan => game.setPlayer(player => ({ ...player, missionPlans: { ...player.missionPlans, [plan.id]: plan } }))}
       onStartRoverDispatch={game.onStartRoverDispatch}
+      onIdleClientAction={game.onIdleClientAction}
       onOpenEvent={eventId => { requestMissionBoardEvent(eventId); game.goToMissions() }}
       onPickTarget={game.onPickTarget}
       onRedeemFragments={game.onRedeemFragments}
@@ -107,6 +108,11 @@ export default function MissionSetupRoutes({ screen, game, launchPending, onTran
       </div>
     </div>
   }
+  if (isLocationClientMission(game.mission)) return <div className="game-screen theme-blueprint" data-testid="legacy-client-parked" role="status" style={{ display:'grid',placeItems:'center',padding:24 }}>
+    <div style={{maxWidth:520,padding:24}}>
+      <h2>Legacy client flight parked</h2><p>Your prepared vehicle and saved mission remain in your account. This release uses local outpost mining instead. No additional rocket purchase is required.</p>
+      <button type="button" className="ln-btn ln-btn--primary" onClick={()=>game.goToMissions()}>Go to outposts</button>
+    </div></div>
   const target = game.target
   const preparing = !!selectedVehicle && selectedVehicle.location !== 'launchpad'
   // SSL-750: check the rocket that would actually fly. A vehicle left on the pad from another contract keeps its own

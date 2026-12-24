@@ -136,7 +136,7 @@ export function eligibleOutpostRovers(player: Pick<Player, 'stagedRockets'>, tar
 }
 
 /** Station a loaded rover at the built outpost for its destination. Returns null when no rover or outpost fits. */
-export function dispatchRoverToOutpost(player: Player, vehicleId: string, now: number): Player | null {
+export function dispatchRoverToOutpost(player: Player, vehicleId: string, now: number, preferredSiteId?: string): Player | null {
   if (player.activeMission) return null
   const stored = player.stagedRockets?.find(candidate => candidate.id === vehicleId)
   const vehicle = stored ? eligibleOutpostRovers(player, stored.targetId).find(candidate => candidate.id === vehicleId) : undefined
@@ -144,7 +144,7 @@ export function dispatchRoverToOutpost(player: Player, vehicleId: string, now: n
   const targetId = vehicle.targetId
   const landedZone = player.landedSites?.[targetId]?.zone
   const outpost = Object.values(sanitizeOutposts(player.outposts))
-    .filter(candidate => candidate.targetId === targetId)
+    .filter(candidate => candidate.targetId === targetId && (!preferredSiteId || settlementSiteId(candidate.targetId, candidate.zone) === preferredSiteId))
     .sort((a, b) => Number(b.zone === landedZone) - Number(a.zone === landedZone) || a.builtAt - b.builtAt)[0]
   if (!outpost) return null
   const siteId = settlementSiteId(outpost.targetId, outpost.zone)
@@ -172,7 +172,13 @@ export function settleMiningSettlements(state: GameState, now: number): GameStat
   let changed = false
   const updated: Record<string, MiningSettlement> = { ...settlements }
   for (const settlement of Object.values(settlements)) {
-    if (!isInnerSystemBody(settlement.targetId)) continue
+    if (!isInnerSystemBody(settlement.targetId) || settlement.roverId.startsWith('field-rover:')) continue
+    const latestClientDue = Math.max(0, ...Object.values(state.player.idleClientSites?.[settlement.siteId]?.jobs ?? {}).filter(job=>job.roverId===settlement.roverId).map(job=>job.dueAt))
+    if (latestClientDue > settlement.lastCycleAt) {
+      updated[settlement.siteId] = { ...settlement, lastCycleAt: latestClientDue }
+      changed = true
+      continue
+    }
     const elapsed = now - settlement.lastCycleAt
     if (elapsed < SETTLEMENT_CYCLE_MS) continue
     const totalCycles = Math.floor(elapsed / SETTLEMENT_CYCLE_MS)

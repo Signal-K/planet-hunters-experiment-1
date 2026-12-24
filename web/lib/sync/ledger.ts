@@ -151,5 +151,5 @@ function isUntouched(save: SaveLike): boolean {
 /** Whether this save carries any progress worth protecting (an empty save never overwrites a richer one). */
 function ledgerWeight(save: SaveLike): number {
   const l = save.syncLedger
-  return l ? Object.values(l.devices).reduce((n, d) => n + d.seq, 0) : 0
+  return l ? Object.values(l.devices).reduce((n, d) => n + d.seq, 0) + Object.keys(l.grants ?? {}).length : 0
 }
