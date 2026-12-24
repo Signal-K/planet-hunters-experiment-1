@@ -108,6 +108,22 @@ describe('a flight in progress survives a reload', () => {
     expect(loaded.player.missionsDone).toBe(saved.player.missionsDone)
   })
 
+  it('parks the Nickel starter from the Mars fabrication screen without charging another flight', () => {
+    const mission: Mission = { ...MISSIONS[0], id: 'pb-only-contract-1', title: 'Nickel starter contract', client: 'helios', tag: 'CLIENT', targetId: 'mars', requires: { ...MISSIONS[0].requires, minerals: { nickel: 5 }, cargo_min: 5 } }
+    const target = TARGETS.find(t => t.id === 'mars')!
+    const saved = savedFlight(mission.id, target.id, 'fab', 'Nickel starter contract → Mars')
+    saved.player.activeMission = { id: mission.id, label: 'Nickel starter contract → Mars', mission, target }
+    const loaded = normalizeAndRepair(JSON.parse(JSON.stringify(saved)))
+    expect(loaded.screen).toBe('hub')
+    expect(loaded.player.activeMission).toBeNull()
+    expect(loaded.player.pausedMissionRuns).toContainEqual(expect.objectContaining({
+      missionId: mission.id, targetId: target.id,
+      activeMission: expect.objectContaining({ mission, target }),
+    }))
+    expect(loaded.player.francs).toBe(saved.player.francs)
+    expect(loaded.player.missionsDone).toBe(saved.player.missionsDone)
+  })
+
   it('a save that already lost its ids gets them back from the run', () => {
     const target = TARGETS[0]
     const loaded = normalizeAndRepair(savedFlight('pb-only-contract-1', 'x', 'mining', `Hauler → ${target.name}`, true))
