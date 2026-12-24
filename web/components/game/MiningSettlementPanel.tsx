@@ -43,14 +43,16 @@ export function MiningSettlementPanel({ target, zone, siteId, player, canAct, on
   const legacyJob = target.id === 'moon' ? activeRoverDispatch(player) : null
   const loadedRovers = eligibleOutpostRovers(player, target.id)
   const supplies = settlementSupplyOutput(settlement?.rawOutput ?? SETTLEMENT_RAW_OUTPUT)
-  const nextText = settlement && now !== null ? minutesText(Math.max(0, settlementNextCycleAt(settlement) - now)) : null
+  const clientOnly = !!settlement?.roverId.startsWith('field-rover:')
+  const clientActive = Object.values(player.idleClientSites?.[siteId]?.jobs ?? {}).some(job => job.status === 'active')
+  const nextText = settlement && !clientOnly && !clientActive && now !== null ? minutesText(Math.max(0, settlementNextCycleAt(settlement) - now)) : null
   const legacyLine = legacyJob && <p role="status">Final rover return from {target.name} · {legacyJob.zone} site · {Object.entries(legacyJob.cargo).map(([mineral, amount]) => `${amount} ${(MINERAL_META[mineral]?.name ?? mineral).toLowerCase()}`).join(', ')} · due {new Date(legacyJob.dueAt).toLocaleString()}.</p>
   return <section className={panelStyles.subpanel} aria-label="Mining settlement" data-testid="mining-settlement">
     <h3>Mining settlement</h3>
     <LocalClientMiningPanel siteId={siteId} player={player} onAction={onIdleClientAction}/>
     {settlement ? <>
-      <p role="status" data-testid="mining-settlement-active">Rover stationed · {settlement.cycles} cycle{settlement.cycles === 1 ? '' : 's'}{nextText ? ` · next supply in ${nextText}` : ''}</p>
-      <p className={panelStyles.supplyLine}>{settlement.roverId.startsWith('field-rover:') ? 'Existing site rover · ready for local client work' : Object.values(player.idleClientSites?.[siteId]?.jobs ?? {}).some(job => job.status === 'active') ? 'Client job in progress · building supply cycle paused' : `+${batchText(supplies)} / hour`}</p>
+      <p role="status" data-testid="mining-settlement-active">Rover stationed{!clientOnly && <> · {settlement.cycles} cycle{settlement.cycles === 1 ? '' : 's'}{nextText ? ` · next supply in ${nextText}` : ''}</>}</p>
+      <p className={panelStyles.supplyLine}>{clientActive ? (clientOnly ? 'Site rover · client job in progress' : 'Client job in progress · building supply cycle paused') : clientOnly ? 'Existing site rover · ready for local client work' : `+${batchText(supplies)} / hour`}</p>
       {legacyLine}
     </> : <>
 

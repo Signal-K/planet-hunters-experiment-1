@@ -14,6 +14,8 @@ import { TARGETS, MINERAL_META, CLIENTS } from '@/lib/data'
 import { missionFromPlan } from '@/lib/mission-planner'
 import { applyReturnArrived } from '@/lib/systems/MiningSystem'
 import { missionRunIdForCompletion } from '@/lib/systems/MissionRunLifecycle'
+import { MiningSettlementPanel } from '../MiningSettlementPanel'
+import { adoptFieldRover, idleClientAction, settleIdleClients, fieldHoldFitsIdleOrder, type IdleAction } from '@/lib/systems/IdleClientMining'
 import { applyMissionCompletionResearchXP, OUTPOST_RESEARCH_XP, outpostResearchGrantId } from '@/lib/systems/MissionCompletionSystem'
 
 vi.mock('@/lib/stage-guest', () => ({ isStageGuestAllowedOnCurrentHost: () => true }))
@@ -105,7 +107,7 @@ it.each([false, true])('recovers an interrupted completed outpost from real stor
     coreSnapshot: JSON.stringify({ ...JSON.parse(stocked.coreSnapshot!), rover: { cargo, cargoUsed: 1 } }),
   } as unknown as MissionState, 'Mule')
   const before: GameState = { ...DEFAULT_STATE, screen: 'delivery', missionId, targetId: 'mars', deliveryTargetId: 'mars', lastCargo: kit,
-    player: { ...DEFAULT_STATE.player, activeMission: { id: missionId, label: 'Mars', mission }, missionStartedAt: 1000, missionPhase: 'delivery', headingToDelivery: true, deliveryUnloadStartedAt: 1234 } }
+    player: { ...DEFAULT_STATE.player, chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 5 } }, activeMission: { id: missionId, label: 'Mars', mission }, missionStartedAt: 1000, missionPhase: 'delivery', headingToDelivery: true, deliveryUnloadStartedAt: 1234 } }
   const verified = withFirstOutpostPlaced(applyPartsStored(before, runId, kit), { targetId: 'mars', zone: 'prime' }, 1235)
   const checkpoint = JSON.stringify(accountGateSaved ? verified : applyPartsStored(before, runId, kit))
   let state = normalizeAndRepair(JSON.parse(checkpoint))
@@ -194,6 +196,51 @@ it.each([false, true])('recovers an interrupted completed outpost from real stor
     expect(settling.player.completedMissions?.find(record => record.runId === historyRunId)?.researchXpAwarded).toBe(0)
     expect(settling.syncLedger?.grants?.[outpostResearchGrantId('mars', 'prime')]).toEqual({ researchXP: 12 })
     expect(applyMissionCompletionResearchXP(settling, mission, historyRunId)).toBe(settling)
+
+    // Real saved field re-used by the next local client job; no new launch
+    // is required and the milestone XP and original rover cargo stay intact.
+    const miningTime = Date.parse('2026-12-24T10:00:00Z')
+    vi.setSystemTime(miningTime)
+    let local = { ...settling, screen: 'hub' as const, player: { ...settling.player, activeMission: null } } as GameState
+    const localAction = async (siteId: string, action: IdleAction) => {
+      expect(siteId).toBe(site)
+      const persisted = await field.loadMission(siteId)
+      if (action === 'station') local = adoptFieldRover(local, siteId, persisted, Date.now())
+      else {
+        if (action === 'dispatch') expect(fieldHoldFitsIdleOrder(siteId, persisted)).toBe(true)
+        local = idleClientAction(local, siteId, action, Date.now())
+      }
+    }
+    const renderMining = async () => {
+      await act(async () => root.render(<MiningSettlementPanel target={target} zone="prime" siteId={site} player={local.player} canAct onIdleClientAction={localAction}/>))
+      expect(host.querySelectorAll('[data-testid="mining-settlement"]')).toHaveLength(1)
+      expect(host.textContent).not.toContain('next supply in')
+    }
+    await renderMining()
+    const clickMining = async (testId: string) => {
+      const button = host.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!
+      expect(button.disabled).toBe(false)
+      await act(async () => button.click())
+      await renderMining()
+    }
+    await clickMining('idle-client-adopt-rover')
+    await clickMining('idle-client-upgrade')
+    await clickMining('idle-client-upgrade')
+    await clickMining('idle-client-scan')
+    await clickMining('idle-client-dispatch')
+    expect(host.textContent).toContain('client job in progress')
+    expect(host.textContent).not.toContain('ready for local client work')
+    const due = miningTime + 45 * 60_000
+    vi.setSystemTime(due)
+    local = settleIdleClients(normalizeAndRepair(JSON.parse(JSON.stringify(local))), due)
+    await renderMining()
+    expect(host.textContent).toContain('Delivered 6 Uranium')
+    expect(local.player.researchXP).toBe(settling.player.researchXP)
+    expect(local.player.francs).toBe(settling.player.francs - 350_000 + 2_000_000)
+    expect(local.player.missionsDone).toBe(settling.player.missionsDone + 1)
+    expect((await field.loadMission(site))?.rover.cargo).toEqual(cargo)
+    expect(settleIdleClients(local, due + 60_000)).toBe(local)
+
   } finally {
     await act(async () => root.unmount())
     vi.useRealTimers()

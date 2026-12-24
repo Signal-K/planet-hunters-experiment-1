@@ -5,6 +5,7 @@ import type { Player } from '@/lib/game-types'
 import { emptyIdleSite, IDLE_DRILL_COST, IDLE_HOLD, idleContractId, idleDay, idleOrder, idleSiteGate, type IdleAction } from '@/lib/systems/IdleClientMining'
 import { formatCurrency } from '@/lib/format'
 import { MINERAL_META } from '@/lib/data'
+import styles from './missions/LocationPanel.module.css'
 
 export function LocalClientMiningPanel({ siteId, player, onAction }: { siteId: string; player: Player; onAction?: (siteId: string, action: IdleAction) => Promise<void> }) {
   const order = idleOrder(siteId)
@@ -34,7 +35,7 @@ export function LocalClientMiningPanel({ siteId, player, onAction }: { siteId: s
     finally { setBusy(false) }
   }
   const jobProgress = job ? Math.max(0, Math.min(1, (now-job.startedAt)/(job.dueAt-job.startedAt))) : 0
-  return <div data-testid="local-client-mining" aria-label="Local client mining">
+  return <div className={styles.localClientMining} data-testid="local-client-mining" aria-label="Local client mining">
     <p><strong>Nearby client request</strong></p>
     <p>{order.client} needs <strong>{order.amount} {mineral}</strong>. Deliver locally using your stationed rover; no Earth launch.</p>
     <p>Contract reward {formatCurrency(order.francs)} · {order.duration/60_000} min · Hold {order.amount}/{IDLE_HOLD}</p>

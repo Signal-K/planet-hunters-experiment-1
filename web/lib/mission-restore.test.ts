@@ -80,8 +80,8 @@ describe('a flight in progress survives a reload', () => {
     })
   }
 
-  it('a run that carries its own mission and target restores them even when the catalog has rotated them away', () => {
-    const mission = { ...MISSIONS[0], id: 'pb-only-contract-1', targetId: 'moon' }
+  it('a non-client run carrying its own mission and target restores them after catalog rotation', () => {
+    const mission = { ...MISSIONS[0], id: 'pb-only-program-1', targetId: 'moon', client: 'mission-control' }
     const target = { ...TARGETS[0], id: 'moon', name: 'Helios Depot' }
     const saved = savedFlight(mission.id, target.id, 'flight', 'Contract → Helios Depot', true)
     saved.player.activeMission = { id: mission.id, label: 'Contract → Helios Depot', mission, target }
@@ -90,6 +90,22 @@ describe('a flight in progress survives a reload', () => {
     expect(loaded.targetId).toBe(target.id)
     expect(loaded.player.activeMission?.mission?.id).toBe(mission.id)
     expect(loaded.player.activeMission?.target?.name).toBe('Helios Depot')
+  })
+
+  it('parks a rotated legacy client run without deleting its original terms or charging another flight', () => {
+    const mission = { ...MISSIONS[0], id: 'pb-only-contract-1', targetId: 'moon' }
+    const target = { ...TARGETS[0], id: 'moon', name: 'Helios Depot' }
+    const saved = savedFlight(mission.id, target.id, 'flight', 'Contract → Helios Depot', true)
+    saved.player.activeMission = { id: mission.id, label: 'Contract → Helios Depot', mission, target }
+    const loaded = normalizeAndRepair(JSON.parse(JSON.stringify(saved)))
+    expect(loaded.screen).toBe('hub')
+    expect(loaded.player.activeMission).toBeNull()
+    expect(loaded.player.pausedMissionRuns).toContainEqual(expect.objectContaining({
+      missionId: mission.id, targetId: target.id,
+      activeMission: expect.objectContaining({ mission, target }),
+    }))
+    expect(loaded.player.francs).toBe(saved.player.francs)
+    expect(loaded.player.missionsDone).toBe(saved.player.missionsDone)
   })
 
   it('a save that already lost its ids gets them back from the run', () => {

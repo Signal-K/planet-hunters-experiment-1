@@ -339,8 +339,10 @@ describe('location mission list', () => {
     expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('saved foundation and structures')
     expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).not.toContain('Delivery unavailable')
     click('location-next-outpost')
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)) })
-    expect(element.querySelector('[data-testid="mission-planner"]')).not.toBeNull()
+    await vi.waitFor(async () => {
+      await act(async () => {})
+      expect(element.querySelector('[data-testid="mission-planner"]')).not.toBeNull()
+    }, { timeout: 5000 })
     expect((element.querySelector('[data-testid="planner-work-mine"]') as HTMLButtonElement).getAttribute('aria-pressed')).toBe('true')
     expect((element.querySelector('[data-testid="planner-destination"]') as HTMLSelectElement).value).toBe('mars')
     act(() => root.unmount())

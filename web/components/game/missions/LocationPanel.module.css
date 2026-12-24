@@ -383,6 +383,9 @@
 }
 
 .subpanel p { margin: 0; }
+.localClientMining { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.localClientMining button { min-width: 0; max-width: 100%; min-height: 44px; white-space: normal; }
+.localClientMining progress { display: block; width: 100%; max-width: 100%; accent-color: var(--map-accent); }
 .subpanel ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 
 .subpanel button {
