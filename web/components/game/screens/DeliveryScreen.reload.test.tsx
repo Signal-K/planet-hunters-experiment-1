@@ -9,6 +9,12 @@ import { applyDeliveryUnloadComplete, applyPartsStored } from '@/lib/systems/Del
 import { DEFAULT_STATE, normalizeAndRepair } from '@/lib/game-state'
 import type { GameState } from '@/lib/game-types'
 import DeliveryScreen from './DeliveryScreen'
+import DebriefScreen from './DebriefScreen'
+import { TARGETS, MINERAL_META, CLIENTS } from '@/lib/data'
+import { missionFromPlan } from '@/lib/mission-planner'
+import { applyReturnArrived } from '@/lib/systems/MiningSystem'
+import { missionRunIdForCompletion } from '@/lib/systems/MissionRunLifecycle'
+import { applyMissionCompletionResearchXP, OUTPOST_RESEARCH_XP, outpostResearchGrantId } from '@/lib/systems/MissionCompletionSystem'
 
 vi.mock('@/lib/stage-guest', () => ({ isStageGuestAllowedOnCurrentHost: () => true }))
 vi.mock('@/components/ui/useHelp', () => ({ useHelp: () => ({}) }))
@@ -80,7 +86,8 @@ it.each([false, true])('recovers an interrupted completed outpost from real stor
   const site = 'solar:mars:prime', missionId = 'self-plan-mars-kit'
   const plan = { id: missionId, targetId: 'mars', zone: 'prime', mineral: 'aluminium', amount: 4, work: 'deliver', createdAt: 1, outpostKit: true } as const
   const kit = { aluminium: 4, silicon: 4, nickel: 2 }
-  const mission = { id: missionId, targetId: 'mars', customPlan: plan, payout: { francs: 0 }, requires: { minerals: kit } } as unknown as ComponentProps<typeof DeliveryScreen>['mission']
+  const target = TARGETS.find(body => body.id === 'mars')!
+  const mission = missionFromPlan(plan, target, MINERAL_META)
   const field = new GuestSolarFieldSync(localStorage)
   const identity = { kind: 'solar', version: 1, bodyId: 'mars', zone: 'prime', seed: 12 }
   await field.saveMission({ id: site, rover: { spec: { name: 'Mule' }, cargo: {}, cargoUsed: 0, stats: { cargoCapacity: 10 } },
@@ -98,7 +105,7 @@ it.each([false, true])('recovers an interrupted completed outpost from real stor
     coreSnapshot: JSON.stringify({ ...JSON.parse(stocked.coreSnapshot!), rover: { cargo, cargoUsed: 1 } }),
   } as unknown as MissionState, 'Mule')
   const before: GameState = { ...DEFAULT_STATE, screen: 'delivery', missionId, targetId: 'mars', deliveryTargetId: 'mars', lastCargo: kit,
-    player: { ...DEFAULT_STATE.player, activeMission: { id: missionId, label: 'Mars', mission }, missionPhase: 'delivery', headingToDelivery: true, deliveryUnloadStartedAt: 1234 } }
+    player: { ...DEFAULT_STATE.player, activeMission: { id: missionId, label: 'Mars', mission }, missionStartedAt: 1000, missionPhase: 'delivery', headingToDelivery: true, deliveryUnloadStartedAt: 1234 } }
   const verified = withFirstOutpostPlaced(applyPartsStored(before, runId, kit), { targetId: 'mars', zone: 'prime' }, 1235)
   const checkpoint = JSON.stringify(accountGateSaved ? verified : applyPartsStored(before, runId, kit))
   let state = normalizeAndRepair(JSON.parse(checkpoint))
@@ -142,10 +149,51 @@ it.each([false, true])('recovers an interrupted completed outpost from real stor
     expect(await field.recoverParts(site, runId, kit)).toEqual(kit)
     expect(state.player.francs).toBe(before.player.francs + FIRST_OUTPOST_CLIENT_GRANT)
     expect(state.syncLedger?.grants?.[FIRST_OUTPOST_CLIENT_GRANT_ID]).toBeTruthy()
+    expect(state.player.researchXP).toBe((before.player.researchXP ?? 0) + OUTPOST_RESEARCH_XP)
+    expect(state.syncLedger?.grants?.[outpostResearchGrantId('mars', 'prime')]).toEqual({ researchXP: 12 })
     expect(applyDeliveryUnloadComplete(state, 6000, 3000)).toBe(state)
-    expect(withFirstOutpostPlaced(state, { targetId: 'mars', zone: 'prime' }).player.francs).toBe(state.player.francs)
+    const replay = withFirstOutpostPlaced(state, { targetId: 'mars', zone: 'prime' })
+    expect(replay.player.francs).toBe(state.player.francs)
+    expect(replay.player.researchXP).toBe(state.player.researchXP)
     await act(async () => vi.advanceTimersByTimeAsync(1000))
     expect(calls).toBe(1)
+
+    // Complete the actual persisted return leg and enter its real debrief,
+    // preserving the original site's receipt and earned XP across reload.
+    const arrived = applyReturnArrived(state)
+    const readyDebrief = normalizeAndRepair(JSON.parse(JSON.stringify({
+      ...arrived, player: { ...arrived.player, homeDeliveryPending: false },
+    }))) // empty ship homecoming auto-finishes after touchdown
+    expect(readyDebrief.screen).toBe('debrief')
+    expect(readyDebrief.player.deliveryReceipts?.[runId]?.cargo).toEqual(kit)
+    expect(readyDebrief.player.researchXP).toBe(state.player.researchXP)
+    const scene = { kind: 'rocket-travel', originId: 'earth', destinationId: 'mars', rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' }, phase: 'debrief' } as const
+    const onDone = vi.fn()
+    await act(async () => root.render(<DebriefScreen mission={mission} target={target} cargo={readyDebrief.deliveredCargo!} minerals={MINERAL_META} clients={CLIENTS}
+      onDone={onDone} constructionState={readyDebrief.player} syncLedger={readyDebrief.syncLedger} scene={scene} />))
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="scrap-sequence-skip-btn"]')!.click())
+    expect(host.querySelector('[data-testid="debrief-program-outcome"]')?.textContent).toBe('Outpost built')
+    expect(host.querySelectorAll('[data-testid="debrief-earned-research-xp"]')).toHaveLength(1)
+    expect(host.querySelector('[data-testid="debrief-earned-research-xp"]')?.textContent).toContain('+12 XP')
+    expect(host.querySelector('[data-testid="debrief-research-xp"]')).toBeNull()
+    expect(onDone).not.toHaveBeenCalled()
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="collect-reward-btn"]')!.click())
+    expect(onDone).toHaveBeenCalledTimes(1)
+    // Ordinary delivery debrief cannot grant research XP again: its authored
+    // reward is zero and the outpost receipt is a separate idempotent grant.
+    const historyRunId = missionRunIdForCompletion(readyDebrief.player, mission.id)
+    const completed = { ...readyDebrief, player: {
+      ...readyDebrief.player,
+      completedMissions: [...(readyDebrief.player.completedMissions ?? []), {
+        id: mission.id, title: mission.title, targetId: target.id, targetName: target.name,
+        runId: historyRunId, completedAt: 6000, kind: 'program' as const,
+      }],
+    } }
+    const settling = applyMissionCompletionResearchXP(completed, mission, historyRunId)
+    expect(settling.player.researchXP).toBe(readyDebrief.player.researchXP)
+    expect(settling.player.completedMissions?.find(record => record.runId === historyRunId)?.researchXpAwarded).toBe(0)
+    expect(settling.syncLedger?.grants?.[outpostResearchGrantId('mars', 'prime')]).toEqual({ researchXP: 12 })
+    expect(applyMissionCompletionResearchXP(settling, mission, historyRunId)).toBe(settling)
   } finally {
     await act(async () => root.unmount())
     vi.useRealTimers()
