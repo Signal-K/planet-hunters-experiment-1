@@ -1,5 +1,5 @@
-import { releaseRouteAllowed } from '@/lib/inner-system'
 'use client'
+import { releaseRouteAllowed } from '@/lib/inner-system'
 import { accentColour } from '@/lib/launchpad/workshop'
 
 

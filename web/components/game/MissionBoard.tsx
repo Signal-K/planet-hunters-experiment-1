@@ -1,5 +1,5 @@
-import { isInnerSystemBody } from '@/lib/inner-system'
 'use client'
+import { isInnerSystemBody } from '@/lib/inner-system'
 
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'

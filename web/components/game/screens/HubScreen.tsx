@@ -1,5 +1,5 @@
-import { releaseRouteAllowed } from '@/lib/inner-system'
 'use client'
+import { releaseRouteAllowed } from '@/lib/inner-system'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { BaseFacility, BaseFacilityLayout } from '@takeon/base-scene'
