@@ -5,6 +5,7 @@ import ScreenFrame from '@/components/layout/frame/ScreenFrame'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { defaultSpec, type ResourceKey, type StructureType } from '@takeon/engine'
 import type { MineralMeta, Mission, Target } from '@/lib/data'
+import type { FirstOutpostPlacement } from '@/lib/progression/playerOutpost'
 import type { RocketTravelSceneParameters } from '@/lib/game-scenes'
 import { deliveryUnloadProgress } from '@/lib/systems/DeliverySystem'
 import { manifestMatchesPlan, planCargoManifest } from '@/lib/mission-planner'
@@ -40,6 +41,9 @@ interface DeliveryScreenProps {
   stageGuestMode?: boolean
   runId?: string
   solarPartsComplete?: boolean
+  /** Exact landing site has already passed the persisted habitat/account gate. */
+  siteHabitatVerified?: boolean
+  onConfirmPersistedHabitat?: (outpost: FirstOutpostPlacement) => Promise<boolean>
   ownerId?: string
   storedCargo?: Record<string, number>
   onPartsStored: (id: string, cargo: Record<string, number>) => void
@@ -63,11 +67,15 @@ export default function DeliveryScreen({
   stageGuestMode = false,
   runId,
   solarPartsComplete = false,
+  siteHabitatVerified = false,
+  onConfirmPersistedHabitat,
   ownerId, storedCargo, onPartsStored,
   rocketImageSrc,
 }: DeliveryScreenProps) {
   const [now, setNow] = useState(0)
   const completedRef = useRef(false)
+  const onCompleteRef = useRef(onComplete)
+  onCompleteRef.current = onComplete
   const progress = deliveryUnloadProgress(startedAt, now)
   const progressPct = Math.round(progress * 100)
   const remainingMs = Math.max(0, 8000 - Math.max(0, now - (startedAt ?? now)))
@@ -99,7 +107,6 @@ export default function DeliveryScreen({
   const solarFieldAdapter = useMemo(() => stageGuestMode && solarSiteId ? new GuestSolarFieldSync() : new SolarFieldSync(), [stageGuestMode, solarSiteId])
   const takeonRef = useRef<TakeOnMountHandle>(null)
   const [takeonReady, setTakeonReady] = useState(!useTakeonDropoff)
-  const takeonStarted = useRef(false)
   const [takeonError, setTakeonError] = useState(false)
   const [takeonAttempt, setTakeonAttempt] = useState(0)
   const [dumpError, setDumpError] = useState<string | null>(null)
@@ -135,14 +142,21 @@ export default function DeliveryScreen({
   }, [JSON.stringify(cargo)])
   const [dumped, setDumped] = useState(false)
   const [roverReturned, setRoverReturned] = useState(false)
+  const handleHabitatVerified = useCallback(() => {
+    // The construction field has saved, verified the account gate, and drained
+    // pending writes; do not remount it in read-only mode just to leave.
+    setHabitatBuilt(true)
+    setOutpostOpen(false)
+  }, [])
+  const closeOutpost = useCallback(() => setOutpostOpen(false), [])
 
   // Stable identity is load-bearing, not just perf: TakeOnMount's mount
   // effect depends on `onReady`, and this fires that exact callback. An
   // inline arrow here would get a fresh identity every render, so calling
   // it (setTakeonReady) would itself re-trigger the effect it lives in —
   // tearing down and remounting the whole Takeon scene in a tight loop.
-  const handleTakeonReady = useCallback(() => { takeonStarted.current = true; setTakeonError(false); setTakeonReady(true) }, [])
-  const handleTakeonError = useCallback(() => { if (!takeonStarted.current) setTakeonError(true) }, [])
+  const handleTakeonReady = useCallback(() => { setTakeonError(false); setTakeonReady(true) }, [])
+  const handleTakeonError = useCallback(() => { setTakeonError(true); setTakeonReady(false) }, [])
   const handleSaveState = useCallback((next: TakeOnSaveState) => setSaveState(next), [])
 
   // The shared HUD reads rover, structures and destination from the live field.
@@ -169,6 +183,7 @@ export default function DeliveryScreen({
 
   const [checkedReceipt, setCheckedReceipt] = useState(!solarSiteId)
   const [receiptAttempt, setReceiptAttempt] = useState(0)
+  const recoveryChecked = useRef(false)
   const inFlight = useRef(false)
   const plan = mission.customPlan
   const confirmReceipt = useCallback((id: string, manifest: Record<string, number>) => {
@@ -331,23 +346,53 @@ export default function DeliveryScreen({
     }
   }, [useTakeonDropoff])
 
-  // The interactive tutorial dropoff does not use the elapsed unload timer.
-  // Keep this effect independent of `progress`: the clock refreshes every
-  // 100ms, and coupling it to the completion timeout continually cancelled the
-  // 350ms hand-off to Earth transit after a successful cargo dump.
+  // An already verified site can be left without the renderer. If a browser
+  // was closed between saving the habitat and verifying the account gate,
+  // confirm the same saved site before returning; an unbuilt site never auto-leaves.
   useEffect(() => {
-    if (!useTakeonDropoff || !roverReturned || completedRef.current) return
-    completedRef.current = true
-    const id = window.setTimeout(onComplete, 350)
-    return () => window.clearTimeout(id)
-  }, [useTakeonDropoff, roverReturned, onComplete])
+    if (!solarSiteId || !checkedReceipt || !dumped || unloading || !solarPartsComplete || siteHabitatVerified || habitatBuilt || outpostOpen || recoveryChecked.current) return
+    let active = true
+    async function recoverHabitat() {
+      const hasHabitat = solarFieldAdapter instanceof GuestSolarFieldSync
+        ? (await solarFieldAdapter.loadMission(solarSiteId!))?.structures?.some(structure => structure.type === 'habitat')
+        : await solarFieldAdapter.hasPersistedHabitat(solarSiteId!)
+      if (!active) return
+      recoveryChecked.current = true
+      if (!hasHabitat) return
+      // The field write succeeded in an earlier session. Confirm the exact
+      // site's account gate directly; mounting an interactive renderer is
+      // unnecessary and could strand a player on a lost WebGL context.
+      if (onConfirmPersistedHabitat && plan?.zone && plan.targetId === target.id) {
+        const committed = await onConfirmPersistedHabitat({ targetId: target.id, zone: plan.zone })
+        if (active && committed) setHabitatBuilt(true)
+        else if (active) setOutpostOpen(true)
+      } else {
+        setOutpostOpen(true)
+      }
+    }
+    // Construction remains accessible through Open site construction when
+    // this read fails; it can retry its own verified save.
+    void recoverHabitat().catch(() => { if (active) recoveryChecked.current = true })
+    return () => { active = false }
+  }, [solarSiteId, checkedReceipt, dumped, unloading, solarPartsComplete, siteHabitatVerified, habitatBuilt, outpostOpen, solarFieldAdapter, onConfirmPersistedHabitat, plan, target.id])
 
+  const autoReturning = !!(solarSiteId && checkedReceipt && dumped && !unloading && !outpostOpen && (habitatBuilt || siteHabitatVerified))
+  const returning = roverReturned || autoReturning
+
+  // Arm a single handoff only after the durable receipt and verified habitat
+  // are available. Do not depend on parent callback identity; a render while
+  // the timer is armed must not cancel the transition permanently. Set the
+  // guard only when it fires, so StrictMode's cleanup/remount is also safe.
+  const readyToComplete = useTakeonDropoff ? returning : progress >= 1
   useEffect(() => {
-    if (useTakeonDropoff || progress < 1 || completedRef.current) return
-    completedRef.current = true
-    const id = window.setTimeout(onComplete, 350)
+    if (!readyToComplete || completedRef.current) return
+    const id = window.setTimeout(() => {
+      if (completedRef.current) return
+      completedRef.current = true
+      onCompleteRef.current()
+    }, 350)
     return () => window.clearTimeout(id)
-  }, [useTakeonDropoff, progress, onComplete])
+  }, [readyToComplete])
 
   const manifestRows = cargoEntries.map(([id, amount]) => {
     const mineral = minerals[id]
@@ -395,7 +440,16 @@ export default function DeliveryScreen({
   </div>
 
   if (useTakeonDropoff) {
-    if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} localOnly={stageGuestMode} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={() => setOutpostOpen(false)} onHabitatVerified={() => setHabitatBuilt(true)} />
+    if (solarSiteId && outpostOpen) return <PlayerOutpostField target={target} siteId={solarSiteId} adapter={solarFieldAdapter} localOnly={stageGuestMode} requireDeliveredParts partsDelivered={solarPartsComplete} onBack={closeOutpost} onHabitatVerified={handleHabitatVerified} />
+    if (returning) {
+      // The saved rover is secured. No new canvas boot, stale minimap or
+      // second action is needed to begin the existing Earth-return leg.
+      return <div className={`game-screen ln-scene-delivery ${styles.screen} ${styles.returning}`} data-testid="delivery-auto-return" role="status" aria-live="polite">
+        <span>Rover secured</span>
+        <strong>{autoReturning ? 'Outpost saved' : 'Cargo saved'}</strong>
+        <span>Returning to the ship · Preparing Earth transit…</span>
+      </div>
+    }
     const movementReason = unloading
       ? (recoveryHint ?? 'Unloading cargo…')
       : !checkedReceipt
@@ -497,7 +551,7 @@ export default function DeliveryScreen({
               onToggleView: takeonReady && !takeonError && !(solarSiteId && dumped) ? () => takeonRef.current?.toggleView?.() : undefined,
               viewDisabledReason: 'View switching is not available while the transfer is locked.',
             }}
-            minimap={<FieldMinimap title="Site map" points={mapPoints} emptyLabel="Waiting for rover" />}
+            minimap={<FieldMinimap title="Site map" points={mapPoints} emptyLabel={dumped ? "Site saved" : "Waiting for rover"} />}
             movement={{
               onMove: movementDisabled ? undefined : dir => {
                 setMoveNote('')

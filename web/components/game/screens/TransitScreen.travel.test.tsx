@@ -36,3 +36,46 @@ describe('clock-driven vehicle travel', () => {
     await act(async () => root.unmount())
   })
 })
+
+describe('route geometry follows actual persisted transit time', () => {
+  afterEach(() => { vi.useRealTimers(); document.body.innerHTML = '' })
+  it.each([[false, 'explorer'], [true, 'explorer'], [false, 'prospector'], [true, 'prospector']] as const)('flies from the labelled departure toward the labelled arrival (return=%s, %s)', async (returning, rocketId) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1000)
+    const duration = 40_000
+    const host = document.createElement('div')
+    document.body.append(host)
+    const root = createRoot(host)
+    const onArrive = vi.fn()
+    const props = { target: returning ? { ...target, id: 'earth', name: 'Earth' } : target, returning, returnOriginName: returning ? 'Mars' : undefined,
+      arrivalAt: 1000 + duration, transitStartedAt: 1000, onArrive, onBack: vi.fn(), vehicle: vehicle(rocketId) }
+    await act(async () => root.render(<TransitScreen {...props} />))
+    const ship = host.querySelector<HTMLElement>('.transit-vehicle')!
+    const origin = host.querySelector('.transit-route-art circle:first-of-type')!
+    const destination = host.querySelector('.transit-route-art circle:last-of-type')!
+    expect(host.querySelector('.transit-origin-label')?.textContent).toBe(returning ? 'Mars' : 'Earth')
+    expect(host.querySelector('.transit-destination-label')?.textContent).toBe(returning ? 'Earth' : 'Mars')
+    expect(parseFloat(ship.style.left)).toBe(Number(origin.getAttribute('cx')))
+    expect(parseFloat(ship.style.top)).toBe(Number(origin.getAttribute('cy')))
+    expect(ship.querySelector('img')).not.toBeNull()
+    expect(ship.querySelector('.transit-thrust')).not.toBeNull()
+    const orientation = rocketId === 'explorer' ? 'vertical-art' : 'horizontal-art'
+    expect(ship.dataset.orientation).toBe(orientation)
+    await act(async () => vi.advanceTimersByTimeAsync(duration / 2))
+    expect(parseFloat(ship.style.left)).toBeCloseTo(50)
+    expect(parseFloat(ship.style.top)).toBeCloseTo(43.5)
+    expect(host.querySelector('[data-testid="transit-progress"]')?.getAttribute('aria-valuenow')).toBe('50')
+    expect(ship.dataset.orientation).toBe(orientation)
+    expect(onArrive).not.toHaveBeenCalled()
+    await act(async () => vi.advanceTimersByTimeAsync(duration / 2))
+    expect(parseFloat(ship.style.left)).toBe(Number(destination.getAttribute('cx')))
+    expect(parseFloat(ship.style.top)).toBe(Number(destination.getAttribute('cy')))
+    expect(host.querySelector('[data-testid="transit-progress"]')?.getAttribute('aria-valuenow')).toBe('100')
+    expect(ship.dataset.orientation).toBe(orientation)
+    await act(async () => vi.advanceTimersByTimeAsync(2500))
+    expect(onArrive).toHaveBeenCalledTimes(1)
+    await act(async () => vi.advanceTimersByTimeAsync(5000))
+    expect(onArrive).toHaveBeenCalledTimes(1)
+    await act(async () => root.unmount())
+  })
+})

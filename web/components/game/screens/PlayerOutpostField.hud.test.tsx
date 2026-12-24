@@ -213,12 +213,12 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-function mount(onBack = vi.fn()) {
+function mount(onBack = vi.fn(), onHabitatVerified?: () => void) {
   const host = document.createElement('div')
   document.body.appendChild(host)
   const root = createRoot(host)
   const target = { id: 'moon', name: 'Moon' }
-  act(() => root.render(<PlayerOutpostField target={target as never} siteId="solar:moon:prime" adapter={adapter} localOnly requireDeliveredParts partsDelivered onBack={onBack} />))
+  act(() => root.render(<PlayerOutpostField target={target as never} siteId="solar:moon:prime" adapter={adapter} localOnly requireDeliveredParts partsDelivered onBack={onBack} onHabitatVerified={onHabitatVerified} />))
   return { host, root, onBack }
 }
 
@@ -258,6 +258,31 @@ describe('PlayerOutpostField automatic construction HUD', () => {
     act(() => host.querySelector<HTMLButtonElement>('[data-testid="outpost-finish"]')!.click())
     await advance(20)
     expect(onBack).toHaveBeenCalledTimes(1)
+    act(() => root.unmount())
+  })
+
+  it('automatically leaves a delivery construction only after durable habitat verification and draining saves', async () => {
+    vi.useFakeTimers()
+    const originalCreate = mocks.state.create!
+    let created: ReturnType<typeof createFakeField> | null = null
+    mocks.state.create = props => { created = originalCreate(props) as ReturnType<typeof createFakeField>; return created }
+    const onBack = vi.fn()
+    const onVerified = vi.fn(() => {
+      expect(mocks.savedSnapshots.at(-1)?.structures.some(structure => structure.type === 'habitat')).toBe(true)
+      expect(mocks.game.markFirstOutpostPlaced).toHaveBeenCalledTimes(1)
+      expect(created!.stopSavingCalled()).toBe(1)
+    })
+    const { host, root } = mount(onBack, onVerified)
+    await advance(0)
+    expect(onVerified).not.toHaveBeenCalled()
+    act(() => host.querySelector<HTMLButtonElement>('[data-testid="outpost-begin"]')!.click())
+    for (let i = 0; i < 24 && !onVerified.mock.calls.length; i++) await advance(260)
+    expect(onVerified).toHaveBeenCalledTimes(1)
+    expect(onBack).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-testid="outpost-finish"]')).toBeNull()
+    await advance(1000)
+    expect(onVerified).toHaveBeenCalledTimes(1)
+    expect(mocks.savedSnapshots.at(-1)?.rover.cargo).toEqual({ titanium: 1 })
     act(() => root.unmount())
   })
 

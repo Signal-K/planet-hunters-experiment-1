@@ -519,6 +519,8 @@ export default function MissionOperationRoutes({
           storedCargo={storedReceipt?.targetId === berth.id && storedReceipt.zone === game.mission.customPlan?.zone ? storedReceipt.cargo : undefined}
           onPartsStored={game.onPartsStored}
           solarPartsComplete={solarPartsComplete}
+          siteHabitatVerified={!!constructionSiteId && !!game.player.outposts?.[constructionSiteId]}
+          onConfirmPersistedHabitat={game.markFirstOutpostPlaced}
           rocketImageSrc={rocketDisplay.img}
         />
       )

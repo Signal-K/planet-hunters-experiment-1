@@ -182,7 +182,6 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       const alreadyHasTelescope = !!currentPlayer && (planetHuntersTelescopeOwned(currentPlayer) || planetHuntersTelescopeInFlight(currentPlayer))
       verifiedRef.current = true
       verifyFailedRef.current = false
-      onHabitatVerified?.()
       if (mountedRef.current) {
         setVerified(true)
         if (!alreadyHasTelescope) {
@@ -196,8 +195,24 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
           setStatus('Outpost built · Clients open')
         }
       }
+      if (onHabitatVerified && mountedRef.current) {
+        // Delivery construction has a live continuation: the verified field
+        // is already saved. Drain outstanding saves before handing back to
+        // the mission, rather than asking the user to finish and redock twice.
+        leavingRef.current = true
+        setLeaving(true)
+        setStatus('Outpost saved · Returning to the ship…')
+        await ref.current?.stopSaving()
+        leaveQueuedRef.current = false
+        if (mountedRef.current) onHabitatVerified()
+      }
     } catch (error) {
       verifyFailedRef.current = true
+      if (leavingRef.current && verifiedRef.current && onHabitatVerified) {
+        leavingRef.current = false
+        leaveQueuedRef.current = false
+        if (mountedRef.current) setLeaving(false)
+      }
       if (mountedRef.current && !leavingRef.current) {
         setStatus(error instanceof Error ? error.message : 'Could not verify the habitat. Reconnect, then retry.')
       }
@@ -510,7 +525,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
   const actions: Array<HudAction | null> = []
   if (authenticatedField && !leaving) {
     if (verified) {
-      actions.push({ id: 'finish', label: 'Finish & leave', testId: 'outpost-finish', onSelect: requestLeave })
+      actions.push({ id: 'finish', label: onHabitatVerified ? 'Retry return to ship' : 'Finish & leave', testId: 'outpost-finish', onSelect: requestLeave })
     } else if (habitatReady) {
       if (verifyFailedRef.current) {
         actions.push({
