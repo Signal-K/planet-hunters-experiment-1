@@ -1,3 +1,4 @@
+import { releaseRouteAllowed } from '@/lib/inner-system'
 import { pbShared } from '@/lib/pb'
 import { pbLandnam } from '@/lib/pb-landnam'
 import { queueCreate, queueUpdate } from '@/lib/offline/pbOutbox'
@@ -89,6 +90,7 @@ export function restoreInProgressRun(input: {
       // save said activeMission = null. Close it instead of skipping it.
       // A scrubbed run's receipt is closed, never reattached.
       const current = input.getState()
+      if (!releaseRouteAllowed(targetId, mission?.deliveryTargetId)) return // keep historical server receipt, never resume a forbidden route
       if ((current.player.scrubbedRuns ?? []).includes(run.id)) {
         queueUpdate('mission_runs', run.id, { status: 'abandoned', completed_at: new Date().toISOString() })
         return

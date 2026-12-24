@@ -85,3 +85,25 @@ describe('paid rocket build for every mission type', () => {
     expect(custom.player.stagedRockets?.at(-1)?.rocketId).toBe(ROCKET_IDS.explorer)
   })
 })
+
+
+describe('release travel and location-client purchase gates', () => {
+  const mission: Mission = { ...runtimeMission('rover', 'Moon rover'), client: 'test-client', targetId: 'moon' }
+  it('rejects direct asteroid purchases before debiting or staging', () => {
+    const state = { ...stateFor(mission), targetId: 'eros' }
+    expect(rocketPurchaseRefusal(state, explorer, mission)).toContain('locked')
+    expect(applyPurchaseRocket(state, explorer, mission)).toBe(state)
+  })
+  it('requires a scan and actual landing at the exact client location', () => {
+    const state = stateFor(mission)
+    const ready = { ...state, player: { ...state.player, firstOutpostPlacedAt: 1, chartedBodies: { moon: { chartedAt: 1, researchXpAwarded: 12 } }, landedSites: { mars: { landedAt: 1, zone: 'prime' } } } } as TestState
+    expect(rocketPurchaseRefusal(ready, explorer, mission)).toContain('Land at this exact')
+    expect(applyPurchaseRocket(ready, explorer, mission)).toBe(ready)
+    const landed = { ...ready, player: { ...ready.player, landedSites: { moon: { landedAt: 1, zone: 'prime' } }, chartedBodies: {} } } as TestState
+    expect(rocketPurchaseRefusal(landed, explorer, mission)).toContain('Scan this exact')
+    expect(applyPurchaseRocket(landed, explorer, mission)).toBe(landed)
+    const eligible = { ...landed, player: { ...landed.player, chartedBodies: ready.player.chartedBodies } }
+    expect(rocketPurchaseRefusal(eligible, explorer, mission)).toBeNull()
+    expect(applyPurchaseRocket(eligible, explorer, mission).player.francs).toBeLessThan(eligible.player.francs)
+  })
+})

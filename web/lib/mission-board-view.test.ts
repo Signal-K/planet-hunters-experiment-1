@@ -31,10 +31,10 @@ describe('mission board view', () => {
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current })
     const steps = programChain(catalog, current, NOW)
     expect(catalog.missions.find(mission => mission.id === 'flyby-mars')?.targetId).toBe('mars')
-    expect(catalog.missions.find(mission => mission.id === 'flyby-jupiter')?.payload?.type).toBe('deep-space-survey')
+    expect(catalog.missions.find(mission => mission.id === 'flyby-jupiter')).toBeUndefined()
     expect(catalog.missions.find(mission => mission.id === 'probe-launch-jupiter')).toBeUndefined()
     expect(steps.find(step => step.id === 'flyby-mars')?.state).toBe('done')
-    expect(steps.find(step => step.id === 'flyby-jupiter')).toBeDefined()
+    expect(steps.find(step => step.id === 'flyby-jupiter')).toBeUndefined()
     expect(steps.find(step => step.id === 'probe-launch-jupiter')).toBeUndefined()
     expect(steps.find(step => step.id === 'flyby-mercury')?.state).toBe('locked')
     expect(steps.find(step => step.id === 'flyby-mercury')?.lockLine).toContain('scanning satellite')
@@ -187,15 +187,15 @@ describe('mission board view', () => {
   it('lists client contracts that fail the current launch check instead of hiding them', () => {
     const heavy = {
       id: 'dcp-heavy-construct', title: 'Build a Fabrication Pad', brief: 'Deliver parts.', tag: 'CONSTRUCT', difficulty: 'L1',
-      locked: false, sequence: 5, targetId: 'psyche', client: 'ferrum-orbital-construction',
-      construction: { structureKind: 'fabrication-pad', siteName: 'Psyche', clientName: 'Ferrum', buildMinutes: 35 },
+      locked: false, sequence: 5, targetId: 'mars', client: 'ferrum-orbital-construction',
+      construction: { structureKind: 'fabrication-pad', siteName: 'Mars', clientName: 'Ferrum', buildMinutes: 35 },
       requires: { minerals: {}, cargo_min: 22, drill_tier: 1, max_orbit: 4 }, payout: { francs: 100, affinity: 2 },
     } as unknown as Mission
     const current = player({ dailyClientPool: { date: '2026-12-17', missions: [heavy], completedIds: [], acceptedId: null, size: 3, level: 1 } as unknown as Player['dailyClientPool'] })
     const catalog = buildRuntimeCatalog({ catalog: STATIC_CATALOG, explorationUnlocked: true, missionsDone: 3, player: current })
     const blocked = blockedBoardOffers(catalog, current, [])
     const offer = blocked.find(item => item.mission.id === heavy.id)
-    expect(offer?.targetIds).toEqual(['psyche'])
+    expect(offer?.targetIds).toEqual(['mars'])
     expect(offer?.reason).toContain('22 U cargo')
   })
 

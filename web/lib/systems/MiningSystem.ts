@@ -1,8 +1,10 @@
+import { releaseStateRouteAllowed } from '@/lib/inner-system'
 // Pure state transitions for ship-laser mining. The rover survey surface does not extract cargo.
 
 import type { GameState } from '@/lib/game-types'
 
 export function applyMiningDone(s: GameState, cargo: Record<string, number>, arrivalAt: number | null, transitStartedAt?: number | null): GameState {
+  if (!releaseStateRouteAllowed(s)) return s
   // SSL-718: a rover haul is loaded aboard from the rover field and starts the same return leg.
   if (s.screen !== 'mining' || !s.missionId || !s.targetId) return s
   return startReturnLeg(s, cargo, arrivalAt, transitStartedAt)
@@ -13,6 +15,7 @@ export function applyMiningDone(s: GameState, cargo: Record<string, number>, arr
 // "mine then deliver" jobs) if one is set, otherwise starts the Earth-return
 // leg directly.
 export function startReturnLeg(s: GameState, cargo: Record<string, number>, arrivalAt: number | null, transitStartedAt?: number | null): GameState {
+  if (!releaseStateRouteAllowed(s)) return s
   const hasDelivery = !!s.deliveryTargetId
   return {
     ...s,
@@ -39,6 +42,7 @@ export function startReturnLeg(s: GameState, cargo: Record<string, number>, arri
 }
 
 export function applyReturnArrived(s: GameState): GameState {
+  if (!releaseStateRouteAllowed(s)) return s
   if (!s.player.debriefPending || !s.lastCargo) return s
   const stash = { ...(s.player.stash ?? {}) }
   if (!s.player.cargoSettledOffworld) {

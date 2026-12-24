@@ -1,3 +1,4 @@
+import { isReleaseDestination } from './inner-system'
 import { describe, expect, it } from 'vitest'
 import { STATIC_CATALOG } from './catalog'
 import { DEFAULT_STATE, normalizeAndRepair } from './game-state'
@@ -57,9 +58,14 @@ describe('a flight in progress survives a reload', () => {
     for (const screen of SCREENS) {
       it(`${c.label} on ${screen}`, () => {
         const loaded = normalizeAndRepair(savedFlight(c.missionId, c.targetId, screen, `Flight → ${c.targetId}`))
-        expect(loaded.screen).toBe(screen)
-        expect(loaded.missionId).toBe(c.missionId)
-        expect(loaded.targetId).toBe(c.targetId)
+        if (!isReleaseDestination(c.targetId)) {
+          expect(loaded.screen).toBe('hub')
+          expect(loaded.player.pausedMissionRuns).toContainEqual(expect.objectContaining({ missionId: c.missionId, targetId: c.targetId }))
+        } else {
+          expect(loaded.screen).toBe(screen)
+          expect(loaded.missionId).toBe(c.missionId)
+          expect(loaded.targetId).toBe(c.targetId)
+        }
       })
     }
     it(`${c.label} is still resolvable by the runtime catalog`, () => {
@@ -75,8 +81,8 @@ describe('a flight in progress survives a reload', () => {
   }
 
   it('a run that carries its own mission and target restores them even when the catalog has rotated them away', () => {
-    const mission = { ...MISSIONS[0], id: 'pb-only-contract-1', targetId: 'pb-only-target-1' }
-    const target = { ...TARGETS[0], id: 'pb-only-target-1', name: 'Helios Depot' }
+    const mission = { ...MISSIONS[0], id: 'pb-only-contract-1', targetId: 'moon' }
+    const target = { ...TARGETS[0], id: 'moon', name: 'Helios Depot' }
     const saved = savedFlight(mission.id, target.id, 'flight', 'Contract → Helios Depot', true)
     saved.player.activeMission = { id: mission.id, label: 'Contract → Helios Depot', mission, target }
     const loaded = normalizeAndRepair(JSON.parse(JSON.stringify(saved)))
@@ -102,8 +108,14 @@ it.each([
 ])('keeps generated mission %s at launch review across save repair', (missionId, targetId) => {
   const saved = { ...structuredClone(DEFAULT_STATE), screen: 'fab' as const, missionId, targetId, destinationChosen: true, player: { ...player, placed: ['launchpad', 'control-station'] } }
   const loaded = normalizeAndRepair(JSON.parse(JSON.stringify(saved)))
-  expect(loaded.screen).toBe('fab')
-  expect(loaded.missionId).toBe(missionId)
-  expect(loaded.targetId).toBe(targetId)
-  expect(loaded.destinationChosen).toBe(true)
+  if (isReleaseDestination(targetId)) {
+    expect(loaded.screen).toBe('fab')
+    expect(loaded.missionId).toBe(missionId)
+    expect(loaded.targetId).toBe(targetId)
+    expect(loaded.destinationChosen).toBe(true)
+  } else {
+    expect(loaded.screen).toBe('hub')
+    expect(loaded.missionId).toBeNull()
+    expect(loaded.targetId).toBeNull()
+  }
 })

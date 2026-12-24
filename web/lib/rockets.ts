@@ -2,6 +2,7 @@ import { agencyLevel } from '@/lib/agency/construction-translation'
 import { agencyTier } from '@/lib/agency/construction-translation'
 import type { Catalog } from '@/lib/catalog'
 import { compatibleTargetsFor } from '@/lib/data/targets'
+import { isLocationClientMission, missionLocationGate } from '@/lib/mission-order'
 import { rocketConfigForModel, rocketPadLevel, rocketUnlocked } from '@/lib/data/rockets'
 import { asLoadout, rocketBuilderStats } from '@/lib/launchpad/rocketBuilder'
 import { communityBonusRate } from '@/lib/research/marketplace'
@@ -50,6 +51,7 @@ export function agencyTargets(mission: Mission, catalog: Pick<Catalog, 'parts' |
   if (mission.payload?.type === 'rover') assigned.drill = 'cargo-module-t1'
   return compatibleTargetsFor(mission, catalog.targets).filter(target => {
     if (target.type === 'exoplanet') return false
+    if (isLocationClientMission(mission) && missionLocationGate(player, mission, target.id, false, target.name)) return false
     const staged = player.stagedRockets?.find(vehicle => vehicle.missionId === mission.id && vehicle.targetId === target.id)
     const loadout = staged ? stagedLoadout(staged, player) : asLoadout(player.shipCustomizerParts)
     return vehicleReadiness({

@@ -1,3 +1,4 @@
+import { pauseOutOfReleaseRoute } from '@/lib/release-route-recovery'
 import { RETIRED_SCREENS } from '@/lib/game-screens'
 import { communityWorlds, mergeAgencyCommunity } from '@/lib/agency/community'
 import { fleetLaunchTimes, mergeAgencyLaunches } from '@/lib/agency/fleet'
@@ -468,7 +469,7 @@ function restoreInFlightRunIds(input: GameState): GameState {
 }
 
 function repairStateRoute(rawInput: GameState): GameState {
-  const input = restoreInFlightRunIds(dropScrubbedRuns(dropSettledMissionRuns(dropRetiredOnboardingRun(rawInput))))
+  const input = pauseOutOfReleaseRoute(restoreInFlightRunIds(dropScrubbedRuns(dropSettledMissionRuns(dropRetiredOnboardingRun(rawInput)))))
   // Preserve the requested scene even if its mission, target or unlock data is
   // temporarily unavailable. The scene renders its own empty/loading state;
   // state repair must never become a navigation command.

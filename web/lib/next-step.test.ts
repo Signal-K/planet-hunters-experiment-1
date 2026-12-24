@@ -15,7 +15,8 @@ describe('base next step', () => {
     const mars = player({ chartedBodies: { mars: { chartedAt: 1, researchXpAwarded: 12 } } })
     expect(nextStep(mars)).toMatchObject({ id: 'flyby', title: 'Fly by Mars', targetId: 'mars' })
     const eros = player({ chartedBodies: { eros: { chartedAt: 1, researchXpAwarded: 12 } } })
-    expect(nextStep(eros)).toMatchObject({ id: 'flyby', title: 'Fly by 433 Eros', targetId: 'eros' })
+    expect(nextStep(eros)).toMatchObject({ id: 'chart' })
+    expect(nextStep(eros).targetId).toBeUndefined()
   })
 
   it('names the body of an active scan', () => {

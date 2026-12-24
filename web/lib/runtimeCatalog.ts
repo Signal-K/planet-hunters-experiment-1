@@ -1,3 +1,4 @@
+import { isInnerSystemBody, releaseRouteAllowed } from '@/lib/inner-system'
 import { communityWorlds } from '@/lib/agency/community'
 import { missionFromPlan, sanitizeMissionPlans } from '@/lib/mission-planner'
 import { downloadedSurvey, probeMission, probeTargetForMission } from '@/lib/probes/survey-probe'
@@ -254,7 +255,7 @@ export function buildRuntimeCatalog({
   // A simple non-landing flight through the existing survey transit/debrief
   // path. Stable ids let the normal completed-mission sync retain progress.
   const flybyMissions: Mission[] = mergedTargets
-    .filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-'))
+    .filter(target => isInnerSystemBody(target.id))
     .map(target => ({
       id: `flyby-${target.id}`, title: `${target.name} flyby`,
       brief: `Fly to ${target.name} for a close pass. This flight does not land or collect ore.`,
@@ -267,7 +268,7 @@ export function buildRuntimeCatalog({
   // Stable per-body orbit insertion flights use the normal timed flight and
   // satellite debrief path, leaving a completion receipt for the shared gate.
   const orbiterMissions: Mission[] = mergedTargets
-    .filter(target => (target.type === 'planet' || target.type === 'asteroid') && !target.id.startsWith('earth-orbit-'))
+    .filter(target => isInnerSystemBody(target.id))
     .map(target => ({
       id: `orbiter-${target.id}`, title: `${target.name} orbital insertion`,
       brief: `Fly the insertion probe to ${target.name}. Hold a stable orbit at the end of the timed flight to unlock a lander mission.`,
@@ -280,9 +281,9 @@ export function buildRuntimeCatalog({
   // A lander has its own launch and descent. It is not a rover deployment or
   // a mining plan; touchdown is recorded against this stable body mission id.
   const landerMissions: Mission[] = mergedTargets
-    .filter(target => (target.type === 'planet' || target.type === 'asteroid')
+    .filter(target => isInnerSystemBody(target.id)
       && !target.id.startsWith('earth-orbit-') && target.id !== 'venus'
-      && target.archetype !== 'gas-giant' && target.id !== 'earth' && !target.id.endsWith('-shower-field')
+      && target.archetype !== 'gas-giant'
       && supportsSolarField(target.id))
     .map(target => ({
       id: `lander-${target.id}`, title: `${target.name} lander touchdown`,
@@ -383,6 +384,7 @@ export function buildRuntimeCatalog({
     missions: tagMissionCategories([...relationshipMissions, ...legacyDeepSpaceMission, ...transitTelescopeMission, ...planetScanSatelliteMission, ...saturnImagerMission, ...serviceMissions, ...probeMissions, ...flybyMissions, ...orbiterMissions, ...landerMissions, ...probeFollowUps, ...showerSpecials, ...surveyMissions, ...jointMissions, ...resourceFocusMissions, ...plannedMissions].filter(mission => {
       // Existing flights remain resolvable.
       if (mission.id === missionId) return true
+      if (!releaseRouteAllowed(mission.targetId, mission.deliveryTargetId, mission.customPlan?.targetId)) return false
       // The planetary scan satellite is a normal launch mission. Keep it
       // selectable before Free Operations so the map's scan gate can route
       // directly into rocket assembly.

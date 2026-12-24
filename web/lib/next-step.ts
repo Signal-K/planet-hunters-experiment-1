@@ -4,6 +4,7 @@ import { agencyTier } from '@/lib/agency/construction-translation'
 import { ROCKET_IDS, ROCKET_MODELS, TARGETS } from '@/lib/data'
 import { rocketPadLevel, rocketResearchId } from '@/lib/data/rockets'
 import { ROCKET_RESEARCH_XP } from '@/lib/research/rocket-research'
+import { isInnerSystemBody, releaseRouteAllowed } from '@/lib/inner-system'
 import { canAgencyReachTarget } from '@/lib/rockets'
 import { orbiterComplete, surfaceLandingComplete } from '@/lib/mission-order'
 import { flybyComplete } from '@/lib/systems/SurveyScanSystem'
@@ -75,7 +76,7 @@ function charted(player: NextStepPlayer, id: string): boolean {
 
 function accessibleBody(player: NextStepPlayer, id: string): boolean {
   const target = TARGETS.find(item => item.id === id)
-  if (!target || target.type === 'exoplanet' || id === 'earth' || id.startsWith('earth-orbit-') || id.endsWith('-shower-field')) return false
+  if (!isInnerSystemBody(id) || !target || target.type === 'exoplanet') return false
   return canAgencyReachTarget(player, target)
 }
 
@@ -93,6 +94,7 @@ function chartedBodies(player: NextStepPlayer): string[] {
 }
 
 export function nextStep(player: NextStepPlayer): NextStep {
+  if (player.activeMission && !releaseRouteAllowed(player.activeMission.target?.id, player.activeMission.mission?.targetId, player.activeMission.mission?.deliveryTargetId)) return { id: 'next-body', eyebrow: 'ROUTE PAUSED', title: 'This flight is outside the release area', detail: 'Your old flight is preserved, but this release only permits inner-system travel.', cta: 'Open the map', screen: 'missions' }
   if (player.activeMission) {
     const targetName = player.activeMission.target?.name
     return {

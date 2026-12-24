@@ -91,21 +91,20 @@ describe('self-planned missions', () => {
     expect(partialLoaded.player.francs).toBe(8_900_000)
     expect(partialLoaded.player.stash?.iron).toBe(0)
   })
-  it('prepares only confirmed reachable worlds, grants no viewing reward and prevents a second probe', () => {
+  it('keeps confirmed worlds as historical science data without permitting physical flights', () => {
     const world = { ...target, id: 'exo-confirmed', type: 'exoplanet' as const, orbit: 1 }
     const unconfirmed = { ...world, id: 'exo-unconfirmed' }
     const far = { ...world, id: 'exo-far', orbit: 100 }
     const community: AgencyCommunity = { projects: {} as AgencyCommunity['projects'], surveys: {}, worlds: { [world.id]: world, [far.id]: far }, siteUnlocks: [] }
     const p = { ...player(), agencyCommunity: community }
     const catalog = { ...STATIC_CATALOG, targets: [...STATIC_CATALOG.targets, unconfirmed] }
-    expect(plannerTargets(p, catalog, 'survey').filter(body => body.type === 'exoplanet')).toEqual([world])
+    expect(plannerTargets(p, catalog, 'survey').filter(body => body.type === 'exoplanet')).toEqual([])
     expect(plannerTargets(p, catalog, 'mine').some(body => body.type === 'exoplanet')).toBe(false)
     const followUp: MissionPlan = { ...plan, targetId: world.id, work: 'survey', mineral: '', amount: 6 }
     const quote = planQuote(followUp, p, catalog)
-    expect(quote.issues).toEqual([])
-    expect(quote.mission?.payload?.instrumentId).toBe('survey-probe')
-    expect(quote.mission?.payout.francs).toBe(0)
-    expect(quote.mission?.programReward?.researchXP).toBe(0)
+    expect(quote.issues).toContain('Choose a reachable destination for this work.')
+    expect(quote.mission).toBeNull()
+    expect(loadPlannedCargo({ ...DEFAULT_STATE, screen: 'fab', player: p }, missionFromPlan(followUp, world, catalog.minerals))).toBeNull()
     expect(planQuote(followUp, { ...p, agencyUnlocks: [], placed: [] }, catalog).issues).toContain('Build the control station to launch a survey probe.')
     const deployed = placeProbe(p, world.id, 1000, 6)
     expect(placeProbe(deployed, world.id, 2000, 6)).toBe(deployed)
@@ -198,15 +197,15 @@ describe('self-planned missions', () => {
     expect(broke.issues.join(' ')).toMatch(/Marketplace order costs/)
     expect(planQuote({ ...plan, work: 'survey', amount: 25 }, p, catalog).issues).toContain('Choose 1–24 sectors.')
   })
-  it('plans mining and delivery across the belt and outer system with a Surveyor', () => {
+  it('keeps advanced mining and delivery inside release area even with a Surveyor', () => {
     const p = { ...player(), missionsDone: 9, agencyLevels: { launch: 3 }, completedMissions: [] }
     const ids = plannerTargets(p, STATIC_CATALOG, 'mine').map(target => target.id)
-    expect(ids).toContain('psyche')
-    expect(ids).toContain('europa')
-    expect(ids).toContain('titan')
+    expect(ids).not.toContain('psyche')
+    expect(ids).not.toContain('europa')
+    expect(ids).not.toContain('titan')
     expect(ids).not.toContain('jupiter')
     expect(ids).not.toContain('earth-orbit-planet-scan-satellite')
-    // Survey probes still stay on inner worlds and confirmed community worlds.
+    // Physical surveys stay on inner worlds.
     const surveyIds = plannerTargets(p, STATIC_CATALOG, 'survey').map(target => target.id)
     expect(surveyIds).toContain('mercury')
     expect(surveyIds).not.toContain('eros')

@@ -1,3 +1,5 @@
+import { missionLocationGate, isLocationClientMission } from '@/lib/mission-order'
+import { releaseStateRouteAllowed, releaseRouteAllowed, RELEASE_REGION_LOCK } from '@/lib/inner-system'
 import { agencyLevel, hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import { weeklyRocketPartById } from '@/lib/data/weeklyRocketParts'
 import { earnedRocketParts, workshopPartPrice } from '@/lib/launchpad/workshop'
@@ -138,6 +140,7 @@ export function pickOverflowFromHaul(haul: Record<string, number>, overflow: num
  * the new haul's cheapest ore goes first, then older stock only if the haul alone is not enough.
  */
 export function applyFreeHaulStore(s: GameState, haul: Record<string, number>): GameState {
+  if (!releaseStateRouteAllowed(s)) return s
   if (!Object.values(haul).some(n => n > 0)) return s
   const overflow = Math.max(0, storedUnits(s.player.stash) - storageCapacity(s.player))
   if (overflow <= 0) return s
@@ -191,7 +194,10 @@ export interface PurchaseRocketOptions {
 }
 
 export function applyPurchaseRocket(s: GameState, rocket: RocketModel, missionOverride?: Mission | null, options?: PurchaseRocketOptions): GameState {
+  if (!releaseStateRouteAllowed(s)) return s
   const mission = purchaseMission(s, missionOverride)
+  if (!releaseRouteAllowed(mission?.targetId, mission?.deliveryTargetId, mission?.customPlan?.targetId)) return s
+  if (mission && isLocationClientMission(mission) && (!s.targetId || missionLocationGate(s.player, mission, s.targetId, false))) return s
   if (mission && options?.target && !options.allowUnfit && rocketUnfitReason(rocket, mission, options.target)) return s
   const price = rocketPrice(rocket, s.player, { payloadType: mission?.payload?.type })
   if (s.player.francs < price) return s
@@ -240,10 +246,16 @@ export function applyPurchaseRocket(s: GameState, rocket: RocketModel, missionOv
  * must never turn a rejected build into an unexplained no-op.
  */
 export function rocketPurchaseRefusal(s: GameState, rocket: RocketModel, missionOverride?: Mission | null, options?: PurchaseRocketOptions): string | null {
+  if (!releaseStateRouteAllowed(s)) return RELEASE_REGION_LOCK
   // SSL-450: the launch review (screen 'fab') is where a vehicle is prepared.
   if (s.screen !== 'rocket-buy' && s.screen !== 'fab' && s.screen !== 'targets' && s.screen !== 'hangar') return 'Return to the launch review before building.'
   if (!s.missionId || !s.targetId) return 'Choose a contract destination before building a rocket.'
   const mission = purchaseMission(s, missionOverride)
+  if (!releaseRouteAllowed(mission?.targetId, mission?.deliveryTargetId, mission?.customPlan?.targetId)) return RELEASE_REGION_LOCK
+  if (mission && isLocationClientMission(mission)) {
+    const gate = missionLocationGate(s.player, mission, s.targetId, false)
+    if (gate) return gate.line
+  }
   const unfit = mission && options?.target && !options.allowUnfit ? rocketUnfitReason(rocket, mission, options.target) : null
   if (unfit) return `${unfit}. Choose a rocket that fits this job.`
   const price = rocketPrice(rocket, s.player, { payloadType: mission?.payload?.type })
@@ -264,6 +276,7 @@ export function rocketPurchaseRefusal(s: GameState, rocket: RocketModel, mission
  * consume an explicitly built vehicle rather than magic a whole rocket into
  * existence. */
 export function applyFabricateRocketPart(s: GameState, rocketId: string, componentId: string): GameState {
+  if (!releaseStateRouteAllowed(s)) return s
   if (!earthStorageBuilt(s.player)) return s
   const recipe = rocketCompositionForId(rocketId).recipes.find(part => part.id === componentId)
   if (!recipe || !recipeIsAffordable(recipe, s.player.stash ?? {})) return s
@@ -288,6 +301,7 @@ export function applyFabricateRocketPart(s: GameState, rocketId: string, compone
 /** Consume one of every canonical component and move the locally assembled
  * vehicle to the Hangar/launchpad path. */
 export function applyAssembleFabricatedRocket(s: GameState, rocket: RocketModel): GameState {
+  if (!releaseStateRouteAllowed(s)) return s
   if (s.player.pendingLaunch && s.player.pendingRocketId === rocket.id) return s
   if (!earthStorageBuilt(s.player)) return s
   const recipes = rocketCompositionForId(rocket.id).recipes

@@ -1,3 +1,4 @@
+import { releaseRouteAllowed } from '@/lib/inner-system'
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -83,6 +84,7 @@ interface AgencyOrbitUnit {
   status: string
   image?: string
   runKey?: string
+  runLocked?: boolean
 }
 
 function AgencyEarth() {
@@ -212,7 +214,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
     }] : []),
     ...(player.pausedMissionRuns ?? []).map((run, index) => {
       const model = rocketModelForConfig(run.rocket)
-      return { id: run.key || `paused-flight-${index}`, name: model.name, destination: targets.find(target => target.id === run.targetId)?.name ?? run.targetId, status: run.missionPhase === 'transit' ? 'IN TRANSIT' : 'PAUSED', image: model.img, runKey: run.key }
+      return { id: run.key || `paused-flight-${index}`, name: model.name, destination: targets.find(target => target.id === run.targetId)?.name ?? run.targetId, status: run.missionPhase === 'transit' ? 'IN TRANSIT' : 'PAUSED', image: model.img, runKey: run.key, runLocked: !releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.customPlan?.targetId) }
     }),
   ]
   const instrumentUnits: AgencyOrbitUnit[] = [
@@ -360,7 +362,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
                 {unit.image ? <img src={unit.image} alt="" /> : <span className={styles.agencyInstrumentMark} aria-hidden="true">◇</span>}
                 <span><strong>{unit.name}</strong><small>{unit.destination}</small></span>
                 {unit.runKey && onResumeRun
-                  ? <button type="button" className={`ln-btn ln-btn--secondary ${styles.agencyResume}`} data-testid={`agency-resume-run-${unit.runKey}`} aria-label={`Resume paused flight to ${unit.destination}`} onClick={() => { setAgencyOverviewOpen(false); onResumeRun(unit.runKey!) }}>Resume</button>
+                  ? <button type="button" className={`ln-btn ln-btn--secondary ${styles.agencyResume}`} data-testid={`agency-resume-run-${unit.runKey}`} aria-label={`Resume paused flight to ${unit.destination}`} disabled={unit.runLocked} onClick={() => { setAgencyOverviewOpen(false); onResumeRun(unit.runKey!) }}>{unit.runLocked ? 'Locked this release' : 'Resume'}</button>
                   : <b>{unit.status}</b>}
               </div>)}
             </div>}
@@ -417,7 +419,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
             {(player.pausedMissionRuns ?? []).map(run => {
               const destination = targets.find(target => target.id === run.targetId)?.name ?? run.targetId
               const label = run.activeMission?.label ?? `flight to ${destination}`
-              return <button key={run.key} type="button" className="ln-btn ln-btn--secondary" data-testid={`launchpad-resume-run-${run.key}`} aria-label={`Resume paused flight: ${label}`} onClick={() => { if (!onResumeRun) return; setLaunchpadOpen(false); onResumeRun(run.key) }} disabled={!onResumeRun}>Resume {label}</button>
+              return <button key={run.key} type="button" className="ln-btn ln-btn--secondary" data-testid={`launchpad-resume-run-${run.key}`} aria-label={`Resume paused flight: ${label}`} onClick={() => { if (!onResumeRun) return; setLaunchpadOpen(false); onResumeRun(run.key) }} disabled={!onResumeRun || !releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.targetId, run.activeMission?.target?.id, run.activeMission?.mission?.customPlan?.targetId)}>{releaseRouteAllowed(run.targetId, run.deliveryTargetId, run.activeMission?.mission?.deliveryTargetId, run.activeMission?.mission?.targetId, run.activeMission?.target?.id, run.activeMission?.mission?.customPlan?.targetId) ? `Resume ${label}` : `Locked this release · ${label}`}</button>
             })}
           </div>
         </div>}

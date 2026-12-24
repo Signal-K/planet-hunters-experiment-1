@@ -1,3 +1,4 @@
+import { isInnerSystemBody } from '@/lib/inner-system'
 'use client'
 
 
@@ -288,6 +289,7 @@ export default function MissionBoard({
   const chooseAnomaly = (id:string) => { setAnomalyId(id); setStrikeFeedback(''); setAnomalyError(''); setPocketReady(false) }
   const scanHits = anomalyId && locationScanned(player, anomalyId) ? 3 : 0
   const actOnAnomaly=async (path:string,body?:object)=>{
+    if (!pocketFixture) { setAnomalyError('Physical asteroid and comet mining is locked in this release.'); return }
     setAnomalyBusy(true);setAnomalyError('')
     try {
       if (pocketFixture) {
@@ -372,7 +374,7 @@ export default function MissionBoard({
     // The Moon is the opening destination in the exploration path, even
     // before the player has a completed mission that points there.
     if (!locationScanned(player, 'moon')) ids.add('moon')
-    return ids
+    return new Set<string>([...ids].filter(isInnerSystemBody))
   }, [visibleCards, catalog, freeRuns, player, steps])
   const requestedTargetId = requestedSite?.targetId ?? initialPlan?.targetId
   const mineralSources = useMemo(() => sourceMineral
@@ -384,7 +386,7 @@ export default function MissionBoard({
     && Object.keys(player.chartedBodies ?? {}).length === 0 && Object.keys(player.probes ?? {}).length === 0
   const guideTargetId = freshOpening ? undefined : nextStep(player).targetId
   const guideTarget = guideTargetId ? catalog.targets.find(target => target.id === guideTargetId) : undefined
-  const initialPickedId = (initialRequestedTarget && isMapBody(initialRequestedTarget) ? initialRequestedTarget.id : null) ?? (guideTarget && isMapBody(guideTarget) ? guideTarget.id : null) ?? (pendingMissionBoardTab() === 'program' ? 'earth' : null) ?? mineralSources[0]?.id ?? null
+  const initialPickedId = (initialRequestedTarget && isMapBody(initialRequestedTarget) && isInnerSystemBody(initialRequestedTarget.id) ? initialRequestedTarget.id : null) ?? (guideTarget && isMapBody(guideTarget) && isInnerSystemBody(guideTarget.id) ? guideTarget.id : null) ?? (pendingMissionBoardTab() === 'program' ? 'earth' : null) ?? mineralSources[0]?.id ?? null
   const [pickedId, setPickedId] = useState<string | null>(initialPickedId)
   const [mapView, setMapView] = useState<MapView>(() => mapViewForTarget(catalog.targets, initialPickedId))
   const [moonParentId, setMoonParentId] = useState<string | null>(() => moonParent(initialPickedId ?? '') ?? null)
@@ -417,7 +419,7 @@ export default function MissionBoard({
   const blockedOffers = player.explorationUnlocked && !clientsLocked ? blockedBoardOffers(catalog, player, shownOfferIds) : []
   // A run tied to one body (a probe's targeted run) is offered only there.
   const mapMode: MapMode = tab === 'free' ? 'pick' : 'ambient'
-  const mapTargets = sourceMineral ? mineralSources : catalog.targets.filter(isMapBody)
+  const mapTargets = sourceMineral ? mineralSources : catalog.targets.filter(target => isMapBody(target) && isInnerSystemBody(target.id))
   const sourceMineralName = sourceMineral ? catalog.minerals[sourceMineral]?.name ?? sourceMineral : null
   const selectedLocationScanned = !!picked && locationScanned(player, picked.id)
   const selectedLocationSurveyed = !!picked && surveyScanned(player, picked.id)
@@ -698,14 +700,14 @@ export default function MissionBoard({
       <ScreenFrame surface="solar-system-map" scene={{ kind: 'solar-system-map', view: 'inner', selectedLocationId: pickedId }} chrome="floating">
       {tab === 'free' ? <div className={styles.mapLayout} data-mission-console={locationName ? 'open' : 'closed'}>
         <div className={styles.mapStage}>
-      <GalaxyMap liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} balance={player.francs} infrastructureTargets={[...Object.keys(player.probes ?? {}), ...Object.keys(player.remoteStorage ?? {})]} anomalies={player.explorationUnlocked ? liveAnomalies : []} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={mapView} locationOpen={tab === 'free' && !!locationName} selectParentsDirectly moonParentId={moonParentId} onOpenMoons={id => { setMapView('moons'); setMoonParentId(id); setPlannerOpen(false); setPickedId(null); setRunId(null) }} onView={next => { setMapView(next); setPlannerOpen(false); setPickedId(null); setRunId(null) }}
+      <GalaxyMap showOuterSystem={false} showAsteroidBelt={false} liveEvent={tab === 'free' && liveMapEvent ? { name: liveMapEvent.name, onOpen: () => setMapEventOpen(true) } : undefined} balance={player.francs} infrastructureTargets={[...Object.keys(player.probes ?? {}), ...Object.keys(player.remoteStorage ?? {})]} anomalies={pocketFixture ? liveAnomalies : []} onAnomaly={chooseAnomaly} anomalyNow={anomalyNow} targets={mapTargets} candidates={mapTargets.map(target => target.id)} mode={mapMode} shipTargets={[...(player.activeMission && (player.missionRunId || player.missionPhase) ? [player.activeMission.target?.id ?? player.activeMission.mission?.targetId] : []), ...(player.pausedMissionRuns ?? []).map(run => run.targetId)].filter((id): id is string => !!id)} view={mapView} locationOpen={tab === 'free' && !!locationName} selectParentsDirectly moonParentId={moonParentId} onOpenMoons={id => { setMapView('moons'); setMoonParentId(id); setPlannerOpen(false); setPickedId(null); setRunId(null) }} onView={next => { setMapView(next); setPlannerOpen(false); setPickedId(null); setRunId(null) }}
         selectedId={tab === 'free' && mapView !== 'moons' ? pickedId : null} onPick={id => {
           if (id === 'earth') onClose()
-          else { setPlannerOpen(false); setPickedId(id); setRunId(null) }
+          else if (isInnerSystemBody(id)) { setPlannerOpen(false); setPickedId(id); setRunId(null) }
         }} />
       {tab==='free' && <aside className={styles.anomalyTrips} aria-label="Active trips and scans">
         {player.activeScan && (isTrackedScan(player.activeScan.targetId) ? <button type="button" className="ln-btn ln-btn--secondary" onClick={() => setScanTarget(player.activeScan!.targetId)}>Resume location scan · {player.activeScan.readings ?? 0}/3</button> : <button type="button" className="ln-btn ln-btn--secondary" onClick={onCancelScan}>Clear expired target scan</button>)}
-        {claims.filter(c=>!c.collected).map(c=><button key={c.id} className="ln-btn ln-btn--secondary" onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):(c.hits ?? 0)>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
+        {(pocketFixture ? claims : []).filter(c=>!c.collected).map(c=><button key={c.id} className="ln-btn ln-btn--secondary" onClick={()=>chooseAnomaly(c.anomaly)} aria-label={`Resume ${c.kind === 'comet' ? 'comet' : 'asteroid'} mining`}>{c.kind === 'comet' ? 'Comet' : 'Asteroid'} · {c.finish>anomalyNow?remaining(c.finish-anomalyNow):(c.hits ?? 0)>=3?'Haul ready':`${c.hits ?? 0}/3 pockets`}</button>)}
       </aside>}
         </div>
         <aside className={`${styles.missionConsole} mission-paper`} aria-label="Mission console">
@@ -879,7 +881,7 @@ export default function MissionBoard({
                         </div>
                         <div className={styles.indexActions}>
                           {targetId !== 'earth' && targetId !== 'any' && <button type="button" className="ln-btn ln-btn--secondary" data-testid={`contract-open-${item.mission.id}`} onClick={() => openLocationFromIndex(targetId)}>Open</button>}
-                          <button type="button" className="ln-btn ln-btn--primary" data-testid={`contract-select-${item.mission.id}`} disabled={!item.unlocked || tutorialBlocked} onClick={() => { onAccept(item.mission.id); if (item.targetIds[0]) onPickTarget?.(item.targetIds[0]) }}>{item.unlocked ? 'Select' : 'Locked'}</button>
+                          <button type="button" className="ln-btn ln-btn--primary" data-testid={`contract-select-${item.mission.id}`} disabled={!item.unlocked || tutorialBlocked} onClick={() => { onAccept(item.mission.id, item.targetIds[0]) }}>{item.unlocked ? 'Select' : 'Locked'}</button>
                         </div>
                         <details><summary>Details</summary><p>{item.mission.brief}</p>{!item.unlocked && item.lockedDetail && <p>{item.lockedDetail}</p>}</details>
                       </article>

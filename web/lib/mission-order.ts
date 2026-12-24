@@ -1,19 +1,20 @@
 import type { Catalog } from '@/lib/catalog'
 import type { Mission } from '@/lib/data/types'
 import type { Player } from '@/lib/game-types'
-import { flybyComplete, locationScanned } from '@/lib/systems/SurveyScanSystem'
+import { releaseRouteAllowed, RELEASE_REGION_LOCK, isInnerSystemBody } from '@/lib/inner-system'
+import { flybyComplete, locationScanned, surveyScanned } from '@/lib/systems/SurveyScanSystem'
 
 /** The order for one location. A body is charted, flown by, orbited, then landed on. */
 export const LOCATION_ORDER = ['chart', 'flyby', 'orbiter', 'surface'] as const
 export type LocationStage = typeof LOCATION_ORDER[number]
 
 export interface LocationGate {
-  blockedAt: 'region' | 'chart' | 'flyby' | 'orbiter'
+  blockedAt: 'region' | 'chart' | 'flyby' | 'orbiter' | 'visit' | 'outpost'
   line: string
 }
 
-type OrderPlayer = Pick<Player, 'chartedBodies' | 'probes' | 'completedMissions' | 'explorationUnlocked' | 'landedSites' | 'missionsDone' | 'landingResearched'>
-type OrderMission = Pick<Mission, 'id' | 'payload' | 'customPlan' | 'deliveryTargetId' | 'targetId' | 'category'>
+type OrderPlayer = Pick<Player, 'chartedBodies' | 'probes' | 'completedMissions' | 'explorationUnlocked' | 'landedSites' | 'missionsDone' | 'landingResearched' | 'firstOutpostPlacedAt' | 'outposts'>
+type OrderMission = Pick<Mission, 'id' | 'payload' | 'customPlan' | 'deliveryTargetId' | 'targetId' | 'category' | 'client'> & Partial<Pick<Mission, 'tag'>>
 type FlybyCatalog = Pick<Catalog, 'missions'> & { targets?: Array<Pick<Catalog['targets'][number], 'id' | 'name' | 'type'>> }
 
 export function hasFlybyMission(catalog: FlybyCatalog, targetId: string | undefined): boolean {
@@ -43,7 +44,8 @@ export function orbiterComplete(player: Pick<Player, 'completedMissions'>, targe
     && !record.failed && (record.targetId === targetId || !record.targetId))
 }
 
-export function surfaceLandingComplete(player: Pick<Player, 'completedMissions' | 'landedSites'>, targetId: string): boolean {
+export function surfaceLandingComplete(player: Pick<Player, 'completedMissions' | 'landedSites'> & Partial<Pick<Player, 'outposts'>>, targetId: string): boolean {
+  if (Object.values(player.outposts ?? {}).some(site => site.targetId === targetId && site.builtAt > 0)) return true
   if (Number.isFinite(player.landedSites?.[targetId]?.landedAt) && (player.landedSites?.[targetId]?.landedAt ?? 0) > 0) return true
   return (player.completedMissions ?? []).some(record => !record.failed
     && /lander|landing|rover|outpost/i.test(record.id)
@@ -74,6 +76,11 @@ export function locationStage(
  * The one gate for a location mission. It returns the earliest unmet step and
  * the line the player sees. Orbital survey and scanning missions have no gate.
  */
+export function isLocationClientMission(mission: OrderMission): boolean {
+  return !!mission.client && mission.client !== 'mission-control' && mission.tag !== 'STORY'
+    && mission.payload?.type !== 'satellite' && mission.payload?.type !== 'deep-space-survey'
+}
+
 export function missionLocationGate(
   player: OrderPlayer,
   mission: OrderMission,
@@ -81,7 +88,18 @@ export function missionLocationGate(
   hasFlyby: boolean,
   targetName = 'this location',
 ): LocationGate | null {
+  if (!releaseRouteAllowed(targetId, mission.targetId, mission.deliveryTargetId, mission.customPlan?.targetId)) return { blockedAt: 'region', line: RELEASE_REGION_LOCK }
   if (isScanMission(mission)) return null
+
+  const clientJob = isLocationClientMission(mission)
+  if (clientJob && targetId) {
+    if (!player.firstOutpostPlacedAt) return { blockedAt: 'outpost', line: 'Complete your first outpost before accepting client contracts.' }
+    for (const id of [targetId, mission.deliveryTargetId]) {
+      if (!id || !isInnerSystemBody(id)) continue
+      if (!surveyScanned(player, id)) return { blockedAt: 'chart', line: 'Scan this exact client location first.' }
+      if (!surfaceLandingComplete(player, id)) return { blockedAt: 'visit', line: 'Land at this exact client location first.' }
+    }
+  }
 
   const ids = [targetId, mission.deliveryTargetId].filter((id): id is string => !!id)
   const missing = ids.find(id => !locationScanned(player, id))
@@ -124,7 +142,9 @@ export function missionPickGate(
   mission: OrderMission | null,
   targetId: string | undefined,
 ): LocationGate | null {
-  if (!mission || !targetId) return null
+  if (!mission) return null
+  if (!releaseRouteAllowed(targetId, mission.targetId, mission.deliveryTargetId, mission.customPlan?.targetId)) return { blockedAt: 'region', line: RELEASE_REGION_LOCK }
+  if (!targetId) return null
   const target = catalog.targets?.find(item => item.id === targetId)
   const name = target?.name
   return missionLocationGate(player, mission, targetId, hasFlybyMission(catalog, targetId), name)

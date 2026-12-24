@@ -1,3 +1,4 @@
+import { releaseStateRouteAllowed } from '@/lib/inner-system'
 // Landing milestone and the lander detach/descend + ascend/redock sequence.
 // Keep the saved landingResearched flag for players who unlocked it earlier.
 
@@ -44,6 +45,7 @@ export function applyResearchLanding(state: GameState): GameState {
  * the return/redock leg yet.
  */
 export function applyLandingTouchdown(state: GameState): GameState {
+  if (!releaseStateRouteAllowed(state)) return state
   if (state.screen !== 'landing' || state.player.landingStartedAt == null) return state
   const plan = state.player.activeMission?.mission?.customPlan
   const landerMission = state.missionId?.startsWith('lander-')
@@ -93,6 +95,7 @@ export function applyRedockComplete(
   arrivalAt: number | null,
   transitStartedAt?: number | null,
 ): GameState {
+  if (!releaseStateRouteAllowed(state)) return state
   if (
     state.screen !== 'landing'
     || state.player.landingReturnStartedAt == null

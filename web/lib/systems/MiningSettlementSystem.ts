@@ -1,3 +1,4 @@
+import { isInnerSystemBody } from '@/lib/inner-system'
 // Mining settlements: a rover stationed at a built outpost mines a steady
 // supply. In the early game each production cycle auto-converts the raw ore
 // into building supplies for the Surface Silo; off-world refineries (a later
@@ -129,6 +130,7 @@ const ROVER_PAYLOAD_DRILL = 'cargo-module-t1'
 
 /** Staged launchpad rovers that fit a rover-payload drill for this destination. */
 export function eligibleOutpostRovers(player: Pick<Player, 'stagedRockets'>, targetId: string): StagedRocket[] {
+  if (!isInnerSystemBody(targetId)) return []
   return (player.stagedRockets ?? []).filter(vehicle => vehicle.location === 'launchpad' && vehicle.targetId === targetId
     && vehicle.payload?.type === 'rover' && vehicle.rocket.drill === ROVER_PAYLOAD_DRILL)
 }
@@ -170,6 +172,7 @@ export function settleMiningSettlements(state: GameState, now: number): GameStat
   let changed = false
   const updated: Record<string, MiningSettlement> = { ...settlements }
   for (const settlement of Object.values(settlements)) {
+    if (!isInnerSystemBody(settlement.targetId)) continue
     const elapsed = now - settlement.lastCycleAt
     if (elapsed < SETTLEMENT_CYCLE_MS) continue
     const totalCycles = Math.floor(elapsed / SETTLEMENT_CYCLE_MS)

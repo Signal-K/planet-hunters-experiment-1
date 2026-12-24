@@ -1,3 +1,4 @@
+import { releaseRouteAllowed } from '@/lib/inner-system'
 import type { Catalog } from '@/lib/catalog'
 import type { Mission, Target } from '@/lib/data'
 import type { GameState, StagedRocket } from '@/lib/game-types'
@@ -12,6 +13,7 @@ export function stagedRocketSupportsMission(
   target: Target,
   catalog: Pick<Catalog, 'parts'>,
 ): boolean {
+  if (!releaseRouteAllowed(target.id, mission.targetId, mission.deliveryTargetId, mission.customPlan?.targetId)) return false
   return vehicleReadiness({
     mission,
     target,
@@ -28,6 +30,7 @@ export function reaimStagedRocket(
   target: Pick<Target, 'id'>,
   deliveryTargetId: string | null = mission.deliveryTargetId ?? null,
 ): StagedRocket {
+  if (!releaseRouteAllowed(target.id, mission.targetId, deliveryTargetId, mission.customPlan?.targetId)) return staged
   const rocket = mission.payload?.type === 'rover'
     ? { ...staged.rocket, drill: 'cargo-module-t1' }
     : staged.rocket
@@ -59,6 +62,7 @@ export function reassignCompatibleStagedRocket(
   catalog: Pick<Catalog, 'parts'>,
 ): StagedRocketReuse | null {
   const rockets = state.player.stagedRockets ?? []
+  if (!releaseRouteAllowed(target.id, mission.targetId, mission.deliveryTargetId, mission.customPlan?.targetId)) return null
   const exact = rockets.find(vehicle => vehicle.missionId === mission.id && vehicle.targetId === target.id)
   if (exact) return { state, vehicle: exact }
   if (!rockets.length) return null

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { DEFAULT_MISSION_TEMPLATES, DEFAULT_COMPLEXITY_BANDS } from './mission-generator'
 import { TARGETS, compatibleTargetsFor } from './targets'
 import { MINERAL_META } from './minerals'
+import { isInnerSystemBody } from '@/lib/inner-system'
+import { supportsMissionAtTarget } from './mission-locations'
 import type { Mission, MissionTemplate } from './types'
 
 // Guardrail against the 2026-07-14 class of bug: mission templates declared
@@ -53,7 +55,7 @@ function fakeMissionFor(minerals: string[], orbitMax: number, drillTier: number)
   }
 }
 
-describe('target coverage — every generator-producible mineral combination has a real target', () => {
+describe('historical template coverage and present-release travel scope', () => {
   const templatesById = new Map(DEFAULT_MISSION_TEMPLATES.map(t => [t.id, t]))
   const mineralCountsByTemplate = new Map<string, Set<number>>()
   for (const band of DEFAULT_COMPLEXITY_BANDS) {
@@ -72,10 +74,16 @@ describe('target coverage — every generator-producible mineral combination has
       if (combos.length === 0) continue
 
       for (const combo of combos) {
-        it(`${templateId} requiring {${combo.join(', ')}} (orbit ≤ ${template.orbitMax}) has ≥ 1 real target`, () => {
+        it(`${templateId} requiring {${combo.join(', ')}} (orbit ≤ ${template.orbitMax}) retains historical world coverage but only permits inner-system travel`, () => {
           const probe = fakeMissionFor(combo, template.orbitMax, template.drillTierMin)
           const compatible = compatibleTargetsFor(probe, TARGETS)
-          expect(compatible.length).toBeGreaterThan(0)
+          // Historical template data supports future regions. Do not remove ores
+          // or worlds from the catalogue to force the current release green.
+          const worldTargets = TARGETS.filter(target => target.orbit <= probe.requires.max_orbit
+            && (target.type === 'planet' || target.type === 'asteroid')
+            && combo.every(mineral => target.minerals.includes(mineral)) && supportsMissionAtTarget(probe, target))
+          expect(worldTargets.length).toBeGreaterThan(0)
+          expect(compatible.map(t => t.id)).toEqual(worldTargets.filter(t => isInnerSystemBody(t.id)).map(t => t.id))
         })
       }
     }

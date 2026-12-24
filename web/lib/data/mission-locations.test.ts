@@ -14,9 +14,10 @@ describe('mission destination capabilities', () => {
     expect(compatibleTargetsFor({ ...mission, targetId: jupiter.id })).toEqual([])
     expect(compatibleTargetsFor({ ...mission, targetId: jupiter.id, payload: { type: 'rover', name: 'Rover', cargoCost: 0 } })).toEqual([])
   })
-  it('allows orbital payloads at fixed and selectable gas giants', () => {
+  it('locks outer planet travel even for orbital payloads', () => {
     const orbital: Mission = { ...mission, payload: { type: 'satellite', name: 'Probe', cargoCost: 0 } }
-    expect(compatibleTargetsFor(orbital)).toContain(jupiter)
-    expect(compatibleTargetsFor({ ...orbital, targetId: jupiter.id })).toEqual([jupiter])
+    expect(compatibleTargetsFor(orbital)).not.toContain(jupiter)
+    expect(compatibleTargetsFor({ ...orbital, targetId: jupiter.id })).toEqual([])
+    expect(compatibleTargetsFor({ ...orbital, targetId: 'mars' }).map(t => t.id)).toEqual(['mars'])
   })
 })

@@ -1,3 +1,4 @@
+import { releaseStateRouteAllowed } from '@/lib/inner-system'
 // Allocate a returned haul between its contract, the silo and the open market.
 // The return leg has already added the haul to the stash.
 
@@ -100,6 +101,7 @@ export function clientPayout(mission: Mission | null | undefined, split: HomeSpl
  * step in the debrief does not run again.
  */
 export function applyHomeSplit(s: GameState, split: HomeSplit, cargo: Record<string, number>, terms: { payout: number; affinity: number } = { payout: 0, affinity: 0 }): { state: GameState; consumed: Record<string, number> } {
+  if (!releaseStateRouteAllowed(s)) return { state: s, consumed: {} }
   const left: Record<string, number> = {}
   const stash = { ...(s.player.stash ?? {}) }
   for (const id of Object.keys(cargo)) {

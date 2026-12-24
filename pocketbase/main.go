@@ -53,6 +53,7 @@ func main() {
 	registerAgencyProgramme(app)
 	registerTreasuryRoutes(app)
 	registerAnomalyRoutes(app)
+	registerReleaseRouteGuards(app)
 	registerSolarFieldRoutes(app)
 	registerGameStateCASRoute(app)
 

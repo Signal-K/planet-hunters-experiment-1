@@ -87,6 +87,8 @@ export interface MissionRunSnapshot {
   cargoSettledOffworld?: boolean
   returningToEarth?: boolean
   headingToDelivery?: boolean
+  homeDeliveryPending?: boolean
+  homeSettlement?: HomeSettlement
   shipDestroyed?: boolean
   /** The assembled vehicle this paused run launched with. */
   activeVehicle?: import('@/lib/launchpad/vehicle').AssembledVehicle

@@ -83,7 +83,8 @@ describe('daily rotation on the board (SSL-570)', () => {
       }
       const missions = pool('2026-10-16', done)
       const flyable = missions.filter(m => feasibleTargetsFor(m, TARGETS, parts, done, 1).length > 0)
-      expect(flyable.length).toBeGreaterThanOrEqual(Math.ceil(missions.length / 2))
+      expect(missions.length).toBeGreaterThan(0)
+      expect(flyable).toEqual(missions)
     }
   })
 
@@ -103,7 +104,7 @@ describe('daily rotation on the board (SSL-570)', () => {
 })
 
 describe('construct client contracts (SSL-571)', () => {
-  const pool = generateDailyClientPool('2026-10-16', 6, CLIENT_SLOTS, MINERAL_META)
+  const pool = generateDailyClientPool('2026-10-16', 6, CLIENT_SLOTS, MINERAL_META, {}, TARGETS, 3)
   const builds = pool.filter(m => m.construction)
 
   it('offers the fuel depot, battery station and fabrication pad as optional client jobs', () => {
@@ -122,6 +123,8 @@ describe('construct client contracts (SSL-571)', () => {
     // Construction carries silo materials; the full fabrication load needs
     // the bulk hauler and level 3 pad, rather than an arbitrary ore target.
     for (const m of builds) expect(feasibleTargetsFor(m, TARGETS, parts, 6, 3).length, m.id).toBeGreaterThan(0)
+    const lowPad = generateDailyClientPool('2026-10-16', 6, CLIENT_SLOTS, MINERAL_META)
+    expect(lowPad.some(m => m.construction?.structureKind === 'fabrication-pad')).toBe(false)
     const fabrication = builds.find(m => m.construction!.structureKind === 'fabrication-pad')!
     expect(feasibleTargetsFor(fabrication, TARGETS, parts, 6, 1)).toEqual([])
   })

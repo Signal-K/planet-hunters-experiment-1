@@ -1,3 +1,5 @@
+import { snapshotActiveMission } from '@/lib/release-route-recovery'
+import { releaseStateRouteAllowed, releaseRouteAllowed, RELEASE_REGION_LOCK } from '@/lib/inner-system'
 import { communityWorlds } from '@/lib/agency/community'
 import { recordAgencyLaunch } from '@/lib/agency/fleet'
 import { agencyTier } from '@/lib/agency/construction-translation'
@@ -43,7 +45,7 @@ import { isDevLauncherEnabled } from '@/lib/devAccess'
 import type { Mission, Target } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
 import { applyStartScan, applyCaptureScan, applyAimScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
-import { hasFlybyMission, missionLocationGate, missionPickGate } from '@/lib/mission-order'
+import { hasFlybyMission, isLocationClientMission, missionLocationGate, missionPickGate } from '@/lib/mission-order'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
 
 import { grantOrionidsPlanetFind } from '@/lib/orionids/finds'
@@ -78,38 +80,6 @@ interface GameLoopOpts {
   persistence: GamePersistence
 }
 
-function snapshotActiveMission(state: GameState): MissionRunSnapshot | null {
-  const { activeMission } = state.player
-  if (!activeMission || !state.missionId || !state.targetId) return null
-  const key = state.player.missionRunId ?? `${activeMission.id}:${state.player.transitStartedAt ?? Date.now()}`
-  return {
-    key,
-    activeMission,
-    missionId: state.missionId,
-    targetId: state.targetId,
-    deliveryTargetId: state.deliveryTargetId,
-    rocket: state.rocket,
-    lastCargo: state.lastCargo,
-    deliveredCargo: state.deliveredCargo,
-    missionRunId: state.player.missionRunId,
-    missionStartedAt: state.player.missionStartedAt,
-    missionPhase: state.player.missionPhase,
-    miningCargoInProgress: state.player.miningCargoInProgress,
-    miningLaserCharges: state.player.miningLaserCharges,
-    deliveryUnloadStartedAt: state.player.deliveryUnloadStartedAt,
-    landingStartedAt: state.player.landingStartedAt,
-    landingReturnStartedAt: state.player.landingReturnStartedAt,
-    arrivalAt: state.player.arrivalAt,
-    transitStartedAt: state.player.transitStartedAt,
-    missionRocketSource: state.player.missionRocketSource,
-    debriefPending: state.player.debriefPending,
-    cargoSettledOffworld: state.player.cargoSettledOffworld,
-    returningToEarth: state.player.returningToEarth,
-    headingToDelivery: state.player.headingToDelivery,
-    shipDestroyed: state.player.shipDestroyed,
-    activeVehicle: state.player.activeVehicle ? { ...state.player.activeVehicle } : undefined,
-  }
-}
 
 function selectStagedRocket(state: GameState, vehicle: StagedRocket): GameState {
   return {
@@ -268,6 +238,9 @@ function restoreMissionSnapshot(state: GameState, snapshot: MissionRunSnapshot):
       returningToEarth: snapshot.returningToEarth,
       headingToDelivery: snapshot.headingToDelivery,
       shipDestroyed: snapshot.shipDestroyed,
+      homeDeliveryPending: snapshot.homeDeliveryPending,
+      homeSettlement: snapshot.homeSettlement,
+      solarCargoReturn: snapshot.solarCargoReturn,
       activeVehicle: snapshot.activeVehicle ? { ...snapshot.activeVehicle } : undefined,
     },
   }
@@ -330,7 +303,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   const resumeMissionRun = useCallback((key: string) => {
     setState(s => {
       const selected = s.player.pausedMissionRuns?.find(run => run.key === key)
-      if (!selected) return s
+      if (!selected || !releaseRouteAllowed(selected.targetId, selected.deliveryTargetId, selected.activeMission?.mission?.targetId, selected.activeMission?.mission?.deliveryTargetId, selected.activeMission?.mission?.customPlan?.targetId, selected.activeMission?.target?.id)) return s
       const currentRun = snapshotActiveMission(s)
       const currentSettled = !!currentRun && isSettledMissionRun(s.player, {
         runId: currentRun.missionRunId,
@@ -367,7 +340,14 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     // The planner, mission pick and launch all use the same location order. A
     // surface plan on a charted body needs the flyby before it can be
     // prepared, so name that step here instead of failing later at cargo load.
-    const pickTargetId = id === 'freeops-self-directed-mining' && destinationId ? destinationId : pickedMission?.targetId
+    const pickTargetId = destinationId ?? pickedMission?.targetId
+      ?? (pickedMission && isLocationClientMission(pickedMission) ? agencyTargets(pickedMission, catalog, stateRef.current.player)[0]?.id : undefined)
+    if (pickedMission && isLocationClientMission(pickedMission) && !pickTargetId) {
+      addToast('Scan and land at a compatible client location before accepting.', 'warn')
+      return
+    }
+    if (pickedMission?.targetId && destinationId && pickedMission.targetId !== destinationId
+      && id !== 'story-planet-scan-satellite-launch' && id !== 'freeops-self-directed-mining') return
     // Workshop entry is only a shortcut into preparing this exact surface job,
     // not a generic hangar jump or an automatic rocket purchase.
     if (nextScreen === 'workshop' && (!id.startsWith('lander-') || !pickTargetId || pickTargetId !== destinationId)) return
@@ -402,6 +382,14 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
         if (!destination) return s
         mission = { ...mission, targetId: destination.id, title: `Launch scanning satellite to ${destination.name}`, brief: `Deploy the scanning satellite in orbit around ${destination.name}. Complete its orbital scan to chart the location.`, programReward: mission.programReward ? { ...mission.programReward, outcome: `Orbital survey of ${destination.name} complete. The scanning satellite remains in orbit.` } : mission.programReward }
       }
+      if (isLocationClientMission(mission) && !mission.targetId) {
+        const exact = destinationId ?? agencyTargets(mission, catalog, s.player)[0]?.id
+        if (!exact || !agencyTargets(mission, catalog, s.player).some(target => target.id === exact)) return s
+        mission = { ...mission, targetId: exact }
+      }
+      if (isLocationClientMission(mission) && (!mission.targetId || !agencyTargets(mission, catalog, s.player).some(target => target.id === mission.targetId))) return s
+      if (missionPickGate(s.player, catalog, mission, mission.targetId)) return s
+      if (!releaseRouteAllowed(mission.targetId, mission.deliveryTargetId, destinationId)) return s
       if (mission.targetId && missionNeedsScan(s.player, mission, mission.targetId)) return s
       const exoplanet = catalog.targets.some(target => target.type === 'exoplanet' && target.id === mission.targetId)
       if (exoplanet && !(mission.customPlan?.work === 'survey' && communityWorlds(s.player.agencyCommunity).some(world => world.id === mission.targetId))) return s
@@ -537,7 +525,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
 
   const onMoveStagedRocket = useCallback((stagedRocketId: string, options?: { pinLoadout?: boolean; allowUnfit?: boolean }) => {
     setState(s => {
-      if (!['rocket-buy', 'fab', 'hangar'].includes(s.screen) || !s.missionId || !s.targetId) return s
+      if (!releaseStateRouteAllowed(s) || !['rocket-buy', 'fab', 'hangar'].includes(s.screen) || !s.missionId || !s.targetId) return s
       const mission = catalog.missions.find(candidate => candidate.id === s.missionId)
         ?? s.player.dailyClientPool?.missions.find(candidate => candidate.id === s.missionId)
       const target = catalog.targets.find(candidate => candidate.id === s.targetId)
@@ -545,7 +533,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
       // The assembly bay re-pins the fit before the move, so a refit that adds
       // the lander is judged on the vehicle it will fly, not the old fit.
       const fitted = vehicle && options?.pinLoadout ? pinStagedLoadout(vehicle, asLoadout(s.player.shipCustomizerParts)) : vehicle
-      if (!mission || !target || !vehicle || !fitted) return s
+      if (!mission || !target || !vehicle || !fitted || missionPickGate(s.player, catalog, mission, target.id)) return s
       // A custom Workshop build may roll out before it fits; launch review still blocks the flight.
       if (!options?.allowUnfit && !stagedRocketSupportsMission(fitted, s, mission, target, catalog)) return s
       const reassigned = reaimStagedRocket(fitted, mission, target, s.deliveryTargetId)
@@ -624,6 +612,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   const onLaunch = useCallback(() => {
     const current = stateRef.current
     const selectedVehicle = activeStagedRocket(current.player, current.missionId, current.targetId)
+    if (!releaseStateRouteAllowed(current)) { addToast(RELEASE_REGION_LOCK, 'warn'); return }
     if ((current.screen !== 'fab' && current.screen !== 'launchpad' && current.screen !== 'rocket-buy') || !current.missionId || !current.targetId || current.player.activeMission || !selectedVehicle || selectedVehicle.location === 'hangar') return
     const currentMission = catalog.missions.find(m => m.id === current.missionId)
       ?? current.player.dailyClientPool?.missions.find(m => m.id === current.missionId)
@@ -656,6 +645,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     let ascentFragments = 0
     setState(s => {
       const vehicle = activeStagedRocket(s.player, s.missionId, s.targetId)
+      if (!releaseStateRouteAllowed(s)) return s
       if ((s.screen !== 'fab' && s.screen !== 'launchpad' && s.screen !== 'rocket-buy') || !s.missionId || !s.targetId || s.player.activeMission || !vehicle || vehicle.location !== 'launchpad') return s
       const missionBase = s.missionId
         ? (catalog.missions.find(m => m.id === s.missionId)
@@ -737,6 +727,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   }, [addToast, catalog, persistence, setState, stateRef])
 
   const onMiningDone = useCallback((cargo: Record<string, number>) => {
+    if (!releaseStateRouteAllowed(stateRef.current)) return
     let hasDelivery = false
     const transitStartedAt = Date.now()
     setState(s => {
@@ -761,6 +752,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   }, [catalog.targets, persistence, setState, stateRef])
 
   const onDeliveryArrived = useCallback(() => {
+    if (!releaseStateRouteAllowed(stateRef.current)) return
     const startedAt = Date.now()
     setState(s => applyDeliveryArrived(s, startedAt))
     const runId = stateRef.current.player.missionRunId ?? missionRunIdRef.current
@@ -775,6 +767,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   }, [setState])
 
   const onDeliveryUnloadComplete = useCallback(() => {
+    if (!releaseStateRouteAllowed(stateRef.current)) return
     const transitStartedAt = Date.now()
     setState(s => {
       const deliveryTarget = s.deliveryTargetId ? catalog.targets.find(t => t.id === s.deliveryTargetId) : null
@@ -791,6 +784,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   }, [catalog.targets, persistence, setState, stateRef])
 
   const onReturnArrived = useCallback(() => {
+    if (!releaseStateRouteAllowed(stateRef.current)) return
     setState(s => applyReturnArrived(s))
     // Debrief owns the recovery outcome and cargo receipt; a transient global
     // notification would cover the next task if the player advances quickly.
@@ -808,6 +802,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   }, [setState])
 
   const onLandingTouchdown = useCallback(() => {
+    if (!releaseStateRouteAllowed(stateRef.current)) return
     setState(s => {
       if (s.screen !== 'landing') return s
       return applyLandingTouchdown({
@@ -824,6 +819,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   }, [setState])
 
   const onRedockComplete = useCallback((cargo: Record<string, number>) => {
+    if (!releaseStateRouteAllowed(stateRef.current)) return
     const current = stateRef.current
     if (current.screen !== 'landing' || current.player.landingReturnStartedAt == null || !current.missionId || !current.targetId) return
     const hasDelivery = !!current.deliveryTargetId
@@ -953,7 +949,10 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
 
   const onDebriefDone = useCallback((rawTotal: number, affinity = 0, consumed: Record<string, number> = {}, exitId?: DebriefExitId) => {
     const current = stateRef.current
+    if (!releaseStateRouteAllowed(current)) { addToast(RELEASE_REGION_LOCK, 'warn'); return }
     if (current.screen !== 'debrief' || !current.missionId || !current.targetId || !current.lastCargo) return
+    const settlementMission = current.player.activeMission?.mission ?? missionById(current, catalog, current.missionId)
+    if (settlementMission && isLocationClientMission(settlementMission) && missionPickGate(current.player, catalog, settlementMission, current.targetId)) return
     const currentRunId = missionRunIdForCompletion(current.player, current.missionId)
     if (isSettledMissionRun(current.player, {
       runId: currentRunId,
@@ -1017,7 +1016,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     const total = completedIsFreeHaul ? 0 : rawTotal
     const effectiveConsumed = completedIsFreeHaul || completedIsOrionidsEvent ? {} : consumed
     setState(s => {
-      if (s.screen !== 'debrief' || !s.missionId || !s.targetId || !s.lastCargo) return s
+      if (!releaseStateRouteAllowed(s) || s.screen !== 'debrief' || !s.missionId || !s.targetId || !s.lastCargo) return s
       const missionsDone = s.player.missionsDone + 1
       const mission = s.missionId
         ? ((s.player.activeMission?.id === s.missionId ? s.player.activeMission.mission : catalog.missions.find(m => m.id === s.missionId))
@@ -1319,10 +1318,11 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
   /** SSL-553: settle the delivery sheet. The silo share settles here; the client share runs through the debrief ledger. */
   const onHomeDelivery = useCallback((split: HomeSplit) => {
     const current = stateRef.current
-    if (current.screen !== 'debrief' || !current.player.homeDeliveryPending || !current.lastCargo) return
+    if (!releaseStateRouteAllowed(current) || current.screen !== 'debrief' || !current.player.homeDeliveryPending || !current.lastCargo) return
     const mission = current.missionId
       ? catalog.missions.find(m => m.id === current.missionId) ?? current.player.dailyClientPool?.missions.find(m => m.id === current.missionId)
       : undefined
+    if (mission && missionPickGate(current.player, catalog, mission, current.targetId ?? undefined)) return
     const demand = clientDemand(mission, current.lastCargo)
     const payout = clientPayout(mission, split, demand, current.player.missionsDone)
     const affinity = payout > 0 && mission?.client ? Math.max(0, mission.payout.affinity) : 0
@@ -1331,7 +1331,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     setState(s => (s.screen !== 'debrief' || !s.player.homeDeliveryPending || !s.lastCargo)
       ? s
       : applyHomeSplit(s, split, s.lastCargo, { payout, affinity }).state)
-  }, [catalog.missions, setState, stateRef])
+  }, [catalog, setState, stateRef])
 
   return {
     setPlayer, setMissionId, setTargetId, setRocket, setLastCargo,

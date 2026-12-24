@@ -69,9 +69,8 @@ describe('SSL-569 legacy players are in Exploration', () => {
       player: state.player,
     })
     const clientCards = cardModels.filter(card => !card.mission.jointProject && card.mission.id !== 'academy-intro')
-    expect(clientCards.length).toBeGreaterThan(0)
-    expect(clientCards.some(card => card.unlocked)).toBe(true)
-    expect(clientCards.every(card => card.cardState === 'available' || card.lockedDetail !== 'L1')).toBe(true)
+    // A legacy exploration flag is not a verified local scan or landing.
+    expect(clientCards.some(card => card.unlocked)).toBe(false)
   })
 
   it('never re-locks: opening the flight plan after Exploration keeps it', () => {

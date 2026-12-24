@@ -2,7 +2,7 @@
 
 import type { Target, Star, Mission, Part, RocketConfig } from './types'
 import { mineralsForArchetype } from './target-archetypes'
-import { ONBOARDING_SEQUENCE_COUNT } from './mission-generator'
+import { releaseRouteAllowed, isInnerSystemBody } from '@/lib/inner-system'
 import { suggestBuild, validateBuild } from './parts'
 import { RESOURCE_FOCUS_MISSION_ID } from './missions'
 import { supportsMissionAtTarget } from './mission-locations'
@@ -176,20 +176,14 @@ export const STARS: Star[] = [
 
 export function compatibleTargetsFor(mission: Mission, targets: Target[] = TARGETS): Target[] {
   // Explicit fixed-target missions: only the designated target is valid.
+  if (!releaseRouteAllowed(mission.targetId, mission.deliveryTargetId, mission.customPlan?.targetId)) return []
   if (mission.targetId) return targets.filter(t => t.id === mission.targetId && supportsMissionAtTarget(mission, t))
 
   // A construction mission's minerals are materials carried from the stash, not ore the target must hold.
   const required = mission.construction ? [] : Object.keys(mission.requires.minerals)
-  // Onboarding (M1/M2) stays scoped to asteroids — planets unlock as
-  // targets from M3 onward. Unlike the old isOnboarding bypass this never
-  // skips the mineral check; it only narrows which *type* of body onboarding
-  // is allowed to offer, honestly, alongside the same requirement everyone
-  // else has to satisfy.
-  const isOnboarding = mission.sequence <= ONBOARDING_SEQUENCE_COUNT
-
   return targets.filter(t => {
     const inRange = t.orbit <= mission.requires.max_orbit
-    const typeOk = !isOnboarding || t.type === 'asteroid'
+    const typeOk = isInnerSystemBody(t.id) && t.type === 'planet'
     const mineralsAvailable = mission.id === RESOURCE_FOCUS_MISSION_ID
       ? required.some(mineral => t.minerals.includes(mineral))
       : required.every(mineral => t.minerals.includes(mineral))

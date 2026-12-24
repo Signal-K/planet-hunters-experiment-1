@@ -1001,6 +1001,7 @@ function fixture(name: string): Partial<GameState> | null {
           ...POST_ONBOARDING_PLAYER,
           francs: 30_000_000,
           missionsDone: 3,
+          firstOutpostPlacedAt: 1, landedSites: { moon: { landedAt: 1, zone: 'prime' } },
           chartedBodies: { moon: { chartedAt: Date.now(), researchXpAwarded: 12 } },
           completedMissions: [{ id: 'flyby-moon', title: 'Moon flyby', targetId: 'moon', completedAt: Date.now() }, { id: 'orbiter-moon', title: 'Moon orbit insertion', targetId: 'moon', completedAt: Date.now() }],
           shipCustomizerParts: { engine: 'ion-thruster-t1', lander: 'lander-module-t1' },

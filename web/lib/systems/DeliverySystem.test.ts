@@ -11,8 +11,8 @@ function state(overrides: Partial<GameState> = {}): GameState {
   const base = {
     screen: 'flight',
     missionId: 'lnm_m3_relay_bennu_vesta',
-    targetId: 'bennu',
-    deliveryTargetId: 'vesta',
+    targetId: 'mercury',
+    deliveryTargetId: 'mars',
     rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
     lastCargo: { iron: 3, carbon: 2 },
     deliveredCargo: null,
@@ -82,11 +82,11 @@ describe('DeliverySystem', () => {
 
   it('records the delivered site zone so construction receipts cannot unlock another site', () => {
     const zoned = state({
-      screen: 'delivery', targetId: 'vesta', deliveryTargetId: 'vesta',
-      player: { ...state().player, missionRunId: 'zoned-run', missionPhase: 'delivery', activeMission: { id: 'parts', label: 'Parts', mission: { customPlan: { work: 'deliver', targetId: 'vesta', zone: 'east' } } } } as GameState['player'],
+      screen: 'delivery', targetId: 'mars', deliveryTargetId: 'mars',
+      player: { ...state().player, missionRunId: 'zoned-run', missionPhase: 'delivery', activeMission: { id: 'parts', label: 'Parts', mission: { customPlan: { work: 'deliver', targetId: 'mars', zone: 'east' } } } } as GameState['player'],
     })
     const next = applyDeliveryUnloadComplete(zoned, 9_000, 3_000)
-    expect(next.player.deliveryReceipts?.['zoned-run']).toMatchObject({ targetId: 'vesta', zone: 'east', cargo: { iron: 3, carbon: 2 } })
+    expect(next.player.deliveryReceipts?.['zoned-run']).toMatchObject({ targetId: 'mars', zone: 'east', cargo: { iron: 3, carbon: 2 } })
     expect(applyDeliveryUnloadComplete(next, 9_000, 4_000)).toBe(next)
   })
 

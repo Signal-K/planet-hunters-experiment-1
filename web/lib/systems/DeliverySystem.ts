@@ -1,3 +1,4 @@
+import { releaseStateRouteAllowed } from '@/lib/inner-system'
 import type { GameState } from '@/lib/game-types'
 import { manifestMatchesPlan } from '@/lib/mission-planner'
 
@@ -17,6 +18,7 @@ export function applyDeliveryArrived(
   state: GameState,
   startedAt: number = Date.now(),
 ): GameState {
+  if (!releaseStateRouteAllowed(state)) return state
   if (
     state.screen !== 'flight'
     || !state.player.headingToDelivery
@@ -48,6 +50,7 @@ export function applyDeliveryArrived(
 
 /** Commit the ship manifest at dump time while the rover is still on site. */
 export function applyPartsStored(state: GameState, key: string, cargo: Record<string, number>): GameState {
+  if (!releaseStateRouteAllowed(state)) return state
   const player = state.player
   const plan = player.activeMission?.mission?.customPlan
   const expected = player.missionRunId ?? `guest:${state.missionId}:${player.deliveryUnloadStartedAt}`
@@ -69,6 +72,7 @@ export function applyDeliveryUnloadComplete(
   arrivalAt: number | null,
   transitStartedAt: number = Date.now(),
 ): GameState {
+  if (!releaseStateRouteAllowed(state)) return state
   if (
     state.screen !== 'delivery'
     || !state.player.headingToDelivery

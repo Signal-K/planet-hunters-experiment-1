@@ -322,7 +322,7 @@ export function LocationPanel({
                     {cargo.map(part => <span key={part.id} className={panel.statChip} data-kind="cargo"><span>Cargo</span><b>{part.text}</b></span>)}
                     {wswMark && <span className={panel.badgeChip} data-testid={`wsw-mark-${item.mission.id}`} title={wswMark.title}>{wswMark.label}</span>}
                   </>}
-                  actions={<button type="button" className="ln-btn ln-btn--primary" disabled={!item.unlocked || tutorialBlocked || !!gate} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>}
+                  actions={<button type="button" className="ln-btn ln-btn--primary" disabled={!item.unlocked || tutorialBlocked || !!gate} onClick={() => { onAccept(item.mission.id, pickedId || undefined) }}>Select</button>}
                   details={<><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{gate && <p>{gate.line}</p>}</>} />
               })}
               {displayedClientCards.map(({ item, count }) => {
@@ -336,7 +336,7 @@ export function LocationPanel({
                     {wswMark && <span className={panel.badgeChip} data-testid={`wsw-mark-${item.mission.id}`} title={wswMark.title}>{wswMark.label}</span>}
                   </>}
                   actions={<>
-                    <button type="button" className="ln-btn ln-btn--primary" disabled={!item.unlocked || tutorialBlocked || !!gate} data-testid={`location-accept-${item.mission.id}`} onClick={() => { onAccept(item.mission.id); if (pickedId) onPickTarget?.(pickedId) }}>Select</button>
+                    <button type="button" className="ln-btn ln-btn--primary" disabled={!item.unlocked || tutorialBlocked || !!gate} data-testid={`location-accept-${item.mission.id}`} onClick={() => { onAccept(item.mission.id, pickedId || undefined) }}>Select</button>
                     {item.mission.deliveryTargetId && !locationScanned(player, item.mission.deliveryTargetId) && <button type="button" className="ln-btn ln-btn--secondary" onClick={() => onScanTarget(item.mission.deliveryTargetId!)}>Scan delivery site</button>}
                   </>}
                   details={<><p>{item.mission.brief}</p>{!item.unlocked && <p>{item.lockedDetail}</p>}{gate && <p>{gate.line}</p>}</>} />

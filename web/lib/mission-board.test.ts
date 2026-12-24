@@ -228,3 +228,27 @@ describe('firstValidIdx — tutorial coach highlight', () => {
     expect(idx).toBe(0)
   })
 })
+
+// Exercise the same selector and gate used by the live contract picker, not
+// another copy of the UI predicate above.
+import { agencyTargets } from '@/lib/rockets'
+import { missionPickGate } from '@/lib/mission-order'
+import { STATIC_CATALOG } from '@/lib/catalog'
+import { DEFAULT_STATE } from '@/lib/game-state'
+import { resolvePreset } from '@/lib/devPresets'
+
+describe('real location-specific client eligibility', () => {
+  it('shows local clients only after a successful scan AND surface visit', () => {
+    const mission: Mission = { ...makeMission('local-client', 4, 'client-03a'), requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 4 } }
+    const base = resolvePreset('ui-workshop-chain')!.player!
+    const player = { ...DEFAULT_STATE.player, ...base, firstOutpostPlacedAt: 1, landedSites: { moon: { landedAt: 1, zone: 'prime' as const } }, chartedBodies: { moon: { chartedAt: 1, researchXpAwarded: 12 }, mars: { chartedAt: 1, researchXpAwarded: 12 } } }
+    const candidate = (id: string) => agencyTargets(mission, STATIC_CATALOG, player).some(t => t.id === id)
+    expect(candidate('moon')).toBe(true)
+    expect(candidate('mars')).toBe(false)
+    expect(candidate('eros')).toBe(false)
+    expect(missionPickGate(player, STATIC_CATALOG, mission, 'mars')?.blockedAt).toBe('visit')
+    expect(missionPickGate(player, STATIC_CATALOG, mission, 'moon')).toBeNull()
+    expect(agencyTargets(mission, STATIC_CATALOG, { ...player, chartedBodies: {} })).toEqual([])
+    expect(agencyTargets(mission, STATIC_CATALOG, { ...player, firstOutpostPlacedAt: undefined })).toEqual([])
+  })
+})

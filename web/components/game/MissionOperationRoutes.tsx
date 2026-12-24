@@ -1,3 +1,4 @@
+import { releaseRouteAllowed } from '@/lib/inner-system'
 'use client'
 import { accentColour } from '@/lib/launchpad/workshop'
 
@@ -229,6 +230,7 @@ export default function MissionOperationRoutes({
             return { ...player, arrivalAt: now + remain - cut }
           })}
           onArrive={() => {
+            if (!releaseRouteAllowed(game.target?.id, game.mission?.targetId, game.mission?.deliveryTargetId)) { game.go('hub'); return }
             if (game.player.returningToEarth) {
               game.onReturnArrived()
               return

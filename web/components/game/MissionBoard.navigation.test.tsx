@@ -126,7 +126,7 @@ describe('location mission list', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('opens Outer system when a save links to Uranus and lets the view switch back', () => {
+  it('a saved Uranus chart returns to inner map without reopening a forbidden route', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: true, chartedBodies: { uranus: { chartedAt: 1, researchXpAwarded: 12 } } }
@@ -134,10 +134,10 @@ describe('location mission list', () => {
     try {
       requestMissionBoardSite('free', 'uranus')
       act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={() => {}} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
-      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('outer')
-      expect(element.querySelector('[data-testid="map-node-uranus"]')).not.toBeNull()
-      expect((element.querySelector('[data-testid="map-view-outer"]') as HTMLButtonElement).disabled).toBe(false)
-      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Uranus')
+      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('inner')
+      expect(element.querySelector('[data-testid="map-node-uranus"]')).toBeNull()
+      expect((element.querySelector('[data-testid="map-view-outer"]') as HTMLButtonElement).disabled).toBe(true)
+      expect(element.querySelector('[data-testid="mission-board-solar"] h2')).toBeNull()
       act(() => (element.querySelector('[data-testid="map-view-inner"]') as HTMLButtonElement).click())
       expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('inner')
       expect(element.querySelector('[data-testid="location-next-action"]')).toBeNull()
@@ -157,12 +157,13 @@ describe('location mission list', () => {
       expect(element.querySelector('[data-testid="map-node-mars"] canvas')).toBeNull()
       expect(element.querySelector('[data-testid="galaxy-map"] canvas')).not.toBeNull()
       expect(element.querySelector('[data-testid="map-node-mars"] svg clipPath')).toBeNull()
-      act(() => (element.querySelector('[data-testid="map-view-outer"]') as HTMLButtonElement).click())
-      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('outer')
-      expect(element.querySelector('[data-testid="map-node-neptune"]')).not.toBeNull()
-      act(() => (element.querySelector('[data-testid="map-view-belt"]') as HTMLButtonElement).click())
-      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('belt')
-      expect(element.querySelector('[data-testid="map-node-psyche"]')).not.toBeNull()
+      for (const region of ['outer', 'belt']) {
+        const button = element.querySelector(`[data-testid="map-view-${region}"]`) as HTMLButtonElement
+        expect(button.disabled).toBe(true)
+        expect(button.textContent).toContain('Locked')
+        act(() => button.click())
+        expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('inner')
+      }
     } finally { act(() => root.unmount()) }
   })
 
@@ -475,7 +476,7 @@ describe('location mission list', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('keeps an unreachable body visible and explains the orbit gap before scanning', () => {
+  it('blocks the outer region but still allows an inner-world scanning launch', () => {
     const element = document.createElement('div')
     const root = createRoot(element)
     const player = { ...structuredClone(DEFAULT_STATE.player), explorationUnlocked: false, missionsDone: 0 }
@@ -484,13 +485,9 @@ describe('location mission list', () => {
     const click = (id: string) => act(() => (element.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement).click())
     act(() => root.render(<MissionBoard catalog={catalog} player={player} cards={[]} selectedIndex={0} onSelectRelative={() => {}} onSelectMission={() => {}} onAccept={accept} onClose={() => {}} onOpenEvent={() => {}} tutorialBlocked={false} onboardingComplete />))
     try {
-      click('map-view-outer')
-      click('map-node-uranus')
-      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Uranus')
-      expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('Out of reach for your Explorer')
-      const blocked = element.querySelector('[data-testid="location-next-scan-launch"]') as HTMLButtonElement
-      expect(blocked.disabled).toBe(true)
-      click('map-view-inner')
+      expect((element.querySelector('[data-testid="map-view-outer"]') as HTMLButtonElement).disabled).toBe(true)
+      expect(element.querySelector('[data-testid="map-node-uranus"]')).toBeNull()
+      expect(accept).not.toHaveBeenCalled()
       click('map-node-mars')
       expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Mars')
       const launch = element.querySelector('[data-testid="location-next-scan-launch"]') as HTMLButtonElement
@@ -535,28 +532,18 @@ describe('full solar system mission access', () => {
     } finally { act(() => root.unmount()) }
   })
 
-  it('opens outer planets, their moons and belt locations', () => {
-    const { element, root, accept, clickTestId } = renderBoard(exploring())
+  it('keeps both outer system and asteroid belt locked for progressed agencies', () => {
+    const { element, root, accept } = renderBoard(exploring({ chartedBodies: { psyche: { chartedAt: 1, researchXpAwarded: 12 }, jupiter: { chartedAt: 1, researchXpAwarded: 12 } } }))
     try {
-      clickTestId('map-view-outer')
-      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('outer')
-      clickTestId('map-node-jupiter')
-      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Jupiter')
-      // Moons are a contextual tab, never a permanent strip on the destination screen.
-      expect(element.querySelector('[data-testid="location-moons"]')).toBeNull()
-      expect(element.querySelector('[data-testid="location-tab-moons"]')?.textContent).toContain('Moons · ')
-      clickTestId('location-tab-moons')
-      expect(element.querySelector('[data-testid="location-moons"]')?.textContent).toContain('Europa')
-      clickTestId('location-moon-europa')
-      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Europa')
-      expect(element.querySelector('[data-testid="location-tab-moons"]')).toBeNull()
-      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('moons')
-      clickTestId('map-view-belt')
-      expect(element.querySelector('[data-testid="galaxy-map"]')?.getAttribute('data-view')).toBe('belt')
-      clickTestId('map-node-psyche')
-      expect(element.querySelector('[data-testid="mission-board-solar"] h2')?.textContent).toBe('Psyche')
-      clickTestId('location-next-scan-launch')
-      expect(accept).toHaveBeenCalledWith('story-planet-scan-satellite-launch', 'psyche')
+      for (const region of ['outer', 'belt']) {
+        const button = element.querySelector(`[data-testid="map-view-${region}"]`) as HTMLButtonElement
+        expect(button.disabled).toBe(true)
+        act(() => button.click())
+      }
+      expect(element.querySelector('[data-testid="map-node-psyche"]')).toBeNull()
+      expect(element.querySelector('[data-testid="map-node-jupiter"]')).toBeNull()
+      expect(element.querySelector('[data-testid="map-node-europa"]')).toBeNull()
+      expect(accept).not.toHaveBeenCalled()
     } finally { act(() => root.unmount()) }
   })
 
@@ -667,11 +654,10 @@ describe('full solar system mission access', () => {
 
   it('shows outpost structures on the Outpost tab and hides survey work in the self-directed mining planner', async () => {
     window.matchMedia = () => ({ matches: true, media: '', onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false })
-    const player = exploring({ firstOutpostPlacedAt: 1, clientStructures: [{ targetId: 'psyche', structureKind: 'fuel-depot', clientId: 'helioforge-metals', state: 'under-construction', startedAt: Date.now() - 60_000 }] })
+    const player = exploring({ firstOutpostPlacedAt: 1, clientStructures: [{ targetId: 'mars', structureKind: 'fuel-depot', clientId: 'helioforge-metals', state: 'under-construction', startedAt: Date.now() - 60_000 }] })
     const { element, root, clickTestId } = renderBoard(player)
     try {
-      clickTestId('map-view-belt')
-      clickTestId('map-node-psyche')
+      clickTestId('map-node-mars')
       // Structures are contextual to the outpost tab, not part of the active destination view.
       expect(element.querySelector('[data-testid="location-structures"]')).toBeNull()
       clickTestId('location-tab-outpost')

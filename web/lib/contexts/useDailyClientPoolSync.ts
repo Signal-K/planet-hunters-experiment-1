@@ -1,3 +1,4 @@
+import { agencyTier } from '@/lib/agency/construction-translation'
 import { useEffect } from 'react'
 import type { GameState } from '@/lib/game-types'
 import { CLIENT_SLOTS } from '@/lib/data/clients'
@@ -23,7 +24,7 @@ export function useDailyClientPoolSync(
     if (!hydrated || isPreview || !active) return
     const refresh = () => setState(current => {
       const player = current.player
-      const pool = refreshPoolIfStale(player.dailyClientPool, player.missionsDone, CLIENT_SLOTS, MINERAL_META, player.clientMissions ?? {}, todayDateKey())
+      const pool = refreshPoolIfStale(player.dailyClientPool, player.missionsDone, CLIENT_SLOTS, MINERAL_META, player.clientMissions ?? {}, todayDateKey(), agencyTier(player, 'launch'))
       return pool === player.dailyClientPool ? current : { ...current, player: { ...player, dailyClientPool: pool } }
     })
     refresh()

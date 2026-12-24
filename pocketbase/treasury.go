@@ -211,6 +211,7 @@ const anomalySchedule = "0 12 * * 1,3,5" // UTC, independent of connected player
 // SSL-912: the whole player action is send -> wait -> collect a flat payout.
 var anomalyTrip = map[string]time.Duration{"asteroid": 10 * time.Minute, "comet": 5 * time.Minute}
 var anomalyPayoutFrancs = map[string]int{"asteroid": 150, "comet": 100}
+
 // Samples picked up on the flight add a bonus. The flight runs in the client, so the server only caps the claim.
 const anomalySampleBonus = 10
 const anomalyMaxSamples = 5
@@ -492,6 +493,9 @@ func registerAnomalyRoutes(app core.App) {
 			return e.JSON(200, map[string]any{"week": week, "minerals": totals})
 		})
 		g.POST("/{id}/strike", func(e *core.RequestEvent) error {
+			if !physicalAnomalyMiningEnabled {
+				return apis.NewForbiddenError(releaseRouteMessage, nil)
+			}
 			r, err := strikeAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now())
 			if err != nil {
 				return err
@@ -499,6 +503,9 @@ func registerAnomalyRoutes(app core.App) {
 			return e.JSON(200, r)
 		})
 		g.POST("/{id}/send", func(e *core.RequestEvent) error {
+			if !physicalAnomalyMiningEnabled {
+				return apis.NewForbiddenError(releaseRouteMessage, nil)
+			}
 			r, err := reserveAnomaly(app, e.Auth.Id, e.Request.PathValue("id"), time.Now())
 			if err != nil {
 				return err
@@ -506,6 +513,9 @@ func registerAnomalyRoutes(app core.App) {
 			return e.JSON(200, r)
 		})
 		g.POST("/{id}/collect", func(e *core.RequestEvent) error {
+			if !physicalAnomalyMiningEnabled {
+				return apis.NewForbiddenError(releaseRouteMessage, nil)
+			}
 			var body struct {
 				Samples int `json:"samples"`
 			}

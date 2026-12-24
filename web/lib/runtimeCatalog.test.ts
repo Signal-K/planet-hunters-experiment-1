@@ -110,7 +110,7 @@ describe('buildRuntimeCatalog', () => {
     const first = build(player).missions.find(m => m.id === 'focus-resource-mining')!
     expect(first.requires.cargo_min).toBe(1)
     expect(applyFreeRunGoal(first, { missionId: first.id, mineral: 'aluminium', amount: 12 }, STATIC_CATALOG.minerals)).toBe(first)
-    const source = { ...STATIC_CATALOG.targets[0], id: 'aluminium-only', orbit: 1, minerals: ['aluminium'] }
+    const source = { ...STATIC_CATALOG.targets[0], id: 'mercury', orbit: 1, minerals: ['aluminium'] }
     expect(compatibleTargetsFor(first, [source])).toEqual([source])
     const rocket = { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' }
     expect(validateBuild({ mission: first, target: source, rocket }).problems.filter(problem => problem.includes('cargo'))).toEqual([])

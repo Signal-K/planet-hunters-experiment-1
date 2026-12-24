@@ -1,6 +1,5 @@
 import { isInnerSystemBody } from '@/lib/inner-system'
 import { missionLocationGate, hasFlybyMission } from '@/lib/mission-order'
-import { communityWorlds } from '@/lib/agency/community'
 import type { GameState, Player, StagedRocket } from '@/lib/game-types'
 import { hasAgencyUnlock } from '@/lib/agency/construction-translation'
 import type { Mission, MineralMeta, RocketConfig, RocketModel, Target } from '@/lib/data/types'
@@ -116,13 +115,7 @@ export function plannerTargets(player: Player, catalog: Catalog, work: PlannedWo
   const fitted = asLoadout(player.shipCustomizerParts)
   const landerFitted = !!landerPartId(fitted)
   const range = Math.max(0, ...plannerRockets(player).map(model => rocketBuilderStats(rocketConfigForModel(model), fitted, catalog.parts, communityBonusRate(player).fuel).range))
-  const confirmed = work === 'survey' ? communityWorlds(player.agencyCommunity) : []
-  const baseTargets = work === 'survey'
-    ? catalog.targets.filter(target => isInnerSystemBody(target.id))
-    : catalog.targets.filter(target => target.type === 'asteroid' || (target.type === 'planet'
-      && target.id !== 'earth' && !target.id.startsWith('earth-orbit-')
-      && !target.id.endsWith('-shower-field') && !target.id.startsWith('discovered-')))
-  const targets = [...baseTargets, ...confirmed]
+  const targets = catalog.targets.filter(target => isInnerSystemBody(target.id))
   return targets.filter(target => target.minerals.length > 0 && ['asteroid', 'planet', 'exoplanet'].includes(target.type) && target.orbit <= range
     && supportsMissionAtTarget(missionFromPlan({ id: 'self-plan-range', targetId: target.id, work, mineral: '', amount: 1, createdAt: 0 }, target, catalog.minerals), target)
     && (work === 'survey' || target.id !== 'venus')
@@ -195,6 +188,7 @@ export function planQuote(plan: MissionPlan, player: Player, catalog: Catalog) {
 export function loadPlannedCargo(state: GameState, mission: Mission, hasFlyby = true): GameState | null {
   const plan = mission.customPlan
   if (!plan) return state
+  if (!isInnerSystemBody(plan.targetId)) return null
   if (!state.player.explorationUnlocked || state.player.activeMission || (state.screen !== 'fab' && state.screen !== 'launchpad' && !(state.screen === 'rocket-buy' && state.player.stagedRockets?.some(vehicle => vehicle.id === state.player.selectedStagedRocketId && vehicle.location === 'launchpad')))) return null
   if (missionLocationGate(state.player, mission, plan.targetId, hasFlyby)) return null
   if (plan.work === 'survey' && !hasAgencyUnlock(state.player, 'data-hub')) return null

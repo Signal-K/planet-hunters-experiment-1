@@ -71,7 +71,7 @@ describe('mission location order', () => {
 
   it('does not gate a scan or a delivery chart behind a flyby', () => {
     expect(missionLocationGate({ ...player(), chartedBodies: {} }, survey, 'mars', true, 'Mars')).toBeNull()
-    const delivery = { ...mining, id: 'delivery', targetId: 'mars', deliveryTargetId: 'vesta' }
+    const delivery = { ...mining, id: 'delivery', targetId: 'mars', deliveryTargetId: 'moon' }
     expect(missionLocationGate(player(), delivery, 'mars', true, 'Mars')?.line).toBe('Chart the delivery location with the scanning satellite first.')
   })
 
@@ -99,11 +99,11 @@ describe('mission pick gate', () => {
   })
 
   it('keeps the delivery chart line ahead of the flyby', () => {
-    const delivery = { ...mining, id: 'delivery', targetId: 'mars', deliveryTargetId: 'vesta' }
+    const delivery = { ...mining, id: 'delivery', targetId: 'mars', deliveryTargetId: 'moon' }
     expect(missionPickGate(player(), catalog, delivery, 'mars')?.line).toBe('Chart the delivery location with the scanning satellite first.')
   })
 
-  it('allows outer and belt targets once they are charted', () => {
+  it('keeps outer and belt targets locked despite chart and visit receipts', () => {
     const jupiter = { id: 'jupiter', name: 'Jupiter', type: 'planet' as const }
     const psyche = { id: 'psyche', name: 'Psyche', type: 'asteroid' as const }
     const outerCatalog = {
@@ -113,12 +113,12 @@ describe('mission pick gate', () => {
     const charted = player({
       chartedBodies: { jupiter: { chartedAt: 1, researchXpAwarded: 12 }, psyche: { chartedAt: 1, researchXpAwarded: 12 } },
     })
-    expect(missionPickGate(charted, outerCatalog, { ...flyby, id: 'flyby-jupiter', targetId: 'jupiter' }, 'jupiter')).toBeNull()
-    expect(missionPickGate(charted, outerCatalog, { ...flyby, id: 'flyby-psyche', targetId: 'psyche' }, 'psyche')).toBeNull()
+    expect(missionPickGate(charted, outerCatalog, { ...flyby, id: 'flyby-jupiter', targetId: 'jupiter' }, 'jupiter')?.blockedAt).toBe('region')
+    expect(missionPickGate(charted, outerCatalog, { ...flyby, id: 'flyby-psyche', targetId: 'psyche' }, 'psyche')?.blockedAt).toBe('region')
     const flybyDone = player({
       chartedBodies: { jupiter: { chartedAt: 1, researchXpAwarded: 12 } },
       completedMissions: [{ id: 'flyby-jupiter', targetId: 'jupiter', title: 'Jupiter flyby', completedAt: 1 }],
     })
-    expect(missionPickGate(flybyDone, outerCatalog, { ...orbiter, id: 'orbiter-jupiter', targetId: 'jupiter' }, 'jupiter')).toBeNull()
+    expect(missionPickGate(flybyDone, outerCatalog, { ...orbiter, id: 'orbiter-jupiter', targetId: 'jupiter' }, 'jupiter')?.blockedAt).toBe('region')
   })
 })

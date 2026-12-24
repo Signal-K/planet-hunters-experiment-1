@@ -5,7 +5,9 @@ import { DEFAULT_MISSION_TEMPLATES, SELF_DIRECTED_MISSION_SEQUENCE, requiredDril
 import { CLIENT_AFFINITY_MISSION_THRESHOLD } from './clients'
 import { normalizeMissionPayout } from './payouts'
 import { CARGO_BONUS_RATE } from './economy'
-import { TARGETS } from './targets'
+import { TARGETS, feasibleTargetsFor } from './targets'
+import { PARTS } from './parts'
+import { isInnerSystemBody } from '@/lib/inner-system'
 import type { Target } from './types'
 
 // Base daily slots per client, before affinity bonus slots.
@@ -47,11 +49,12 @@ function suppliableMaterials(required: Record<string, number>, maxOrbit: number,
   const ids = Object.keys(required).sort((a, b) => required[b] - required[a])
   for (let keep = ids.length; keep > 1; keep--) {
     const subset = ids.slice(0, keep)
-    if (targets.some(t => t.orbit <= maxOrbit && t.type === 'asteroid' && subset.every(id => t.minerals.includes(id)))) {
+    if (targets.some(t => t.orbit <= maxOrbit && isInnerSystemBody(t.id) && subset.every(id => t.minerals.includes(id)))) {
       return Object.fromEntries(subset.map(id => [id, required[id]]))
     }
   }
-  return { [ids[0]]: required[ids[0]] }
+  const available = ids.find(id => targets.some(t => isInnerSystemBody(t.id) && t.orbit <= maxOrbit && t.minerals.includes(id)))
+  return available ? { [available]: required[available] } : {}
 }
 
 export function generateDailyClientPool(
@@ -61,6 +64,7 @@ export function generateDailyClientPool(
   minerals: Record<string, MineralMeta>,
   clientMissions: Record<string, number> = {},
   targets: Target[] = TARGETS,
+  launchpadLevel = 1,
 ): Mission[] {
   const maxTier = maxTierForProgress(missionsDone)
   const eligible = clients.filter(c => c.unlockTier <= maxTier)
@@ -79,6 +83,15 @@ export function generateDailyClientPool(
   // (e.g. ferrum-orbital-construction, unlockTier 1, uiRole 'bulk').
   const baseTemplates = DEFAULT_MISSION_TEMPLATES.filter(t => !t.id.startsWith('self-directed-') && t.tag !== 'CONSTRUCT')
   const missions: Mission[] = []
+  const permittedTargets = targets.filter(target => isInnerSystemBody(target.id) && target.id !== 'venus')
+  const parts = {
+    chassis: PARTS.chassis.filter(p => !p.locked && (p.missionsRequired ?? 0) <= missionsDone),
+    propulsion: PARTS.propulsion.filter(p => !p.locked && (p.missionsRequired ?? 0) <= missionsDone),
+    drill: PARTS.drill.filter(p => !p.locked && (p.missionsRequired ?? 0) <= missionsDone),
+  }
+  const canFly = (mission: Mission) => feasibleTargetsFor(mission, permittedTargets, parts, missionsDone, launchpadLevel).length > 0
+  const reachableMinerals = [...new Set(permittedTargets.flatMap(target => target.minerals))].filter(key => minerals[key] && !minerals[key].earthAbundant)
+
 
   for (const client of eligible) {
     const roleTemplates = baseTemplates.filter(t => t.clientRole === client.uiRole)
@@ -90,48 +103,39 @@ export function generateDailyClientPool(
       const mSeed = djb2(`${date}:${client.id}:${slot}:m`)
       const aSeed = djb2(`${date}:${client.id}:${slot}:a`)
 
-      const template = templatePool[tSeed % templatePool.length]
-
-      // Same Earth-abundant exclusion the offline/free-ops generators apply
-      // (deliveryEligibleMineralKeys) — belt-and-suspenders in case a future
-      // non-CONSTRUCT template ever mixes in an Earth-abundant mineral.
-      const eligibleMineralKeys = deliveryEligibleMineralKeys(template, minerals)
-      const preferred = eligibleMineralKeys.filter(k => client.mineralPreferences.includes(k))
-      const fallback = eligibleMineralKeys.filter(k => !client.mineralPreferences.includes(k))
-      const candidates = preferred.length > 0 ? [...preferred, ...fallback] : fallback
-      // Defensive: a template with no eligible mineralKeys, or an inverted
-      // cargoRange, would otherwise produce a NaN/undefined mineral or amount
-      // below — skip this slot rather than push a broken mission into the pool.
-      if (candidates.length === 0 || template.cargoRange[1] < template.cargoRange[0]) continue
-      const mineralKey = candidates[mSeed % candidates.length]
-
-      const [min, max] = template.cargoRange
-      const amount = min + (aSeed % (max - min + 1))
-      const meta = minerals[mineralKey]
-      const francs = Math.round(
-        (meta?.price ?? 0) * amount * CARGO_BONUS_RATE * template.payoutMultiplier * (1 + client.payoutPremium)
-      )
-
-      missions.push({
-        id: `dcp-${date}-${client.id}-${slot}`,
-        title: `${meta?.name ?? mineralKey} ${template.tag.toLowerCase()} contract`,
-        brief: `${client.name} needs ${amount} units of ${(meta?.name ?? mineralKey).toLowerCase()} for ${client.projectType.toLowerCase()}. Preferred cargo earns a client premium.`,
-        client: client.id,
-        tag: template.tag,
-        difficulty: template.difficulty,
-        locked: false,
-        sequence: SELF_DIRECTED_MISSION_SEQUENCE,
-        requires: {
-          minerals: { [mineralKey]: amount },
-          cargo_min: amount,
-          drill_tier: requiredDrillTier([mineralKey], template.drillTierMin, minerals),
-          max_orbit: template.orbitMax,
-        },
-        payout: {
-          francs: normalizeMissionPayout(francs, SELF_DIRECTED_MISSION_SEQUENCE),
-          affinity: Math.max(5, Math.round(8 + amount / 2)),
-        },
-      })
+      // Try the deterministic preferred role first, then a real inner-system
+      // ore and an affordable amount rather than offering impossible work.
+      const orderedTemplates = [...templatePool.slice(tSeed % templatePool.length), ...templatePool.slice(0, tSeed % templatePool.length),
+        ...baseTemplates.filter(template => !templatePool.includes(template))]
+      let offered: Mission | undefined
+      for (const template of orderedTemplates) {
+        const eligibleKeys = deliveryEligibleMineralKeys(template, minerals).filter(key => reachableMinerals.includes(key))
+        const preferred = eligibleKeys.filter(key => client.mineralPreferences.includes(key))
+        const remaining = eligibleKeys.filter(key => !preferred.includes(key))
+        const keys = [...preferred, ...remaining, ...reachableMinerals.filter(key => !eligibleKeys.includes(key))]
+        if (template.cargoRange[1] < template.cargoRange[0]) continue
+        for (let offset = 0; offset < keys.length && !offered; offset++) {
+          const mineralKey = keys[(mSeed + offset) % keys.length]
+          const [min, max] = template.cargoRange
+          const wanted = min + (aSeed % (max - min + 1))
+          for (let amount = wanted; amount >= min; amount--) {
+            const meta = minerals[mineralKey]
+            const francs = Math.round((meta?.price ?? 0) * amount * CARGO_BONUS_RATE * template.payoutMultiplier * (1 + client.payoutPremium))
+            const mission: Mission = {
+              id: `dcp-${date}-${client.id}-${slot}`,
+              title: `${meta?.name ?? mineralKey} ${template.tag.toLowerCase()} contract`,
+              brief: `${client.name} needs ${amount} units of ${(meta?.name ?? mineralKey).toLowerCase()} for ${client.projectType.toLowerCase()}. Preferred cargo earns a client premium.`,
+              client: client.id, tag: template.tag, difficulty: template.difficulty, locked: false,
+              sequence: SELF_DIRECTED_MISSION_SEQUENCE,
+              requires: { minerals: { [mineralKey]: amount }, cargo_min: amount, drill_tier: requiredDrillTier([mineralKey], template.drillTierMin, minerals), max_orbit: template.orbitMax },
+              payout: { francs: normalizeMissionPayout(francs, SELF_DIRECTED_MISSION_SEQUENCE), affinity: Math.max(5, Math.round(8 + amount / 2)) },
+            }
+            if (canFly(mission)) { offered = mission; break }
+          }
+        }
+        if (offered) break
+      }
+      if (offered) missions.push(offered)
     }
   }
 
@@ -142,11 +146,12 @@ export function generateDailyClientPool(
     const candidates = eligible.filter(c => c.uiRole === template.clientRole)
     if (candidates.length === 0) continue
     const client = candidates[djb2(`${date}:${template.id}:c`) % candidates.length]
-    const materials = suppliableMaterials(plan.requiredMaterials, template.orbitMax, targets)
+    const materials = suppliableMaterials(plan.requiredMaterials, template.orbitMax, permittedTargets)
+    if (Object.keys(materials).length === 0) continue
     const cargoMin = Object.values(materials).reduce((sum, n) => sum + n, 0)
     const price = Object.entries(materials).reduce((sum, [id, n]) => sum + ((minerals[id]?.price ?? 0) * n), 0)
     const structure = plan.structureKind.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')
-    missions.push({
+    const mission: Mission = {
       id: `dcp-${date}-${client.id}-${template.id}`,
       title: `Build a ${structure}`,
       brief: `${client.name} wants a ${structure.toLowerCase()} raised on site. Haul the materials out and it is built before you head home.`,
@@ -166,7 +171,8 @@ export function generateDailyClientPool(
         affinity: Math.max(8, Math.round(10 + cargoMin / 2)),
       },
       construction: { ...plan, requiredMaterials: materials },
-    })
+    }
+    if (canFly(mission)) missions.push(mission)
   }
 
   return missions
@@ -181,11 +187,18 @@ export function refreshPoolIfStale(
   minerals: Record<string, MineralMeta>,
   clientMissions: Record<string, number> = {},
   today: string = todayDateKey(),
+  launchpadLevel = 1,
 ): DailyClientPool {
-  const generated = generateDailyClientPool(today, missionsDone, clients, minerals, clientMissions)
+  const generated = generateDailyClientPool(today, missionsDone, clients, minerals, clientMissions, TARGETS, launchpadLevel)
   if (existing?.date !== today) return { date: today, missions: generated, acceptedId: null, completedIds: [] }
   const kept = new Map(existing.missions.map(mission => [mission.id, mission]))
-  const missions = generated.map(mission => kept.get(mission.id) ?? mission)
+  const preservedIds = new Set([existing.acceptedId, ...existing.completedIds])
+  const missions = generated.map(mission => {
+    const previous = kept.get(mission.id)
+    return previous && (preservedIds.has(previous.id) || JSON.stringify(previous) === JSON.stringify(mission)) ? previous : mission
+  })
+  const generatedIds = new Set(missions.map(mission => mission.id))
+  for (const mission of existing.missions) if (preservedIds.has(mission.id) && !generatedIds.has(mission.id)) missions.push(mission)
   const unchanged = missions.length === existing.missions.length && missions.every((mission, i) => mission === existing.missions[i])
   return unchanged ? existing : { ...existing, missions }
 }

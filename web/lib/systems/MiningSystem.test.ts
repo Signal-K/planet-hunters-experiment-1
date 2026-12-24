@@ -33,7 +33,7 @@ function makeState(overrides: GameStateOverrides = {}): GameState {
       unlockedBlueprints: [],
     },
     missionId: 'lnm_relay_psyche_ceres',
-    targetId: 'psyche',
+    targetId: 'mars',
     rocket: { chassis: 'hull-mk1', propulsion: 'ion-a1', drill: 'hand-drill' },
     lastCargo: null,
     tutorial: false,
@@ -66,7 +66,7 @@ describe('applyMiningDone', () => {
   })
 
   it('routes to the delivery leg instead of Earth when deliveryTargetId is set', () => {
-    const s = makeState({ screen: 'mining', deliveryTargetId: 'ceres' })
+    const s = makeState({ screen: 'mining', deliveryTargetId: 'moon' })
     const next = applyMiningDone(s, { nickel: 2, cobalt: 2 }, 1_000)
 
     expect(next.screen).toBe('flight')
@@ -94,7 +94,7 @@ describe('applyMiningDone', () => {
 
 describe('applyReturnArrived', () => {
   it('sends an empty returning ship to the pad without changing its delivery receipt', () => {
-    const afterMining = applyMiningDone(makeState({ screen: 'mining', deliveryTargetId: 'ceres' }), { nickel: 2 }, 1_000)
+    const afterMining = applyMiningDone(makeState({ screen: 'mining', deliveryTargetId: 'moon' }), { nickel: 2 }, 1_000)
     const afterDelivery = applyDeliveryUnloadComplete(applyDeliveryArrived(afterMining, 2_000), 3_000, 2_500)
     const home = applyReturnArrived(afterDelivery)
     expect(home.player.homeDeliveryPending).toBe(true)
@@ -102,7 +102,7 @@ describe('applyReturnArrived', () => {
     expect(home.deliveredCargo).toEqual({ nickel: 2 })
   })
   it('keeps delivered cargo out of the Earth stash and retains its receipt for debrief', () => {
-    const afterMining = applyMiningDone(makeState({ screen: 'mining', deliveryTargetId: 'ceres' }), { nickel: 2 }, 1_000)
+    const afterMining = applyMiningDone(makeState({ screen: 'mining', deliveryTargetId: 'moon' }), { nickel: 2 }, 1_000)
     const unloading = applyDeliveryArrived(afterMining, 2_000)
     const afterDelivery = applyDeliveryUnloadComplete(unloading, 3_000, 2_500)
     const next = applyReturnArrived(afterDelivery)

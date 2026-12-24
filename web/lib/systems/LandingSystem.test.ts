@@ -111,7 +111,7 @@ describe('applyRedockComplete', () => {
   it('starts the return leg once ascent is in progress on the landing screen', () => {
     const state = game(
       { landingReturnStartedAt: Date.now(), hasLanded: true },
-      { screen: 'landing', missionId: 'm1', targetId: 't1', deliveryTargetId: null },
+      { screen: 'landing', missionId: 'm1', targetId: 'moon', deliveryTargetId: null },
     )
     const result = applyRedockComplete(state, { iron: 3 }, null, null)
     expect(result.screen).toBe('flight')
@@ -121,12 +121,12 @@ describe('applyRedockComplete', () => {
   })
 
   it('is a no-op without an ascent in progress', () => {
-    const state = game({}, { screen: 'landing', missionId: 'm1', targetId: 't1' })
+    const state = game({}, { screen: 'landing', missionId: 'm1', targetId: 'moon' })
     expect(applyRedockComplete(state, {}, null, null)).toBe(state)
   })
 
   it('accepts an ascent clock starting at zero and preserves cargo', () => {
-    const state = game({ landingReturnStartedAt: 0 }, { screen: 'landing', missionId: 'm1', targetId: 't1' })
+    const state = game({ landingReturnStartedAt: 0 }, { screen: 'landing', missionId: 'm1', targetId: 'moon' })
     expect(applyRedockComplete(state, { iron: 3 }, null).lastCargo).toEqual({ iron: 3 })
   })
 })
