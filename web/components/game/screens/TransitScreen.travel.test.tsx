@@ -51,6 +51,10 @@ describe('route geometry follows actual persisted transit time', () => {
       arrivalAt: 1000 + duration, transitStartedAt: 1000, onArrive, onBack: vi.fn(), vehicle: vehicle(rocketId) }
     await act(async () => root.render(<TransitScreen {...props} />))
     const ship = host.querySelector<HTMLElement>('.transit-vehicle')!
+    const bodyArt = host.querySelector('[data-testid="transit-destination-body"]')!
+    expect(bodyArt.getAttribute('data-body')).toBe(returning ? 'earth' : 'mars')
+    expect(bodyArt.querySelector('svg circle[fill]')).not.toBeNull()
+    expect(host.querySelector('.transit-body--origin')?.getAttribute('data-body')).toBe(returning ? 'mars' : 'earth')
     const origin = host.querySelector('.transit-route-art circle:first-of-type')!
     const destination = host.querySelector('.transit-route-art circle:last-of-type')!
     expect(host.querySelector('.transit-origin-label')?.textContent).toBe(returning ? 'Mars' : 'Earth')
@@ -67,6 +71,7 @@ describe('route geometry follows actual persisted transit time', () => {
     expect(host.querySelector('[data-testid="transit-progress"]')?.getAttribute('aria-valuenow')).toBe('50')
     expect(ship.dataset.orientation).toBe(orientation)
     expect(onArrive).not.toHaveBeenCalled()
+    expect(host.querySelector('[data-testid="transit-destination-body"] svg')).not.toBeNull()
     await act(async () => vi.advanceTimersByTimeAsync(duration / 2))
     expect(parseFloat(ship.style.left)).toBe(Number(destination.getAttribute('cx')))
     expect(parseFloat(ship.style.top)).toBe(Number(destination.getAttribute('cy')))
@@ -78,4 +83,19 @@ describe('route geometry follows actual persisted transit time', () => {
     expect(onArrive).toHaveBeenCalledTimes(1)
     await act(async () => root.unmount())
   })
+})
+
+
+it('renders the Moon terrain palette rather than Earth for an ordinary lunar orbiter', async () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  const moon: Target = { ...target, id: 'moon', name: 'Moon' }
+  await act(async () => root.render(<TransitScreen target={moon} arrivalAt={Date.now() + 30_000} requiresOrbitInsertion onArrive={vi.fn()} onBack={vi.fn()} vehicle={vehicle('explorer')} />))
+  const destination = host.querySelector('[data-testid="transit-destination-body"]')!
+  expect(destination.getAttribute('data-body')).toBe('moon')
+  expect(destination.querySelectorAll('svg circle').length).toBeGreaterThan(8)
+  expect(destination.querySelector('circle[fill]')?.getAttribute('fill')).not.toBe('#1a5270')
+  await act(async () => root.unmount())
+  host.remove()
 })
