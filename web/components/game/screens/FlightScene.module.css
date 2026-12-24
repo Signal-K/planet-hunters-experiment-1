@@ -31,11 +31,14 @@
   pointer-events: none;
 }
 .simulationCanvas { display: block; width: 2px; height: 2px; }
-:global(.transit-scene) { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 62% 44%, #152945 0, #0b1528 52%, #04070f 100%); }
+:global(.transit-scene) { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(circle at 20% 30%, #d9e7ff 1px, transparent 1.5px) 0 0 / 160px 120px, radial-gradient(circle at 80% 70%, #88b9c8 1px, transparent 1.5px) 0 0 / 230px 190px, radial-gradient(ellipse at 62% 44%, #152945 0, #0b1528 52%, #04070f 100%); }
+:global(.transit-body) { position: absolute; top: 57%; width: clamp(54px, 17vw, 160px); aspect-ratio: 1; transform: translate(-50%, -50%); pointer-events: none; }
+:global(.transit-body--origin) { left: 12%; }
+:global(.transit-body--destination) { left: 88%; }
 :global(.transit-route-art) { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 :global(.transit-route-art path) { fill: none; stroke: rgba(139, 232, 250, .62); stroke-width: .22; stroke-dasharray: 1.4 1.1; }
 :global(.transit-route-art circle) { fill: #8be8fa; stroke: #102039; stroke-width: .3; }
-:global(.transit-origin-label), :global(.transit-destination-label) { position: absolute; top: calc(57% + clamp(48px, 7.5vh, 68px)); color: var(--dusk-ink); font: 700 clamp(14px, 1.8vw, 20px)/1.2 var(--ln-font-display); letter-spacing: .06em; text-shadow: 0 2px 8px #000; }
+:global(.transit-origin-label), :global(.transit-destination-label) { position: absolute; top: calc(57% + clamp(32px, 9vw, 86px)); color: var(--dusk-ink); font: 700 clamp(14px, 1.8vw, 20px)/1.2 var(--ln-font-display); letter-spacing: .06em; text-shadow: 0 2px 8px #000; }
 :global(.transit-origin-label) { left: 7%; }
 :global(.transit-destination-label) { right: 6%; text-align: right; }
 :global(.transit-vehicle) { position: absolute; z-index: 2; width: clamp(150px, 21vw, 240px); height: clamp(68px, 13vh, 112px); overflow: visible; transform: translate(-50%, -50%); transition: left .2s linear, top .2s linear; }
