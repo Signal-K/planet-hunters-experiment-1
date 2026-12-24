@@ -27,7 +27,7 @@ const LEGACY_POWER_COST: Record<string, number> = { ...MOON_OUTPOST_STRUCTURE_CO
 const AUTO_KEY_PREFIX = 'landnam:outpost-auto:'
 
 /** Authenticated, durable outpost construction in the ordinary post-lander field. */
-export default function PlayerOutpostField({ target, siteId, adapter, localOnly = false, requireDeliveredParts = false, partsDelivered = false, fromDestination = false, onBack, onHabitatVerified }: { target: Target; siteId: string; adapter: SyncAdapter; localOnly?: boolean; requireDeliveredParts?: boolean; partsDelivered?: boolean; fromDestination?: boolean; onBack: () => void; onHabitatVerified?: () => void }) {
+export default function PlayerOutpostField({ target, siteId, adapter, localOnly = false, requireDeliveredParts = false, partsDelivered = false, fromDestination = false, recoverVerifiedOutpost = false, onBack, onHabitatVerified }: { target: Target; siteId: string; adapter: SyncAdapter; localOnly?: boolean; requireDeliveredParts?: boolean; partsDelivered?: boolean; fromDestination?: boolean; recoverVerifiedOutpost?: boolean; onBack: () => void; onHabitatVerified?: () => void }) {
   const game = useGame()
   const ref = useRef<TakeOnMountHandle>(null)
   const rover = useMemo(() => defaultSpec(), [])
@@ -168,11 +168,11 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       if (localOnly) {
         const persisted = await adapter.loadMission(fieldId)
         committed = !!persisted?.structures.some(structure => structure.type === 'habitat')
-          && await game.markFirstOutpostPlaced(outpost)
+          && (recoverVerifiedOutpost || await game.markFirstOutpostPlaced(outpost))
       } else if (adapter instanceof SolarFieldSync) {
         committed = await commitFirstOutpostGate(
           () => adapter.hasPersistedHabitat(fieldId),
-          () => game.markFirstOutpostPlaced(outpost),
+          () => recoverVerifiedOutpost ? Promise.resolve(true) : game.markFirstOutpostPlaced(outpost),
         )
       }
       if (!committed) throw new Error(localOnly
@@ -184,7 +184,9 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
       verifyFailedRef.current = false
       if (mountedRef.current) {
         setVerified(true)
-        if (!alreadyHasTelescope) {
+        if (recoverVerifiedOutpost) {
+          setStatus('Local field restored · return to Client jobs to use your rover')
+        } else if (!alreadyHasTelescope) {
           setTelescopeUnlocked(true)
           setStatus('Outpost built · Clients open · Planet Hunters telescope unlocked')
           if (!telescopeNoticeShownRef.current) {
@@ -223,7 +225,7 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
         if (mountedRef.current) void finishLeave()
       }
     }
-  }, [adapter, fieldId, finishLeave, game.addToast, game.markFirstOutpostPlaced, game.player, localOnly, onHabitatVerified, target.id])
+  }, [adapter, fieldId, finishLeave, game.addToast, game.markFirstOutpostPlaced, game.player, localOnly, recoverVerifiedOutpost, onHabitatVerified, target.id])
 
   const syncState = useCallback(() => {
     const field = ref.current
@@ -670,6 +672,8 @@ export default function PlayerOutpostField({ target, siteId, adapter, localOnly 
           startView="iso"
           requireSolarTerrain
           allowSolarFieldCreation
+          recoverVerifiedOutpost={recoverVerifiedOutpost}
+          zone={siteId.split(':')[2] as import('@/lib/data/mission-zone').MissionZone}
           onReady={mission => {
             setState(mission)
             setLiveStructures(ref.current?.structures() ?? [])

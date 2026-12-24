@@ -337,6 +337,7 @@ export default function MissionBoard({
   const [requestedSite] = useState(() => pendingMissionBoardSite())
   // "Find aluminium" and other build shortfalls open the Free run map on the places that hold that mineral.
   const [sourceMineral, setSourceMineral] = useState<string | null>(() => pendingMissionBoardMineral())
+  const [missionKind, setMissionKind] = useState<'client' | 'agency'>('client')
   const [tab, setTab] = useState<MissionBoardTab>(() => {
     const requested = pendingMissionBoardTab()
     if (requested === 'events') return player.explorationUnlocked ? requested : 'free'
@@ -696,7 +697,7 @@ export default function MissionBoard({
     ? <MiningSettlementPanel key={pickedSiteId} target={picked} zone={pickedOutpost.zone} siteId={pickedSiteId} player={player} canAct={!player.activeMission} onStartRoverDispatch={onStartRoverDispatch} onIdleClientAction={onIdleClientAction} />
     : null
   const outpostPanel = picked && pickedOutpost && supportsSolarField(picked.id)
-    ? <OutpostOperationsPanel key={`outpost-${pickedSiteId}`} target={picked} zone={pickedOutpost.zone} guest={localOnly} owner={ownerId} telescopeAvailable={telescopeLaunchAvailable} telescopeInFlight={telescopeFlightOpen} telescopeOwned={telescopeOwned} roverOnClientJob={!!pickedSiteId && Object.values(player.idleClientSites?.[pickedSiteId]?.jobs ?? {}).some(job => job.status === 'active' && job.roverId.startsWith('field-rover:'))} onChooseFollowUp={() => chooseTab('contracts')} onLaunchTelescope={telescopeLaunchAvailable ? () => onAccept(TRANSIT_TELESCOPE_MISSION_ID) : undefined} />
+    ? <OutpostOperationsPanel key={`outpost-${pickedSiteId}`} target={picked} zone={pickedOutpost.zone} player={player} guest={localOnly} owner={ownerId} telescopeAvailable={telescopeLaunchAvailable} telescopeInFlight={telescopeFlightOpen} telescopeOwned={telescopeOwned} roverOnClientJob={!!pickedSiteId && Object.values(player.idleClientSites?.[pickedSiteId]?.jobs ?? {}).some(job => job.status === 'active' && job.roverId.startsWith('field-rover:'))} onChooseFollowUp={() => chooseTab('contracts')} onLaunchTelescope={telescopeLaunchAvailable ? () => onAccept(TRANSIT_TELESCOPE_MISSION_ID) : undefined} />
     : null
   return <div className={styles.scene} data-testid="mission-setup-scaffold" data-screen="missions" data-tab={tab}>
     <section className={styles.dispatch} style={{ '--signal': signalColor } as CSSProperties} data-testid="mission-board" aria-label="Mission board">
@@ -715,11 +716,15 @@ export default function MissionBoard({
         </div>
         <aside className={`${styles.missionConsole} mission-paper`} aria-label="Mission console">
           <nav className={styles.missionConsoleNav} aria-label="Mission board views" data-testid="mission-board-tools">
-            <button type="button" className={`ln-btn ln-btn--ghost ln-btn--compact ${styles.missionConsoleNavButton}`} data-testid="mission-board-contracts" onClick={() => chooseTab('contracts')}>All contracts <span aria-hidden="true">{visibleCards.length}</span></button>
-            <button type="button" className={`ln-btn ln-btn--ghost ln-btn--compact ${styles.missionConsoleNavButton}`} data-testid="mission-board-storylines" onClick={() => chooseTab('program')}>Storylines <span aria-hidden="true">{storylineSteps.length}</span></button>
-            {player.explorationUnlocked && <button type="button" className={`ln-btn ln-btn--ghost ln-btn--compact ${styles.missionConsoleNavButton}`} data-testid="mission-board-special-events" onClick={() => chooseTab('events')}>Special events <span aria-hidden="true">{eventCards.length}</span></button>}
+            <button type="button" aria-pressed={missionKind === 'client'} className={`ln-btn ln-btn--compact ${missionKind === 'client' ? 'ln-btn--primary' : 'ln-btn--ghost'} ${styles.missionConsoleNavButton}`} data-testid="mission-board-contracts" onClick={() => { setMissionKind('client'); if (!locationName || !pickedOutpost) chooseTab('contracts') }}>Client jobs</button>
+            <button type="button" aria-pressed={missionKind === 'agency'} className={`ln-btn ln-btn--compact ${missionKind === 'agency' ? 'ln-btn--primary' : 'ln-btn--ghost'} ${styles.missionConsoleNavButton}`} data-testid="mission-board-storylines" onClick={() => { setMissionKind('agency'); if (!locationName) chooseTab('program') }}>Agency missions</button>
+            {missionKind === 'agency' && locationName && <button type="button" className="ln-btn ln-btn--ghost ln-btn--compact" data-testid="all-agency-missions" onClick={()=>chooseTab('program')}>All agency missions</button>}
           </nav>
-          {locationName ? <LocationPanel
+          {locationName && missionKind === 'client' && pickedOutpost && !plannerOpen ? <section className={styles.clientQuick} data-testid="location-client-jobs">
+            <header><strong>{locationName} · {pickedOutpost.zone}</strong><button type="button" className="ln-btn ln-btn--ghost ln-btn--compact" onClick={()=>{setPickedId(null);setRunId(null)}}>‹ Map</button></header>
+            {miningSettlementPanel}
+            {outpostPanel}
+          </section> : locationName ? <LocationPanel
         player={player}
         catalog={catalog}
         picked={picked}
@@ -855,7 +860,7 @@ export default function MissionBoard({
             <button type="button" className={`ln-btn ln-btn--ghost ${styles.eventBack}`} data-testid="index-back-map" autoFocus onClick={() => chooseTab('free')}>‹ Back to map</button>
             {tab === 'contracts' ? <>
               <div className={styles.consoleHead}>
-                <div><span className={styles.consoleKicker}>Mission console</span><h1>All contracts</h1></div>
+                <div><span className={styles.consoleKicker}>Mission console</span><h1>Client jobs</h1></div>
                 <span className={styles.consoleCount}>{Object.keys(player.outposts ?? {}).filter(id => !!idleOrder(id)).length} local sites</span>
               </div>
               {clientsLocked && <p className={styles.consoleNote} role="status" data-testid="contracts-outpost-locked">Build an outpost to unlock client contracts.</p>}
@@ -909,8 +914,8 @@ export default function MissionBoard({
               })}
             </> : <>
               <div className={styles.consoleHead}>
-                <div><span className={styles.consoleKicker}>Next actions</span><h1>Storylines &amp; self-directed flights</h1></div>
-                <span className={styles.consoleCount}>{storylineSteps.length} steps</span>
+                <div><span className={styles.consoleKicker}>Next actions</span><h1>Agency missions</h1></div>
+                <button type="button" className="ln-btn ln-btn--secondary ln-btn--compact" data-testid="mission-board-special-events" onClick={()=>chooseTab('events')}>Special events</button>
               </div>
               {storylineGroups.map(([locationId, groupSteps]) => {
                 const targetName = locationId === 'any' ? 'Self-directed flights' : locationId === 'earth' ? 'Earth' : catalog.targets.find(target => target.id === locationId)?.name ?? locationId

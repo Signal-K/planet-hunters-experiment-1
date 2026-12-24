@@ -1,5 +1,7 @@
 'use client'
 
+import { canRecoverOutpost } from '@/lib/takeon/recoverOutpost'
+import type { Player } from '@/lib/game-types'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Target } from '@/lib/data'
@@ -15,9 +17,10 @@ import PlayerOutpostField from './screens/PlayerOutpostField'
  * offers this once a habitat exists: visit the site to resume work, or pick a
  * follow-up mission (client contracts, or the Planet Hunters telescope launch).
  */
-export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAvailable, telescopeInFlight, telescopeOwned, roverOnClientJob, onChooseFollowUp, onLaunchTelescope }: {
+export function OutpostOperationsPanel({ target, zone, player, guest, owner, telescopeAvailable, telescopeInFlight, telescopeOwned, roverOnClientJob, onChooseFollowUp, onLaunchTelescope }: {
   target: Target
   zone: MissionZone
+  player: Player
   guest: boolean
   owner?: string | null
   telescopeAvailable: boolean
@@ -28,11 +31,13 @@ export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAv
   onLaunchTelescope?: () => void
 }) {
   const [adapter, setAdapter] = useState<GuestSolarFieldSync | SolarFieldSync | null>(null)
+  const [missing, setMissing] = useState(false)
+  const [recovering, setRecovering] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const id = solarFieldId(target.id, zone)
 
-  const resumeWork = async () => {
+  const resumeWork = async (restore = false) => {
     if (busy || roverOnClientJob) return
     setBusy(true)
     setError('')
@@ -40,7 +45,9 @@ export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAv
       if (!guest && (!owner || pbLandnam.authStore.record?.id !== owner)) throw new Error('Reconnect to visit your outpost.')
       const next = guest ? new GuestSolarFieldSync() : new SolarFieldSync()
       const loaded = await next.loadMission(id)
-      if (!loaded) throw new Error('Could not open this outpost site. Try again.')
+      if (!loaded && !restore) { setMissing(true); return }
+      if (!loaded && !canRecoverOutpost(player, id)) throw new Error('This exact site needs a saved scan and landing before local setup.')
+      setRecovering(!loaded)
       setAdapter(next)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not open this outpost site.')
@@ -58,6 +65,7 @@ export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAv
       requireDeliveredParts
       partsDelivered
       fromDestination
+      recoverVerifiedOutpost={recovering}
       onBack={() => setAdapter(null)}
     />, document.body)
   }
@@ -75,6 +83,8 @@ export function OutpostOperationsPanel({ target, zone, guest, owner, telescopeAv
       <button type="button" className="ln-btn ln-btn--secondary" data-testid="location-outpost-follow-up" onClick={onChooseFollowUp}>Choose a follow-up mission</button>
       {telescopeAvailable && onLaunchTelescope && <button type="button" className="ln-btn ln-btn--secondary" data-testid="location-outpost-telescope" onClick={onLaunchTelescope}>Launch Planet Hunters telescope</button>}
     </div>
+    {missing && <div><p>Your outpost milestone is saved, but its detailed field is missing. Re-establish the basic habitat and a local rover here, with no rocket or extra reward. Old terrain edits and cargo cannot be restored.</p>
+      {canRecoverOutpost(player, id) ? <button type="button" data-testid="recover-outpost" className="ln-btn ln-btn--primary" disabled={busy} onClick={()=>void resumeWork(true)}>Set up local rover and habitat</button> : <p role="status">Verify the scan and landing for this exact site first.</p>}</div>}
     {error && <p role="alert">{error}</p>}
   </section>
 }

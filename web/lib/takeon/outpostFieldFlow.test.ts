@@ -185,3 +185,33 @@ describe('real engine outpost flow', () => {
     } finally { initial.dispose() }
   })
 })
+
+it('recovers a minimal operational layout only for an exact visited surveyed outpost; it survives reload without stock or grants', async () => {
+  const {recoverOperationalLayout,canRecoverOutpost}=await import('./recoverOutpost')
+  const {DEFAULT_STATE}=await import('@/lib/game-state')
+  const {adoptFieldRover}=await import('@/lib/systems/IdleClientMining')
+  const player={...DEFAULT_STATE.player,chartedBodies:{moon:{chartedAt:1,researchXpAwarded:12}},landedSites:{moon:{zone:'prime' as const,landedAt:2}},outposts:{[site]:{targetId:'moon',zone:'prime' as const,builtAt:3}},francs:22_500_000}
+  expect(canRecoverOutpost(player,site)).toBe(true)
+  expect(canRecoverOutpost({...player,landedSites:{}},site)).toBe(false)
+  expect(canRecoverOutpost(player,'solar:moon:east')).toBe(false)
+  const {sim}=await moonSim({})
+  const storage=storageMock(), adapter=new GuestSolarFieldSync(storage)
+  try {
+    recoverOperationalLayout(sim,site)
+    recoverOperationalLayout(sim,site)
+    const saved=sim.serialize()
+    expect(saved.structures.filter(s=>s.type==='habitat')).toHaveLength(1)
+    expect(saved.structures.filter(s=>s.type==='solar-array')).toHaveLength(1)
+    expect(saved.rover.cargo).toEqual({})
+    await adapter.saveMission({...saved,id:site,coreSnapshot:writeSolarFieldIdentity(saved.coreSnapshot!,identity)},'Mule')
+    const field=await new GuestSolarFieldSync(storage).loadMission(site)
+    const state={...DEFAULT_STATE,player}
+    const adopted=adoptFieldRover(state,site,field,10)
+    expect(adopted.player.miningSettlements?.[site]?.roverId).toBe('field-rover:'+site)
+    expect(adopted.player.francs).toBe(player.francs)
+    expect(adopted.player.stash).toEqual(player.stash)
+    expect(adopted.player.missionsDone).toBe(player.missionsDone)
+    const restored=new Simulation({body:cloneBody(getBody('moon')!),events:new EventBus(),resume:field!})
+    try {expect(restored.structures.some(s=>s.type==='habitat')).toBe(true);expect(restored.rover.cargo).toEqual({})}finally{restored.dispose()}
+  }finally{sim.dispose()}
+})

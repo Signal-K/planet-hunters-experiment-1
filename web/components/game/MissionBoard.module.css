@@ -301,3 +301,7 @@
 :global(body):has(.pocketScreen) :global(.sync-chip--floating) { display: none; }
 :global(body) :global(.game-stage-main):has(.scene) :global(.flight-plan-slot) > :global(.flight-plan-chip) { top: calc(env(safe-area-inset-top, 0px) + 68px); bottom: auto; }
 :global(body):has(:is(.scene, .pocketScreen)) :global(nextjs-portal) { display: none; }
+
+.clientQuick { min-height:0; overflow:auto; padding:8px 14px; display:grid; align-content:start; gap:8px; }
+.clientQuick header { display:flex;align-items:center;justify-content:space-between; }
+.clientQuick :global([data-testid="local-client-mining"]) p { margin:4px 0; }

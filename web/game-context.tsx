@@ -327,7 +327,7 @@ export function GameProvider({ children, urlSync = true }: { children: React.Rea
         const field = await (localOnly ? new GuestSolarFieldSync() : new SolarFieldSync()).loadMission(siteId)
         if (!localOnly && pbLandnam.authStore.record?.id !== owner) throw new Error('Account changed before the rover was verified.')
         const checked = adoptFieldRover(stateRef.current, siteId, field, Date.now())
-        if (checked === stateRef.current) throw new Error('No compatible saved rover and habitat at this exact site. Visit the outpost and save it first.')
+        if (checked === stateRef.current) throw new Error('No compatible rover save at this site. Open the outpost below and set up its local field before continuing.')
         setState(s => adoptFieldRover(s, siteId, field, Date.now()))
       } else if (localOnly) {
         if (action === 'dispatch' && stateRef.current.player.miningSettlements?.[siteId]?.roverId.startsWith('field-rover:')) {

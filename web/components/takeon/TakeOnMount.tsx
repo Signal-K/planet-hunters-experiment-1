@@ -194,6 +194,7 @@ export interface TakeOnMountProps {
   requireSolarTerrain?: boolean
   /** Only the dedicated versioned-field adapter or an isolated fixture may create a new field. */
   allowSolarFieldCreation?: boolean
+  recoverVerifiedOutpost?: boolean
   /** Generate Landnam's distinct mineral resources in the solar subsurface. */
   solarMining?: boolean
   lifeStage?: LifeStage
@@ -278,6 +279,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
   zone,
   requireSolarTerrain = false,
   allowSolarFieldCreation = false,
+  recoverVerifiedOutpost = false,
   solarMining = false,
   lifeStage = 'dormant',
   readOnly = false,
@@ -916,6 +918,10 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           // This is an ephemeral representation of host-owned cargo.
         }
 
+        if (recoverVerifiedOutpost && !resume && solarStart.create && !isSeeded && !readOnlyRef.current && fieldIdentity) {
+          const { recoverOperationalLayout } = await import('@/lib/takeon/recoverOutpost')
+          recoverOperationalLayout(mounted.game.sim, missionId)
+        }
         if (fieldWeather) mounted.game.sim.weather = fieldWeather.initial ? { ...fieldWeather.initial } : null
         const initialState = snapshot()
         callbacksRef.current.onRouteChange?.(mounted.game.plannedRoute().length)
@@ -959,6 +965,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     missionId,
     requireSolarTerrain,
     allowSolarFieldCreation,
+    recoverVerifiedOutpost,
     solarMining,
     fieldWeather,
     rover,

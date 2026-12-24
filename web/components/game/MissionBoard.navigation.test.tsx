@@ -529,6 +529,9 @@ describe('full solar system mission access', () => {
       expect(localMining?.textContent).toContain("6 Uranium")
       clickTestId('index-back-map')
       clickTestId('map-node-mars')
+      expect(element.querySelector('[data-testid="location-client-jobs"]')).not.toBeNull()
+      expect(element.querySelector('[data-testid="location-plan-mining-flight"]')).toBeNull()
+      clickTestId('mission-board-storylines')
       const planMining = element.querySelector('[data-testid="location-plan-mining-flight"]') as HTMLButtonElement
       expect(planMining).not.toBeNull()
       expect(planMining.textContent).toBe('Plan a mining flight')
@@ -558,7 +561,7 @@ describe('full solar system mission access', () => {
     try {
       clickTestId('mission-board-storylines')
       expect(element.querySelector('[data-testid="mission-board-storylines"]')).not.toBeNull()
-      expect(element.querySelector('[data-testid="mission-board-storylines"]')?.textContent).toContain('Storylines & self-directed flights')
+      expect(element.querySelector('[data-testid="mission-board-storylines"]')?.textContent).toContain('Agency missions')
       expect(element.querySelector('[data-testid="storyline-group-any"]')?.textContent).toContain('Self-directed flights')
       expect(element.querySelector('[data-testid="storyline-step-self-directed-prospecting"]')?.textContent).toContain('Open prospecting flight')
       expect(element.querySelector('[data-testid="storyline-step-flyby-mars"]')).not.toBeNull()
@@ -587,6 +590,7 @@ describe('full solar system mission access', () => {
       expect(element.querySelector('[data-testid="mission-board-contracts"]')).not.toBeNull()
       expect(element.querySelector('[data-testid="event-contract-filter-draconids-2026"]')?.textContent).toContain('Draconids Dragon Dust')
       clickTestId('index-back-map')
+      clickTestId('mission-board-storylines')
       clickTestId('mission-board-special-events')
       clickTestId('event-select-geminids-2026')
       clickTestId('event-action-geminids-2026')
@@ -609,6 +613,7 @@ describe('full solar system mission access', () => {
     })
     try {
       clickTestId('mission-board-storylines')
+      if (element.querySelector('[data-testid="all-agency-missions"]')) clickTestId('all-agency-missions')
       clickTestId('storyline-plan-self-directed-prospecting')
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
       expect(element.querySelector('[data-testid="mission-planner"]')).not.toBeNull()
@@ -638,6 +643,7 @@ describe('full solar system mission access', () => {
     try {
       render()
       clickTestId('mission-board-storylines')
+      if (element.querySelector('[data-testid="all-agency-missions"]')) clickTestId('all-agency-missions')
       clickTestId('storyline-plan-self-directed-prospecting')
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 150)) })
       expect(element.querySelector('[data-testid="planner-work-survey"]')).toBeNull()
@@ -689,6 +695,8 @@ describe('full solar system mission access', () => {
     try {
       clickTestId('map-node-moon')
       clickTestId('map-node-moon')
+      expect(element.querySelector('[data-testid="location-client-jobs"]')).not.toBeNull()
+      clickTestId('mission-board-storylines')
       expect(element.querySelector('[data-testid="location-next-summary"]')?.textContent).toContain('Outpost built')
       // Completed runs, telemetry chips and progression badges stay out of the active view.
       expect(element.querySelector('[data-testid="location-mission-history"]')).toBeNull()
@@ -725,6 +733,8 @@ describe('full solar system mission access', () => {
     const { element, root, clickTestId } = renderBoard(player)
     try {
       clickTestId('map-node-moon')
+      expect(element.querySelector('[data-testid="location-client-jobs"]')).not.toBeNull()
+      clickTestId('mission-board-storylines')
       const revisit = element.querySelector('[data-testid="location-next-outpost"]') as HTMLButtonElement
       expect(revisit.textContent).toBe('Revisit outpost')
       act(() => revisit.click())
