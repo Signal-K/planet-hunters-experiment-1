@@ -147,3 +147,15 @@ it('counts only a completed flyby at that same body', () => {
   expect(flybyComplete(player, 'moon')).toBe(false)
   expect(flybyComplete(player, undefined)).toBe(false)
 })
+
+import { ledgerValues, mergeLedgers, stampLedger } from '@/lib/sync/ledger'
+
+it('deduplicates a real completed body scan across offline devices and old completion replays', () => {
+  const base = stampLedger({ ...DEFAULT_STATE, player: { ...DEFAULT_STATE.player, researchXP: 0, chartedBodies: {}, activeScan: { targetId: 'mars', startedAt: 1000, readings: 3 } } }, 'seed')
+  const a = applyResolveScan(base, 2000)
+  const b = applyResolveScan(base, 3000)
+  expect(a.player.researchXP).toBe(12)
+  expect(ledgerValues(mergeLedgers(a.syncLedger, b.syncLedger)!).researchXP).toBe(12)
+  const stale = { ...a, player: { ...a.player, activeScan: base.player.activeScan } }
+  expect(applyResolveScan(stale, 4000).player.researchXP).toBe(12)
+})

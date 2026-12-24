@@ -547,6 +547,8 @@ export default function MissionOperationRoutes({
         <DebriefScreen
           scene={travelScene}
           mission={game.mission}
+          constructionState={game.player}
+          syncLedger={game.syncLedger}
           target={debriefOriginTarget}
           originTargetName={originTargetName}
           cargo={debriefCargo}

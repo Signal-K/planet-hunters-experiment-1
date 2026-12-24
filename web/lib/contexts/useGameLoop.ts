@@ -47,6 +47,7 @@ import type { Toast } from '@/components/ui/ToastLayer'
 import { applyStartScan, applyCaptureScan, applyAimScan, applyResolveScan, missionNeedsScan } from '@/lib/systems/SurveyScanSystem'
 import { hasFlybyMission, isLocationClientMission, missionLocationGate, missionPickGate } from '@/lib/mission-order'
 import { applyGainResearchXP, applyUnlockBlueprint } from '@/lib/systems/ProgressionSystem'
+import { applyMissionCompletionResearchXP } from '@/lib/systems/MissionCompletionSystem'
 
 import { grantOrionidsPlanetFind } from '@/lib/orionids/finds'
 import { applyClientSale } from '@/lib/client-sales'
@@ -903,8 +904,11 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     const current = stateRef.current
     const scan = current.player.activeScan
     const at = Date.now()
-    if (!scan || applyResolveScan(current, at, catalog.targets) === current) return
-    stampResearch('survey')
+    if (!scan) return
+    const preview = applyResolveScan(current, at, catalog.targets)
+    if (preview === current) return
+    const awardedXP = Math.max(0, (preview.player.researchXP ?? 0) - (current.player.researchXP ?? 0))
+    if (awardedXP > 0) stampResearch('survey')
     const target = catalog.targets.find(item => item.id === scan.targetId)
     let marked = false
     setState(s => {
@@ -927,7 +931,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
     addToast(
       marked
         ? 'Scan complete. Planet charted. Orionids-found voucher owned: it opens a special mission on the Events board.'
-        : 'Scan complete. Body charted and research XP awarded.',
+        : awardedXP > 0 ? `Scan complete. Body charted · +${awardedXP} XP.` : 'This body is already charted.',
       'ok',
     )
   }, [addToast, catalog.targets, persistence, setState, stateRef])
@@ -1212,7 +1216,7 @@ export function useGameLoop({ stateRef, setState, catalog, addToast, persistence
                 ? 'launchpad'
                 : 'hub'),
       }
-      return applyGainResearchXP(next, mission?.programReward?.researchXP ?? 0)
+      return applyMissionCompletionResearchXP(next, mission, historyRunId)
     })
     // The destination HUD/debrief presents the collected reward. Keeping a
     // second global confirmation leaks it over the following mission setup.

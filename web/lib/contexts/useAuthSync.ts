@@ -737,11 +737,12 @@ export function useAuthSync({
     const userId = authUserId
     if (!userId || !backendReady || isPreview || pbLandnam.authStore.record?.id !== userId) return false
     const current = stateRef.current
-    const nextState = withFirstOutpostPlaced(current, outpost)
+    const placedAt = Date.now()
+    const nextState = withFirstOutpostPlaced(current, outpost, placedAt)
     try {
       const result = await saveRemoteState(userId, nextState)
       if (!result.wrote) return false
-      setState(previous => withFirstOutpostPlaced(previous, outpost, nextState.player.firstOutpostPlacedAt))
+      setState(previous => withFirstOutpostPlaced(previous, outpost, placedAt))
       return true
     } catch {
       return false

@@ -16,7 +16,7 @@ describe('debrief rocket lifecycle', () => {
 
   it('a manual teardown records recycling without inventing a location', () => {
     expect(debriefStatus({ ...completed, dismantled: true })).toEqual({
-      status: 'Rocket recycled · mission complete', destinationLabel: 'Mission destination', canTeardown: false,
+      status: 'Teardown complete · settle mission', destinationLabel: 'Mission destination', canTeardown: false,
     })
   })
 

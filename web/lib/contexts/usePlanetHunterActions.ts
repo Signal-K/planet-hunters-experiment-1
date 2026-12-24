@@ -6,7 +6,7 @@ import type { GameState } from '@/lib/game-types'
 import type { TessVerdict, TransitRange } from '@/lib/data'
 import type { Toast } from '@/components/ui/ToastLayer'
 import { pbShared } from '@/lib/pb'
-import { applyGainResearchXP } from '@/lib/systems/ProgressionSystem'
+import { grantLedgerCounters } from '@/lib/sync/ledger'
 import { RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION } from '@/lib/systems/InstrumentFeedSystem'
 import { stampPlayer } from '@/lib/game-state-write'
 import { getOutbox, queueSharedCreate } from '@/lib/offline/pbOutbox'
@@ -141,7 +141,7 @@ export function usePlanetHunterActions({ stateRef, setState, addToast }: PlanetH
         sharedRecordId,
       })
       const stamped = stampPlayer(withReceipt.player, 'classification', submittedAt, 'exoplanet-hunters')
-      return applyGainResearchXP({ ...s, player: stamped }, RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION)
+      return grantLedgerCounters({ ...s, player: stamped }, `research:tess:${sharedRecordId}`, { researchXP: RESEARCH_XP_PER_FIRST_TESS_CLASSIFICATION })
     })
     await queueSharedCreate('subject_classifications', {
       user: userId,

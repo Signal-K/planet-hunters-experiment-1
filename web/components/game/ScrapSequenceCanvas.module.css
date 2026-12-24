@@ -1,0 +1,36 @@
+.recovery {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  isolation: isolate;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-items: center;
+  padding: clamp(12px, 3vw, 40px);
+  color: #f4efe4;
+  background: radial-gradient(ellipse at 50% 43%, #25394a 0%, #111c29 36%, #070d16 82%);
+  overflow: auto;
+}
+.scene { position: relative; width: min(100%, 1000px); height: 100%; min-height: 120px; display: grid; place-items: center; }
+.light { position: absolute; width: 88%; height: 70%; border-radius: 50%; background: radial-gradient(ellipse, #5c82962a, transparent 65%); }
+.vehicle { position: relative; width: min(77%, 72vh, 800px); aspect-ratio: 2.4; filter: drop-shadow(0 12px 20px #01060d); }
+.stage { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; will-change: transform; animation: 2.8s ease-out both; }
+.nose { clip-path: inset(0 73% 0 0); animation-name: separate-nose; }
+.hull { clip-path: inset(0 24% 0 27%); animation-name: separate-hull; }
+.engine { clip-path: inset(0 0 0 76%); animation-name: separate-engine; }
+.scanline { position: absolute; bottom: 12%; width: 80%; height: 1px; background: linear-gradient(90deg, transparent, #96dce67d, transparent); }
+.message { width: min(100%, 540px); display: grid; gap: 8px; text-align: center; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.eyebrow { margin: 0; text-transform: uppercase; letter-spacing: .14em; font: 700 13px/1.2 var(--ln-font-body); color: #9de7ef; }
+.message h2 { margin: 0; font: 800 clamp(22px, 4vw, 36px)/1.1 var(--ln-font-display); }
+.message p:not(.eyebrow) { margin: 0; font: 500 15px/1.45 var(--ln-font-body); color: #c9d0c2; }
+.message button { min-height: 44px; justify-self: center; margin-top: 4px; padding-inline: 24px; }
+.progress { height: 4px; overflow: hidden; border-radius: 2px; width: 100%; background: #314b5a; }
+.progress span { display: block; width: 100%; height: 100%; background: #9de7ef; transform-origin: left; animation: recovery-progress 2.8s linear both; }
+@keyframes recovery-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes separate-nose { 0%, 22% { transform: translate(0, 0); } 65%, 100% { transform: translate(-12%, -6%); } }
+@keyframes separate-hull { 0%, 22% { transform: translate(0, 0); } 65%, 100% { transform: translate(0, 5%); } }
+@keyframes separate-engine { 0%, 22% { transform: translate(0, 0); } 65%, 100% { transform: translate(12%, -6%); } }
+@media (max-width: 600px) { .vehicle { width: 78%; } }
+@media (orientation: landscape) and (max-height: 430px) { .recovery { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: 1fr; gap: 16px; } .vehicle { width: 76%; } .message { gap: 6px; } }
+@media (prefers-reduced-motion: reduce) { .stage, .progress span { animation: none; } }

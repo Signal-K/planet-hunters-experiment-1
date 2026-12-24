@@ -2,6 +2,7 @@ import type { GameState, Player } from '@/lib/game-types'
 import type { MissionZone } from '@/lib/data/mission-zone'
 import { ROCKET_PRICES } from '@/lib/data/economy'
 import { grantLedgerCounters } from '@/lib/sync/ledger'
+import { OUTPOST_RESEARCH_XP, outpostResearchGrantId } from '@/lib/systems/MissionCompletionSystem'
 import { settlementSiteId } from '@/lib/systems/MiningSettlementSystem'
 
 /** A completed habitat marker is written only after the authenticated field save is read back. */
@@ -32,11 +33,12 @@ export interface FirstOutpostPlacement {
 export function withFirstOutpostPlaced<T extends GameState>(state: T, outpost?: FirstOutpostPlacement, placedAt = Date.now()): T {
   const firstOutpostPlacedAt = state.player.firstOutpostPlacedAt ?? placedAt
   const outposts = { ...(state.player.outposts ?? {}) }
-  if (outpost) {
-    const siteId = settlementSiteId(outpost.targetId, outpost.zone)
-    if (!outposts[siteId]) outposts[siteId] = { ...outpost, builtAt: firstOutpostPlacedAt }
-  }
-  return withFirstOutpostClientGrant({ ...state, player: { ...state.player, firstOutpostPlacedAt, outposts } })
+  const siteId = outpost ? settlementSiteId(outpost.targetId, outpost.zone) : null
+  const newlyBuilt = !!outpost && !!siteId && !outposts[siteId]
+  if (newlyBuilt && outpost && siteId) outposts[siteId] = { ...outpost, builtAt: placedAt }
+  const unlocked = withFirstOutpostClientGrant({ ...state, player: { ...state.player, firstOutpostPlacedAt, outposts } })
+  // Award only a newly verified site, not a historical timestamp or migrated record.
+  return newlyBuilt && outpost ? grantLedgerCounters(unlocked, outpostResearchGrantId(outpost.targetId, outpost.zone), { researchXP: OUTPOST_RESEARCH_XP }) : unlocked
 }
 
 /** Standalone site landings and legacy lander/rover records both count as landed. */

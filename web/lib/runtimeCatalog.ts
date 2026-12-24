@@ -15,7 +15,7 @@ import { ORIONIDS_NIGHT_RUN_ID, orionidsNightRun, showerRunMission } from './dat
 import { SHOWERS, ORIONIDS_SHOWER_ID, showerForRunMission } from './data/showers'
 import { DEBRIS_PRESETS, isDebrisEventActive } from './data/sky-events'
 import { fleetCondition, SERVICED_CRAFT, type ServicedCraftId } from './agency/condition'
-import { FLYBY_RESEARCH_XP } from './systems/MissionCompletionSystem'
+import { FLYBY_RESEARCH_XP, TELESCOPE_COMMISSION_RESEARCH_XP } from './systems/MissionCompletionSystem'
 import { supportsSolarField } from './takeon/solarField'
 import { planetHuntersTelescopeOwned } from './planet-hunters'
 
@@ -192,7 +192,7 @@ export function buildRuntimeCatalog({
           max_orbit: 1,
         },
         programReward: {
-          researchXP: 0,
+          researchXP: TELESCOPE_COMMISSION_RESEARCH_XP,
           outcome: 'Planet Hunters telescope online in Earth orbit · classify TESS light curves from Base → Planet Hunters',
         },
         payout: { francs: 0, affinity: 0 },

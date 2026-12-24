@@ -72,3 +72,15 @@ describe('conflict-free progress ledger', () => {
     expect(ledgerValues(l).francs).toBe(1300)
   })
 })
+
+it('keeps unstamped mission earnings, cargo and mission count when adding a stable XP grant', () => {
+  const base = shared()
+  const changed = { ...base, player: { ...base.player, francs: base.player.francs + 500, missionsDone: base.player.missionsDone + 1, stash: { ...base.player.stash, iron: 6 } } }
+  const earned = grantLedgerCounters(changed, 'research:mission:actual-run', { researchXP: 12 })
+  expect(earned.player.francs).toBe(1500)
+  expect(earned.player.missionsDone).toBe(4)
+  expect(earned.player.stash?.iron).toBe(6)
+  expect(earned.player.researchXP).toBe((base.player.researchXP ?? 0) + 12)
+  const stamped = stampLedger(earned, 'A')
+  expect(ledgerValues(stamped.syncLedger!)).toMatchObject({ francs: 1500, missionsDone: 4, 'stash.iron': 6, researchXP: earned.player.researchXP })
+})

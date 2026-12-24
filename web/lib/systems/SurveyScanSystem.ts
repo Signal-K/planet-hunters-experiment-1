@@ -1,3 +1,5 @@
+import { grantLedgerCounters } from '@/lib/sync/ledger'
+import { scanResearchGrantId } from '@/lib/systems/MissionCompletionSystem'
 // Survey scans (SSL-512): Exploration deploys a dedicated orbital satellite to
 // chart a body. The player separates the payload, then aims and transmits three
 // readings. The body is charted and pays research XP. Pure over GameState, like
@@ -155,11 +157,14 @@ export function applyScanFollowUpBonus(state: GameState, project: FollowUpProjec
 export function applyResolveScan(state: GameState, now: number = Date.now(), targets?: readonly Target[]): GameState {
   const scan = state.player.activeScan
   if (!scan || (scan.readings ?? 0) < SCAN_READINGS) return state
+  if ((state.player.chartedBodies?.[scan.targetId]?.researchXpAwarded ?? 0) > 0) {
+    return { ...state, player: { ...state.player, activeScan: null } }
+  }
   const charted = {
     ...state.player.chartedBodies,
     [scan.targetId]: { chartedAt: now, researchXpAwarded: SURVEY_SCAN_RESEARCH_XP },
   }
-  return applyGainResearchXP({ ...state, player: { ...state.player, activeScan: null, chartedBodies: charted } }, SURVEY_SCAN_RESEARCH_XP)
+  return grantLedgerCounters({ ...state, player: { ...state.player, activeScan: null, chartedBodies: charted } }, scanResearchGrantId(scan.targetId), { researchXP: SURVEY_SCAN_RESEARCH_XP })
 }
 
 const SURVEY_SCAN_RESEARCH_XP = 12

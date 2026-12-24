@@ -316,3 +316,64 @@
 @media (orientation:portrait) and (max-width:700px) {
  .workspace .story { flex:none; justify-content:flex-start; }
 }
+
+/* A single dark scene, not opposing coloured dashboards. The receipt and
+   primary exit share one compact column; the destination takes the free sky. */
+:global(.debrief-game).screen {
+  background: radial-gradient(ellipse at 70% 42%, #1b2d44 0%, #0c1625 34%, #060b14 80%) !important;
+}
+.workspace {
+  grid-template-columns: minmax(280px, .95fr) minmax(0, 1.25fr);
+  grid-template-rows: auto;
+  gap: clamp(16px, 4vw, 64px);
+  padding: clamp(18px, 4vw, 60px);
+  background: transparent;
+  overflow-y: auto;
+  align-items: center;
+}
+.workspace .story, .workspace .settle {
+  background: transparent;
+  overflow: visible;
+  min-height: 0;
+  padding: 0;
+  gap: 12px;
+  justify-content: center;
+}
+.story > *, .settle > * { max-width: 560px; }
+.card, .screen :global(.debrief-result-panel) {
+  background: #111d2be8 !important;
+  border: 1px solid #465665 !important;
+  border-radius: 12px !important;
+}
+.settle > .objectState { margin: 0; }
+.objectState {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.objectRender { width: min(100%, 42vw, 58vh, 510px); margin: 0; aspect-ratio: 1; }
+.objectState > p { font-size: 15px; text-align: center; }
+.heroHelp { position: absolute; top: 12px; right: 12px; display: flex; justify-content: flex-end; z-index: 2; pointer-events: auto; width: auto; }
+.story > .dock { margin-top: 4px; padding: 0; background: transparent; box-shadow: none; }
+.dock :global(button) { min-height: 48px; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .workspace { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; padding: 18px 16px max(18px, env(safe-area-inset-bottom, 0px)); gap: 14px; }
+  .workspace .story, .workspace .settle { flex: 0 0 auto; width: 100%; padding: 0; }
+  .workspace .settle { order: -1; }
+  .objectRender { width: min(60vw, 30vh, 260px); }
+  .objectState { min-height: 0; }
+  .story > .dock { position: sticky; bottom: 0; z-index: 4; padding: 8px 0; background: #080f1b; }
+  .route { grid-template-columns: minmax(0, 1.3fr) minmax(0, .7fr); gap: 12px; }
+  .route strong { font-size: clamp(18px, 5vw, 22px); overflow-wrap: anywhere; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .workspace { padding: 12px 20px; align-items: start; gap: 20px; }
+  .workspace .story, .workspace .settle { gap: 8px; }
+  .objectRender { width: min(80%, 48vh, 300px); }
+}

@@ -60,3 +60,25 @@ describe('mission completion Research XP', () => {
     expect(completed.player.completedMissions?.[0].researchXpAwarded).toBe(0)
   })
 })
+
+import { TELESCOPE_COMMISSION_RESEARCH_XP, missionResearchXPForRun, missionResearchGrantId } from './MissionCompletionSystem'
+import { ledgerValues, mergeLedgers, stampLedger } from '@/lib/sync/ledger'
+
+it('records commissioning XP exactly once across devices and does not repay a previous commissioning', () => {
+  const telescope: Mission = { id: 'story-transit-telescope-launch', title: 'Commission Planet Hunters', brief: '', tag: 'PROGRAM', difficulty: 'L1', locked: false, sequence: 1, requires: { minerals: {}, cargo_min: 0, drill_tier: 1, max_orbit: 1 }, programReward: { researchXP: 0, outcome: 'Telescope online' }, payout: { francs: 0, affinity: 0 } } as Mission
+  const base = stampLedger(completedState(telescope), 'seed')
+  const left = applyMissionCompletionResearchXP(base, telescope, 'flyby-run-1')
+  const right = applyMissionCompletionResearchXP(base, telescope, 'flyby-run-1')
+  expect(left.player.researchXP).toBe(TELESCOPE_COMMISSION_RESEARCH_XP)
+  expect(left.syncLedger?.grants?.[missionResearchGrantId(telescope, 'flyby-run-1')]).toEqual({ researchXP: 12 })
+  expect(ledgerValues(mergeLedgers(left.syncLedger, right.syncLedger)!).researchXP).toBe(12)
+  expect(missionResearchXPForRun(telescope, left.player, 'different-run', left.syncLedger)).toBe(0)
+  const legacy = completedState(telescope)
+  legacy.player.completedMissions![0] = { ...legacy.player.completedMissions![0], runId: 'old-run' }
+  expect(missionResearchXPForRun(telescope, legacy.player, 'new-run')).toBe(0)
+})
+
+it('keeps authored zero-XP ordinary cargo deliveries at zero rather than inventing science credit', () => {
+  const mission = { id: 'ordinary-delivery', programReward: { researchXP: 0, outcome: 'Kit delivered' } }
+  expect(missionResearchXPReward(mission)).toBe(0)
+})

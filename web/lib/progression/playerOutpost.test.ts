@@ -87,3 +87,26 @@ describe('first outpost client gate', () => {
     expect(commits).toEqual(['field', 'account'])
   })
 })
+
+import { OUTPOST_RESEARCH_XP, outpostResearchGrantId } from '@/lib/systems/MissionCompletionSystem'
+import { ledgerValues, mergeLedgers, stampLedger } from '@/lib/sync/ledger'
+
+it('awards a newly verified habitat once per actual site, including concurrent device completion', () => {
+  const base = stampLedger(freshState(), 'seed')
+  const left = withFirstOutpostPlaced(base, { targetId: 'mars', zone: 'prime' }, 1000)
+  const right = withFirstOutpostPlaced(base, { targetId: 'mars', zone: 'prime' }, 1001)
+  expect(left.player.researchXP).toBe((base.player.researchXP ?? 0) + OUTPOST_RESEARCH_XP)
+  expect(left.syncLedger?.grants?.[outpostResearchGrantId('mars', 'prime')]).toEqual({ researchXP: OUTPOST_RESEARCH_XP })
+  expect(ledgerValues(mergeLedgers(left.syncLedger, right.syncLedger)!).researchXP).toBe(left.player.researchXP)
+  expect(withFirstOutpostPlaced(left, { targetId: 'mars', zone: 'prime' }, 2000).player.researchXP).toBe(left.player.researchXP)
+  const moon = withFirstOutpostPlaced(left, { targetId: 'moon', zone: 'prime' }, 3000)
+  expect(moon.player.outposts?.['solar:moon:prime']?.builtAt).toBe(3000)
+  expect(moon.player.researchXP).toBe(left.player.researchXP! + OUTPOST_RESEARCH_XP)
+  expect(moon.player.francs).toBe(left.player.francs)
+})
+
+it('does not fabricate XP for legacy outpost markers or timestamp-only unlocks', () => {
+  const legacy = { ...freshState(), player: { ...freshState().player, firstOutpostPlacedAt: 100, outposts: { 'solar:mars:prime': { targetId: 'mars', zone: 'prime' as const, builtAt: 100 } } } }
+  expect(withFirstOutpostPlaced(legacy, { targetId: 'mars', zone: 'prime' }, 500).player.researchXP).toBe(legacy.player.researchXP)
+  expect(withFirstOutpostPlaced(freshState(), undefined, 500).player.researchXP).toBe(freshState().player.researchXP)
+})

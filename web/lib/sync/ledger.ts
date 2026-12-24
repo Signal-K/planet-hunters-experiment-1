@@ -99,7 +99,12 @@ export function grantLedgerCounters<S extends SaveLike>(state: S, grantId: strin
   const ledger = state.syncLedger ?? { v: 1 as const, base: readCounters(state.player), devices: {}, version: 0 }
   if (ledger.grants?.[grantId]) return state
   const nextLedger: SyncLedger = { ...ledger, grants: { ...(ledger.grants ?? {}), [grantId]: counters } }
-  return { ...state, player: writeCounters(state.player, ledgerValues(nextLedger)), syncLedger: nextLedger }
+  // A grant may be issued inside a larger reducer before stampLedger runs.
+  // Add only its delta to the live counters so cargo, francs and other local
+  // changes made earlier in that same reducer are not overwritten.
+  const live = readCounters(state.player)
+  for (const [key, value] of Object.entries(counters)) live[key] = (live[key] ?? 0) + value
+  return { ...state, player: writeCounters(state.player, live), syncLedger: nextLedger }
 }
 
 /** Applies the merged ledger's totals to a merged save (the rest of the save is merged field by field elsewhere). */
