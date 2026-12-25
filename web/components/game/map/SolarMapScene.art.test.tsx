@@ -20,7 +20,8 @@ it('draws the actual canonical Mars asset in both system and inner map, not reco
   const ctx = new Proxy({ drawImage, createRadialGradient: () => gradient, createLinearGradient: () => gradient }, {
     get(target, key: string) { return key in target ? Reflect.get(target, key) : () => {} },
   })
-  const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D)
+  const canvas2d = HTMLCanvasElement.prototype as unknown as { getContext(type: '2d'): CanvasRenderingContext2D | null }
+  const context = vi.spyOn(canvas2d, 'getContext').mockReturnValue(ctx as unknown as CanvasRenderingContext2D)
   vi.stubGlobal('Image', LoadedImage)
   const element = document.createElement('div')
   const root = createRoot(element)
