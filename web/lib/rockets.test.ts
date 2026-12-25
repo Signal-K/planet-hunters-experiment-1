@@ -107,9 +107,9 @@ describe('rocketConfigForModel', () => {
 
 describe('rocket asset family', () => {
   it('keeps one exterior and blueprint pair per canonical vehicle', () => {
-    expect(ROCKET_ASSETS.explorer.exterior).toContain('ship_sr1.png')
+    expect(ROCKET_ASSETS.explorer.exterior).toContain('explorer-exterior.png')
     expect(ROCKET_ASSETS.explorer.blueprint).toContain('sr1_cutaway.png')
-    expect(ROCKET_ASSETS.prospector.exterior).toContain('ship_sr2.png')
+    expect(ROCKET_ASSETS.prospector.exterior).toContain('prospector-exterior.png')
     expect(ROCKET_ASSETS.prospector.blueprint).toContain('sr2_cutaway.png')
     expect(new Set(Object.values(ROCKET_ASSETS).map(assets => assets.exterior)).size).toBe(3)
     expect(ROCKET_ASSETS.surveyor.blueprint).toContain('surveyor_cutaway.png')

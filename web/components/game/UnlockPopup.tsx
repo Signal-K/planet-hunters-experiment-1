@@ -1,6 +1,7 @@
 'use client'
 
 import Image from 'next/image'
+import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import PageSurface from '@/components/ui/PageSurface'
 
 type UnlockKind = 'sr2' | 'loan' | 'ship-customizer'
@@ -29,7 +30,7 @@ const UNLOCKS: Record<string, {
     title: 'PROSPECTOR',
     body: 'Prospector is the first heavier workhorse: larger cargo bay, stronger mining laser, and enough range for deeper starter targets.',
     art: 'rocket',
-    imgSrc: '/game/assets/ships/ship_sr2.png',
+    imgSrc: ROCKET_ASSETS.prospector.exterior,
     stats: [['CARGO', '10 UNITS'], ['LASER', 'LEVEL 2'], ['ROLE', 'BULK RUNS']],
     cta: 'Select Prospector',
   },

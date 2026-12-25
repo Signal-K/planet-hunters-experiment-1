@@ -16,7 +16,6 @@
 .scanEarth span { font: 700 14px/1 var(--ln-font-mono); letter-spacing: .12em; color: rgba(190, 224, 255, .78); }
 .scanWorld { position: absolute; inset: 0; overflow: hidden; }
 .scanGlobe { position: absolute; left: 50%; top: 56%; width: min(92%, 560px); aspect-ratio: 1; transform: translate(-50%, -50%); filter: drop-shadow(0 0 30px rgba(96, 190, 255, .3)); pointer-events: none; }
-.scanGlobeFallback { position: absolute; inset: 0; }
 @media (max-width: 650px) { .scanGlobe { top: 52%; } }
 .scanSector { position: absolute; top: 24%; bottom: var(--scan-track-height); left: calc(var(--x) * 1%); width: var(--scan-band); transform: translateX(-50%); background: linear-gradient(to bottom, transparent, rgba(92, 210, 255, .12) 18%, rgba(92, 210, 255, .32) 62%, rgba(92, 210, 255, .14)); filter: blur(2px); pointer-events: none; animation: scanSweep 2.2s ease-in-out infinite alternate; }
 .scanSector[data-aligned='true'] { background: linear-gradient(to bottom, transparent, rgba(150, 236, 255, .22) 18%, rgba(150, 236, 255, .52) 62%, rgba(150, 236, 255, .28)); }

@@ -19,7 +19,7 @@ interface KitRocketProps {
   space?: boolean
 }
 
-/** The base-kit pixel rocket. Blueprint mode tints it and outlines one stage. */
+/** The authored Explorer rocket. Blueprint mode tints it and outlines one stage. */
 export function KitRocket({ parts, blueprint = false, active, onSelect, className, testId, space = false }: KitRocketProps) {
   const recoveryClipId = useId()
   const src = space && !blueprint ? LAUNCH_ROCKET_SPRITE : kitRocketSrc(parts)

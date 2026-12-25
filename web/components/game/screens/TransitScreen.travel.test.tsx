@@ -2,6 +2,8 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ROCKET_ASSETS } from '@/lib/rocket-assets'
+import { MARS_GLOBE_ART } from '@/lib/body-art'
 import type { Target } from '@/lib/data'
 import type { AssembledVehicle } from '@/lib/launchpad/vehicle'
 import TransitScreen from './TransitScreen'
@@ -53,7 +55,9 @@ describe('route geometry follows actual persisted transit time', () => {
     const ship = host.querySelector<HTMLElement>('.transit-vehicle')!
     const bodyArt = host.querySelector('[data-testid="transit-destination-body"]')!
     expect(bodyArt.getAttribute('data-body')).toBe(returning ? 'earth' : 'mars')
-    expect(bodyArt.querySelector('svg circle[fill]')).not.toBeNull()
+    const marsArt = returning ? host.querySelector('.transit-body--origin') : bodyArt
+    expect(marsArt?.querySelector('svg image')?.getAttribute('href')).toBe(MARS_GLOBE_ART)
+    if (returning) expect(bodyArt.querySelector('svg circle[fill]')).not.toBeNull()
     expect(host.querySelector('.transit-body--origin')?.getAttribute('data-body')).toBe(returning ? 'mars' : 'earth')
     const origin = host.querySelector('.transit-route-art circle:first-of-type')!
     const destination = host.querySelector('.transit-route-art circle:last-of-type')!
@@ -63,20 +67,21 @@ describe('route geometry follows actual persisted transit time', () => {
     expect(parseFloat(ship.style.top)).toBe(Number(origin.getAttribute('cy')))
     expect(ship.querySelector('img')).not.toBeNull()
     expect(ship.querySelector('.transit-thrust')).not.toBeNull()
-    const orientation = rocketId === 'explorer' ? 'vertical-art' : 'horizontal-art'
+    const orientation = rocketId === 'explorer' && !returning ? 'vertical-art' : 'horizontal-art'
     expect(ship.dataset.orientation).toBe(orientation)
     await act(async () => vi.advanceTimersByTimeAsync(duration / 2))
     expect(parseFloat(ship.style.left)).toBeCloseTo(50)
     expect(parseFloat(ship.style.top)).toBeCloseTo(43.5)
     expect(host.querySelector('[data-testid="transit-progress"]')?.getAttribute('aria-valuenow')).toBe('50')
-    expect(ship.dataset.orientation).toBe(orientation)
+    expect(ship.dataset.orientation).toBe('horizontal-art')
+    expect(ship.querySelector('img')?.getAttribute('src')).toBe(ROCKET_ASSETS[rocketId].upper)
     expect(onArrive).not.toHaveBeenCalled()
     expect(host.querySelector('[data-testid="transit-destination-body"] svg')).not.toBeNull()
     await act(async () => vi.advanceTimersByTimeAsync(duration / 2))
     expect(parseFloat(ship.style.left)).toBe(Number(destination.getAttribute('cx')))
     expect(parseFloat(ship.style.top)).toBe(Number(destination.getAttribute('cy')))
     expect(host.querySelector('[data-testid="transit-progress"]')?.getAttribute('aria-valuenow')).toBe('100')
-    expect(ship.dataset.orientation).toBe(orientation)
+    expect(ship.dataset.orientation).toBe('horizontal-art')
     await act(async () => vi.advanceTimersByTimeAsync(2500))
     expect(onArrive).toHaveBeenCalledTimes(1)
     await act(async () => vi.advanceTimersByTimeAsync(5000))

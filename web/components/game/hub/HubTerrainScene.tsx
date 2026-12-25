@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { BaseFacility, BaseFacilityLayout } from '@takeon/base-scene'
 import type { EarthBiomeId, WorldTimeGrade } from '@/lib/scene/base-world'
+import { launchArtFor } from '@/lib/launchpad/vehicle'
+import { ROCKET_ASSETS, LAUNCH_ROCKET_SPRITE } from '@/lib/rocket-assets'
 import { ASSET_ROOT, skyGrade, structureSprite } from '@/lib/scene/base-site'
 import styles from './HubTerrainScene.module.css'
 
@@ -12,6 +14,7 @@ interface HubTerrainSceneProps {
   biome: EarthBiomeId
   time: WorldTimeGrade
   rocketOnPad?: boolean
+  padRocketId?: string
   debugCoordinates?: boolean
 }
 
@@ -20,7 +23,7 @@ interface SpriteDef { src: string; w: number; h: number }
 const GROUND_LINE = 0.54
 const GROUND_TEXTURE = 'hub/ground_texture.png'
 const CLOUDS = ['base/v7/sky/cloud-0.png', 'base/v7/sky/cloud-1.png', 'base/v7/sky/cloud-2.png']
-const ROCKET = 'base/kit/pad-rocket.png'
+const ROCKETS = [LAUNCH_ROCKET_SPRITE, ROCKET_ASSETS.prospector.exterior, ROCKET_ASSETS.surveyor.exterior]
 const BALLOON = 'base/v7/world/balloon.png'
 
 /** Where the staged rocket stands on the launchpad, as fractions of the facility box. */
@@ -57,7 +60,7 @@ function image(src: string): HTMLImageElement | null {
   if (!img) {
     img = new Image()
     img.decoding = 'async'
-    img.src = `${ASSET_ROOT}${src}`
+    img.src = src.startsWith('/') ? src : `${ASSET_ROOT}${src}`
     images.set(src, img)
   }
   return img.complete && img.naturalWidth > 0 ? img : null
@@ -68,7 +71,7 @@ function preload(srcs: string[]): Promise<void> {
   const existing = preloaded.get(key)
   if (existing) return existing
   const loads = srcs.map(src => {
-    const img = images.get(src) ?? Object.assign(new Image(), { src: `${ASSET_ROOT}${src}` })
+    const img = images.get(src) ?? Object.assign(new Image(), { src: src.startsWith('/') ? src : `${ASSET_ROOT}${src}` })
     images.set(src, img)
     return img.decode ? img.decode().catch(() => undefined) : Promise.resolve()
   })
@@ -79,7 +82,7 @@ function preload(srcs: string[]): Promise<void> {
 
 function sceneSources(biome: EarthBiomeId, facilities: BaseFacility[]): string[] {
   const set = new Set<string>([
-    GROUND_TEXTURE, ROCKET, BALLOON, ...CLOUDS,
+    GROUND_TEXTURE, ...ROCKETS, BALLOON, ...CLOUDS,
     ...BIOME_SPRITES[biome].far, ...BIOME_SPRITES[biome].mid, ...BIOME_SPRITES[biome].detail,
   ])
   for (const facility of facilities) {
@@ -355,7 +358,7 @@ function drawGroundDetails(ctx: CanvasRenderingContext2D, w: number, h: number, 
   }
 }
 
-function drawStructures(ctx: CanvasRenderingContext2D, w: number, h: number, layout: BaseFacilityLayout[], facilities: BaseFacility[], rocketOnPad: boolean, time: WorldTimeGrade, t: number) {
+function drawStructures(ctx: CanvasRenderingContext2D, w: number, h: number, layout: BaseFacilityLayout[], facilities: BaseFacility[], rocketOnPad: boolean, padRocketId: string | undefined, time: WorldTimeGrade, t: number) {
   const ordered = [...layout].sort((a, b) => a.y - b.y)
   const night = time === 'night' || time === 'dusk' || time === 'dawn'
   for (const item of ordered) {
@@ -387,15 +390,21 @@ function drawStructures(ctx: CanvasRenderingContext2D, w: number, h: number, lay
       }
     }
     if (item.id === 'launchpad' && rocketOnPad) {
-      const rocket = image(ROCKET)
+      const art = launchArtFor(padRocketId)
+      const rocket = image(art.src)
       if (rocket) {
-        const rx = item.x + item.width * HUB_ROCKET_BOX.left
-        const ry = item.y + item.height * HUB_ROCKET_BOX.top
-        const rw = item.width * HUB_ROCKET_BOX.width
         const rh = item.height * HUB_ROCKET_BOX.height
+        const rw = rh * (art.rotated ? 1 / art.aspect : art.aspect)
+        const anchorX = item.x + item.width * (HUB_ROCKET_BOX.left + HUB_ROCKET_BOX.width / 2)
+        const anchorY = item.y + item.height * (HUB_ROCKET_BOX.top + HUB_ROCKET_BOX.height)
+        const rx = anchorX - art.nozzle.x * rw
+        const ry = anchorY - art.nozzle.y * rh
         ctx.save()
         ctx.shadowColor = 'rgba(255,190,90,.28)'; ctx.shadowBlur = 18
-        ctx.drawImage(rocket, rx, ry, rw, rh)
+        if (art.rotated) {
+          ctx.translate(rx + rw / 2, ry + rh / 2); ctx.rotate(Math.PI / 2)
+          ctx.drawImage(rocket, -rh / 2, -rw / 2, rh, rw)
+        } else ctx.drawImage(rocket, rx, ry, rw, rh)
         ctx.restore()
       }
     }
@@ -439,7 +448,7 @@ function drawAmbient(ctx: CanvasRenderingContext2D, w: number, h: number, ground
   }
 }
 
-function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, layout: BaseFacilityLayout[], facilities: BaseFacility[], biome: EarthBiomeId, time: WorldTimeGrade, rocketOnPad: boolean, t: number, debug: boolean) {
+function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, layout: BaseFacilityLayout[], facilities: BaseFacility[], biome: EarthBiomeId, time: WorldTimeGrade, rocketOnPad: boolean, padRocketId: string | undefined, t: number, debug: boolean) {
   const grade = skyGrade(time)
   const groundY = h * (1 - GROUND_LINE)
   drawSky(ctx, w, h, groundY, grade, t)
@@ -447,7 +456,7 @@ function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, layout: 
   drawTerrain(ctx, w, h, groundY, biome, grade, t)
   drawRoad(ctx, w, h, groundY, layout, t)
   drawGroundDetails(ctx, w, h, groundY, biome, t, false)
-  drawStructures(ctx, w, h, layout, facilities, rocketOnPad, time, t)
+  drawStructures(ctx, w, h, layout, facilities, rocketOnPad, padRocketId, time, t)
   drawGroundDetails(ctx, w, h, groundY, biome, t, true)
   drawAmbient(ctx, w, h, groundY, time, t)
   // Soft vignette to keep HUD text readable.
@@ -470,10 +479,10 @@ function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, layout: 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 /** Rebuilt Earth Base scene: animated sky, layered v7 terrain, new ground texture, structures and rocket on one canvas. */
-export function HubTerrainScene({ facilities, layout, biome, time, rocketOnPad = false, debugCoordinates = false }: HubTerrainSceneProps) {
+export function HubTerrainScene({ facilities, layout, biome, time, rocketOnPad = false, padRocketId, debugCoordinates = false }: HubTerrainSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const propsRef = useRef({ facilities, layout, biome, time, rocketOnPad, debugCoordinates })
-  propsRef.current = { facilities, layout, biome, time, rocketOnPad, debugCoordinates }
+  const propsRef = useRef({ facilities, layout, biome, time, rocketOnPad, padRocketId, debugCoordinates })
+  propsRef.current = { facilities, layout, biome, time, rocketOnPad, padRocketId, debugCoordinates }
   const drawNowRef = useRef<((now: number) => void) | null>(null)
   const reduceMotionRef = useRef(false)
 
@@ -501,7 +510,7 @@ export function HubTerrainScene({ facilities, layout, biome, time, rocketOnPad =
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       const t = reduceMotion ? 0 : (now - start) / 1000
-      drawScene(ctx, w, h, p.layout, p.facilities, p.biome, p.time, p.rocketOnPad, t, p.debugCoordinates)
+      drawScene(ctx, w, h, p.layout, p.facilities, p.biome, p.time, p.rocketOnPad, p.padRocketId, t, p.debugCoordinates)
     }
     drawNowRef.current = draw
     // Paint the measured size in the same frame as the mount, before the browser paints.
@@ -528,7 +537,7 @@ export function HubTerrainScene({ facilities, layout, biome, time, rocketOnPad =
 
   useEffect(() => {
     if (reduceMotionRef.current) drawNowRef.current?.(performance.now())
-  }, [facilities, layout, biome, time, rocketOnPad, debugCoordinates])
+  }, [facilities, layout, biome, time, rocketOnPad, padRocketId, debugCoordinates])
 
   return <canvas ref={canvasRef} className={styles.canvas} data-testid="hub-terrain-canvas" data-biome={biome} data-time={time} aria-hidden="true" />
 }

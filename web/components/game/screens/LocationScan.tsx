@@ -5,12 +5,10 @@ import TakeOnPocket from '@/components/takeon/TakeOnPocket'
 import { stableSeed } from '@/lib/data/biomes'
 import type { Target } from '@/lib/data'
 import type { Player } from '@/lib/game-types'
-import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
 import {
   scanAimDistance, scanInstrumentLaunched, scanSectorTarget, surveyScanned,
   SCAN_AIM_TOLERANCE_DEGREES, SCAN_READINGS, SCAN_START_AIM,
 } from '@/lib/systems/SurveyScanSystem'
-import MapPlanet3D from './MapPlanet3D'
 import TakeonBodyPlaceholder from './TakeonBodyPlaceholder'
 import styles from './LocationScan.module.css'
 
@@ -80,7 +78,6 @@ const SCAN_UPLINK = { x1: 26, y1: 22, x2: 88, y2: 13 }
 export default function LocationScan({ target, player, onStart, onAimScan, onCapture, onResolve, onSurveyMissionComplete, onClose, onLaunchSatellite, kind }: {
   kind?: 'asteroid' | 'comet'; target: Target; player: Player; onStart?: (id: string) => void; onAimScan?: (id: string, aim: number) => void; onCapture?: (id: string, aim?: number) => void; onResolve?: () => void; onSurveyMissionComplete?: () => void; onClose: () => void; onLaunchSatellite?: (targetId: string) => void
 }) {
-  const [ready, setReady] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [renderError, setRenderError] = useState('')
   const resolvedRef = useRef(false)
@@ -92,9 +89,7 @@ export default function LocationScan({ target, player, onStart, onAimScan, onCap
   const other = player.activeScan && !active
   const onTerrainError = useCallback(() => {
     setRenderError('Terrain preview unavailable. The orbital scan controls are still available.')
-    setReady(true)
   }, [])
-  const onTerrainReady = useCallback((value: boolean) => { setReady(value); if (value) setRenderError('') }, [])
   useEffect(() => {
     if (!active || readings < SCAN_READINGS || resolvedRef.current) return
     resolvedRef.current = true
@@ -150,7 +145,6 @@ export default function LocationScan({ target, player, onStart, onAimScan, onCap
     onCapture?.(target.id, shownAim)
     setFeedback(`Reading ${readingNumber} sent to Earth.`)
   }
-  const colours = terrainLookForTarget(target).ground
   const copy = done ? ['Location charted', 'Choose a mission at this location.']
     : other ? ['Another scan is active', 'Finish your current location scan first.']
       : phase === 'inactive' ? scanInstrumentLaunched(player) ? ['Satellite in orbit · start scan', 'Separate the satellite, aim its dish at the body, then send three readings to Earth to chart it.'] : ['Map before you fly', `Build a rocket, add the scanning satellite payload, and fly to ${target.name}.`]
@@ -166,9 +160,8 @@ export default function LocationScan({ target, player, onStart, onAimScan, onCap
       <div className={styles.scanGlow} aria-hidden="true" />
       <div className={styles.scanEarth} aria-hidden="true"><i /><span>EARTH</span></div>
       <div className={styles.scanWorld}>
-        {kind ? <TakeOnPocket kind={kind} seed={stableSeed(target.id)} start={0} hits={0} active={false} survey onReady={() => setReady(true)} onError={onTerrainError} /> : <div className={styles.scanGlobe}>
-          {!ready && <div className={styles.scanGlobeFallback} aria-hidden="true"><TakeonBodyPlaceholder target={target} /></div>}
-          <MapPlanet3D targetId={target.id} colours={colours} onReady={onTerrainReady} large />
+        {kind ? <TakeOnPocket kind={kind} seed={stableSeed(target.id)} start={0} hits={0} active={false} survey onReady={() => setRenderError('')} onError={onTerrainError} /> : <div className={styles.scanGlobe}>
+          <TakeonBodyPlaceholder target={target} />
         </div>}
       </div>
       {active && !done && <>

@@ -9,15 +9,18 @@ export const ORBIT_ROCKET_FRAME = { x: 44, y: 0, width: 64, height: 164 } as con
  */
 export const ROCKET_ASSETS = {
   explorer: {
-    exterior: '/game/assets/ships/ship_sr1.png',
+    exterior: '/game/assets/rockets/launch/explorer-exterior.png',
+    upper: '/game/assets/rockets/launch/explorer-upper.png',
     blueprint: '/game/assets/ships/containers/sr1_cutaway.png',
   },
   surveyor: {
     exterior: '/game/assets/ships/ship_surveyor.png',
+    upper: '/game/assets/ships/ship_surveyor.png',
     blueprint: '/game/assets/ships/containers/surveyor_cutaway.png',
   },
   prospector: {
-    exterior: '/game/assets/ships/ship_sr2.png',
+    exterior: '/game/assets/rockets/launch/prospector-exterior.png',
+    upper: '/game/assets/rockets/launch/prospector-upper.png',
     blueprint: '/game/assets/ships/containers/sr2_cutaway.png',
   },
 } as const

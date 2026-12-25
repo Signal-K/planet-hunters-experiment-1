@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TARGETS, MINERAL_META, CLIENTS } from '@/lib/data'
 import { missionFromPlan, outpostMissionPlan, CONSTRUCTION_PARTS_REQUIREMENTS } from '@/lib/mission-planner'
+import { MARS_GLOBE_ART } from '@/lib/body-art'
 import { ROCKET_ASSETS } from '@/lib/rocket-assets'
 import { RECOVERY_DURATION_MS, ScrapSequenceCanvas } from '@/components/game/ScrapSequenceCanvas'
 import DebriefScreen from './DebriefScreen'
@@ -80,6 +81,7 @@ describe('debrief and recovery interaction', () => {
     render({}, vi.fn(), flyby)
     click('scrap-sequence-skip-btn')
     expect(find('debrief-research-xp')?.textContent).toContain('+12 XP')
+    expect(div.querySelector('svg image')?.getAttribute('href')).toBe(MARS_GLOBE_ART)
     render({}, vi.fn(), flyby, true)
     expect(find('debrief-research-xp')).toBeNull()
   })

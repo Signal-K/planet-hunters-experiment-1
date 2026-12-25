@@ -108,18 +108,20 @@ export interface LaunchArt {
 export const EXPLORER_UPPER_STAGE_FRAME = { x: 44, y: 0, width: 58, height: 166 } as const
 
 export function launchArtFor(rocketId: string | undefined, fallbackImage?: string): LaunchArt {
-  if (rocketId === 'explorer' || (!rocketId && !fallbackImage)) {
+  const inferredId = Object.entries(ROCKET_ASSETS).find(([, asset]) => asset.exterior === fallbackImage)?.[0]
+  const id = rocketId && Object.hasOwn(ROCKET_ASSETS, rocketId) ? rocketId : inferredId ?? 'explorer'
+  if (id === 'explorer') {
     return { src: LAUNCH_ROCKET_SPRITE, aspect: 169 / 450, rotated: false, stacked: true, nozzle: { x: 73 / 169, y: 445 / 450 }, flameWidth: .26, flameHeight: .34 }
   }
-  const exterior = ROCKET_ASSETS[(rocketId as keyof typeof ROCKET_ASSETS)]?.exterior ?? fallbackImage ?? ROCKET_ASSETS.explorer.exterior
-  return { src: exterior, aspect: rocketId === 'surveyor' ? 2172 / 724 : 960 / 400, rotated: true, stacked: false, nozzle: { x: .5, y: rocketId === 'surveyor' ? 2160 / 2172 : 955 / 960 }, flameWidth: .26, flameHeight: .34 }
+  const exterior = ROCKET_ASSETS[id as keyof typeof ROCKET_ASSETS].exterior
+  return { src: exterior, aspect: id === 'surveyor' ? 2172 / 724 : 496 / 193, rotated: true, stacked: false, nozzle: { x: .5, y: id === 'surveyor' ? 2160 / 2172 : 1 }, flameWidth: .26, flameHeight: .34 }
 }
 
 /** Everything a vehicle needs at runtime. Kept in one place so no screen resolves hull art on its own. */
 export function vehicleAssetPaths(rocketId: string): string[] {
   const assets = ROCKET_ASSETS[(rocketId as keyof typeof ROCKET_ASSETS)] ?? ROCKET_ASSETS.explorer
   return [
-    assets.exterior,
+    ...new Set([assets.exterior, assets.upper]),
     assets.blueprint,
     '/game/assets/rockets/parts/lander-module-t1_icon.png',
     LAUNCH_ROCKET_SPRITE,

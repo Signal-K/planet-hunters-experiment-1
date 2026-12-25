@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MARS_GLOBE_ART } from '@/lib/body-art'
 import { TARGETS } from '@/lib/data/targets'
 import { STATIC_CATALOG } from '@/lib/catalog'
 import { DEFAULT_STATE } from '@/lib/game-state'
@@ -61,6 +62,7 @@ describe('solar system navigation', () => {
     const mars = element.querySelector('[data-testid="map-node-mars"]')
     expect(mars).not.toBeNull()
     expect(mars?.getAttribute('data-texture')).toBe('mars')
+    expect(mars?.getAttribute('data-planet-art')).toBe(MARS_GLOBE_ART)
     expect(mars?.querySelector('canvas')).toBeNull()
     expect(mars?.querySelector('svg clipPath')).toBeNull()
     expect(element.querySelector('[data-testid="map-node-neptune"]')).toBeNull()

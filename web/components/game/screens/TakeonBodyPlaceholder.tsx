@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { MARS_GLOBE_ART } from '@/lib/body-art'
 import type { Target } from '@/lib/data/types'
 import { gasGiantColour } from '@/lib/takeon/solarBiomeColour'
 import { terrainLookForTarget } from '@/lib/takeon/terrainColour'
@@ -27,6 +28,7 @@ function blob(rand: () => number, cx: number, cy: number, scale: number) {
 export default function TakeonBodyPlaceholder({ target }: { target?: Body }) {
   const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const id = target?.id ?? 'earth'
+  if (id === 'mars') return <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false" style={{ display: 'block', width: '100%', height: '100%' }}><image href={MARS_GLOBE_ART} width="100" height="100" /></svg>
   const colors = terrainLookForTarget(target ?? { id: 'earth', type: 'planet' }).ground
   const gas = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(id)
   const rand = randomFor(id)

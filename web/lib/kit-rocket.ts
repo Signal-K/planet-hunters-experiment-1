@@ -1,9 +1,10 @@
+import { LAUNCH_ROCKET_SPRITE } from '@/lib/rocket-assets'
 import type { ShipRoomKind } from '@/lib/data/shipRooms'
 
-/** Cream and blue pixel rocket from the base kit. Pad, flight, and the hangar preview share this sprite. */
-export const KIT_ROCKET_CORE = '/game/assets/base/kit/pad-rocket.png'
-/** The same rocket in space: side boosters dropped, core stage only (SSL-553). */
-export const KIT_ROCKET_SPACE = '/game/assets/base/kit/space-rocket.png'
+/** The authored Explorer stack, shared with the launchpad and hangar. */
+export const KIT_ROCKET_CORE = LAUNCH_ROCKET_SPRITE
+/** The authored stack is cropped to the recovered core by KitRocket. */
+export const KIT_ROCKET_SPACE = LAUNCH_ROCKET_SPRITE
 
 export const KIT_ROCKET_STAGES = ['engine', 'booster', 'cockpit', 'payload'] as const
 export type KitRocketStage = (typeof KIT_ROCKET_STAGES)[number]
@@ -16,7 +17,7 @@ export const KIT_ROCKET_BANDS: Record<KitRocketStage, { top: number; height: num
   engine: { top: 0.82, height: 0.18 },
 }
 
-export const KIT_ROCKET_ASPECT = '44 / 72'
+export const KIT_ROCKET_ASPECT = '169 / 450'
 
 /** The kit has one rocket that matches the pad. Fitted stages reveal that sprite; they do not swap in a different drawing. */
 export function kitRocketSrc(_parts?: Partial<Record<ShipRoomKind, string>> | null): string {

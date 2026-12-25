@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Catalog } from '@/lib/catalog'
 import { formatCurrency } from '@/lib/format'
+import { MARS_GLOBE_ART } from '@/lib/body-art'
 import { moonParent } from '@/lib/solar-moons'
 import { remaining } from '../missions/mission-board-bits'
 import styles from './SolarMapScene.module.css'
@@ -79,7 +80,7 @@ const BELT_PLACES: Record<string, Point> = {
 const TEXTURES = {
   earth: '/game/assets/map/planet_earth.png',
   rock: '/game/assets/map/planet_rock.png',
-  mars: '/game/assets/map/planet_rock.png',
+  mars: MARS_GLOBE_ART,
   gas: '/game/assets/map/planet_gas.png',
   ice: '/game/assets/map/planet_ice.png',
 } as const
@@ -392,11 +393,10 @@ function loadTextures(onReady?: () => void): Record<TextureKey, HTMLImageElement
   return out
 }
 
-function fallbackPlanet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, texture: TextureKey) {
-  const palettes: Record<TextureKey, [string, string, string]> = {
+function fallbackPlanet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, texture: Exclude<TextureKey, 'mars'>) {
+  const palettes: Record<Exclude<TextureKey, 'mars'>, [string, string, string]> = {
     earth: ['#1b5f8f', '#3f8a5c', '#d9edf5'],
     rock: ['#6e6257', '#a88768', '#d2b79a'],
-    mars: ['#ab472c', '#d77d44', '#f1af76'],
     gas: ['#d8bd8c', '#b17a52', '#e8dcc2'],
     ice: ['#4f8198', '#9bc6d8', '#e8f5fa'],
   }
@@ -445,79 +445,74 @@ function drawPlanet(ctx: CanvasRenderingContext2D, node: SceneNode, px: Point, t
     ctx.restore()
   }
 
-  ctx.save()
-  if (node.kind === 'asteroid') {
-    ctx.beginPath()
-    const points = 10
-    for (let i = 0; i < points; i++) {
-      const angle = i / points * Math.PI * 2
-      const wobble = 0.76 + 0.24 * Math.sin(node.seed + i * 2.3)
-      const px2 = x + Math.cos(angle) * r * wobble
-      const py2 = y + Math.sin(angle) * r * wobble
-      if (i === 0) ctx.moveTo(px2, py2)
-      else ctx.lineTo(px2, py2)
+  if (node.texture === 'mars') {
+    const globe = textures.mars
+    if (globe?.complete && globe.naturalWidth > 0) {
+      const side = r * 100 / 43
+      ctx.drawImage(globe, x - side / 2, y - side / 2, side, side)
     }
-    ctx.closePath()
-    ctx.clip()
   } else {
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip()
-  }
-  const img = textures[node.texture]
-  if (img && img.complete && img.naturalWidth > 0) {
     ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(time * 0.035 + node.seed)
-    const s = r * 2.5
-    ctx.drawImage(img, -s / 2, -s / 2, s, s)
-    if (node.texture === 'earth') {
-      ctx.rotate(-time * 0.05)
-      ctx.globalAlpha = 0.24
-      ctx.drawImage(img, -s * 0.56, -s * 0.56, s * 1.12, s * 1.12)
-      ctx.globalAlpha = 1
+    if (node.kind === 'asteroid') {
+      ctx.beginPath()
+      const points = 10
+      for (let i = 0; i < points; i++) {
+        const angle = i / points * Math.PI * 2
+        const wobble = 0.76 + 0.24 * Math.sin(node.seed + i * 2.3)
+        const px2 = x + Math.cos(angle) * r * wobble
+        const py2 = y + Math.sin(angle) * r * wobble
+        if (i === 0) ctx.moveTo(px2, py2)
+        else ctx.lineTo(px2, py2)
+      }
+      ctx.closePath()
+      ctx.clip()
+    } else {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip()
     }
+    const img = textures[node.texture]
+    if (img && img.complete && img.naturalWidth > 0) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(time * 0.035 + node.seed)
+      const s = r * 2.5
+      ctx.drawImage(img, -s / 2, -s / 2, s, s)
+      if (node.texture === 'earth') {
+        ctx.rotate(-time * 0.05)
+        ctx.globalAlpha = 0.24
+        ctx.drawImage(img, -s * 0.56, -s * 0.56, s * 1.12, s * 1.12)
+        ctx.globalAlpha = 1
+      }
+      ctx.restore()
+    } else {
+      fallbackPlanet(ctx, x, y, r, node.texture)
+    }
+    // terminator and highlight
+    const shade = ctx.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.05, x, y, r * 1.08)
+    shade.addColorStop(0, 'rgba(255,250,240,.2)')
+    shade.addColorStop(0.36, 'rgba(255,250,240,0)')
+    shade.addColorStop(0.68, 'rgba(3,7,16,.42)')
+    shade.addColorStop(1, 'rgba(1,4,10,.9)')
+    ctx.fillStyle = shade
+    ctx.fillRect(x - r, y - r, r * 2, r * 2)
     ctx.restore()
-  } else {
-    fallbackPlanet(ctx, x, y, r, node.texture)
-  }
-  // Give Mars a distinct oxidised-rock hue even when using the common rocky
-  // texture. Multiply preserves the source image's crater relief, and a warm
-  // transparent layer lifts darker greys without obscuring geography.
-  if (node.texture === 'mars' && img?.complete && img.naturalWidth > 0) {
-    ctx.save()
-    ctx.globalCompositeOperation='multiply'
-    ctx.fillStyle='#e79060'
-    ctx.fillRect(x-r,y-r,2*r,2*r)
-    ctx.globalCompositeOperation='source-over'
-    ctx.fillStyle='rgba(191,64,30,.23)'
-    ctx.fillRect(x-r,y-r,2*r,2*r)
-    ctx.restore()
-  }
-  // terminator and highlight
-  const shade = ctx.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.05, x, y, r * 1.08)
-  shade.addColorStop(0, 'rgba(255,250,240,.2)')
-  shade.addColorStop(0.36, 'rgba(255,250,240,0)')
-  shade.addColorStop(0.68, 'rgba(3,7,16,.42)')
-  shade.addColorStop(1, 'rgba(1,4,10,.9)')
-  ctx.fillStyle = shade
-  ctx.fillRect(x - r, y - r, r * 2, r * 2)
-  ctx.restore()
 
-  if (node.kind !== 'asteroid') {
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2)
-    ctx.strokeStyle = 'rgba(176,214,255,.26)'; ctx.lineWidth = 1; ctx.stroke()
-    if (node.texture === 'earth') {
-      ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, Math.PI * 2)
-      ctx.strokeStyle = 'rgba(120,190,255,.5)'; ctx.lineWidth = 1.5; ctx.stroke()
+    if (node.kind !== 'asteroid') {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.strokeStyle = 'rgba(176,214,255,.26)'; ctx.lineWidth = 1; ctx.stroke()
+      if (node.texture === 'earth') {
+        ctx.beginPath(); ctx.arc(x, y, r + 1.5, 0, Math.PI * 2)
+        ctx.strokeStyle = 'rgba(120,190,255,.5)'; ctx.lineWidth = 1.5; ctx.stroke()
+      }
     }
-  }
-  if (node.ring) {
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(-0.35)
-    ctx.strokeStyle = 'rgba(226,210,180,.78)'
-    ctx.lineWidth = Math.max(2, r * 0.1)
-    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.75, r * 0.48, 0, 0.08, Math.PI - 0.08); ctx.stroke()
-    ctx.restore()
+    if (node.ring) {
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.rotate(-0.35)
+      ctx.strokeStyle = 'rgba(226,210,180,.78)'
+      ctx.lineWidth = Math.max(2, r * 0.1)
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.75, r * 0.48, 0, 0.08, Math.PI - 0.08); ctx.stroke()
+      ctx.restore()
+    }
   }
   if (selected) {
     const pulse = 1 + Math.sin(time * 3.2) * 0.06
@@ -840,6 +835,7 @@ export function GalaxyMap({
       'data-route': stops.includes(node.id) || undefined,
       'data-planet': node.id,
       'data-texture': node.texture,
+      'data-planet-art': node.texture === 'mars' ? MARS_GLOBE_ART : undefined,
       'data-testid': `map-node-${node.id}`,
       'aria-label': node.label,
     }

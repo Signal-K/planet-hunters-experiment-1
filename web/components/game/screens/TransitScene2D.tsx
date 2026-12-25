@@ -19,6 +19,7 @@ export default function TransitScene2D({ target, progress, rocketId, separated =
 }) {
   const known = !!rocketId && Object.prototype.hasOwnProperty.call(ROCKET_ASSETS, rocketId)
   const art = known ? launchArtFor(rocketId) : null
+  const upper = known && separated ? ROCKET_ASSETS[rocketId as keyof typeof ROCKET_ASSETS].upper : null
   // Both routes draw their departure at left and arrival at right.
   // Position and thrust therefore travel left to right regardless of
   // whether the physical destination is Earth or another body.
@@ -47,9 +48,9 @@ export default function TransitScene2D({ target, progress, rocketId, separated =
     </svg>
     <span className="transit-origin-label">{returning ? (originName ?? name) : 'Earth'}</span>
     <span className="transit-destination-label">{returning ? 'Earth' : name}</span>
-    <span className="transit-vehicle" data-orientation={art?.rotated ? 'horizontal-art' : 'vertical-art'} data-separated={separated ? 'true' : 'false'} style={{ left: `${x}%`, top: `${y}%` }}>
+    <span className="transit-vehicle" data-orientation={upper || art?.rotated ? 'horizontal-art' : 'vertical-art'} data-separated={separated ? 'true' : 'false'} style={{ left: `${x}%`, top: `${y}%` }}>
       {art ? <>
-        <img src={art.src} alt="" draggable={false} />
+        <img src={upper ?? art.src} alt="" draggable={false} />
         <i className="transit-thrust" aria-hidden="true" />
       </> : <span className="transit-vehicle-unknown" aria-label="Vehicle details unavailable" />}
     </span>

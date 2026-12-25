@@ -269,7 +269,7 @@ export default function HubScreen({ player, clients = CLIENTS, rocket, onUpdateP
 
   return <main className={styles.root} data-screen="hub" aria-label={SCENE_NAMES.base}>
     <div ref={sceneRef} className={styles.scene} data-testid="base-camera">
-      <HubTerrainScene facilities={facilities} layout={layout} biome={baseBiome} time={timeGrade} rocketOnPad={rocketOnPad} debugCoordinates={debugCoordinates} />
+      <HubTerrainScene facilities={facilities} layout={layout} biome={baseBiome} time={timeGrade} rocketOnPad={rocketOnPad} padRocketId={selectedRocketForPad?.rocketId} debugCoordinates={debugCoordinates} />
       {homecoming && homecomingRocketImage && layout.filter(item => item.id === 'launchpad').map(pad => <div key={pad.id} className={styles.returningStage} data-testid="pad-rocket" data-landing={padLanding ? 'true' : 'false'} style={{ left: pad.x + pad.width * .5, top: pad.y + pad.height * .515, width: pad.width * .6, height: pad.height * 1.82, '--stage-height': `${pad.height * 1.82}px`, '--stage-width': `${pad.width * .6}px` } as React.CSSProperties}>
         <img src={homecomingRocketImage} alt="" />
         {padLanding && <span className={styles.returnFlame} />}
