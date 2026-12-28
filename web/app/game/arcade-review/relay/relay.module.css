@@ -1,0 +1,7 @@
+.flightStatus{position:absolute;top:64px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:9px;background:#172733ec;color:#f6f0e9;font-size:14px;max-width:94%;white-space:nowrap}
+.flightStatus strong{font-variant-numeric:tabular-nums;color:#f5d28e}
+.releaseDock{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:grid;gap:5px;text-align:center;width:min(90%,310px);color:#f5f1e7}
+.release{background:#f5d28e;color:#18232c;border:0;border-radius:9px;padding:15px;font-weight:800;font-size:17px;min-height:52px}
+.release{touch-action:none}.release:disabled{background:#344857;color:#a6b8c2;opacity:.82}
+.releaseDock small{background:#172733dd;padding:5px;border-radius:5px;font-size:12px}
+.satellite{width:min(65vw,210px);height:100px;object-fit:contain;margin:0 auto}

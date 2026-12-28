@@ -6,7 +6,7 @@ import { MiningController } from './MiningController'
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-function field(rate: number, width = 800, shipY = 200, random = 0.5) {
+function field(rate: number, width = 800, shipY = 200, random = 0.5, catchOnly = false) {
   vi.spyOn(Math, 'random').mockReturnValue(random)
   vi.stubGlobal('requestAnimationFrame', () => 0)
   let shipX = Math.min(200, width - 40)
@@ -15,7 +15,7 @@ function field(rate: number, width = 800, shipY = 200, random = 0.5) {
   const collected = vi.fn()
   const controller = new MiningController(new RuntimeContext(), {
     container, worldWidth: width, worldHeight: 700, surfaceY: 500, shipY, shipX: () => shipX,
-    minerals: ['iron'], mineralColors: { iron: '#5c7c99', leonid_debris: '#9fd6e4' }, onCollect: collected,
+    catchOnly, minerals: catchOnly ? [] : ['iron'], mineralColors: { iron: '#5c7c99', leonid_debris: '#9fd6e4' }, onCollect: collected,
     debris: { getSpawn: () => ({ mineral: 'leonid_debris', speedFactor: 1, ratePerMinute: rate, catchable: true }) },
   })
   root.addComponent(controller); root.start()
@@ -60,4 +60,17 @@ it.each([0, 0.5, 1])('rain is visible with time to steer and catch on a phone (s
   expect(f.controller.catchFragment()).toBe(true)
   expect(f.collected).toHaveBeenCalledExactlyOnceWith('leonid_debris')
   f.root.destroy(); f.container.destroy({ children: true })
+})
+
+it('catch-only practice has no ground seams, yet requires a real fragment in the beam', () => {
+  const f=field(28,390,220,.5,true)
+  expect(f.root.children).toHaveLength(0)
+  f.root.update(.001)
+  expect(f.root.children.some(child=>child.name==='Debris')).toBe(true)
+  expect(f.root.children.every(child=>child.name==='Debris')).toBe(true)
+  f.root.update(2)
+  expect(f.controller.catchFragment()).toBe(true)
+  expect(f.controller.catchFragment()).toBe(false)
+  expect(f.collected).toHaveBeenCalledExactlyOnceWith('leonid_debris')
+  f.root.destroy();f.container.destroy({children:true})
 })

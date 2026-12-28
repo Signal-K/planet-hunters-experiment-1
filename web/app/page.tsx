@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import {redirect} from 'next/navigation'
+import {ARCADE_REVIEW_SCOPE,arcadeReviewEnabled} from '@/lib/arcade-review-scope'
 import { PRODUCT_DESCRIPTOR, PRODUCT_WORDMARK } from '@/lib/brand'
 import { isOrionidsWindow } from '@/lib/data/sky-events'
 import styles from './landing.module.css'
@@ -37,6 +39,8 @@ function LaunchIllustration() {
 }
 
 export default function Home() {
+  // Opt-in local review mode; normal production entry stays unchanged.
+  if(arcadeReviewEnabled(process.env.LANDNAM_ARCADE_REVIEW))redirect(ARCADE_REVIEW_SCOPE.entry)
   return (
     <main className={`theme-blueprint ${styles.page}`} data-testid="landnam-landing">
       <div className={styles.shell}>

@@ -68,6 +68,8 @@ interface MiningCanvasProps {
   trainingMiningTry?: boolean
   /** SSL-711: this run's falling debris is caught with the second action button, not mined. Only such a run rains it. */
   catchRain?: boolean
+  /** Practice-only: no ground seams or mining actions. */
+  catchOnly?: boolean
   /** SSL-711: set to the CATCH action; returns true when a fragment was caught. */
   catchRef?: React.MutableRefObject<(() => boolean) | null>
   /** SSL-711: pushed true while a fragment is inside the collector beam. */
@@ -79,7 +81,7 @@ interface MiningCanvasProps {
   skyEventLocation?: PlayerLocation | null
 }
 
-export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketImageSrc, minerals, leadMinerals, scrollScreens = 0, pinScroll = false, requiredMinerals, mineralMeta, laserTier, onCollect, onEventProof, onReady, onFailure, fireRef, onFireRequest, scrollRef, steerRef, altitudeRef, onBump, oreNearRef, onTargetCueRef, onObstacleAheadRef, neededMineralsRef, chargingRef, trainingMiningTry = false, catchRain = false, catchRef, onCatchCueRef, debrisPreset = null, fireballCaughtAt = null, skyEventLocation = null }: MiningCanvasProps) {
+export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketImageSrc, minerals, leadMinerals, scrollScreens = 0, pinScroll = false, requiredMinerals, mineralMeta, laserTier, onCollect, onEventProof, onReady, onFailure, fireRef, onFireRequest, scrollRef, steerRef, altitudeRef, onBump, oreNearRef, onTargetCueRef, onObstacleAheadRef, neededMineralsRef, chargingRef, trainingMiningTry = false, catchRain = false, catchOnly = false, catchRef, onCatchCueRef, debrisPreset = null, fireballCaughtAt = null, skyEventLocation = null }: MiningCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const debrisPresetRef = useRef(debrisPreset)
   debrisPresetRef.current = debrisPreset
@@ -175,7 +177,11 @@ export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketI
         const shipFromBottom = portrait
           ? Math.min(worldH - 96, surfaceFromBottom + Math.min(400, worldH * 0.5))
           : Math.min(worldH * 0.72, surfaceFromBottom + Math.min(210, worldH * 0.28))
-        const shipY = Math.round(worldH - shipFromBottom)
+        // Catch practice needs a visible collector beam and reaction space
+        // beneath the compact header on both phone orientations.
+        const shipY = catchOnly
+          ? Math.round(Math.min(surfaceY - 56, Math.max(132, surfaceY * .52)))
+          : Math.round(worldH - shipFromBottom)
 
         const sitePalette = solarSite ? solarMiningPalette(palette, solarSite.target, await loadLandingPreview(solarSite.target.id, solarSite.zone)) : palette
         if (destroyed) return
@@ -226,13 +232,13 @@ export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketI
           const eventSky = new Sprite(debrisArt.sky)
           eventSky.width = worldW
           eventSky.height = surfaceY
-          eventSky.alpha = 0.82
+          eventSky.alpha = catchOnly ? 0.46 : 0.82
           eventSky.blendMode = debrisArt.skyBlend
           field.backdrop.addChildAt(eventSky, 0)
         }
         if (shower?.eventId === 'orionids-2026') {
           const eventTerrainTint = (container: Container) => container.children.forEach(child => {
-            if (child instanceof Sprite) child.tint = 0x2f7794
+            if (child instanceof Sprite) child.tint = catchOnly ? 0x6c8190 : 0x2f7794
           })
           eventTerrainTint(field.far)
           eventTerrainTint(field.mid)
@@ -250,6 +256,7 @@ export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketI
           depositGap: worldH > worldW ? 190 : undefined,
           shipX: () => shipX,
           shipYNow: () => shipY + altitude,
+          catchOnly,
           onCatchCue: ready => { onCatchCueRef?.current?.(ready) },
           minerals,
           leadMinerals,
@@ -294,7 +301,12 @@ export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketI
           reducedMotion: prefersReducedMotion(),
           debrisArt,
           debris: {
-            getSpawn: () => miningDebrisSpawn(debrisPresetRef.current, catchRain, debrisNow(), fireballCaughtRef.current, skyEventLocation),
+            getSpawn: () => {
+              const spawn=miningDebrisSpawn(debrisPresetRef.current, catchRain, debrisNow(), fireballCaughtRef.current, skyEventLocation)
+              // Introductory arcade practice should provide enough visible
+              // opportunities in one short round. Historical event cadence unchanged.
+              return catchOnly&&spawn?.catchable?{...spawn,ratePerMinute:40}:spawn
+            },
           },
         })
 
@@ -464,7 +476,7 @@ export default function MiningCanvas({ palette, landscapeKey, solarSite, rocketI
       // else: async init returns early (destroyed=true), canvas stays briefly then is GC'd with parent
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [palette.id, landscapeKey, solarSite?.zone, solarSite?.target.id, rocketImageSrc, fitKey, leadMinerals?.join(','), scrollScreens, pinScroll])
+  }, [palette.id, landscapeKey, solarSite?.zone, solarSite?.target.id, rocketImageSrc, fitKey, leadMinerals?.join(','), scrollScreens, pinScroll, catchOnly])
 
   return (
     <div ref={containerRef} className="mining-canvas" data-testid="mining-canvas" data-palette={palette.id} data-training-mining={trainingMiningTry || undefined}>

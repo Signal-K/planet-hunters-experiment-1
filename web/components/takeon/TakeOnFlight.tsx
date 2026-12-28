@@ -10,6 +10,8 @@ export interface TakeOnFlightHandle {
   steer: (x: number, y: number) => void
   /** Spend a boost charge. False when none is ready. */
   boost: () => boolean
+  /** Validate and mark the actual orbital site under the craft. */
+  mark: () => boolean
   snapshot: () => FlightSnapshot | null
   state: () => FlightState | null
 }
@@ -20,6 +22,7 @@ interface Props {
   craft: FlightCraftLook
   livery?: RocketLivery
   /** Host-paced flights: where the trip clock is, 0..1. */
+  controls?: boolean
   progress?: number
   onEvent?: (event: FlightEvent) => void
   onSnapshot?: (snapshot: FlightSnapshot) => void
@@ -31,7 +34,7 @@ interface Props {
  * SSL-848: Takeon's space flight scene on one canvas. The engine owns the rules, the 3D view and the keyboard and
  * pointer steering; Landnam owns the trip clock, the controls drawn on top and what a boost is worth.
  */
-const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight({ config, destination, craft, livery = DEFAULT_LIVERY, progress, onEvent, onSnapshot, className, testId = 'takeon-flight' }, ref) {
+const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight({ config, destination, craft, livery = DEFAULT_LIVERY, controls, progress, onEvent, onSnapshot, className, testId = 'takeon-flight' }, ref) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const sceneRef = useRef<FlightSceneHandle | null>(null)
   const steering = useRef({ x: 0, y: 0 })
@@ -44,6 +47,7 @@ const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight
   useImperativeHandle(ref, () => ({
     steer: (x, y) => { steering.current = { x, y }; sceneRef.current?.steer(x, y) },
     boost: () => sceneRef.current?.boost() ?? false,
+    mark: () => sceneRef.current?.mark() ?? false,
     snapshot: () => sceneRef.current?.snapshot() ?? null,
     state: () => sceneRef.current?.sim.state ?? null,
   }), [])
@@ -59,7 +63,7 @@ const TakeOnFlight = forwardRef<TakeOnFlightHandle, Props>(function TakeOnFlight
     // the matching previously shipped runtime until the bridges are unified.
     void import('@takeon/flight-engine').then(engine => {
       if (cancelled) return
-      scene = engine.createFlightScene({ canvas, config, destination, craft: latest.current.craft, onEvent: event => latest.current.onEvent?.(event) })
+      scene = engine.createFlightScene({ canvas, config, destination, controls, craft: latest.current.craft, onEvent: event => latest.current.onEvent?.(event) })
       sceneRef.current = scene
       scene.steer(steering.current.x, steering.current.y)
       spriteRef.current = installRocketSprite(scene, canvas)

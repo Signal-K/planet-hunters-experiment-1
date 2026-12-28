@@ -40,6 +40,9 @@ import { scheduleLandnamPush } from '@/lib/takeon/push'
 import { installProvokingVertexWorkaround } from '@/lib/pixi/provokingVertexWorkaround'
 import { planSolarRecovery, type SolarRecovery } from '@/lib/takeon/outpost-solar-recovery'
 import { installFieldPresentation } from '@/lib/takeon/fieldPresentation'
+import { installPracticeSurfaceDetail, loadPracticeSurfaceArt } from '@/lib/takeon/practiceSurfaceDetail'
+import { installEarnedPracticeModule, markPracticeModuleDelivered } from '@/lib/takeon/practiceMeteorDelivery'
+import { practiceRelief } from '@/lib/takeon/practiceRelief'
 import {
   facedTile as plannedFacedTile,
   placementLabel,
@@ -197,6 +200,10 @@ export interface TakeOnMountProps {
   recoverVerifiedOutpost?: boolean
   /** Generate Landnam's distinct mineral resources in the solar subsurface. */
   solarMining?: boolean
+  /** Isolated practice rendering only, no world or save changes. */
+  practiceDetail?: boolean
+  /** Local arcade outpost inspection: no player controls, earned module can save. */
+  practiceViewOnly?: boolean
   lifeStage?: LifeStage
   /** Read-only visit: pointer input is disabled and no save is written. */
   readOnly?: boolean
@@ -281,6 +288,8 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
   allowSolarFieldCreation = false,
   recoverVerifiedOutpost = false,
   solarMining = false,
+  practiceDetail = false,
+  practiceViewOnly = false,
   lifeStage = 'dormant',
   readOnly = false,
   fieldWeather,
@@ -332,7 +341,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
   // arrows/WASD drive (a held key keeps driving), E or Space drills, X scans. A duplicate press from Takeon's
   // Controls, if they ever do fire, is refused as "busy" by the simulation, so it cannot double-move.
   useEffect(() => {
-    if (readOnly) return
+    if (readOnly || practiceViewOnly) return
     const held = new Set<string>()
     const ignore = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return true
@@ -377,7 +386,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
     }
-  }, [readOnly])
+  }, [readOnly,practiceViewOnly])
 
   useImperativeHandle(ref, () => ({
     stopSaving: async () => {
@@ -678,6 +687,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           registerSolarMiningMaterials(engine.registerMaterial)
           body = solarMiningBody(body, currentTarget.minerals ?? [])
         }
+        if (practiceDetail) body = {...body, maxHeight:18}
         if (fieldWeather) body.weather = { ...fieldWeather.rates }
         // Terrain colour from what the body is made of and its likely conditions (terrainColour.ts).
         const look = currentTarget ? terrainLookForTarget(currentTarget) : DEFAULT_TERRAIN_LOOK
@@ -734,13 +744,14 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
             const { solarField } = await import('@/lib/takeon/solarField')
             const landing = await loadLandingPreview(currentTarget.id, zone)
             if (disposed) return
-            const demId = `solar-v${landing.styleVersion}-${landing.bodyId}-${landing.seed}-${landing.longitude}`
+            const demId = `solar-v${landing.styleVersion}-${landing.bodyId}-${landing.seed}-${landing.longitude}${practiceDetail?'-practice-relief-v2':''}`
             const identity = solarFieldIdentity(landing, zone)
             const palette: NonNullable<SolarFieldIdentity['palette']> = {}
-            engine.registerDem(demId, solarField(landing, look.ground, definition => {
+            const dem = solarField(landing, look.ground, definition => {
               palette[definition.id] = [...definition.colors]
               engine.registerMaterial(solarMining ? { ...definition, yields: null } : definition)
-            }))
+            })
+            engine.registerDem(demId, practiceDetail ? practiceRelief(dem,body.size) : dem)
             identity.palette = palette
             body.dem = demId
             fieldIdentity = identity
@@ -772,7 +783,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           pixi: PIXI as unknown as import('@takeon/pixi').PixiNamespaceLike,
           stage: app.stage as unknown as import('@takeon/pixi').PixiContainerLike,
           ticker: app.ticker as unknown as import('@takeon/pixi').PixiTickerLike,
-          view: readOnlyRef.current ? undefined : app.canvas,
+          view: readOnlyRef.current || practiceViewOnly ? undefined : app.canvas,
           // Keep the engine and Controls in CSS-pixel coordinates. The Pixi
           // backing buffer may be larger on a retina display.
           width: viewport.width,
@@ -788,6 +799,11 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
           catch (error) { mounted.destroy(); mounted = null; throw error }
         }
 
+        if (practiceDetail) {
+          const surfaceArt = await loadPracticeSurfaceArt()
+          if (disposed) return
+          if (surfaceArt) installPracticeSurfaceDetail(mounted.game.renderer, surfaceArt)
+        }
         // Outpost construction stock already in the rover stays put. Rubble mined
         // from the terrain during a mining flight is not contract ore, so drop
         // those yields instead of letting them fill the hold.
@@ -883,6 +899,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
 
         openLandingSite(mounted.game)
         settleFieldView(mounted.game, viewport, lifeStage)
+        if (practiceDetail) mounted.game.camera.setZoom(2.0)
         mounted.start()
         gameRef.current = mounted.game
         document.addEventListener('visibilitychange', syncVisibility)
@@ -921,6 +938,15 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
         if (recoverVerifiedOutpost && !resume && solarStart.create && !isSeeded && !readOnlyRef.current && fieldIdentity) {
           const { recoverOperationalLayout } = await import('@/lib/takeon/recoverOutpost')
           recoverOperationalLayout(mounted.game.sim, missionId)
+        }
+        // This earned utility exists exclusively in the isolated practice
+        // field. Never run this host placement on connected account saves.
+        if(practiceDetail && missionId==='solar:moon:prime' && adapter instanceof engine.LocalSync && !isSeeded && !readOnlyRef.current){
+          const delivered=installEarnedPracticeModule(mounted.game.sim,window.localStorage)
+          if(delivered==='installed'){
+            const saved=await save()
+            if(saved?.structures.some(s=>s.id==='practice-meteor-solar-array-v1'))markPracticeModuleDelivered(window.localStorage)
+          }else if(delivered==='existing')markPracticeModuleDelivered(window.localStorage)
         }
         if (fieldWeather) mounted.game.sim.weather = fieldWeather.initial ? { ...fieldWeather.initial } : null
         const initialState = snapshot()
@@ -967,6 +993,8 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
     allowSolarFieldCreation,
     recoverVerifiedOutpost,
     solarMining,
+    practiceDetail,
+    practiceViewOnly,
     fieldWeather,
     rover,
     roverName,
@@ -981,7 +1009,7 @@ const TakeOnMount = forwardRef<TakeOnMountHandle, TakeOnMountProps>(function Tak
       <canvas
         ref={canvasRef}
         className={styles.canvas}
-        style={readOnly ? { pointerEvents: 'none' } : undefined}
+        style={readOnly || practiceViewOnly ? { pointerEvents: 'none' } : undefined}
         aria-label={readOnly ? `Read-only visit to ${bodyId}` : `Surface operations on ${bodyId}`}
       />
       {error && (

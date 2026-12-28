@@ -1,5 +1,5 @@
 import { depositTag } from '@/lib/mining/laserLayers'
-import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js'
+import { ColorMatrixFilter, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js'
 import { ScriptBehaviour } from '../components/ScriptBehaviour'
 import { ShapeRenderer } from '../components/ShapeRenderer'
 import type { ShapeKind } from '../components/ShapeRenderer'
@@ -227,6 +227,8 @@ export interface MiningControllerOptions {
     /** Live spawn config; null (or rate 0) when the event is not active. */
     getSpawn: () => { mineral: string; ratePerMinute: number; speedFactor: number; onceMineral?: string; onceHero?: boolean; catchable?: boolean } | null
   }
+  /** Isolated catch practice omits ground seams; real event runs remain unchanged. */
+  catchOnly?: boolean
   /** Raster shower art. Omit to keep the vector chunk fallback. */
   debrisArt?: DebrisArtSet | null
 }
@@ -338,6 +340,7 @@ export class MiningController extends ScriptBehaviour {
   private debrisAccumulator = 0
   /** SSL-711: upward collector beam drawn while catchable fragments fall. */
   private catchBeam: Graphics | null = null
+  private quietDebrisFilter: ColorMatrixFilter | null = null
   private catchBeamFlash = 0
   private catchBuffered = 0
   private catchCueState = false
@@ -364,6 +367,27 @@ export class MiningController extends ScriptBehaviour {
   constructor(context: RuntimeContext, opts: MiningControllerOptions) {
     super(context)
     this.opts = opts
+  }
+
+  destroy(): void {
+    this.quietDebrisFilter?.destroy()
+    this.quietDebrisFilter = null
+  }
+
+  private subduedDebris(): ColorMatrixFilter {
+    if (!this.quietDebrisFilter) {
+      const filter = new ColorMatrixFilter()
+      // Remap cyan-heavy luminous fissures toward the existing grayscale stone.
+      // Neutral body values and alpha remain intact; no altered geometry or hitbox.
+      filter.matrix = [
+        .68, .18, .14, 0, 0,
+        .58, .25, .17, 0, 0,
+        .55, .20, .25, 0, 0,
+        0, 0, 0, 1, 0,
+      ]
+      this.quietDebrisFilter = filter
+    }
+    return this.quietDebrisFilter
   }
 
   private currentShipX(): number {
@@ -398,6 +422,7 @@ export class MiningController extends ScriptBehaviour {
     this.pinScroll = this.opts.pinScroll === true
     this.totalScrollX = skip
     this.opts.onScroll?.(skip)
+    if (this.opts.catchOnly) return
     let x = this.depositAnchor() - skip
     let count = 0
     while (count < 20) {
@@ -480,7 +505,7 @@ export class MiningController extends ScriptBehaviour {
     const seamOres = this.ores.filter(o => o.fallSpeed === undefined)
     const last = seamOres[seamOres.length - 1]
     const needsSpawn = !last || last.go.transform.position.x < this.opts.worldWidth + 120
-    if (needsSpawn && this.ores.length < MAX_ORES + 8) {
+    if (!this.opts.catchOnly && needsSpawn && this.ores.length < MAX_ORES + 8) {
       const lastX = last ? last.go.transform.position.x : 0
       this.spawnOre(lastX + this.depositGap())
     }
@@ -669,11 +694,11 @@ export class MiningController extends ScriptBehaviour {
     const bottom = Math.round(this.currentShipY()) - 4
     const top = bottom - CATCH_BEAM_H
     const flash = this.catchBeamFlash > 0
-    const fill = flash ? 0.42 : inBeam ? 0.3 : 0.12
+    const fill = this.opts.catchOnly ? (flash ? 0.22 : inBeam ? 0.15 : 0.045) : flash ? 0.42 : inBeam ? 0.3 : 0.12
     g.clear()
     // Tapered column: wide at the top where fragments enter, narrow at the hull.
     g.poly([x - CATCH_HALF_W, top, x + CATCH_HALF_W, top, x + 10, bottom, x - 10, bottom]).fill({ color: 0x7fd8ff, alpha: fill })
-    const edge = flash || inBeam ? 0.95 : 0.5
+    const edge = this.opts.catchOnly ? (flash || inBeam ? 0.8 : 0.28) : flash || inBeam ? 0.95 : 0.5
     g.rect(x - CATCH_HALF_W, top, CATCH_HALF_W * 2, 3).fill({ color: 0xbfefff, alpha: edge })
     g.poly([x - CATCH_HALF_W, top, x - CATCH_HALF_W + 3, top, x - 8, bottom, x - 11, bottom]).fill({ color: 0xbfefff, alpha: edge * 0.8 })
     g.poly([x + CATCH_HALF_W - 3, top, x + CATCH_HALF_W, top, x + 11, bottom, x + 8, bottom]).fill({ color: 0xbfefff, alpha: edge * 0.8 })
@@ -758,7 +783,7 @@ export class MiningController extends ScriptBehaviour {
 
   private spawnDebris(mineral: string, speedFactor: number, hero = false, catchable = false): void {
     // Catchable rain falls in the visible sky; ordinary debris still travels with terrain.
-    const y = catchable ? 24 : hero ? -36 : -20 - Math.random() * 40
+    const y = catchable ? (this.opts.catchOnly ? 70 : 24) : hero ? -36 : -20 - Math.random() * 40
     const baseSpeed = DEBRIS_BASE_FALL_SPEED * Math.max(0.2, speedFactor)
     // SSL-711: a catchable fragment never reaches the ship sooner than CATCH_MIN_SECONDS_TO_SHIP, and is aimed at where the ship can meet it.
     const fallSpeed = catchable
@@ -766,7 +791,10 @@ export class MiningController extends ScriptBehaviour {
       : baseSpeed * (hero ? 1.35 : 1)
     // Rain starts fully visible and falls independently of terrain scroll. Previously it
     // spawned off the right edge, spending most of its reaction window out of sight.
-    const rainX = this.currentShipX() + (Math.random() * 2 - 1) * RAIN_SPREAD
+    // The untimed historical event keeps its original rain field; this
+    // short practice round has a reachable local approach window.
+    const spread = this.opts.catchOnly ? Math.min(120, this.opts.worldWidth * .34) : RAIN_SPREAD
+    const rainX = this.currentShipX() + (Math.random() * 2 - 1) * spread
     const x = hero
       ? this.currentShipX()
       : catchable
@@ -781,8 +809,13 @@ export class MiningController extends ScriptBehaviour {
     // A dark backing and bright rim separate the fragment from patterned skies.
     const radius = hero ? 56 : art ? DEBRIS_RADIUS : 16
     const halo = new Graphics()
-    halo.circle(0, 0, radius + 4).fill({ color: parseInt(ORE_STROKE.slice(1), 16), alpha: 0.9 })
-    halo.circle(0, 0, radius + 4).stroke({ color: mixHex(mineralColor, ORE_LABEL_FILL, 0.6), width: 2.5 })
+    // In arcade practice identical fragments need no individual callout or high-contrast ring.
+    const quietCatch = this.opts.catchOnly && catchable
+    if (quietCatch) halo.circle(0, 0, 22).fill({ color: parseInt(ORE_STROKE.slice(1), 16), alpha: 0.18 })
+    else {
+      halo.circle(0, 0, radius + 4).fill({ color: parseInt(ORE_STROKE.slice(1), 16), alpha: 0.9 })
+      halo.circle(0, 0, radius + 4).stroke({ color: mixHex(mineralColor, ORE_LABEL_FILL, 0.6), width: 2.5 })
+    }
     halo.x = x; halo.y = y
     this.opts.container.addChild(halo)
     let renderer: ShapeRenderer | null = null
@@ -795,6 +828,7 @@ export class MiningController extends ScriptBehaviour {
       else sprite.anchor.set(art.intact[variant].ax, art.intact[variant].ay)
       sprite.x = x
       sprite.y = y
+      if (quietCatch) sprite.filters = [this.subduedDebris()]
       this.opts.container.addChild(sprite)
     } else {
       renderer = new ShapeRenderer(
@@ -817,7 +851,7 @@ export class MiningController extends ScriptBehaviour {
     if (sprite && catchable) sprite.scale.set(0.45)
     this.gameObject.addChild(go)
     this.ores.push({
-      go, renderer, sprite, chip: null, label: this.createLabel(mineral, x, y - radius - 24, 11), labelBaseY: y - radius - 24, mineral, halo,
+      go, renderer, sprite, chip: null, label: quietCatch ? null : this.createLabel(mineral, x, y - radius - 24, 11), labelBaseY: y - radius - 24, mineral, halo,
       hp: 1, maxHp: 1, radius, flashTimer: 0, mineralColor,
       fallSpeed,
       phase: 'fall', animTime: 0, variant, hero, catchable,
@@ -862,7 +896,7 @@ export class MiningController extends ScriptBehaviour {
       }
       node.x += s.vx * dt
       node.y += s.vy * dt
-      node.alpha = s.life / s.maxLife
+      node.alpha = (this.opts.catchOnly ? 0.42 : 1) * s.life / s.maxLife
       const onScreen = node.x < this.opts.worldWidth + 80 && node.y < (this.opts.surfaceY ?? SURFACE_Y) + 24
       if (onScreen) return true
       this.opts.container.removeChild(node)
@@ -1208,7 +1242,7 @@ export class MiningController extends ScriptBehaviour {
     if (!ore.go.active) return
     ore.go.active = false
     if (ore.halo) ore.halo.visible = false
-    if (ore.phase) this.playDebrisMine(ore)
+    if (ore.phase && !(this.opts.catchOnly && ore.catchable)) this.playDebrisMine(ore)
     if (ore.sprite) ore.sprite.visible = false
     if (ore.chip) ore.chip.visible = false
     if (ore.label) ore.label.visible = false
@@ -1216,7 +1250,7 @@ export class MiningController extends ScriptBehaviour {
     if (!ore.phase || !this.opts.debrisArt) this.spawnParticleBurst(ore.go.transform.position.x, popY, ore.mineralColor, ore.radius)
     this.spawnPickup(ore.go.transform.position.x, popY, ore.mineralColor)
     // SSL-711: a catch says so plainly, larger than an ore pickup.
-    if (ore.catchable) this.spawnPopup(this.currentShipX(), Math.max(24, Math.min(popY - 22, this.currentShipY() - 44)), 'Caught +1', 24)
+    if (ore.catchable) this.spawnPopup(this.currentShipX(), Math.max(24, Math.min(popY - 22, this.currentShipY() - 44)), this.opts.catchOnly ? '+1' : 'Caught +1', this.opts.catchOnly ? 16 : 24)
     else this.spawnPopup(ore.go.transform.position.x, popY - 18, `+1 ${this.opts.mineralSyms?.[ore.mineral] ?? ore.mineral}`)
     this.opts.onCollect(ore.mineral)
   }
