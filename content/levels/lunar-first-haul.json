@@ -60,7 +60,7 @@
       "operation": "ore-goal",
       "parameters": {
         "material": "iron",
-        "quantity": 2
+        "quantity": 3
       }
     },
     {
