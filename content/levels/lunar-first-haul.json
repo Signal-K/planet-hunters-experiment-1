@@ -1,0 +1,71 @@
+{
+  "id": "lunar-first-haul",
+  "sceneId": "moon-mining",
+  "actions": [
+    {
+      "operation": "configure-mining",
+      "parameters": {
+        "rocket": "explorer",
+        "palette": "metal",
+        "terrain": "Crater plain",
+        "speed": 28,
+        "steering": 94,
+        "gap": 150,
+        "laserTier": 1,
+        "charges": 12,
+        "seed": 821,
+        "descent": 0,
+        "hasDescent": false,
+        "drift": 0,
+        "hasDrift": false
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "silicon"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "silicon"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-goal",
+      "parameters": {
+        "material": "iron",
+        "quantity": 2
+      }
+    },
+    {
+      "operation": "return-haul",
+      "parameters": {}
+    }
+  ]
+}

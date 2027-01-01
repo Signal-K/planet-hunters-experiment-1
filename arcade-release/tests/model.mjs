@@ -9,7 +9,8 @@ const src=execFileSync('unzip',['-p',base,'_next/static/chunks/0w6kru3ocxsdq.js'
 const start=src.indexOf('69980,e=>{')+'69980,'.length,end=src.indexOf('},98429',start)+1;
 const old={};
 runInNewContext('('+src.slice(start,end)+')')({s(entries){for(let i=0;i<entries.length;i+=3)old[entries[i]]=entries[i+2];}});
-await import('../src/campaign-model.js');
+const compiled=execFileSync('node',[new URL('../compile-levels.mjs',import.meta.url).pathname],{encoding:'utf8'});
+runInNewContext(compiled,{globalThis});
 const model=globalThis.LandnamArcadeCampaign,eq=(a,b)=>assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));
 eq(model.CHAPTERS,old.CHAPTERS);eq(model.MINING_MISSIONS,old.MINING_MISSIONS);eq(model.PARTS,old.PARTS);
 for(let i=0;i<6;i++)for(const difficulty of ['normal','hard'])for(let mask=0;mask<8;mask++){

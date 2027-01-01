@@ -1,0 +1,55 @@
+{
+  "system": {
+    "version": 1,
+    "universeId": "star-sailors",
+    "systemId": "sol",
+    "loreRevision": "preview-1",
+    "seed": 1969,
+    "kind": "known-solar",
+    "planetCount": 0
+  },
+  "sites": [
+    {
+      "bodyId": "moon",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.moon.mare-imbrium",
+        "bodyId": "moon",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 2240389826,
+        "latitude": 32,
+        "longitude": -15
+      }
+    },
+    {
+      "bodyId": "mars",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.mars.elysium",
+        "bodyId": "mars",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 2903319012,
+        "latitude": 25,
+        "longitude": 147
+      }
+    },
+    {
+      "bodyId": "ceres",
+      "site": {
+        "version": 1,
+        "universeId": "star-sailors",
+        "siteId": "sol.ceres.occator",
+        "bodyId": "ceres",
+        "loreRevision": "preview-1",
+        "styleVersion": 1,
+        "seed": 2413084938,
+        "latitude": 19,
+        "longitude": -121
+      }
+    }
+  ]
+}

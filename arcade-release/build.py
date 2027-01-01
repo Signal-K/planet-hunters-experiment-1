@@ -1,7 +1,7 @@
 """Reproduce the standalone guest arcade review from its exact frozen input.
 Never installs assets into the ordinary authenticated Next app. Output must not exist.
 """
-import argparse, hashlib, json, re, shutil, zipfile
+import argparse, hashlib, json, re, shutil, zipfile, subprocess
 from pathlib import Path
 from fetch_vendor import verify
 
@@ -25,7 +25,7 @@ def build(base,dst):
     verify(dst)
     before=sum(p.stat().st_size for p in dst.rglob('*') if p.is_file()); count_before=sum(p.is_file() for p in dst.rglob('*'))
     (dst/'arcade-core').mkdir()
-    shutil.copyfile(HERE/'src/campaign-model.js',dst/'arcade-core/campaign-model.js')
+    (dst/'arcade-core/campaign-model.js').write_bytes(subprocess.check_output(['node',str(HERE/'compile-levels.mjs')]))
     # Only the real mining document loads this generated entry bundle. The model
     # is authored once above; the third-party framework adapter only exports it.
     chunks=dst/'_next/static/chunks'
@@ -79,6 +79,14 @@ def build(base,dst):
             blocks=iter(('onboarding-base.css','onboarding-state.css'))
             html,count=re.subn(r'<style>.*?</style>',lambda _: '<style>'+(styles/next(blocks)).read_text()+'</style>',html,flags=re.S)
             assert count==2
+        page.write_text(html)
+    # The guided first mission briefing reflects the same real editable goal.
+    missions=json.loads(subprocess.check_output(['node',str(HERE/'compile-levels.mjs'),'--json']))
+    iron=missions[0]['goal']['iron']
+    if iron != 2:
+        page=dst/'onboarding/index.html'
+        html=page.read_text()
+        html=html.replace('2 iron',f'{iron} iron').replace('two pieces of iron',f'{iron} pieces of iron')
         page.write_text(html)
     # Restrict actual routable HTML pages to the three compatibility entry
     # aliases, guided construction and single interactive campaign document.

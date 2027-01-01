@@ -1,0 +1,16 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {compileLevel,LEVEL_IDS} from '../src/level-compiler.mjs';
+const root=new URL('../../',import.meta.url);
+const meta=JSON.parse(readFileSync(new URL('arcade-release/src/mission-presentation.json',root)));
+const file=id=>JSON.parse(readFileSync(new URL('content/levels/'+id+'.json',root)));
+for(const id of LEVEL_IDS) assert.equal(compileLevel(file(id),meta[id]).id,id);
+const id=LEVEL_IDS[0], original=file(id),test=(change,regex)=>{const f=structuredClone(original);change(f);assert.throws(()=>compileLevel(f,meta[id]),regex)};
+const f=structuredClone(original);f.actions.find(a=>a.operation==='ore-goal').parameters.quantity=3;assert.equal(compileLevel(f,meta[id]).goal.iron,3);
+f.actions[0].parameters.speed=35;assert.equal(compileLevel(f,meta[id]).speed,35);
+test(x=>x.actions[0].parameters.charges=2,/Invalid charges/);
+test(x=>x.sceneId='mars-mining',/scene binding/);
+test(x=>x.actions.splice(1,0,{operation:'unregistered',parameters:{}}),/Unsupported operation/);
+test(x=>x.actions.find(a=>a.operation==='ore-goal').parameters.quantity=20,/Insufficient charges/);
+test(x=>x.actions[0].parameters.rocket='surveyor',/preserved for the pilot/);
+console.log('Six real level files compile; edited quota and speed reach runtime output; rejected invalid scene, operation, asset, range and charge budgets.');

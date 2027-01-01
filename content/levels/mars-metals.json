@@ -1,0 +1,114 @@
+{
+  "id": "mars-metals",
+  "sceneId": "mars-mining",
+  "actions": [
+    {
+      "operation": "configure-mining",
+      "parameters": {
+        "rocket": "prospector",
+        "palette": "mars",
+        "terrain": "Dunes",
+        "speed": 57,
+        "steering": 116,
+        "gap": 220,
+        "laserTier": 2,
+        "charges": 16,
+        "seed": 733,
+        "descent": 0.85,
+        "drift": 36,
+        "hasDescent": true,
+        "hasDrift": true
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "cobalt"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "silicon"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "copper"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "silicon"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "cobalt"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "copper"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "cobalt"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "cobalt"
+      }
+    },
+    {
+      "operation": "ore-goal",
+      "parameters": {
+        "material": "iron",
+        "quantity": 2
+      }
+    },
+    {
+      "operation": "ore-goal",
+      "parameters": {
+        "material": "cobalt",
+        "quantity": 2
+      }
+    },
+    {
+      "operation": "return-haul",
+      "parameters": {}
+    }
+  ]
+}

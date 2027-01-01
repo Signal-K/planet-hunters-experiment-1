@@ -1,0 +1,102 @@
+{
+  "id": "mars-iron",
+  "sceneId": "mars-mining",
+  "actions": [
+    {
+      "operation": "configure-mining",
+      "parameters": {
+        "rocket": "surveyor",
+        "palette": "mars",
+        "terrain": "Rust plains",
+        "speed": 47,
+        "steering": 115,
+        "gap": 180,
+        "laserTier": 1,
+        "charges": 14,
+        "seed": 221,
+        "drift": 43,
+        "descent": 0,
+        "hasDescent": false,
+        "hasDrift": true
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "silicon"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "copper"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "cobalt"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "silicon"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "copper"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "iron"
+      }
+    },
+    {
+      "operation": "ore-goal",
+      "parameters": {
+        "material": "iron",
+        "quantity": 3
+      }
+    },
+    {
+      "operation": "ore-goal",
+      "parameters": {
+        "material": "copper",
+        "quantity": 1
+      }
+    },
+    {
+      "operation": "return-haul",
+      "parameters": {}
+    }
+  ]
+}

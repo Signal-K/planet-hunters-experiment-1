@@ -1,0 +1,114 @@
+{
+  "id": "ceres-ice",
+  "sceneId": "ceres-mining",
+  "actions": [
+    {
+      "operation": "configure-mining",
+      "parameters": {
+        "rocket": "prospector",
+        "palette": "icy-moon",
+        "terrain": "Ice ridges",
+        "speed": 69,
+        "steering": 130,
+        "gap": 245,
+        "laserTier": 2,
+        "charges": 18,
+        "seed": 481,
+        "descent": 0.95,
+        "drift": 64,
+        "hasDescent": true,
+        "hasDrift": true
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "ice"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "carbon"
+      }
+    },
+    {
+      "operation": "ore-type",
+      "parameters": {
+        "material": "nickel"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "ice"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "carbon"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "nickel"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "ice"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "carbon"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "ice"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "nickel"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "carbon"
+      }
+    },
+    {
+      "operation": "ore-lead",
+      "parameters": {
+        "material": "ice"
+      }
+    },
+    {
+      "operation": "ore-goal",
+      "parameters": {
+        "material": "ice",
+        "quantity": 3
+      }
+    },
+    {
+      "operation": "ore-goal",
+      "parameters": {
+        "material": "carbon",
+        "quantity": 2
+      }
+    },
+    {
+      "operation": "return-haul",
+      "parameters": {}
+    }
+  ]
+}

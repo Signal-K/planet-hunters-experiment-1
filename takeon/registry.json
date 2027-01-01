@@ -1,0 +1,184 @@
+{
+  "gameId": "landnam",
+  "version": "1",
+  "moduleRevision": "14aabf651d4fb36deec28a0542acda6fb829f2aa",
+  "templates": {
+    "mining-field": {
+      "params": {},
+      "cameras": [
+        "arcade-side"
+      ],
+      "styles": [
+        "landnam-painted"
+      ],
+      "allowedActions": [
+        "configure-mining",
+        "ore-type",
+        "ore-lead",
+        "ore-goal",
+        "return-haul"
+      ],
+      "allowedObjects": [],
+      "view": "surface"
+    }
+  },
+  "objects": {},
+  "actions": {
+    "configure-mining": {
+      "rocket": {
+        "kind": "enum",
+        "min": 0,
+        "max": 0,
+        "choices": [
+          "explorer",
+          "surveyor",
+          "prospector"
+        ]
+      },
+      "palette": {
+        "kind": "enum",
+        "min": 0,
+        "max": 0,
+        "choices": [
+          "bennu",
+          "icy-moon",
+          "mars",
+          "metal",
+          "stony"
+        ]
+      },
+      "terrain": {
+        "kind": "enum",
+        "min": 0,
+        "max": 0,
+        "choices": [
+          "Crater plain",
+          "Dark rubble",
+          "Dunes",
+          "Ice ridges",
+          "Rocky crater",
+          "Rust plains"
+        ]
+      },
+      "speed": {
+        "kind": "integer",
+        "min": 10,
+        "max": 75,
+        "choices": null
+      },
+      "steering": {
+        "kind": "integer",
+        "min": 50,
+        "max": 140,
+        "choices": null
+      },
+      "gap": {
+        "kind": "integer",
+        "min": 110,
+        "max": 300,
+        "choices": null
+      },
+      "laserTier": {
+        "kind": "integer",
+        "min": 1,
+        "max": 3,
+        "choices": null
+      },
+      "charges": {
+        "kind": "integer",
+        "min": 5,
+        "max": 40,
+        "choices": null
+      },
+      "seed": {
+        "kind": "integer",
+        "min": 1,
+        "max": 9999,
+        "choices": null
+      },
+      "descent": {
+        "kind": "number",
+        "min": 0,
+        "max": 1,
+        "choices": null
+      },
+      "hasDescent": {
+        "kind": "boolean",
+        "min": 0,
+        "max": 0,
+        "choices": null
+      },
+      "drift": {
+        "kind": "integer",
+        "min": -100,
+        "max": 100,
+        "choices": null
+      },
+      "hasDrift": {
+        "kind": "boolean",
+        "min": 0,
+        "max": 0,
+        "choices": null
+      }
+    },
+    "ore-type": {
+      "material": {
+        "kind": "enum",
+        "min": 0,
+        "max": 0,
+        "choices": [
+          "aluminium",
+          "carbon",
+          "cobalt",
+          "copper",
+          "ice",
+          "iron",
+          "nickel",
+          "silicon"
+        ]
+      }
+    },
+    "ore-lead": {
+      "material": {
+        "kind": "enum",
+        "min": 0,
+        "max": 0,
+        "choices": [
+          "aluminium",
+          "carbon",
+          "cobalt",
+          "copper",
+          "ice",
+          "iron",
+          "nickel",
+          "silicon"
+        ]
+      }
+    },
+    "ore-goal": {
+      "material": {
+        "kind": "enum",
+        "min": 0,
+        "max": 0,
+        "choices": [
+          "aluminium",
+          "carbon",
+          "cobalt",
+          "copper",
+          "ice",
+          "iron",
+          "nickel",
+          "silicon"
+        ]
+      },
+      "quantity": {
+        "kind": "integer",
+        "min": 1,
+        "max": 20,
+        "choices": null
+      }
+    },
+    "return-haul": {}
+  },
+  "scienceDatasets": null
+}

@@ -1,0 +1,9 @@
+{
+  "id": "mars-mining",
+  "template": "mining-field",
+  "siteId": "sol.mars.elysium",
+  "camera": "arcade-side",
+  "style": "landnam-painted",
+  "parameters": {},
+  "objects": []
+}

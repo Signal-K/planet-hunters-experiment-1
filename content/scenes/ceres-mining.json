@@ -1,0 +1,9 @@
+{
+  "id": "ceres-mining",
+  "template": "mining-field",
+  "siteId": "sol.ceres.occator",
+  "camera": "arcade-side",
+  "style": "landnam-painted",
+  "parameters": {},
+  "objects": []
+}

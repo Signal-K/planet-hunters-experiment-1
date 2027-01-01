@@ -1,0 +1,38 @@
+{
+  "lunar-first-haul": {
+    "title": "First haul",
+    "destination": "Moon",
+    "world": "moon",
+    "brief": "Move above Fe. Hold Fire and release when full."
+  },
+  "lunar-silicates": {
+    "title": "Crater silicates",
+    "destination": "Moon",
+    "world": "moon",
+    "brief": "Descend to reach deeper Si and Fe seams. Hold Fire and release when full."
+  },
+  "mars-iron": {
+    "title": "Iron plains",
+    "destination": "Mars",
+    "world": "mars",
+    "brief": "Drift pushes the ship right. Steer left to stay in the mining lane, then mine Fe and Cu."
+  },
+  "mars-metals": {
+    "title": "Deep metals",
+    "destination": "Mars",
+    "world": "mars",
+    "brief": "Match the mining lane and descend for deeper Co. Collect Fe and Co."
+  },
+  "ceres-carbon": {
+    "title": "Carbon crust",
+    "destination": "Ceres",
+    "world": "ceres",
+    "brief": "Drift pushes left. Steer right to stay in the lane, then catch C and ice."
+  },
+  "ceres-ice": {
+    "title": "Ice ridges",
+    "destination": "Ceres",
+    "world": "ceres",
+    "brief": "Counter the fast right drift. Descend to reach ice and carbon."
+  }
+}

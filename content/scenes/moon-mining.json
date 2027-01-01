@@ -1,0 +1,9 @@
+{
+  "id": "moon-mining",
+  "template": "mining-field",
+  "siteId": "sol.moon.mare-imbrium",
+  "camera": "arcade-side",
+  "style": "landnam-painted",
+  "parameters": {},
+  "objects": []
+}
