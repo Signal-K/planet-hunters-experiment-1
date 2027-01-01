@@ -1,0 +1,39 @@
+{
+  "scope": "standalone guest review only; no production route or account writes",
+  "activeDocuments": {
+    "/onboarding/": "one physical Earth launchpad, starter mission, Explorer preparation, fuel, launch",
+    "/game/arcade-review/mining/": "one campaign, mission map, workshop, mining and return, shared post-haul world"
+  },
+  "compatibilityAliases": {
+    "/": "validated guest first-haul gate",
+    "/game/arcade-review/": "validated guest first-haul gate",
+    "/game/arcade-review/world/": "validated guest first-haul gate; no second interactive renderer"
+  },
+  "campaignIds": ["lunar-first-haul", "lunar-silicates", "mars-iron", "mars-metals", "ceres-carbon", "ceres-ice"],
+  "retiredFromGuestExport": [
+    "duplicate direct world chunk 0kjmqxk0kxtgk.js",
+    "obsolete Earth surface scene packet",
+    "prototype transport packet",
+    "orphan client contract catalog and client generation",
+    "orphan legacy scene registry and Saturn subject preload list",
+    "old broad target catalog"
+  ],
+  "parkedNotInGuestRouteManifest": [
+    "client contracts and idle rover orders", "market and refinery", "Academy and crew", "multi-leg deliveries and local logistics",
+    "old construction and duplicate Earth base", "legacy telescope/TESS/asteroid/Saturn/radio/probe/weekly research",
+    "community site", "old meteor-catch/relay practice and outpost prototypes", "outer system and galaxy"
+  ],
+  "historicalSource": {
+    "main": "521b31ba775586a176caa7553fb7315511f63bce",
+    "cycle12": "9f325775f76dabd01fcb68b9779c5bcd11fbe4a2",
+    "arcadePractice": "9eca0d6e941def1fe39eaa0563250af6220b42e6",
+    "olderSimplificationTag": "pre-simplification-cycle11"
+  },
+  "preserve": [
+    "web/lib/game-state.ts", "web/lib/game-state-storage.ts", "web/lib/game-state-sync.ts", "web/lib/save-migrations.ts",
+    "web/lib/legacy-progress.ts", "web/lib/systems/MissionRunLifecycle.ts", "web/lib/systems/RunRecovery.ts",
+    "web/lib/systems/DeliverySystem.ts", "web/lib/systems/HomeDeliverySystem.ts", "web/lib/game-screens.ts",
+    "native/", "shared/", "pocketbase/", "authenticated legacy routes and data"
+  ],
+  "accountBoundary": "Guest only: landnam.arcade.mining-campaign.v2 plus existing guest onboarding keys. Never read or transfer account-scoped game states, mission_runs, science or shared backend ledgers. A separate invited account migration and server authorization proof is mandatory before replacing production."
+}
