@@ -1,3 +1,5 @@
+> Current installed archives: engine 0.2.9; flight-engine alias 0.2.5; Pixi 0.2.5. The older versions discussed below are historical. Their exact archive bytes remain on `archive/pre-jan1-arcade-source-521b31ba` (commit `521b31ba775586a176caa7553fb7315511f63bce`). Only paths referenced by package.json and package-lock.json are kept in this checkout.
+
 # Landnam's Takeon engine package
 
 `takeon-engine-0.2.7.tgz` is the vendored upstream package with local
