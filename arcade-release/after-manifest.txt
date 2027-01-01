@@ -92,7 +92,7 @@ c83f043e9f742471b4cb4dfedcf7ba70507cfd284e5a1134360ecf5722eb9343  ./fonts/Turret
 425b618d5639975b09ec16031453913eacb434377ef6beb57ba080e4b0ae8609  ./fonts/TurretRoad-Medium.woff2
 2d12c123675cf5e4123afa83a411ac46a2675fc6e8af44c898f7e8523857e30c  ./fonts/TurretRoad-Regular.woff2
 ec6a078d828fb4f7c6d0cff6aeb0c7290c1f292a5d6872055894b24e8839ab4a  ./game/arcade-review/index.html
-5b75b14c3f5f5a765f060c89628cb108ac25eea1ee43286f1cc1a933bbeeedd5  ./game/arcade-review/mining/index.html
+05654f83370a3d0f73bc972336b134a0262671bd38e277ac1be9e5f54b576737  ./game/arcade-review/mining/index.html
 ec6a078d828fb4f7c6d0cff6aeb0c7290c1f292a5d6872055894b24e8839ab4a  ./game/arcade-review/world/index.html
 fdafa13a76c0d5e90d8d485940e3dab4907cd642fd9839e53c90f882ac7cf4e8  ./game/assets/base/layers/cloud.png
 67518364bec8272686963a26bfaea28135b8dda9f1578b1304a6d99730f284a1  ./game/assets/laser/beam.png
@@ -129,7 +129,7 @@ ec6a078d828fb4f7c6d0cff6aeb0c7290c1f292a5d6872055894b24e8839ab4a  ./index.html
 7ff305d517b1d4861317b24455a1e8427f6897aaad5962be3e577cfb76be7023  ./manifest.webmanifest
 494d4b72445cbcd805b5c70bdfe76545993571d581889194fc375472390028f0  ./mission-ui/explorer/landscape.png
 b74f0b7f881959eea17ef48c1cbc17e8429d86b5fe18059ecd45e14da6f2b121  ./mission-ui/explorer/portrait.png
-793c8a477a7928648a6419a14be8a1ee24af292d71db013468019e44dac293fa  ./mission-ui/first-guide.css
+786e65da219abff8913774463a57798008466abdecdbd9882a25567a2a8636f8  ./mission-ui/first-guide.css
 cfcdbdac28c4f55b4ef6dba6adda3c8785669053df6637442c7fe27ab1ec9f79  ./mission-ui/pad-preview.js
 5474011a02b37c217663997cf9dc7bc7044d567120d871b8d8fc390cc452dca2  ./mission-ui/parts/capacitor.svg
 8e721afa48caf5b970d88326b6166b69a5cde82a8d4adb91ac62a3972f0cdb33  ./mission-ui/parts/drill.svg
@@ -138,7 +138,8 @@ c9f583cae34b231e223f166c8a2c3420bf33d9aea0424423a2d84255c3141db7  ./mission-ui/p
 edc98c6fe711ead3a5635c63baea7b61c0a98d355cd385b25f8e1ed76aae0c55  ./mission-ui/planets/planet-earth.png
 12888e07293b8bb5156a0cedc0764a2cf48b92dc21a6c8813caa441c34b80d38  ./mission-ui/planets/planet-mars.png
 dc9355835a49ef728fc638ecc31d2deecc5b01d4863be7ec81dfd8e921549f16  ./mission-ui/planets/planet-moon.png
-fc3aaafc5b4639cc36832232cac92f8e3b15a33c619d380ef043842ce6745510  ./mission-ui/sequence.css
+9833cc24d49d1482f7b4e2865e78acd2fd24f50ebbc7f274d6d6b1d8e23bc1f1  ./mission-ui/sequence.css
+1e77bfb87e8ce7a2f20e95cb81f30f4fd89299ff106ba52244c332897e5cf208  ./mission-ui/theme.css
 419d52ffc8c2e3b6ede0f1d947e1335aaf45252946913f440b5d4bcb2b7cbd25  ./onboarding/assets/light-upper-right.png
 0ad479ad54715ebeb551d877707535ee54422f2a245a4c485f497d939e905e15  ./onboarding/assets/starter-launcher-right.png
 28171c1ca1672322f795274d7f9e1360de15930793db1b74a8c44047fd96d157  ./onboarding/assets/starter-launcher-up.png
@@ -152,7 +153,7 @@ e357857868fbacb573c166bf23565a17ffb860cf10020f8f972c099e43960ac4  ./onboarding/f
 a26ce0a6ae1e924eb6a5f8ea60e6eb2b957f829849a8196698e3482d96782a61  ./onboarding/fuel-path.js
 e12bf3367fd536708795f8a8a03b220e034385081997f3db5315ee06db6f426c  ./onboarding/fuel-visual.d.ts
 135851aa96003573722a463861138505703f7784c4e5684ffe366d18d6777575  ./onboarding/fuel-visual.js
-ca151161a64722a2e7ab01371a13c28ab2fb762bfe92c42f0b09dac27e20f920  ./onboarding/index.html
+ecc7df9faeb3870026a688b92dcf7f42598d9e65dcc1cc0a5a8f36854fb61c1b  ./onboarding/index.html
 b10f8639a3e2c31b9be67475dc81df2b25e0b2deda0e676986307999e7027dae  ./onboarding/placement.d.ts
 5c748cecdb1361717a09d61a413f99e96dee8342e99115f99f4b4a5e0d8b0f37  ./onboarding/placement.js
 181a532d1f3a15fca61a5f3d6ab31798aaa624c7ecd01c3a850a4946664eda33  ./onboarding/renderer.js

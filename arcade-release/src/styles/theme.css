@@ -1,0 +1,23 @@
+/* Exact approved C/D theme tokens. Scope to the two instrument roots only. */
+:where(.seq-shell,.first-guide) {
+  --ln-arcade-panel: #c9dce0;
+  --ln-arcade-button-face: #e5eeed;
+  --ln-arcade-frame: #588999;
+  --ln-arcade-ink: #17394c;
+  --ln-arcade-muted: #52707a;
+  --ln-arcade-selected: #b3ddc5;
+  --ln-arcade-active: #276e65;
+  --ln-arcade-shadow: #274656;
+  --ln-arcade-button-shadow: #436a79;
+  --ln-arcade-button-highlight: #f6ffffb0;
+  --ln-arcade-light-off: #a7bec5;
+  --ln-arcade-light-border: #688a99;
+  --ln-arcade-light-on: #70c6a8;
+  --ln-arcade-light-on-border: #32766d;
+  --ln-arcade-focus: #66c7b0;
+  --ln-arcade-blueprint-ink: #244b50;
+  --ln-arcade-blueprint-bg: #355d70;
+  --ln-arcade-blueprint-edge: #739b97;
+  --ln-arcade-instrument-slot: #729c8e;
+  --ln-arcade-instrument-ready: #d6e8da;
+}

@@ -65,6 +65,21 @@ def build(base,dst):
     manifest['start_url']='/game/arcade-review/'
     manifest['description']='A local arcade review: construct your launchpad, prepare the Explorer, mine ore and unlock the next mission. No account or live rewards.'
     p.write_text(json.dumps(manifest,indent=2)+'\n')
+    # Authored style sources: shared exact approved theme, separate layout
+    # modules, original inline construction styles compiled into same cascade.
+    styles=HERE/'src/styles'
+    for name in ('theme.css','sequence.css','first-guide.css'):
+        shutil.copyfile(styles/name,dst/'mission-ui'/name)
+    for page,css in ((dst/'onboarding/index.html','first-guide.css'),(mining,'sequence.css')):
+        html=page.read_text()
+        href=f'href="/mission-ui/{css}"'
+        assert html.count(href)==1
+        html=re.sub(r'(<link[^>]*'+re.escape(href)+r'[^>]*>)',r'<link rel="stylesheet" href="/mission-ui/theme.css">\1',html,count=1)
+        if css=='first-guide.css':
+            blocks=iter(('onboarding-base.css','onboarding-state.css'))
+            html,count=re.subn(r'<style>.*?</style>',lambda _: '<style>'+(styles/next(blocks)).read_text()+'</style>',html,flags=re.S)
+            assert count==2
+        page.write_text(html)
     # Restrict actual routable HTML pages to the three compatibility entry
     # aliases, guided construction and single interactive campaign document.
     allowed={'index.html','game/arcade-review/index.html','game/arcade-review/world/index.html','game/arcade-review/mining/index.html','onboarding/index.html'}
