@@ -15,24 +15,24 @@
     "title": "Iron plains",
     "destination": "Mars",
     "world": "mars",
-    "brief": "Drift pushes the ship right. Steer left to stay in the mining lane, then mine Fe and Cu."
+    "brief": "Counter crosswind, line up Fe and Cu, then hold Fire and release when full."
   },
   "mars-metals": {
     "title": "Deep metals",
     "destination": "Mars",
     "world": "mars",
-    "brief": "Match the mining lane and descend for deeper Co. Collect Fe and Co."
+    "brief": "Steer through stronger gusts and descend for deep Fe and Co seams."
   },
   "ceres-carbon": {
     "title": "Carbon crust",
     "destination": "Ceres",
     "world": "ceres",
-    "brief": "Drift pushes left. Steer right to stay in the lane, then catch C and ice."
+    "brief": "Counter leftward drift, dodge falling rubble, and collect C and ice."
   },
   "ceres-ice": {
     "title": "Ice ridges",
     "destination": "Ceres",
     "world": "ceres",
-    "brief": "Counter the fast right drift. Descend to reach ice and carbon."
+    "brief": "Watch the falling ice and rightward drift; descend for deep ice and carbon."
   }
 }

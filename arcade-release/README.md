@@ -34,3 +34,17 @@ Six real game-owned JSON files (one per existing mission) feed the exact guest b
 This branch is an isolated authoring review, never the active review or production. Keep guest storage isolated during tests because editing goals/charges can invalidate previous guest receipts. Before any later production rollout, version mission goals/receipts and rehearse migrations.
 
 To run the shared Go authoring validator against the exact game-owned project, check out TakeOn at the source revision pinned in `project.takeon.json`, then run `python arcade-release/validate-takeon.py /path/to/takeon` from the game repo. The module contract digest is checked before compiling its native validator; the Landnám compiler additionally checks game-specific constraints. No TakeOn source is copied into the game.
+
+## Separate Jan 1 arcade-variety review
+This review extends the tested TakeOn level editor pilot; do not merge/deploy it directly to production. All six existing game-owned Level/Action JSONs and three scene descriptors remain unchanged. Their `configure-mining` actions already carry terrain, palette, rocket, seed, speed, steering, gap, descent, drift, laser tier and charge budget; the shared sector runtime now consumes these for *all* six fields. The first two lunar fields retain the approved art and layout. Mars uses lower rust plains and wider dune ridges, actual Surveyor/Prospector sprites, continuous crosswind, and a telegraphed lateral dust gust. Ceres uses darker, fractured carbon crust and higher icy ridges, signed drift and more frequent falling rubble/ice. Same header, d-pad, charge button, settlement and campaign controls throughout. The underlying approved texture is rendered to landscape-specific profiles and restrained surface colours; no background composite contains the craft or hazards. The previous fallback remains recoverable in the pinned vendor export; it is no longer a reachable mining renderer on this isolated build. No extra worlds, routes, modes, accounts or economy systems.
+
+Actual requirements/IDs/order/unlock rules, equipment, charge budgets, receipts and save key remain unchanged. Four human-facing field briefs are updated to describe the actual crosswind/debris rather than the old lane renderer. Hard settings keep their original extra ore, narrower alignment window, deeper seams and harder pace. The bounded deposit allocator preserves the ordered lead when possible and ensures the required material does not disappear beyond the last reachable seam.
+
+Build with the same frozen input as above. Run from repo root:
+```
+python arcade-release/build.py /path/to/landnam-first-haul-review.zip /tmp/landnam-variety-out
+node arcade-release/tests/field-variants.mjs /tmp/landnam-variety-out
+node arcade-release/tests/model.mjs /path/to/landnam-first-haul-review.zip
+node arcade-release/tests/authoring.mjs
+```
+Serve the isolated output, set BASE to that loopback address, and run `python arcade-release/tests/journey.py phone landscape`. For an actual harder journey, set `HARD_AT=2,5` before running the same fresh-entry test. It selects Hard + ore through the real mission briefing and waits for naturally scheduled visual hazards rather than inserting or accelerating them. All test actions use genuine user inputs, never seeded progress or receipts. Neither test visits a production domain.

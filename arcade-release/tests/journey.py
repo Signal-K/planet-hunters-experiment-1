@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import time,os,json,sys,re
 ROOT=Path(__file__).resolve().parent.parent
-E=ROOT/'evidence';E.mkdir(exist_ok=True)
+HARD_AT={int(x) for x in os.getenv('HARD_AT','').split(',') if x};E=ROOT/('evidence-hard' if HARD_AT else 'evidence');E.mkdir(exist_ok=True)
 BASE=os.getenv('BASE','http://127.0.0.1:8757')
 MODES=[('phone',390,844),('landscape',844,390)]
 if len(sys.argv)>1:MODES=[m for m in MODES if m[0] in sys.argv[1:]]
@@ -42,27 +42,37 @@ with sync_playwright() as pw:
   p.get_by_role('heading',name='Try again').wait_for(timeout=15000)
   assert receipts()==[],receipts();shot('failed-no-reward');tap('Retry');ready();print(label,'failed attempt and retry actual',flush=True)
   def mine(i):
-   moon=i<2
-   for j in range(480):
+   host=p.locator('.sector-runtime')
+   # Inspect the real displayed scene, field identity, ready cue and direction;
+   # every move and every charge is ordinary player input.
+   assert host.get_attribute('data-field')==['lunar','lunar','dust','dust','rubble','ice'][i]
+   shot(f'mission-{i}-field')
+   if HARD_AT and i in HARD_AT:
+    # Wait for a naturally scheduled warning, never inject a hazard.
+    p.locator('.sector-hazard-warning').wait_for(state='visible',timeout=20000);shot(f'mission-{i}-hazard')
+    assert host.get_attribute('data-meteors')!='0'
+   for j in range(650):
     if button('Return haul').count():break
     if p.get_by_role('heading',name='Try again').count():raise RuntimeError('charges depleted unexpectedly')
-    if moon:
-     cue=p.locator('.sector-runtime').get_attribute('data-cue')
-     if cue=='ready':
-      p.keyboard.down('Space');p.wait_for_function("Number(document.querySelector('[data-testid=fire-laser-btn]').dataset.chargePct)>=100");p.keyboard.up('Space');p.wait_for_timeout(100)
-     else:p.get_by_test_id('mining-dpad-'+('down' if cue=='descend' else 'right')).tap();p.wait_for_timeout(65)
+    cue=host.get_attribute('data-cue')
+    if cue=='ready':
+     p.keyboard.down('Space');p.wait_for_function("Number(document.querySelector('[data-testid=fire-laser-btn]').dataset.chargePct)>=100")
+     # If a gust moved the ship during charge, keep holding and use the visible
+     # alignment arrow to recenter before releasing.
+     for k in range(10):
+      if host.get_attribute('data-cue')=='ready':break
+      direction='down' if host.get_attribute('data-cue')=='descend' else host.get_attribute('data-direction')
+      p.get_by_test_id('mining-dpad-'+direction).tap();p.wait_for_timeout(60)
+     p.keyboard.up('Space');p.wait_for_timeout(100)
     else:
-     fire=p.get_by_test_id('fire-laser-btn'); text=p.locator('.laser-hud').inner_text()
-     if j%40==0:print(label,'mission',i,'step',j,text[:200],flush=True);shot(f'progress-{i}-{j}')
-     if fire.get_attribute('data-ready') and not fire.is_disabled():
-      box=fire.bounding_box();p.touchscreen.tap(box['x']+box['width']/2,box['y']+box['height']/2);p.wait_for_timeout(100)
-     elif re.search(r'Steer left into lane|Drift · steer left',text,re.I):p.keyboard.down('ArrowLeft');p.wait_for_timeout(180);p.keyboard.up('ArrowLeft')
-     elif re.search(r'Steer right into lane|Drift · steer right',text,re.I):p.keyboard.down('ArrowRight');p.wait_for_timeout(180);p.keyboard.up('ArrowRight')
-     elif 'Hold ↓' in text:p.keyboard.down('ArrowDown');p.wait_for_timeout(180);p.keyboard.up('ArrowDown')
-     else:p.wait_for_timeout(90)
+     direction='down' if cue=='descend' else host.get_attribute('data-direction') or 'right'
+     p.get_by_test_id('mining-dpad-'+direction).tap();p.wait_for_timeout(65)
+    if j%80==0:print(label,'mission',i,j,'cue',cue,'direction',host.get_attribute('data-direction'),'x',host.get_attribute('data-x'),flush=True)
    assert button('Return haul').is_visible(),(i,j,p.locator('.laser-hud').inner_text())
    shot(f'mission-{i}-complete');tap('Return haul');p.get_by_role('heading',name='Haul returned').wait_for(timeout=30000)
    assert len(receipts())==i+1,receipts()
+   assert receipts()[-1]['difficulty']==('hard' if i in HARD_AT else 'normal')
+   if i in HARD_AT: assert receipts()[-1]['cargo']==({2:{'iron':4,'copper':2},5:{'ice':4,'carbon':3}}[i])
    print(label,'actual result',i,receipts()[-1],flush=True);shot(f'mission-{i}-receipt')
   for i in range(6):
    try:mine(i)
@@ -72,6 +82,7 @@ with sync_playwright() as pw:
     tap('Choose next mission' if i==0 else 'Next mission');seq('trail')
     # Next mission selects the unlocked level but a real user still opens it.
     p.get_by_test_id('mining-mission-'+str(i+1)).tap();tap('Open mission');seq('brief')
+    if i+1 in HARD_AT:tap('Hard + ore');assert button('Hard + ore').get_attribute('aria-pressed')=='true'
     tap('Launch');ready()
   assert len(receipts())==6
   p.reload(wait_until='domcontentloaded');seq('trail');assert len(receipts())==6;shot('six-receipts-reloaded')

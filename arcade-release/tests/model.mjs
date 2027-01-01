@@ -12,10 +12,13 @@ runInNewContext('('+src.slice(start,end)+')')({s(entries){for(let i=0;i<entries.
 const compiled=execFileSync('node',[new URL('../compile-levels.mjs',import.meta.url).pathname],{encoding:'utf8'});
 runInNewContext(compiled,{globalThis});
 const model=globalThis.LandnamArcadeCampaign,eq=(a,b)=>assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));
-eq(model.CHAPTERS,old.CHAPTERS);eq(model.MINING_MISSIONS,old.MINING_MISSIONS);eq(model.PARTS,old.PARTS);
+const gameplay=({brief,...m})=>m;
+eq(model.CHAPTERS,old.CHAPTERS);eq(model.MINING_MISSIONS.map(gameplay),old.MINING_MISSIONS.map(gameplay));eq(model.PARTS,old.PARTS);
+eq(model.MINING_MISSIONS.slice(0,2).map(m=>m.brief),old.MINING_MISSIONS.slice(0,2).map(m=>m.brief));
+assert.ok(model.MINING_MISSIONS.slice(2).every(m=>!m.brief.includes('lane')));
 for(let i=0;i<6;i++)for(const difficulty of ['normal','hard'])for(let mask=0;mask<8;mask++){
  const equipment=Object.fromEntries(['capacitor','drill','thruster'].map((key,i)=>[key,!!(mask&(1<<i))]));
- eq(model.missionVariant(model.MINING_MISSIONS[i],difficulty,equipment),old.missionVariant(old.MINING_MISSIONS[i],difficulty,equipment));
+ eq(gameplay(model.missionVariant(model.MINING_MISSIONS[i],difficulty,equipment)),gameplay(old.missionVariant(old.MINING_MISSIONS[i],difficulty,equipment)));
 }
 const store=()=>{const data=new Map([['landnam-game-state-v1:user:legacy','do not touch']]);return {data,
  getItem:key=>data.get(key)??null,setItem:(key,value)=>data.set(key,value)};};
@@ -36,4 +39,4 @@ eq(model.availableMinerals(model.readCampaign(candidate)),old.availableMinerals(
 eq(model.readCampaign(legacy).receipts,old.readCampaign(legacy).receipts);
 assert.equal(candidate.data.get('landnam-game-state-v1:user:legacy'),'do not touch');
 assert.equal(legacy.data.get('landnam-game-state-v1:user:legacy'),'do not touch');
-console.log('PASS: six IDs, three chapters, three part definitions, 96 exact normal/hard equipment variants; fixture old/new decoder parity, no duplicate receipts, gated progression, insufficient cargo rejected, no auth key touched. Fixture tests only; actual UI journey separate.');
+console.log('PASS: six IDs, three chapters, three part definitions, 96 exact normal/hard equipment gameplay variants; only four display briefs revised; fixture old/new decoder parity, no duplicate receipts, gated progression, insufficient cargo rejected, no auth key touched. Fixture tests only; actual UI journey separate.');

@@ -45,7 +45,16 @@ def build(base,dst):
     s=replace_once(s,'t7={explorer:t6.upper.right,surveyor:`'+ '${t5}/workshop/capsule-upper-up.png`,prospector:t3.transferCraft.right}','t7=Object.fromEntries(Object.entries(m.ROCKETS).map(([id,model])=>[id,model.field]))')
     s=replace_once(s,'const craftName=title(m.MINING_MISSIONS[index]?.rocket||"explorer");','const craftKey=m.MINING_MISSIONS[index]?.rocket||"explorer",craftName=m.ROCKETS[craftKey].name;')
     s=replace_once(s,'const craftSrc=({explorer:"/mission-ui/explorer/landscape.png",surveyor:t7.surveyor,prospector:t7.prospector})[craftName.toLowerCase()];','const craftSrc=m.ROCKETS[craftKey].image;')
+    # Shared sector runtime for every existing mining mission. Keep the exact
+    # established HUD, campaign, local save keys and settlement path.
+    s=replace_once(s,'let moon=e.world==="moon",hold=', 'let moon=true,hold=')
+    s=replace_once(s,'D=(0,p.useRef)((e,t,r)=>_(e?{id:e,ready:t,guidance:r}:null))','D=(0,p.useRef)((e,t,r,dir)=>_(e?{id:e,ready:t,guidance:r,dir}:null))')
+    s=replace_once(s,'v?(guided?"Move over iron":"Align "+ig[v.id].sym)', 'v?(guided?"Move over iron":"Align "+ig[v.id].sym+(e.world==="moon"?"":" "+(v.dir==="left"?"←":"→")))')
+    s=replace_once(s,'className:"sector-transit-body moon",children:[(0,u.jsx)("i",{"aria-hidden":true}),(0,u.jsx)("small",{children:"Moon"})]', 'className:"sector-transit-body moon",children:[(0,u.jsx)("i",{"aria-hidden":true}),(0,u.jsx)("small",{children:e.destination})]')
+    s=replace_once(s,'children:"Preparing Moon mining field"', 'children:"Preparing "+e.destination+" mining field"')
+    s=replace_once(s,'alt:"Explorer in transit"','alt:"Mining rocket in transit"')
     p.write_text(s)
+    shutil.copyfile(HERE/'src/sector-mining/runtime.js',dst/'sector-mining/runtime.js')
     # Validated guide gate; no client/personal-auth storage access. Old world
     # route and front door are aliases to one actual document, never a second
     # competing world renderer. Keep query strings for immutable review versions.
