@@ -11,15 +11,20 @@ async function assets(){if(!cache)cache=Promise.all([timeout(fetch(root+'terrain
 // The approved lunar renderer and texture stay intact. No separate scene, physics,
 // economy or progress system is introduced for Mars/Ceres.
 export const FIELD_PROFILES=Object.freeze({
- 'Rust plains': {world:'mars',tone:'#bd846c',shade:'#3e2723',sky:['#1a2630','#69443d','#a27461'],relief:.38,ridge:8,period:220,wind:.54,meteor:7,life:3.2,notice:'Dust gust ahead',kind:'dust',sectors:[['Iron flats','Light crosswind'],['Basalt rise','Shifting gusts'],['Copper beds','Stony seams']]},
- 'Dunes': {world:'mars',tone:'#c5a179',shade:'#534032',sky:['#202b31','#775b4c','#baa17d'],relief:.64,ridge:26,period:310,wind:.67,meteor:6.5,life:3.2,notice:'Dust gust ahead',kind:'dust',sectors:[['Dune sea','Stronger crosswind'],['Cobalt shelf','Deep seams'],['Dune trough','Watch the gusts']]},
- 'Dark rubble': {world:'ceres',tone:'#56616b',shade:'#222c33',sky:['#091019','#14222d','#273845'],relief:1.14,ridge:12,period:120,wind:.58,meteor:4.8,life:2.8,notice:'Rubble falling ahead',kind:'rubble',sectors:[['Carbon crust','Rubble showers'],['Fractured ledge','Rough seams'],['Hollow basin','Exposed ice']]},
- 'Ice ridges': {world:'ceres',tone:'#9ac6d0',shade:'#314c59',sky:['#0b1821','#15303c','#315361'],relief:1.28,ridge:22,period:160,wind:.68,meteor:4.2,life:2.8,notice:'Ice fragments ahead',kind:'ice',sectors:[['Ice ridge','Drift over ice'],['Frozen escarpment','Deep deposits'],['Shadow basin','Falling fragments']]}
+ 'Rust plains': {world:'mars',tone:'#bd846c',shade:'#3e2723',sky:['#1a2630','#69443d','#a27461'],relief:.28,ridge:6,period:650,smooth:36,wind:.54,meteor:7,life:3.2,notice:'Dust gust ahead',kind:'dust',sectors:[['Iron flats','Light crosswind'],['Basalt rise','Shifting gusts'],['Copper beds','Stony seams']]},
+ 'Dunes': {world:'mars',tone:'#c5a179',shade:'#534032',sky:['#202b31','#775b4c','#baa17d'],relief:.37,ridge:10,period:680,smooth:48,wind:.67,meteor:6.5,life:3.2,notice:'Dust gust ahead',kind:'dust',sectors:[['Dune sea','Stronger crosswind'],['Cobalt shelf','Deep seams'],['Dune trough','Watch the gusts']]},
+ 'Dark rubble': {world:'ceres',tone:'#56616b',shade:'#222c33',sky:['#091019','#14222d','#273845'],relief:.36,ridge:7,period:580,smooth:40,wind:.58,meteor:4.8,life:2.8,notice:'Rubble falling ahead',kind:'rubble',sectors:[['Carbon crust','Rubble showers'],['Fractured ledge','Rough seams'],['Hollow basin','Exposed ice']]},
+ 'Ice ridges': {world:'ceres',tone:'#9ac6d0',shade:'#314c59',sky:['#0b1821','#15303c','#315361'],relief:.34,ridge:10,period:720,smooth:48,wind:.68,meteor:4.2,life:2.8,notice:'Ice fragments ahead',kind:'ice',sectors:[['Ice ridge','Drift over ice'],['Frozen escarpment','Deep deposits'],['Shadow basin','Falling fragments']]}
 });
 export function fieldProfile(mission){return FIELD_PROFILES[mission.terrain]??null}
+// Only one transient message at a time. Live hazards always take priority.
+export function notificationPriority(sim,warning,noticeUntil,sectorUntil){return warning?'warning':sim<noticeUntil?'notice':sim<sectorUntil?'sector':null}
 export function fieldScene(scene,mission){
  const field=fieldProfile(mission);if(!field)return scene;
- const profile=scene.profile.map((p,x)=>Math.max(-87,Math.min(66,p*field.relief+Math.sin(x*2*Math.PI/field.period+mission.seed*.031)*field.ridge+Math.sin(x*.008)*6)));
+ // Broader, lower relief: smooth the inherited micro-ridges before adding
+ // a slow local swell. Retain stratified art and collision/ore alignment.
+ const sum=[0];for(const value of scene.profile)sum.push(sum[sum.length-1]+value);
+ const profile=scene.profile.map((_,x)=>{const l=Math.max(0,x-field.smooth),r=Math.min(scene.profile.length,x+field.smooth+1),roll=(sum[r]-sum[l])/(r-l);return roll*field.relief+Math.sin(x*2*Math.PI/field.period+mission.seed*.031)*field.ridge+Math.sin(x*.004)*3});
  return {...scene,profile,sectors:field.sectors.map(([name,cue],i)=>({name,cue,start:1200*i,end:1200*(i+1)}))};
 }
 function makeCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
@@ -73,8 +78,8 @@ export async function mountMining(host,opts,signal){
  const {scene,terrain,ship,oreArt}=await worldAssets(mission,base,original,baseShip,{iron:all[12],silicon:all[13],aluminium:all[14],cobalt:all[15]});if(signal.aborted)return ()=>{};
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const canvas=document.createElement('canvas');canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;';canvas.setAttribute('aria-label','Live mining sector');host.appendChild(canvas);
- const ctx=canvas.getContext('2d'),cue=document.createElement('div');cue.className='sector-entry-cue';cue.setAttribute('role','status');host.appendChild(cue);
- const notice=document.createElement('div');notice.className='sector-hazard-cue';notice.setAttribute('role','status');host.appendChild(notice);
+ const ctx=canvas.getContext('2d'),cue=document.createElement('div');cue.className='sector-entry-cue';cue.setAttribute('role','status');cue.hidden=true;host.appendChild(cue);
+ const notice=document.createElement('div');notice.className='sector-hazard-cue';notice.setAttribute('role','status');notice.hidden=true;host.appendChild(notice);
  const warn=document.createElement('div');warn.className='sector-hazard-warning';warn.setAttribute('role','status');warn.setAttribute('aria-live','polite');warn.hidden=true;host.appendChild(warn);
  const helm=document.createElement('div');helm.className='sector-helm-help';helm.setAttribute('aria-live','polite');helm.textContent='← → travel · ↑ ↓ altitude';host.appendChild(helm);host.dataset.field=field?.kind??'lunar';host.dataset.terrain=mission.terrain;
  const rng=seeded(mission.seed^0x51cb),ores=oreLayout(scene,mission);
@@ -94,8 +99,8 @@ export async function mountMining(host,opts,signal){
   if(!y)y=ground(x)-(mission.descent?110:67)*(h<460?.62:1);
   clampY();
  }
- function showNotice(text,t=sim){notice.textContent=text;notice.classList.add('show');noticeUntil=t+1.6}
- function updateSector(i){sector=i;const a=scene.sectors[i];cue.innerHTML='<strong>'+a.name+'</strong><small>'+a.cue+'</small>';cue.classList.add('show');sectorUntil=sim+2.2;host.dataset.sector=String(i+1)}
+ function showNotice(text,t=sim){notice.textContent=text;noticeUntil=t+1.6}
+ function updateSector(i){sector=i;const a=scene.sectors[i];cue.innerHTML='<strong>'+a.name+'</strong><small>'+a.cue+'</small>';sectorUntil=sim+2.2;host.dataset.sector=String(i+1)}
  function moveHorizontal(nudge){
   if(sim<stunUntil)return;const candidate=Math.max(48,Math.min(scene.width-48,x+nudge));
   // Follow continuous terrain contact instead of rejecting the entire direction at a ridge.
@@ -161,9 +166,9 @@ export async function mountMining(host,opts,signal){
   }
   clampY();
   const targetAngle=dy*face*14*Math.PI/180;angle=reduced?targetAngle:angle+(targetAngle-angle)*Math.min(1,dt*12);
-  camera=Math.max(0,Math.min(scene.width-w,x-w*.27));const i=Math.max(0,Math.min(2,Math.floor(x/1200)));if(i!==sector)updateSector(i);if(sim>sectorUntil)cue.classList.remove('show');if(sim>noticeUntil)notice.classList.remove('show');
+  camera=Math.max(0,Math.min(scene.width-w,x-w*.27));const i=Math.max(0,Math.min(2,Math.floor(x/1200)));if(i!==sector)updateSector(i);
   const wasPaused=sim-dt<stunUntil;stepHazards(dt);if(wasPaused&&sim>=stunUntil){showNotice('Drive recovered · steer again');}
-  const warning=meteors.filter(m=>!m.hit).sort((a,b)=>Math.abs(a.target-x)-Math.abs(b.target-x))[0];warn.hidden=!warning; if(warning){const seconds=Math.max(1,Math.ceil(warning.born+warning.life-sim));const message='⚠ '+(field?.notice??'Meteor ahead')+' · '+seconds+'s · steer clear';if(warn.textContent!==message)warn.textContent=message;}
+  const warning=meteors.filter(m=>!m.hit).sort((a,b)=>Math.abs(a.target-x)-Math.abs(b.target-x))[0];const messagePriority=notificationPriority(sim,warning,noticeUntil,sectorUntil);cue.hidden=messagePriority!=='sector';notice.hidden=messagePriority!=='notice';cue.classList.toggle('show',!cue.hidden);notice.classList.toggle('show',!notice.hidden);warn.hidden=messagePriority!=='warning'; if(warning){const seconds=Math.max(1,Math.ceil(warning.born+warning.life-sim));const message='⚠ '+(field?.notice??'Meteor ahead')+' · '+seconds+'s · steer clear';if(warn.textContent!==message)warn.textContent=message;}
   const target=currentTarget(),status=target?(target.aligned&&!target.within?'descend':target.ready?'ready':'align'):'none',key=(target?.ore.mineral??'')+status+(target?target.ore.x<x?'left':'right':'');
   const dir=target&&target.ore.x<x?'left':'right';
   host.dataset.direction=dir;

@@ -41,8 +41,13 @@ with sync_playwright() as pw:
    p.keyboard.down('Space');p.wait_for_function("Number(document.querySelector('[data-testid=fire-laser-btn]').dataset.chargePct)>=100");p.keyboard.up('Space');p.wait_for_timeout(120)
   p.get_by_role('heading',name='Try again').wait_for(timeout=15000)
   assert receipts()==[],receipts();shot('failed-no-reward');tap('Retry');ready();print(label,'failed attempt and retry actual',flush=True)
+  natural=[]
   def mine(i):
    host=p.locator('.sector-runtime')
+   def check_notifications():
+    active=host.evaluate('''n=>['.sector-entry-cue','.sector-hazard-cue','.sector-hazard-warning'].map(q=>{const e=n.querySelector(q);return {text:e.textContent,shown:!e.hidden&&getComputedStyle(e).opacity!=='0'&&getComputedStyle(e).display!=='none'}})''')
+    assert sum(e['shown'] for e in active)<=1,active
+    return active
    # Inspect the real displayed scene, field identity, ready cue and direction;
    # every move and every charge is ordinary player input.
    assert host.get_attribute('data-field')==['lunar','lunar','dust','dust','rubble','ice'][i]
@@ -52,6 +57,7 @@ with sync_playwright() as pw:
     p.locator('.sector-hazard-warning').wait_for(state='visible',timeout=20000);shot(f'mission-{i}-hazard')
     assert host.get_attribute('data-meteors')!='0'
    for j in range(650):
+    check_notifications()
     if button('Return haul').count():break
     if p.get_by_role('heading',name='Try again').count():raise RuntimeError('charges depleted unexpectedly')
     cue=host.get_attribute('data-cue')
@@ -63,7 +69,11 @@ with sync_playwright() as pw:
       if host.get_attribute('data-cue')=='ready':break
       direction='down' if host.get_attribute('data-cue')=='descend' else host.get_attribute('data-direction')
       p.get_by_test_id('mining-dpad-'+direction).tap();p.wait_for_timeout(60)
-     p.keyboard.up('Space');p.wait_for_timeout(100)
+     prior=int(host.get_attribute('data-collected'));p.keyboard.up('Space');p.wait_for_timeout(100)
+     notices=check_notifications()
+     if int(host.get_attribute('data-collected'))>prior and notices[2]['shown'] and notices[1]['text'].startswith('+'):
+      assert not notices[1]['shown'] and not notices[0]['shown'],notices
+      if i not in natural:shot(f'mission-{i}-hazard-ore-priority');natural.append(i);print(label,'natural ore collected while warning visible',i,notices,flush=True)
     else:
      direction='down' if cue=='descend' else host.get_attribute('data-direction') or 'right'
      p.get_by_test_id('mining-dpad-'+direction).tap();p.wait_for_timeout(65)
@@ -85,6 +95,7 @@ with sync_playwright() as pw:
     if i+1 in HARD_AT:tap('Hard + ore');assert button('Hard + ore').get_attribute('aria-pressed')=='true'
     tap('Launch');ready()
   assert len(receipts())==6
+  if HARD_AT:assert natural,'No natural ore+hazard coincidence observed this run'
   p.reload(wait_until='domcontentloaded');seq('trail');assert len(receipts())==6;shot('six-receipts-reloaded')
   # Legacy alias must reopen same canonical document without changing progress.
   before=receipts();p.goto(BASE+'/game/arcade-review/world/');p.wait_for_url(BASE+'/game/arcade-review/mining/');seq('trail');assert receipts()==before
