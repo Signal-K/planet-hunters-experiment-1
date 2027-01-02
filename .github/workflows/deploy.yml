@@ -29,6 +29,17 @@ jobs:
         working-directory: web
 
     steps:
+      # GitHub expression string comparisons are case-insensitive. Check the
+      # exact ref before building or exposing the deployment credentials.
+      - name: Verify exact production ref
+        working-directory: .
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            jq -e --arg ref "$GITHUB_REF" --arg sha "$GITHUB_SHA" '.deleted == false and .ref == $ref and .after == $sha and .after != "0000000000000000000000000000000000000000"' "$GITHUB_EVENT_PATH" >/dev/null
+          else
+            test "$GITHUB_EVENT_NAME" = workflow_dispatch
+          fi
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -100,6 +111,15 @@ jobs:
       run:
         working-directory: web
     steps:
+      - name: Verify exact staging ref
+        working-directory: .
+        env:
+          LANDNAM_STAGING_BRANCH: ${{ vars.LANDNAM_STAGING_BRANCH || 'cycle/12' }}
+        run: |
+          test "$GITHUB_EVENT_NAME" = push
+          case "$LANDNAM_STAGING_BRANCH" in cycle/*) ;; *) exit 1 ;; esac
+          test "$GITHUB_REF" = "refs/heads/$LANDNAM_STAGING_BRANCH"
+          jq -e --arg ref "$GITHUB_REF" --arg sha "$GITHUB_SHA" '.deleted == false and .ref == $ref and .after == $sha and .after != "0000000000000000000000000000000000000000"' "$GITHUB_EVENT_PATH" >/dev/null
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
