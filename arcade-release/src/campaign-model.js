@@ -16,7 +16,40 @@
     surveyor: Object.freeze({name: 'Surveyor', image: '/art/scenes/arcade/vehicles/workshop/capsule-upper-up.png', field: '/art/scenes/arcade/vehicles/workshop/capsule-upper-up.png'}),
     prospector: Object.freeze({name: 'Prospector', image: '/art/scenes/arcade/vehicles/06-transfer-craft-right.png', field: '/art/scenes/arcade/vehicles/06-transfer-craft-right.png'})
   });
-  const blankCampaign = () => ({receipts: [], owned: [], equipped: {}});
+  const ECONOMY=Object.freeze({opening:1000,construction:{foundation:180,cabinet:120,fuel:200},fuel:[100,120,180,200,260,300],first:[250,400,550,650,800,950],repeat:[150,225,300,350,450,525],parts:{capacitor:650,drill:800,thruster:1100}});
+  const newWallet=()=>({version:1,legacyOwned:[],legacyAttempts:[],placement:{},paid:{},spent:[],voucher:null});
+  const blankCampaign = () => ({receipts: [], owned: [], equipped: {}, wallet:newWallet()});
+  const fee=(index,difficulty,first)=>Math.round((first?ECONOMY.first[index]:ECONOMY.repeat[index])*(difficulty==='hard'?1.2:1));
+  function receiptEarnings(campaign,attempt){
+    const seen=new Set();for(const r of campaign.receipts){const first=!seen.has(r.mission);seen.add(r.mission);if(r.attempt===attempt)return !first&&campaign.wallet.legacyAttempts.includes(attempt)?0:fee(MINING_MISSIONS.findIndex(m=>m.id===r.mission),r.difficulty,first);}
+    return 0;
+  }
+  const balance=campaign=>ECONOMY.opening+campaign.receipts.reduce((n,r)=>n+receiptEarnings(campaign,r.attempt),0)
+    -Object.entries(campaign.wallet.placement).reduce((n,[k,v])=>n+(v==='paid'?ECONOMY.construction[k]:0),0)
+    -Object.entries(campaign.wallet.paid).reduce((n,[k,v])=>n+(v==='paid'?ECONOMY.fuel[MINING_MISSIONS.findIndex(m=>m.id===k)]:0),0)
+    -campaign.wallet.spent.reduce((n,v)=>n+ECONOMY.fuel[MINING_MISSIONS.findIndex(m=>m.id===v.mission)]*(v.payment==='paid'?1:0),0)
+    -campaign.owned.reduce((n,k)=>n+(campaign.wallet.legacyOwned.includes(k)?0:ECONOMY.parts[k]),0);
+  const nextFuelReserve=campaign=>{const i=MINING_MISSIONS.findIndex(m=>!completed(campaign,m.id));return i<0?ECONOMY.fuel[0]:campaign.wallet.paid[MINING_MISSIONS[i].id]?0:ECONOMY.fuel[i]};
+  const fmt=n=>'₣'+n.toLocaleString('en-US');
+  function fuelQuote(campaign,index){
+    const mission=MINING_MISSIONS[index];if(!mission||!missionUnlocked(campaign,index))return {allowed:false,price:0,label:'Locked'};
+    const price=ECONOMY.fuel[index];if(campaign.wallet.paid[mission.id])return {allowed:true,price:0,label:'✓ Fuel ready'};
+    if(balance(campaign)>=price)return {allowed:true,price,label:'Fuel '+fmt(price)};
+    const any=MINING_MISSIONS.some((m,i)=>missionUnlocked(campaign,i)&&(campaign.wallet.paid[m.id]||balance(campaign)>=ECONOMY.fuel[i]));
+    if(!any)return {allowed:true,price:0,voucher:true,label:'Recovery fuel · free'};
+    return {allowed:false,price,label:'Need '+fmt(price)+' fuel'};
+  }
+  function fundMission(storage,index){
+    const c=readCampaign(storage),m=MINING_MISSIONS[index],q=fuelQuote(c,index);if(!q.allowed)return null;
+    if(c.wallet.paid[m.id])return c;
+    c.wallet.paid[m.id]=q.voucher?'voucher':'paid';return writeCampaign(storage,c);
+  }
+  function buyPlacement(storage,key){
+    const c=readCampaign(storage);if(!Object.hasOwn(ECONOMY.construction,key))return null;
+    if(c.wallet.placement[key])return c;
+    if(balance(c)<ECONOMY.construction[key])return null;
+    c.wallet.placement[key]='paid';return writeCampaign(storage,c);
+  }
   const completed = (campaign, id) => campaign.receipts.some(receipt => receipt.mission === id);
   const completedCount = campaign => MINING_MISSIONS.filter(m => completed(campaign, m.id)).length;
   const missionUnlocked = (campaign, index) => index === 0 || !!MINING_MISSIONS[index - 1] && completed(campaign, MINING_MISSIONS[index - 1].id);
@@ -41,13 +74,16 @@
   function availableMinerals(campaign) {
     const stock = {};
     for(const receipt of campaign.receipts)for(const [key,qty] of Object.entries(receipt.cargo))stock[key]=(stock[key]??0)+qty;
-    for(const part of campaign.owned)for(const [key,qty] of Object.entries(PARTS[part].cost))stock[key]=(stock[key]??0)-qty;
+    for(const part of campaign.wallet.legacyOwned)for(const [key,qty] of Object.entries(PARTS[part].cost))stock[key]=(stock[key]??0)-qty;
     return stock;
   }
   function canBuy(campaign, part) {
     if(!Object.hasOwn(PARTS,part)||campaign.owned.includes(part))return false;
-    const stock=availableMinerals(campaign);
-    return Object.entries(PARTS[part].cost).every(([key,qty])=>(stock[key]??0)>=qty);
+    return partUnlocked(campaign,part)&&balance(campaign)-ECONOMY.parts[part]>=nextFuelReserve(campaign);
+  }
+  function partUnlocked(campaign,part){
+    const stock={};for(const r of campaign.receipts)for(const [k,v] of Object.entries(r.cargo))stock[k]=(stock[k]??0)+v;
+    return Object.hasOwn(PARTS,part)&&Object.entries(PARTS[part].cost).every(([key,qty])=>(stock[key]??0)>=qty);
   }
   function readCampaign(storage) {
     try {
@@ -65,7 +101,26 @@
            typeof receipt.completedAt!=='number'||!Number.isFinite(receipt.completedAt))continue;
         attempts.add(receipt.attempt);campaign.receipts.push(receipt);
       }
-      for(const part of Array.isArray(raw?.owned)?raw.owned:[])if(canBuy(campaign,part))campaign.owned.push(part);
+      const w=raw?.wallet;
+      const validWallet=w?.version===1;
+      if(validWallet){
+        campaign.wallet.legacyAttempts=Array.isArray(w.legacyAttempts)?w.legacyAttempts.filter(id=>attempts.has(id)):[];
+        for(const k of Object.keys(ECONOMY.construction))if(['paid','legacy'].includes(w.placement?.[k]))campaign.wallet.placement[k]=w.placement[k];
+        for(const m of MINING_MISSIONS)if(['paid','legacy','voucher'].includes(w.paid?.[m.id]))campaign.wallet.paid[m.id]=w.paid[m.id];
+        const unique=new Set();for(const v of Array.isArray(w.spent)?w.spent:[])if(v&&attempts.has(v.attempt)&&!unique.has(v.attempt)&&['paid','legacy','voucher'].includes(v.payment)&&campaign.receipts.some(r=>r.attempt===v.attempt&&r.mission===v.mission)){unique.add(v.attempt);campaign.wallet.spent.push(v);}
+      }else{
+        campaign.wallet.legacyAttempts=[...attempts];
+        const get=k=>{try{return JSON.parse(storage.getItem(k)||'null')}catch{return null}};
+        const placement=get('landnam.guest.placement.v1'),pad=get('landnam.design.pad-construction.v1'),fuel=get('landnam.design.fuel-visual.v1');
+        const built=campaign.receipts.length||pad?.status==='complete'||storage.getItem('landnam.design.pad-complete')==='yes';
+        for(const k of Object.keys(ECONOMY.construction))if(built||placement?.layout?.[k])campaign.wallet.placement[k]='legacy';
+        if(!campaign.receipts.length&&['complete','filling'].includes(fuel?.status))campaign.wallet.paid[MINING_MISSIONS[0].id]='legacy';
+      }
+      for(const part of Array.isArray(raw?.owned)?raw.owned:[])if(Object.hasOwn(PARTS,part)&&!campaign.owned.includes(part)&&partUnlocked(campaign,part)){
+        // Preserve former mineral debits exactly; newly unlocked parts consume only Francs.
+        if(!validWallet||w.legacyOwned?.includes(part))campaign.wallet.legacyOwned.push(part);
+        campaign.owned.push(part);
+      }
       for(const part of campaign.owned)if(raw?.equipped?.[part]===true)campaign.equipped[part]=true;
       return campaign;
     }catch{return blankCampaign();}
@@ -88,6 +143,10 @@
     if(!['normal','hard'].includes(difficulty)||!attempt||index<0||!missionUnlocked(campaign,index)||
        !validCargo(run,cargo)||!goalFilled(run,cargo)||!Number.isSafeInteger(remainingCharges)||remainingCharges<0||
        remainingCharges>run.charges||Object.values(cargo).reduce((sum,amount)=>sum+amount,0)>run.charges-remainingCharges)return null;
+    const payment=campaign.wallet.paid[mission.id];
+    if(!payment)return null;
+    delete campaign.wallet.paid[mission.id];
+    campaign.wallet.spent.push({attempt,mission:mission.id,payment});
     const saved=writeCampaign(storage,{...campaign,receipts:[...campaign.receipts,{attempt,mission:mission.id,difficulty,
       cargo:{...cargo},charges:remainingCharges,maxCharges:run.charges,completedAt:Date.now()}]});
     return saved?.receipts.some(receipt=>receipt.attempt===attempt)?saved:null;
@@ -100,6 +159,6 @@
   }
   function deterministicRandom(seed){let value=seed>>>0;return()=>(value=Math.imul(1664525,value)+0x3c6ef35f>>>0)/0x100000000;}
   global.LandnamArcadeCampaign=Object.freeze({SAVE_KEY,CHAPTERS,MINING_MISSIONS,PARTS,ROCKETS,blankCampaign,completed,completedCount,
-    missionUnlocked,goalFilled,missionVariant,availableMinerals,canBuy,readCampaign,buyPart,togglePart,settleMining,arcadeLane,arcadeBeamFloor,
+    missionUnlocked,goalFilled,missionVariant,availableMinerals,canBuy,partUnlocked,readCampaign,writeCampaign,buyPart,togglePart,settleMining,ECONOMY,balance,fmt,receiptEarnings,nextFuelReserve,fuelQuote,fundMission,buyPlacement,arcadeLane,arcadeBeamFloor,
     arcadeDriftStep,deterministicRandom});
 })(globalThis);

@@ -2,7 +2,7 @@
 This directory is an independent, reproducible **guest-review source boundary**. It is intentionally not a wholesale React/Swift migration. The previous executor lost the canonical Next source for the actual Jan 1 approved build; the recovered vendor export is immutable, and the source overlay is narrow and reviewable. The real canonical native/web/shared/legacy source is left intact on the main tree. No production or active-review deployment takes place here.
 
 ## Reproduce
-Requires Python 3.10+ and Node 18+. If the immutable source review is still hosted:
+Requires Python 3.10+, Pillow 10+ (`python -m pip install Pillow`), and Node 18+. If the immutable source review is still hosted:
 ```sh
 python fetch_vendor.py /tmp/landnam-frozen-base
 python build.py /tmp/landnam-frozen-base /tmp/landnam-arcade-out
@@ -48,3 +48,6 @@ node arcade-release/tests/model.mjs /path/to/landnam-first-haul-review.zip
 node arcade-release/tests/authoring.mjs
 ```
 Serve the isolated output, set BASE to that loopback address, and run `python arcade-release/tests/journey.py phone landscape`. For an actual harder journey, set `HARD_AT=2,5` before running the same fresh-entry test. It selects Hard + ore through the real mission briefing and waits for naturally scheduled visual hazards rather than inserting or accelerating them. All test actions use genuine user inputs, never seeded progress or receipts. Neither test visits a production domain.
+
+## PWA install icon regression (SSL-1010)
+The build derives full-bleed maskable icons from the existing approved shuttle artwork and validates all declared PNG sizes. Run `python arcade-release/tests/install-icons.py /path/to/output` to verify the normal HTTP manifest and every icon, including the opaque mask-safe region. No gameplay changes.

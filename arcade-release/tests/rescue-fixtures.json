@@ -1,0 +1,187 @@
+{
+  "rescue": {
+    "receipts": [
+      {
+        "attempt": "a",
+        "mission": "lunar-first-haul",
+        "difficulty": "normal",
+        "cargo": {
+          "iron": 2
+        },
+        "charges": 10,
+        "maxCharges": 12,
+        "completedAt": 1798814693281
+      },
+      {
+        "attempt": "b",
+        "mission": "lunar-silicates",
+        "difficulty": "normal",
+        "cargo": {
+          "silicon": 3,
+          "iron": 1
+        },
+        "charges": 9,
+        "maxCharges": 13,
+        "completedAt": 1798814693281
+      },
+      {
+        "attempt": "legacy-repeat-0",
+        "mission": "lunar-first-haul",
+        "difficulty": "normal",
+        "cargo": {
+          "iron": 2
+        },
+        "charges": 10,
+        "maxCharges": 12,
+        "completedAt": 1798814693281
+      },
+      {
+        "attempt": "legacy-repeat-1",
+        "mission": "lunar-first-haul",
+        "difficulty": "normal",
+        "cargo": {
+          "iron": 2
+        },
+        "charges": 10,
+        "maxCharges": 12,
+        "completedAt": 1798814693281
+      }
+    ],
+    "owned": [
+      "capacitor"
+    ],
+    "equipped": {
+      "capacitor": true
+    },
+    "wallet": {
+      "version": 1,
+      "legacyOwned": [],
+      "legacyAttempts": [
+        "legacy-repeat-0",
+        "legacy-repeat-1"
+      ],
+      "placement": {
+        "foundation": "paid",
+        "cabinet": "paid",
+        "fuel": "paid"
+      },
+      "paid": {},
+      "spent": [
+        {
+          "attempt": "a",
+          "mission": "lunar-first-haul",
+          "payment": "paid"
+        },
+        {
+          "attempt": "b",
+          "mission": "lunar-silicates",
+          "payment": "paid"
+        },
+        {
+          "attempt": "legacy-repeat-0",
+          "mission": "lunar-first-haul",
+          "payment": "paid"
+        },
+        {
+          "attempt": "legacy-repeat-1",
+          "mission": "lunar-first-haul",
+          "payment": "paid"
+        }
+      ],
+      "voucher": null
+    }
+  },
+  "legacy": {
+    "receipts": [
+      {
+        "attempt": "first",
+        "mission": "lunar-first-haul",
+        "difficulty": "normal",
+        "cargo": {
+          "iron": 2
+        },
+        "charges": 10,
+        "maxCharges": 12,
+        "completedAt": 1798814693274
+      },
+      {
+        "attempt": "repeat-hard",
+        "mission": "lunar-first-haul",
+        "difficulty": "hard",
+        "cargo": {
+          "iron": 3
+        },
+        "charges": 10,
+        "maxCharges": 13,
+        "completedAt": 1798814693275
+      },
+      {
+        "attempt": "second",
+        "mission": "lunar-silicates",
+        "difficulty": "normal",
+        "cargo": {
+          "silicon": 3,
+          "iron": 1
+        },
+        "charges": 9,
+        "maxCharges": 13,
+        "completedAt": 1798814693275
+      },
+      {
+        "attempt": "m2",
+        "mission": "mars-iron",
+        "difficulty": "hard",
+        "cargo": {
+          "iron": 4,
+          "copper": 2
+        },
+        "charges": 13,
+        "maxCharges": 19,
+        "completedAt": 1798814693277
+      },
+      {
+        "attempt": "m3",
+        "mission": "mars-metals",
+        "difficulty": "hard",
+        "cargo": {
+          "iron": 3,
+          "cobalt": 3
+        },
+        "charges": 15,
+        "maxCharges": 21,
+        "completedAt": 1798814693278
+      },
+      {
+        "attempt": "m4",
+        "mission": "ceres-carbon",
+        "difficulty": "hard",
+        "cargo": {
+          "carbon": 4,
+          "ice": 2
+        },
+        "charges": 16,
+        "maxCharges": 22,
+        "completedAt": 1798814693279
+      },
+      {
+        "attempt": "m5",
+        "mission": "ceres-ice",
+        "difficulty": "hard",
+        "cargo": {
+          "ice": 4,
+          "carbon": 3
+        },
+        "charges": 16,
+        "maxCharges": 23,
+        "completedAt": 1798814693280
+      }
+    ],
+    "owned": [
+      "capacitor"
+    ],
+    "equipped": {
+      "capacitor": true
+    }
+  },
+  "legacyBalance": 5190
+}

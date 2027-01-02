@@ -1,53 +1,658 @@
 /* Guided outpost/Explorer screen. Separate real artwork, labels and controls. */
-.first-guide{--left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));--top:max(48px,env(safe-area-inset-top));--bottom:max(34px,env(safe-area-inset-bottom));position:fixed;inset:0;z-index:40;display:none;grid-template-rows:48px minmax(0,1fr) 192px;gap:8px;padding:var(--top) var(--right) var(--bottom) var(--left);box-sizing:border-box;overflow:hidden;background:var(--ln-arcade-blueprint-bg);color:var(--ln-arcade-blueprint-ink);font:600 13px/1.25 system-ui,sans-serif;touch-action:manipulation}
-body[data-state=first-intro] #first-intro,body[data-state=rocket-type] #rocket-blueprint{display:grid}
-body:is([data-state=first-intro],[data-state=rocket-type])>:is(header,.bottom,.site,.marker,#slots,.placement-tools){visibility:hidden;pointer-events:none}
-body:is([data-state=first-intro],[data-state=rocket-type]) #landnam-review-reset{display:none}
-.first-guide *{box-sizing:border-box;min-width:0}
-.guide-head,.guide-tray{background:var(--ln-arcade-panel);border:2px solid var(--ln-arcade-frame);border-radius:6px;box-shadow:0 3px var(--ln-arcade-shadow);min-width:0;min-height:0}
-.guide-head{display:grid;grid-template-columns:88px minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 8px}
-.guide-head>strong{text-align:center;font-size:14px;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.guide-lights{display:flex;gap:4px;align-items:center;padding-right:4px}.guide-lights i{display:block;width:8px;height:8px;border-radius:50%;background:var(--ln-arcade-light-off);border:1px solid var(--ln-arcade-light-border)}.guide-lights .lit{background:var(--ln-arcade-light-on);border-color:var(--ln-arcade-light-on-border)}
-.guide-button{font:700 12px/1.2 system-ui,sans-serif;color:var(--ln-arcade-ink);border:2px solid var(--ln-arcade-frame);border-radius:5px;background:var(--ln-arcade-button-face);box-shadow:0 2px var(--ln-arcade-button-shadow),inset 0 1px var(--ln-arcade-button-highlight);min-height:36px;padding:5px 8px;cursor:pointer;touch-action:manipulation}
-.guide-button:active{transform:translateY(2px);box-shadow:inset 0 1px var(--ln-arcade-button-shadow)}.guide-button:focus-visible{outline:3px solid var(--ln-arcade-focus);outline-offset:2px}.guide-primary{background:var(--ln-arcade-selected);border-color:var(--ln-arcade-active);font-weight:800}
-.guide-vehicle-art,.guide-intro-art{min-width:0;min-height:0;position:relative;overflow:hidden;border:1px solid var(--ln-arcade-blueprint-edge);border-radius:5px;background:linear-gradient(180deg,#749b9a,#cbdaca)}
-.guide-vehicle-title{position:absolute;top:12px;left:12px;font-size:12px;font-weight:800;color:var(--ln-arcade-blueprint-ink);letter-spacing:.02em}
-.guide-vehicle-art picture{position:absolute;inset:30px 31% 24% 4%;display:block;z-index:2}
-.guide-vehicle-art picture img{display:block;width:100%;height:100%;object-fit:contain}
-.guide-display-shadow{position:absolute;left:18%;width:47%;height:9%;bottom:22%;border-radius:50%;background:#abc7b6;border:2px solid #5a887c;box-shadow:0 6px #6b988b}
-.guide-ready{position:absolute;left:71%;right:12px;top:27%;height:33%;border:1.5px solid #749d8f;border-radius:6px;background:var(--ln-arcade-instrument-ready);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;color:var(--ln-arcade-active)}.guide-ready strong{font-size:10px;color:var(--ln-arcade-blueprint-ink)}.guide-ready b{display:grid;place-items:center;width:23px;height:23px;border:1px solid var(--ln-arcade-active);background:#e4f3e0;border-radius:50%;font-size:13px}.guide-ready span{font-weight:800;font-size:12px}.guide-ready small{font-size:10px;color:var(--ln-arcade-muted)}
-.guide-tools{position:absolute;left:12px;right:12px;bottom:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.guide-capability{position:relative;min-width:0;min-height:74px;padding:6px;border:1.5px solid var(--ln-arcade-instrument-slot);border-radius:5px;background:#d7e8d7;box-shadow:0 2px #486777;color:var(--ln-arcade-blueprint-ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px}.guide-capability svg{width:27px;height:27px}.guide-capability small{color:var(--ln-arcade-muted);font-size:10px}.guide-check{position:absolute;top:6px;right:6px;border:1px solid var(--ln-arcade-active);border-radius:50%;width:13px;height:13px;display:grid;place-items:center;background:#d6f2dc;color:var(--ln-arcade-active);font-size:9px}
-.guide-tray{display:grid;grid-template-rows:minmax(0,1fr) 42px 40px;gap:8px;padding:12px}
-.guide-copy{min-height:0}.guide-copy>strong,.guide-title-row strong{font-size:13px;color:var(--ln-arcade-ink);letter-spacing:.025em}.guide-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.guide-title-row span{font-size:12px;color:var(--ln-arcade-active)}.guide-copy p{font-size:11px;font-weight:500;color:var(--ln-arcade-muted);margin:8px 0 5px;line-height:1.35}.guide-included{font-size:11px;color:var(--ln-arcade-active)}
-.guide-route{display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid #7295a0;border-radius:4px;background:#dce8e6;color:var(--ln-arcade-blueprint-ink);font-size:10px;font-weight:700}.guide-route img{width:24px;height:24px;object-fit:contain}.guide-route i{font-size:18px;font-style:normal;color:var(--ln-arcade-muted)}.guide-ore-route{color:#a77758;font-size:19px}
-.guide-actions{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;min-height:40px}.guide-actions .guide-button{height:40px;min-height:40px}
-.guide-intro-art{background:radial-gradient(ellipse at 50% 40%,#477c8c,#15374e);color:#eff5ef;display:grid;grid-template-rows:1.15fr .75fr 1fr;gap:4px;align-items:center;justify-items:center;padding:16px}
-.guide-intro-art>div{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;height:100%;min-height:0;position:relative;width:100%}
-.guide-intro-art img{object-fit:contain;width:min(50%,140px);height:min(75%,150px)}.guide-intro-art svg{width:50px;height:50px}.guide-intro-art strong{font-size:15px;letter-spacing:.02em}.guide-intro-art span{font-size:26px;transform:rotate(90deg);line-height:1;color:#a2ddc9}
-.intro-tray{grid-template-rows:minmax(0,1fr) 40px}.intro-tray .guide-copy{align-self:center}.intro-tray .guide-copy>strong{font-size:17px}.intro-tray .guide-copy p{font-size:13px;max-width:100%}
-@media(orientation:landscape){
- .first-guide{--left:max(56px,env(safe-area-inset-left));--right:max(56px,env(safe-area-inset-right));--top:max(12px,env(safe-area-inset-top));--bottom:max(24px,env(safe-area-inset-bottom));grid-template-rows:48px minmax(0,1fr) 102px}
- .guide-intro-art{grid-template-rows:1fr;grid-template-columns:1.1fr .8fr 1.1fr;padding:12px 25px}.guide-intro-art>div{flex-direction:column}.guide-intro-art img{width:min(80%,100px);height:min(70%,100px)}.guide-intro-art span{position:absolute;left:-10px;top:40%;transform:none}.intro-tray{grid-template-rows:1fr;grid-template-columns:minmax(0,1fr) minmax(220px,36%);align-items:center;gap:12px}
- /* Approved landscape C: full-bleed art field; only functional controls retain frames. */
- .blueprint-guide{background:linear-gradient(180deg,#759d9a,#ccdbce);grid-template-rows:48px minmax(0,1fr) 86px;gap:0}
- .blueprint-guide .guide-head,.blueprint-guide .guide-tray{background:none;border:0;box-shadow:none;border-radius:0;padding:0}
- .blueprint-guide .guide-head{grid-template-columns:85px minmax(0,1fr) auto}.blueprint-guide .guide-head>strong{font-size:16px}.blueprint-guide .guide-lights{padding:0}
- .blueprint-guide .guide-vehicle-art{border:0;border-radius:0;background:none;overflow:visible}.blueprint-guide .guide-vehicle-title{display:none}
- .blueprint-guide .guide-vehicle-art picture{inset:0 10% 7% 4%}.blueprint-guide .guide-display-shadow{left:10%;width:73%;height:13%;bottom:4%;border:0;box-shadow:0 5px #7fa499;background:#bbcfbd}
- .blueprint-guide .guide-ready{left:auto;right:0;top:8%;height:auto;background:none;border:0;gap:3px;align-items:flex-end}.blueprint-guide .guide-ready strong{display:none}.blueprint-guide .guide-ready b{position:absolute;right:43px;top:0;width:17px;height:17px;font-size:11px}.blueprint-guide .guide-ready span{font-size:12px}.blueprint-guide .guide-ready small{font-size:10px}
- .blueprint-guide .guide-tools{left:0;right:54%;bottom:-72px;display:flex;justify-content:space-between;gap:12px;z-index:3}.blueprint-guide .guide-capability{flex-direction:row;justify-content:flex-start;min-height:28px;border:0;background:none;box-shadow:none;padding:0;gap:6px;color:#2d585a}.blueprint-guide .guide-capability svg{width:22px;height:22px}.blueprint-guide .guide-capability small,.blueprint-guide .guide-check{display:none}
- .blueprint-guide .guide-tray{border-top:1px solid #8cafa1;grid-template-columns:minmax(0,1fr) minmax(235px,34%);grid-template-rows:1fr;align-items:end;gap:12px;padding-bottom:2px}
- .blueprint-guide .guide-copy{align-self:start;padding-top:10px}.blueprint-guide .guide-title-row{justify-content:flex-start;gap:18px}.blueprint-guide .guide-title-row strong{font-size:14px;color:var(--ln-arcade-blueprint-ink)}.blueprint-guide .guide-title-row span{font-size:12px;color:#315a54}
- .blueprint-guide .guide-copy p,.blueprint-guide .guide-included,.blueprint-guide .guide-route{display:none}
- .blueprint-guide .guide-actions{grid-template-columns:78px minmax(0,1fr)}
+.first-guide {
+  --left: max(12px,env(safe-area-inset-left));
+  --right: max(12px,env(safe-area-inset-right));
+  --top: max(48px,env(safe-area-inset-top));
+  --bottom: max(34px,env(safe-area-inset-bottom));
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  grid-template-rows: 48px minmax(0,1fr) 192px;
+  gap: 8px;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--ln-arcade-blueprint-bg);
+  color: var(--ln-arcade-blueprint-ink);
+  font: 600 13px/1.25 system-ui,sans-serif;
+  touch-action: manipulation;
 }
-@media(orientation:landscape) and (min-width:1000px){.first-guide{--left:max(24px,env(safe-area-inset-left));--right:max(24px,env(safe-area-inset-right));--top:max(24px,env(safe-area-inset-top));--bottom:max(24px,env(safe-area-inset-bottom))}.blueprint-guide .guide-vehicle-art picture{inset:3% 11% 7% 4%}.guide-intro-art img{width:min(70%,180px);height:min(75%,180px)}}
-@media(orientation:portrait) and (min-width:600px){.first-guide{--left:max(24px,env(safe-area-inset-left));--right:max(24px,env(safe-area-inset-right));--top:max(48px,env(safe-area-inset-top));--bottom:max(34px,env(safe-area-inset-bottom))}}
-@media(orientation:portrait) and (max-height:700px){.first-guide{--top:max(32px,env(safe-area-inset-top));--bottom:max(24px,env(safe-area-inset-bottom));grid-template-rows:44px minmax(0,1fr) 174px}.guide-capability{min-height:59px}.guide-capability svg{width:22px;height:22px}.guide-capability small{font-size:9px}.guide-ready{gap:4px}.guide-vehicle-art picture{inset:25px 31% 26% 5%}.guide-tray{padding:10px;gap:5px;grid-template-rows:minmax(0,1fr) 35px 40px}.intro-tray{grid-template-rows:minmax(0,1fr) 40px}}
-@media(orientation:landscape) and (max-height:370px){.first-guide{--top:max(8px,env(safe-area-inset-top));--bottom:max(14px,env(safe-area-inset-bottom));grid-template-rows:44px minmax(0,1fr) 90px}.blueprint-guide{grid-template-rows:44px minmax(0,1fr) 76px}.blueprint-guide .guide-tools{bottom:-64px}}
-@media(max-width:355px){.guide-head{grid-template-columns:72px minmax(0,1fr) auto;gap:4px}.guide-head>strong{font-size:12px}.guide-lights{gap:2px}.guide-lights i{width:6px;height:6px}.guide-tools{gap:5px}.guide-ready{left:70%;right:7px}.guide-ready small{font-size:9px}.guide-copy p{font-size:10px}}
-@media(prefers-reduced-motion:reduce){.guide-button:active{transform:none}}
+body[data-state=first-intro] #first-intro,body[data-state=rocket-type] #rocket-blueprint {
+  display: grid;
+}
+body:is([data-state=first-intro],[data-state=rocket-type])>:is(header,.bottom,.site,.marker,#slots,.placement-tools) {
+  visibility: hidden;
+  pointer-events: none;
+}
+body:is([data-state=first-intro],[data-state=rocket-type]) #landnam-review-reset {
+  display: none;
+}
+.first-guide * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.guide-head,.guide-tray {
+  background: var(--ln-arcade-panel);
+  border: 2px solid var(--ln-arcade-frame);
+  border-radius: 6px;
+  box-shadow: 0 3px var(--ln-arcade-shadow);
+  min-width: 0;
+  min-height: 0;
+}
+.guide-head {
+  display: grid;
+  grid-template-columns: 88px minmax(0,1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 4px 8px;
+}
+.guide-head>strong {
+  text-align: center;
+  font-size: 14px;
+  letter-spacing: .04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.guide-lights {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding-right: 4px;
+}
+.guide-lights i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ln-arcade-light-off);
+  border: 1px solid var(--ln-arcade-light-border);
+}
+.guide-lights .lit {
+  background: var(--ln-arcade-light-on);
+  border-color: var(--ln-arcade-light-on-border);
+}
+.guide-button {
+  font: 700 12px/1.2 system-ui,sans-serif;
+  color: var(--ln-arcade-ink);
+  border: 2px solid var(--ln-arcade-frame);
+  border-radius: 5px;
+  background: var(--ln-arcade-button-face);
+  box-shadow: 0 2px var(--ln-arcade-button-shadow),inset 0 1px var(--ln-arcade-button-highlight);
+  min-height: 36px;
+  padding: 5px 8px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.guide-button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px var(--ln-arcade-button-shadow);
+}
+.guide-button:focus-visible {
+  outline: 3px solid var(--ln-arcade-focus);
+  outline-offset: 2px;
+}
+.guide-primary {
+  background: var(--ln-arcade-selected);
+  border-color: var(--ln-arcade-active);
+  font-weight: 800;
+}
+.guide-vehicle-art,.guide-intro-art {
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--ln-arcade-blueprint-edge);
+  border-radius: 5px;
+  background: linear-gradient(180deg,#749b9a,#cbdaca);
+}
+.guide-vehicle-title {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ln-arcade-blueprint-ink);
+  letter-spacing: .02em;
+}
+.guide-vehicle-art picture {
+  position: absolute;
+  inset: 30px 31% 24% 4%;
+  display: block;
+  z-index: 2;
+}
+.guide-vehicle-art picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.guide-display-shadow {
+  position: absolute;
+  left: 18%;
+  width: 47%;
+  height: 9%;
+  bottom: 22%;
+  border-radius: 50%;
+  background: #abc7b6;
+  border: 2px solid #5a887c;
+  box-shadow: 0 6px #6b988b;
+}
+.guide-ready {
+  position: absolute;
+  left: 71%;
+  right: 12px;
+  top: 27%;
+  height: 33%;
+  border: 1.5px solid #749d8f;
+  border-radius: 6px;
+  background: var(--ln-arcade-instrument-ready);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: var(--ln-arcade-active);
+}
+.guide-ready strong {
+  font-size: 10px;
+  color: var(--ln-arcade-blueprint-ink);
+}
+.guide-ready b {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1px solid var(--ln-arcade-active);
+  background: #e4f3e0;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.guide-ready span {
+  font-weight: 800;
+  font-size: 12px;
+}
+.guide-ready small {
+  font-size: 10px;
+  color: var(--ln-arcade-muted);
+}
+.guide-tools {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 14px;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 8px;
+}
+.guide-capability {
+  position: relative;
+  min-width: 0;
+  min-height: 74px;
+  padding: 6px;
+  border: 1.5px solid var(--ln-arcade-instrument-slot);
+  border-radius: 5px;
+  background: #d7e8d7;
+  box-shadow: 0 2px #486777;
+  color: var(--ln-arcade-blueprint-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 12px;
+}
+.guide-capability svg {
+  width: 27px;
+  height: 27px;
+}
+.guide-capability small {
+  color: var(--ln-arcade-muted);
+  font-size: 10px;
+}
+.guide-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border: 1px solid var(--ln-arcade-active);
+  border-radius: 50%;
+  width: 13px;
+  height: 13px;
+  display: grid;
+  place-items: center;
+  background: #d6f2dc;
+  color: var(--ln-arcade-active);
+  font-size: 9px;
+}
+.guide-tray {
+  display: grid;
+  grid-template-rows: minmax(0,1fr) 42px 40px;
+  gap: 8px;
+  padding: 12px;
+}
+.guide-copy {
+  min-height: 0;
+}
+.guide-copy>strong,.guide-title-row strong {
+  font-size: 13px;
+  color: var(--ln-arcade-ink);
+  letter-spacing: .025em;
+}
+.guide-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.guide-title-row span {
+  font-size: 12px;
+  color: var(--ln-arcade-active);
+}
+.guide-copy p {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ln-arcade-muted);
+  margin: 8px 0 5px;
+  line-height: 1.35;
+}
+.guide-included {
+  font-size: 11px;
+  color: var(--ln-arcade-active);
+}
+.guide-route {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #7295a0;
+  border-radius: 4px;
+  background: #dce8e6;
+  color: var(--ln-arcade-blueprint-ink);
+  font-size: 10px;
+  font-weight: 700;
+}
+.guide-route img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.guide-route i {
+  font-size: 18px;
+  font-style: normal;
+  color: var(--ln-arcade-muted);
+}
+.guide-ore-route {
+  color: #a77758;
+  font-size: 19px;
+}
+.guide-actions {
+  display: grid;
+  grid-template-columns: 88px minmax(0,1fr);
+  gap: 8px;
+  min-height: 40px;
+}
+.guide-actions .guide-button {
+  height: 40px;
+  min-height: 40px;
+}
+.guide-intro-art {
+  background: radial-gradient(ellipse at 50% 40%,#477c8c,#15374e);
+  color: #eff5ef;
+  display: grid;
+  grid-template-rows: 1.15fr .75fr 1fr;
+  gap: 4px;
+  align-items: center;
+  justify-items: center;
+  padding: 16px;
+}
+.guide-intro-art>div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  width: 100%;
+}
+.guide-intro-art img {
+  object-fit: contain;
+  width: min(50%,140px);
+  height: min(75%,150px);
+}
+.guide-intro-art svg {
+  width: 50px;
+  height: 50px;
+}
+.guide-intro-art strong {
+  font-size: 15px;
+  letter-spacing: .02em;
+}
+.guide-intro-art span {
+  font-size: 26px;
+  transform: rotate(90deg);
+  line-height: 1;
+  color: #a2ddc9;
+}
+.intro-tray {
+  grid-template-rows: minmax(0,1fr) 40px;
+}
+.intro-tray .guide-copy {
+  align-self: center;
+}
+.intro-tray .guide-copy>strong {
+  font-size: 17px;
+}
+.intro-tray .guide-copy p {
+  font-size: 13px;
+  max-width: 100%;
+}
+@media(orientation:landscape) {
+  .first-guide {
+    --left: max(56px,env(safe-area-inset-left));
+    --right: max(56px,env(safe-area-inset-right));
+    --top: max(12px,env(safe-area-inset-top));
+    --bottom: max(24px,env(safe-area-inset-bottom));
+    grid-template-rows: 48px minmax(0,1fr) 102px;
+  }
+  .guide-intro-art {
+    grid-template-rows: 1fr;
+    grid-template-columns: 1.1fr .8fr 1.1fr;
+    padding: 12px 25px;
+  }
+  .guide-intro-art>div {
+    flex-direction: column;
+  }
+  .guide-intro-art img {
+    width: min(80%,100px);
+    height: min(70%,100px);
+  }
+  .guide-intro-art span {
+    position: absolute;
+    left: -10px;
+    top: 40%;
+    transform: none;
+  }
+  .intro-tray {
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0,1fr) minmax(220px,36%);
+    align-items: center;
+    gap: 12px;
+  }
+  /* Approved landscape C: full-bleed art field; only functional controls retain frames. */
+  .blueprint-guide {
+    background: linear-gradient(180deg,#759d9a,#ccdbce);
+    grid-template-rows: 48px minmax(0,1fr) 86px;
+    gap: 0;
+  }
+  .blueprint-guide .guide-head,.blueprint-guide .guide-tray {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+  }
+  .blueprint-guide .guide-head {
+    grid-template-columns: 85px minmax(0,1fr) auto;
+  }
+  .blueprint-guide .guide-head>strong {
+    font-size: 16px;
+  }
+  .blueprint-guide .guide-lights {
+    padding: 0;
+  }
+  .blueprint-guide .guide-vehicle-art {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+  }
+  .blueprint-guide .guide-vehicle-title {
+    display: none;
+  }
+  .blueprint-guide .guide-vehicle-art picture {
+    inset: 0 10% 7% 4%;
+  }
+  .blueprint-guide .guide-display-shadow {
+    left: 10%;
+    width: 73%;
+    height: 13%;
+    bottom: 4%;
+    border: 0;
+    box-shadow: 0 5px #7fa499;
+    background: #bbcfbd;
+  }
+  .blueprint-guide .guide-ready {
+    left: auto;
+    right: 0;
+    top: 8%;
+    height: auto;
+    background: none;
+    border: 0;
+    gap: 3px;
+    align-items: flex-end;
+  }
+  .blueprint-guide .guide-ready strong {
+    display: none;
+  }
+  .blueprint-guide .guide-ready b {
+    position: absolute;
+    right: 43px;
+    top: 0;
+    width: 17px;
+    height: 17px;
+    font-size: 11px;
+  }
+  .blueprint-guide .guide-ready span {
+    font-size: 12px;
+  }
+  .blueprint-guide .guide-ready small {
+    font-size: 10px;
+  }
+  .blueprint-guide .guide-tools {
+    left: 0;
+    right: 54%;
+    bottom: -72px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 3;
+  }
+  .blueprint-guide .guide-capability {
+    flex-direction: row;
+    justify-content: flex-start;
+    min-height: 28px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    gap: 6px;
+    color: #2d585a;
+  }
+  .blueprint-guide .guide-capability svg {
+    width: 22px;
+    height: 22px;
+  }
+  .blueprint-guide .guide-capability small,.blueprint-guide .guide-check {
+    display: none;
+  }
+  .blueprint-guide .guide-tray {
+    border-top: 1px solid #8cafa1;
+    grid-template-columns: minmax(0,1fr) minmax(235px,34%);
+    grid-template-rows: 1fr;
+    align-items: end;
+    gap: 12px;
+    padding-bottom: 2px;
+  }
+  .blueprint-guide .guide-copy {
+    align-self: start;
+    padding-top: 10px;
+  }
+  .blueprint-guide .guide-title-row {
+    justify-content: flex-start;
+    gap: 18px;
+  }
+  .blueprint-guide .guide-title-row strong {
+    font-size: 14px;
+    color: var(--ln-arcade-blueprint-ink);
+  }
+  .blueprint-guide .guide-title-row span {
+    font-size: 12px;
+    color: #315a54;
+  }
+  .blueprint-guide .guide-copy p,.blueprint-guide .guide-included,.blueprint-guide .guide-route {
+    display: none;
+  }
+  .blueprint-guide .guide-actions {
+    grid-template-columns: 78px minmax(0,1fr);
+  }
+}
+@media(orientation:landscape) and (min-width:1000px) {
+  .first-guide {
+    --left: max(24px,env(safe-area-inset-left));
+    --right: max(24px,env(safe-area-inset-right));
+    --top: max(24px,env(safe-area-inset-top));
+    --bottom: max(24px,env(safe-area-inset-bottom));
+  }
+  .blueprint-guide .guide-vehicle-art picture {
+    inset: 3% 11% 7% 4%;
+  }
+  .guide-intro-art img {
+    width: min(70%,180px);
+    height: min(75%,180px);
+  }
+}
+@media(orientation:portrait) and (min-width:600px) {
+  .first-guide {
+    --left: max(24px,env(safe-area-inset-left));
+    --right: max(24px,env(safe-area-inset-right));
+    --top: max(48px,env(safe-area-inset-top));
+    --bottom: max(34px,env(safe-area-inset-bottom));
+  }
+}
+@media(orientation:portrait) and (max-height:700px) {
+  .first-guide {
+    --top: max(32px,env(safe-area-inset-top));
+    --bottom: max(24px,env(safe-area-inset-bottom));
+    grid-template-rows: 44px minmax(0,1fr) 174px;
+  }
+  .guide-capability {
+    min-height: 59px;
+  }
+  .guide-capability svg {
+    width: 22px;
+    height: 22px;
+  }
+  .guide-capability small {
+    font-size: 9px;
+  }
+  .guide-ready {
+    gap: 4px;
+  }
+  .guide-vehicle-art picture {
+    inset: 25px 31% 26% 5%;
+  }
+  .guide-tray {
+    padding: 10px;
+    gap: 5px;
+    grid-template-rows: minmax(0,1fr) 35px 40px;
+  }
+  .intro-tray {
+    grid-template-rows: minmax(0,1fr) 40px;
+  }
+}
+@media(orientation:landscape) and (max-height:370px) {
+  .first-guide {
+    --top: max(8px,env(safe-area-inset-top));
+    --bottom: max(14px,env(safe-area-inset-bottom));
+    grid-template-rows: 44px minmax(0,1fr) 90px;
+  }
+  .blueprint-guide {
+    grid-template-rows: 44px minmax(0,1fr) 76px;
+  }
+  .blueprint-guide .guide-tools {
+    bottom: -64px;
+  }
+}
+@media(max-width:355px) {
+  .guide-head {
+    grid-template-columns: 72px minmax(0,1fr) auto;
+    gap: 4px;
+  }
+  .guide-head>strong {
+    font-size: 12px;
+  }
+  .guide-lights {
+    gap: 2px;
+  }
+  .guide-lights i {
+    width: 6px;
+    height: 6px;
+  }
+  .guide-tools {
+    gap: 5px;
+  }
+  .guide-ready {
+    left: 70%;
+    right: 7px;
+  }
+  .guide-ready small {
+    font-size: 9px;
+  }
+  .guide-copy p {
+    font-size: 10px;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .guide-button:active {
+    transform: none;
+  }
+}
 /* Local review restart must not cover Earth/status badges on narrow screens. */
-@media(orientation:portrait){body>#landnam-review-reset{top:max(82px,calc(env(safe-area-inset-top) + 82px));left:max(16px,env(safe-area-inset-left));transform:none}}
-body>header .badge{min-width:0}body>header .badge:last-child{max-width:62%}body>header .badge:last-child strong,body>header .badge:last-child small{white-space:normal;overflow-wrap:break-word}
+@media(orientation:portrait) {
+  body>#landnam-review-reset {
+    top: max(82px,calc(env(safe-area-inset-top) + 82px));
+    left: max(16px,env(safe-area-inset-left));
+    transform: none;
+  }
+}
+body>header .badge {
+  min-width: 0;
+}
+body>header .badge:last-child {
+  max-width: 62%;
+}
+body>header .badge:last-child strong,body>header .badge:last-child small {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+@media(prefers-reduced-motion:no-preference) {
+  body[data-state=first-intro] #first-intro .guide-intro-art,body[data-state=first-intro] #first-intro .guide-tray {
+    animation: guideEnterIntro 260ms cubic-bezier(.22,.75,.28,1) both;
+  }
+  body[data-state=rocket-type] #rocket-blueprint .guide-vehicle-art,body[data-state=rocket-type] #rocket-blueprint .guide-tray {
+    animation: guideEnterBlueprint 260ms cubic-bezier(.22,.75,.28,1) both;
+  }
+  @keyframes guideEnterIntro {
+    from {
+      opacity: .4;
+      transform: translateX(-12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes guideEnterBlueprint {
+    from {
+      opacity: .4;
+      transform: translateX(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
