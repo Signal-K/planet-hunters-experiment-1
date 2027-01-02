@@ -22,15 +22,21 @@ def api(ctx,session,path,method='get',body=None):
  return fn(API+path,headers={'Authorization':'Bearer '+session['token']},**({'data':body} if body is not None else {}))
 with sync_playwright() as pw:
  exe=os.getenv('PLAYWRIGHT_CHROMIUM_EXECUTABLE')
- b=pw.chromium.launch(**({'executable_path':exe} if exe else {}),args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-proxy-server'])
+ b=pw.chromium.launch(**({'executable_path':exe} if exe else {}),args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-proxy-server','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
  proof={}
  for label,W,H,email in [('phone',390,844,LEGACY),('landscape',844,390,FRESH)]:
   c=b.new_context(viewport={'width':W,'height':H},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='reduce',service_workers='block')
   c.route('**/*',lambda r:r.continue_() if r.request.url.startswith((BASE,API,'data:','blob:','about:')) else r.abort())
-  p=c.new_page(); errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+  p=c.new_page();p.bring_to_front();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
   button=lambda name:p.get_by_role('button',name=name,exact=False)
   def tap(name):button(name).tap(timeout=25000)
-  def stage(s):p.wait_for_function('(s)=>document.body.dataset.state===s',arg=s,timeout=45000)
+  def stage(s):
+   try:p.wait_for_function('(s)=>document.body.dataset.state===s',arg=s,timeout=90000)
+   except Exception:
+    print(label,'stage timeout expected',s,'actual',p.evaluate("document.body.dataset.state"),'HUD',p.locator('body').inner_text()[:900],'error',errors,flush=True)
+    try:p.screenshot(path=str(E/(label+'-stage-timeout.png')),timeout=25000)
+    except Exception:pass
+    raise
   def ready():p.wait_for_function("document.querySelector('.mining-screen')?.dataset.phase==='ready'",timeout=60000)
   def shot(n):p.screenshot(path=str(E/(label+'-'+n+'.png')),timeout=90000)
   p.goto(BASE+'/account-proof/')
@@ -57,8 +63,17 @@ with sync_playwright() as pw:
   # Backend refuses an empty/insufficient proof and forged duplicate deposit IDs.
   for shots in ([0],[0,0],[999,1]):
    r=api(c,s,'/api/landnam/arcade-proof/settle','post',{'attempt':s['attempt'],'shots':shots});assert r.status==400,r.status
-  tap('Build launchpad');stage('placement');tap('foundation right slot');tap('Confirm placement');stage('placement');assert cash()==820
-  tap('cabinet rear slot');tap('Confirm placement');stage('placement');assert cash()==700
+  tap('Build launchpad');stage('placement')
+  # Use the proven ordinary-player input sequence and assert selection before
+  # confirming. A renderer stall remains a failure, with an actionable image.
+  tap('Move to another free slot');assert button('foundation left slot').get_attribute('aria-pressed')=='true'
+  tap('Cancel selection');assert button('Confirm placement').is_disabled()
+  tap('foundation right slot');assert button('foundation right slot').get_attribute('aria-pressed')=='true'
+  shot('foundation-selected');tap('Confirm placement');stage('placement')
+  p.get_by_text('Place the utility cabinet',exact=True).wait_for(timeout=90000)
+  assert cash()==820;print(label,'foundation confirmed and actual cabinet ready',flush=True)
+  tap('cabinet rear slot');assert button('cabinet rear slot').get_attribute('aria-pressed')=='true';shot('cabinet-selected')
+  tap('Confirm placement');stage('placement');assert cash()==700
   tap('fuel right slot');tap('Confirm placement');stage('ready');assert cash()==500
   tap('Your first mission');stage('first-intro');tap('Meet Explorer');stage('rocket-type')
   tap('Deliver rocket');stage('fuel-ready');tap('Fill');stage('ready');assert cash()==400
