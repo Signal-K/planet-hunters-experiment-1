@@ -3,7 +3,8 @@ injected account progress; only a deliberately forged unrelated guest key for
 the negative test. Backend outage uses a real aborted transport."""
 from playwright.sync_api import sync_playwright
 from pathlib import Path
-import json, os, sys
+import json, os, sys, time, re
+from urllib.parse import urlsplit
 BASE='http://127.0.0.1:8757'
 API='http://127.0.0.1:8192'
 E=Path(os.getenv('ARTIFACT_DIR','proof-browser'));E.mkdir(exist_ok=True,parents=True)
@@ -25,9 +26,40 @@ with sync_playwright() as pw:
  b=pw.chromium.launch(**({'executable_path':exe} if exe else {}),args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-proxy-server','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'])
  proof={}
  for label,W,H,email in [('phone',390,844,LEGACY),('landscape',844,390,FRESH)]:
-  c=b.new_context(viewport={'width':W,'height':H},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='reduce',service_workers='block')
-  c.route('**/*',lambda r:r.continue_() if r.request.url.startswith((BASE,API,'data:','blob:','about:')) else r.abort())
-  p=c.new_page();p.bring_to_front();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+  # SwiftShader CI is CPU-bound. Keep genuine phone/landscape CSS viewport and
+  # controls; use 1x raster scale by default (local proof can explicitly use 2x).
+  DPR=float(os.getenv('LANDNAM_PROOF_DPR','1'))
+  c=b.new_context(viewport={'width':W,'height':H},device_scale_factor=DPR,is_mobile=True,has_touch=True,reduced_motion='reduce',service_workers='block')
+  # Block any external HTTP(S) origin, but do not intercept every local asset
+  # with a Python route callback. Navigation now follows browser networking.
+  c.route(re.compile(r'^https?://(?!127\.0\.0\.1:(8757|8192)(?:/|$)).*'),lambda r:r.abort())
+  t0=time.monotonic()
+  def safeurl(url):
+   parsed=urlsplit(url);return parsed.scheme+'://'+parsed.netloc+parsed.path
+  def event(kind,**data):
+   row={'t':round(time.monotonic()-t0,3),'event':kind,**data}
+   with (E/(label+'-navigation.jsonl')).open('a') as stream:stream.write(json.dumps(row)+'\n')
+   if kind in ('launch-before','launch-commit','launch-dom-ready','launch-field-ready','launch-error','pageerror','lifecycle','nav-response','nav-request','nav-failed'):
+    print(label,row,flush=True)
+  c.add_init_script("""(() => {
+    const log=(phase,data={})=>console.log('LANDNAM_PROOF_EVENT '+JSON.stringify({phase,url:location.pathname,ready:document.readyState,...data}));
+    for(const phase of ['DOMContentLoaded','load','pagehide','pageshow','visibilitychange']) addEventListener(phase,e=>{let intent=false;try{intent=!!sessionStorage.getItem('landnam.guest.launch-intent.v1')}catch{}log(phase,{persisted:e.persisted??null,visibility:document.visibilityState,launchIntent:intent})},true);
+    addEventListener('click',e=>{const b=e.target.closest?.('button');if(b&&b.id==='plan')log('launch-click',{text:b.innerText,disabled:b.disabled,keyWasWritten:!!sessionStorage.getItem('landnam.guest.launch-intent.v1')})},true);
+    log('init');
+  })()""")
+  p=c.new_page();p.bring_to_front();errors=[]
+  p.on('pageerror',lambda e:(errors.append(str(e)),event('pageerror',error=str(e)[:300])))
+  p.on('framenavigated',lambda frame:event('frame-committed',url=safeurl(frame.url)) if frame==p.main_frame else None)
+  def log_console(msg):
+   message=msg.text
+   if message.startswith('LANDNAM_PROOF_EVENT '):
+    try:event('lifecycle',**json.loads(message[len('LANDNAM_PROOF_EVENT '):]))
+    except Exception:event('console-invalid')
+   elif msg.type in ('warning','error'):event('console-'+msg.type,text=message[:400])
+  p.on('console',log_console)
+  p.on('request',lambda q:event('nav-request' if q.is_navigation_request() else 'request',url=safeurl(q.url),resource=q.resource_type,method=q.method))
+  p.on('response',lambda r:event('nav-response' if r.request.is_navigation_request() else 'response',url=safeurl(r.url),status=r.status))
+  p.on('requestfailed',lambda q:event('nav-failed' if q.is_navigation_request() else 'request-failed',url=safeurl(q.url),reason=q.failure))
   button=lambda name:p.get_by_role('button',name=name,exact=False)
   def tap(name):button(name).tap(timeout=25000)
   def stage(s):
@@ -77,7 +109,27 @@ with sync_playwright() as pw:
   tap('fuel right slot');tap('Confirm placement');stage('ready');assert cash()==500
   tap('Your first mission');stage('first-intro');tap('Meet Explorer');stage('rocket-type')
   tap('Deliver rocket');stage('fuel-ready');tap('Fill');stage('ready');assert cash()==400
-  tap('Launch to the Moon');p.wait_for_url(BASE+'/game/arcade-review/mining/');ready()
+  # Previous run served mining HTML (200) but never parsed it or requested
+  # any subresources. Separate real click, commit, parsing and field readiness.
+  launch=button('Launch to the Moon')
+  before=launch.evaluate("""b=>({url:location.pathname,ready:document.readyState,bodyState:document.body.dataset.state,button:b.id,text:b.innerText,disabled:b.disabled,hit:document.elementFromPoint(b.getBoundingClientRect().x+b.getBoundingClientRect().width/2,b.getBoundingClientRect().y+b.getBoundingClientRect().height/2)?.closest('button')?.id??null,pad:JSON.parse(localStorage.getItem('landnam.design.pad-construction.v1')||'null')?.status,rocket:JSON.parse(localStorage.getItem('landnam.guest.rocket-preparation.v1')||'null')?.status,fuel:JSON.parse(localStorage.getItem('landnam.design.fuel-visual.v1')||'null')?.status,canvas:[...document.querySelectorAll('canvas')].map(c=>({width:c.width,height:c.height})),history:history.length})""")
+  event('launch-before',**before)
+  assert before['button']==before['hit']=='plan' and not before['disabled'] and before['bodyState']=='ready',before
+  assert before['pad']==before['rocket']==before['fuel']=='complete',before
+  shot('prelaunch-ready')
+  try:
+   launch.tap(timeout=25000,no_wait_after=True)
+   p.wait_for_url(BASE+'/game/arcade-review/mining/',wait_until='commit',timeout=30000)
+   event('launch-commit',url=safeurl(p.url))
+   p.wait_for_load_state('domcontentloaded',timeout=30000)
+   event('launch-dom-ready',url=safeurl(p.url))
+   ready()
+   event('launch-field-ready',url=safeurl(p.url))
+  except Exception as exc:
+   event('launch-error',url=safeurl(p.url),error=str(exc)[:1000],pageErrors=errors)
+   try:p.screenshot(path=str(E/(label+'-launch-error.png')),timeout=10000)
+   except Exception:pass
+   raise
   # Actual deliberate failed run (normal input; never inject completion).
   p.keyboard.down('ArrowUp');p.wait_for_timeout(750);p.keyboard.up('ArrowUp')
   for j in range(16):
