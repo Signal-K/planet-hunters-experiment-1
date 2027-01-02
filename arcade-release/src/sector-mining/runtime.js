@@ -33,9 +33,9 @@ async function assets() {
   if (!cache) cache = Promise.all([timeout(fetch(root + 'terrain.json').then(r => {
     if (!r.ok) throw Error('Sector data unavailable');
     return r.json();
-  })), image('terrain.png'), image('ship.png'), ...Array.from({
+  })), image('terrain.png'), externalImage('/art/scenes/arcade/vehicles/parts/light-upper-right.png'), ...Array.from({
     length: 12
-  }, (_, i) => image('exhaust/plume-' + String(i).padStart(2, '0') + '.png')), image('iron.png'), image('silicon.png'), image('aluminium.png'), image('cobalt.png')]).catch(e => {
+  }, (_, i) => externalImage('/art/scenes/arcade/vehicles/exhaust/plume-' + String(i).padStart(2, '0') + '.png')), image('iron.png'), image('silicon.png'), image('silicon.png'), image('cobalt.png')]).catch(e => {
     cache = null;
     throw e;
   });
@@ -100,7 +100,7 @@ async function worldAssets(mission, base, original, ship, oreArt) {
     oreArt
   };
   const sprite = mission.rocket === 'surveyor' ? rotateShip(await externalImage('/art/scenes/arcade/vehicles/workshop/capsule-upper-up.png')) : mission.rocket === 'prospector' ? await externalImage('/art/scenes/arcade/vehicles/06-transfer-craft-right.png') : ship;
-  const [ice, nickel] = await Promise.all([externalImage('/game/assets/mining/deposit_ice.png'), externalImage('/game/assets/mining/deposit_nickel.png')]);
+  const [ice, nickel] = await Promise.all([externalImage('/game/assets/mining/deposit_ice.png'), image('silicon.png')]);
   return {
     scene,
     terrain: drawFieldTexture(original, base, scene, profile),

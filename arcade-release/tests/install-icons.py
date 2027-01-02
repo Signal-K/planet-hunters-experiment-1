@@ -19,6 +19,11 @@ try:
     with urlopen(base + '/manifest.webmanifest') as response:
         assert response.status == 200
         manifest = json.load(response)
+    # The obsolete physical filename with a query was byte-identical to the
+    # favicon. Ordinary HTTP resolves query variants to the retained file.
+    with urlopen(base + '/favicon.ico') as canonical, urlopen(base + '/favicon.ico?favicon.17mcuqa5xfvkq.ico') as alias:
+        assert canonical.status == alias.status == 200
+        assert canonical.read() == alias.read()
     background = (*ImageColor.getrgb(manifest['background_color']), 255)
     maskable_sizes = set()
     for icon in manifest['icons']:

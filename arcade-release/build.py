@@ -132,6 +132,8 @@ def build(base,dst):
     patch_keyboard(dst,replace_once)
     from cleanup_export import patch as patch_cleanup
     patch_cleanup(dst,replace_once)
+    from asset_cleanup import patch as patch_assets
+    patch_assets(dst,replace_once)
     # Restrict actual routable HTML pages to the three compatibility entry
     # aliases, guided construction and single interactive campaign document.
     allowed={'index.html','game/arcade-review/index.html','game/arcade-review/world/index.html','game/arcade-review/mining/index.html','onboarding/index.html'}

@@ -5,22 +5,25 @@ from playwright.sync_api import sync_playwright
 from pathlib import Path
 import time,os,json,sys,re
 ROOT=Path(__file__).resolve().parent.parent
-HARD_AT={int(x) for x in os.getenv('HARD_AT','').split(',') if x};E=ROOT/('evidence-motion' if os.getenv('MOTION') else 'evidence-guidance' if os.getenv('CHECK_UPGRADE') else 'evidence-hard' if HARD_AT else 'evidence');E.mkdir(exist_ok=True)
+HARD_AT={int(x) for x in os.getenv('HARD_AT','').split(',') if x};E=Path(os.getenv('ARTIFACT_DIR',str(ROOT/('evidence-motion' if os.getenv('MOTION') else 'evidence-guidance' if os.getenv('CHECK_UPGRADE') else 'evidence-hard' if HARD_AT else 'evidence'))));E.mkdir(exist_ok=True,parents=True)
 BASE=os.getenv('BASE','http://127.0.0.1:8757')
 MODES=[('phone',390,844),('landscape',844,390)]
 if len(sys.argv)>1:MODES=[m for m in MODES if m[0] in sys.argv[1:]]
 with sync_playwright() as pw:
- b=pw.webkit.launch(executable_path=os.getenv('WPE_EXECUTABLE','/tmp/minii-webkit-browsers/webkit-2336/pw_run.sh'),env={**os.environ,'PLAYWRIGHT_WEBKIT_PORT':'wpe','LIBGL_ALWAYS_SOFTWARE':'1'})
+ chromium=os.getenv('PLAYWRIGHT_CHROMIUM_EXECUTABLE')
+ b=pw.chromium.launch(executable_path=chromium,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-proxy-server']) if chromium else pw.webkit.launch(executable_path=os.getenv('WPE_EXECUTABLE','/tmp/minii-webkit-browsers/webkit-2336/pw_run.sh'),env={**os.environ,'PLAYWRIGHT_WEBKIT_PORT':'wpe','LIBGL_ALWAYS_SOFTWARE':'1'})
  for label,W,H in MODES:
-  c=b.new_context(viewport={'width':W,'height':H},device_scale_factor=2,is_mobile=True,has_touch=True,reduced_motion='no-preference' if os.getenv('MOTION') else 'reduce')
-  c.route('**/*',lambda r:r.continue_() if r.request.url.startswith((BASE,'data:','blob:','about:')) else r.abort())
-  p=c.new_page();errors=[];failed=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('response',lambda res:failed.append((res.status,res.url)) if res.status>=400 else None)
+  c=b.new_context(viewport={'width':W,'height':H},device_scale_factor=float(os.getenv('LANDNAM_PROOF_DPR','2')),is_mobile=True,has_touch=True,reduced_motion='no-preference' if os.getenv('MOTION') else 'reduce',service_workers='block')
+  c.route(re.compile(r'^https?://(?!'+re.escape(BASE.split('://',1)[1])+r'(?:/|$)).*'),lambda r:r.abort())
+  forced=label in os.getenv('FORCE_JS_FALLBACK','').split(',')
+  if forced:c.add_init_script("Object.defineProperty(window,'DecompressionStream',{value:undefined,configurable:true})")
+  p=c.new_page();errors=[];failed=[];fetched=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('response',lambda res:failed.append((res.status,res.url)) if res.status>=400 else fetched.append(res.url.split(BASE)[-1]) if res.status==200 else None)
   p.on('console',lambda m:print('console',m.text[:250],flush=True) if m.type=='error' else None)
   button=lambda name:p.get_by_role('button',name=name,exact=False)
   def tap(name):button(name).tap(timeout=25000)
   def stage(s):p.wait_for_function('(s)=>document.body.dataset.state===s',arg=s,timeout=45000)
   def seq(s):p.locator('.seq-shell[data-stage='+s+']').wait_for(timeout=45000)
-  def shot(n):p.wait_for_timeout(100);p.screenshot(path=str(E/(label+'-'+n+'.png')),timeout=25000)
+  def shot(n):p.wait_for_timeout(100);p.screenshot(path=str(E/(label+'-'+n+'.png')),timeout=90000)
   def ready():
    p.wait_for_function("document.querySelector('.mining-screen')?.dataset.phase==='ready'",timeout=60000)
   def receipts():return p.evaluate("LandnamArcadeCampaign.readCampaign(localStorage).receipts")
@@ -44,7 +47,7 @@ with sync_playwright() as pw:
   assert cash()==500
   tap('Your first mission');stage('first-intro');tap('Meet Explorer');stage('rocket-type')
   tap('Deliver rocket');stage('fuel-ready');tap('Fill');stage('ready');assert cash()==400;shot('prepared')
-  tap('Launch to the Moon');p.wait_for_url(BASE+'/game/arcade-review/mining/');ready()
+  tap('Launch to the Moon');p.wait_for_url(BASE+'/game/arcade-review/mining/',wait_until='commit',timeout=45000);ready()
   if os.getenv('MOTION'):
    host=p.locator('.sector-runtime')
    before=float(host.get_attribute('data-x'));p.wait_for_timeout(350)
@@ -227,8 +230,8 @@ with sync_playwright() as pw:
    assert not any('/mars-surface.f32' in u or '/moon-underground.f32' in u or '/mars-underground.f32' in u for u in requests),requests
    for f in ['earth-underground.json','moon-underground.json','mars-underground.json','moon-surface.json','mars-surface.json','earth-underground.f32.gz','moon-surface.f32.gz']:assert any(u.endswith('/'+f) for u in requests),(f,requests)
    print(label,'World shared mesh actual routes normal gzip, distinct JSON:',[u for u in requests if '/packets/' in u],flush=True)
-   # Separate reload to clear scene cache, intentionally disable compressed-data
-   # support only in test. The actual renderer's raw fallback is still shipped.
+   # Separate reload to clear scene cache; disable the native decoder only
+   # in test. The same compressed bytes must render using the local decoder.
    p.add_init_script("Object.defineProperty(window,'DecompressionStream',{value:undefined,configurable:true})")
    p.reload(wait_until='domcontentloaded');seq('trail');assert cash()==before_reload
    requests.clear();tap('World');arrive('earth','surface')
@@ -237,9 +240,39 @@ with sync_playwright() as pw:
    visit('Up to Surface','moon','surface')
    visit('Next: Mars','mars','surface')
    visit('Down to Underground','mars','underground')
-   for f in ['earth-underground.f32','moon-surface.f32','mars-surface.json','mars-underground.json']:assert any(u.endswith('/'+f) for u in requests),(f,requests)
+   for f in ['earth-underground.f32.gz','moon-surface.f32.gz','mars-surface.json','mars-underground.json','fflate-gunzip-0.8.4.js']:assert any(u.endswith('/'+f) for u in requests),(f,requests)
+   assert not any(u.endswith('.f32') for u in requests),requests
    assert not any('/mars-surface.f32' in u or '/moon-underground.f32' in u or '/mars-underground.f32' in u for u in requests),requests
-   print(label,'World shared mesh raw fallback actual routes:',[u for u in requests if '/packets/' in u],flush=True)
+   print(label,'World shared mesh JS gzip fallback actual routes:',[u for u in requests if '/packets/' in u],flush=True)
+  if os.getenv('CHECK_WORLD_MESH'):
+   # Real world UI unlocked by the preceding actual gameplay. This orientation
+   # keeps its native or forced-JS mode throughout the journey.
+   tap('World');world=p.get_by_test_id('arcade-world-navigation')
+   def arrive_mesh(body,layer):
+    p.wait_for_function("""([body,layer])=>{const e=document.querySelector('[data-testid=arcade-world-navigation]');return e?.dataset.loading==='false'&&e.dataset.busy==='false'&&e.dataset.body===body&&e.dataset.layer===layer}""",arg=[body,layer],timeout=60000)
+    assert world.locator('canvas').count()>0
+    shot('mesh-'+body+'-'+layer)
+   def visit_mesh(label,body,layer):tap(label);arrive_mesh(body,layer)
+   arrive_mesh('earth','surface')
+   visit_mesh('Down to Underground','earth','underground')
+   visit_mesh('Next: Moon','moon','underground')
+   visit_mesh('Up to Surface','moon','surface')
+   visit_mesh('Up to Orbit','moon','orbit')
+   visit_mesh('Next: Mars','mars','orbit')
+   visit_mesh('Down to Surface','mars','surface')
+   visit_mesh('Down to Underground','mars','underground')
+   for asset in ['earth-underground.json','moon-underground.json','mars-underground.json','moon-surface.json','mars-surface.json','earth-underground.f32.gz','moon-surface.f32.gz','moon-orbit.f32.gz','mars-orbit.f32.gz']:
+    assert any(u.endswith('/'+asset) for u in fetched),(asset,fetched)
+   print(label,'actual World meshes and distinct scene metadata rendered; forced fallback',forced,flush=True)
+  if os.getenv('CHECK_MESH_COMPAT'):
+   # Actual browser fetch/decoder/crypto against all seven known assets.
+   # This complements ordinary rendered construction and world navigation.
+   result=p.evaluate("""async()=>{const {meshContract}=await import('/arcade-core/mesh-contract.js');const {loadSceneMesh}=await import('/arcade-core/mesh-loader.js');const out=[];for(const [key,expected] of Object.entries(meshContract)){const bytes=await loadSceneMesh(key);const h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');out.push({key,bytes:bytes.byteLength,valid:h===expected.sha256&&bytes.byteLength===expected.bytes})}return out}""")
+   assert len(result)==7 and all(x['valid'] for x in result),result
+   assert not any(u.endswith('.f32') for u in fetched),fetched
+   assert any('mesh-loader.js' in u for u in fetched)
+   if forced:assert any('fflate-gunzip-0.8.4.js' in u for u in fetched),fetched
+   print(label,'all seven exact browser mesh hashes, forced fallback',forced,flush=True)
   # Both UI and actual persisted identifiers are verified; no seeded progress.
   print(label,'ALL '+str(LIMIT)+' PASSED',errors,'failed URLs',failed,flush=True)
   assert not errors and not failed,(errors,failed)

@@ -34,9 +34,11 @@ with sync_playwright() as pw:
  visit('Up to Surface','moon','surface')
  visit('Next: Mars','mars','surface')
  visit('Down to Underground','mars','underground')
- suffix='.f32.gz' if mode=='gzip' else '.f32'
+ suffix='.f32.gz'
  for f in ['earth-underground.json','moon-underground.json','mars-underground.json','moon-surface.json','mars-surface.json','earth-underground'+suffix,'moon-surface'+suffix]:assert any(u.endswith('/'+f) for u in requests),(f,requests)
  assert not any('/mars-surface.f32' in u or '/moon-underground.f32' in u or '/mars-underground.f32' in u for u in requests),requests
+ assert not any(u.endswith('.f32') for u in requests),requests
+ if mode=='raw':assert any(u.endswith('/fflate-gunzip-0.8.4.js') for u in requests),requests
  assert not errors and not failed,(errors,failed)
  print('PASS',mode,'actual normal UI Earth/Moon/Mars surface+underground, distinct JSON, shared vertex requests, no 404/pageerror',json.dumps([u for u in requests if '/packets/' in u]),flush=True)
  c.close();b.close()
