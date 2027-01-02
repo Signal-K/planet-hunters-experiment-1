@@ -1,9 +1,10 @@
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {LEVEL_IDS,compileLevel} from './src/level-compiler.mjs';
+import {readLevel} from './src/read-level.mjs';
 const root=new URL('../',import.meta.url);
 const meta=JSON.parse(readFileSync(new URL('./src/mission-presentation.json',import.meta.url)));
-const missions=LEVEL_IDS.map(id=>compileLevel(JSON.parse(readFileSync(new URL('content/levels/'+id+'.json',root))),meta[id]));
+const missions=LEVEL_IDS.map(id=>compileLevel(readLevel(root,id),meta[id]));
 const template=readFileSync(new URL('./src/campaign-model.js',import.meta.url),'utf8');
 const marker='/* TAKEON_COMPILED_LEVELS */ null';
 if(template.split(marker).length!==2)throw Error('Campaign template must contain exactly one level marker');

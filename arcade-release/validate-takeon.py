@@ -7,6 +7,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parent.parent
 pin=json.loads((root/'project.takeon.json').read_text())['module']
 def validate(source,go):
+    subprocess.run(['node',str(root/'arcade-release/sync-ssjson-levels.mjs'),'--check'],check=True)
     source=source.resolve(); g=source/'go'
     digest=hashlib.sha256()
     for f in sorted([*g.glob('authoring/*.go'),*g.glob('editor/*.go'),g/'system_manifest.go',g/'shared_contract.go']):

@@ -1,0 +1,10 @@
+import { syncLevelMirrors } from './src/read-level.mjs';
+import {readLevel} from './src/read-level.mjs';
+import {LEVEL_IDS,compileLevel} from './src/level-compiler.mjs';
+import {readFileSync} from 'node:fs';
+const mode=process.argv[2];if(!['--check','--write'].includes(mode))throw Error('Use --check or --write');
+const root=new URL('../',import.meta.url);
+const meta=JSON.parse(readFileSync(new URL('./src/mission-presentation.json',import.meta.url)));
+for(const id of LEVEL_IDS)compileLevel(readLevel(root,id),meta[id]);
+syncLevelMirrors(root,LEVEL_IDS,{write:mode==='--write'});
+console.log('SSJSON source and legacy compatibility mirrors agree for all six levels');

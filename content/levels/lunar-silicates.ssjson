@@ -1,0 +1,115 @@
+# KES-589: authoritative level wrapper; legacy runtime payload unchanged.
+# The .json companion is a generated compatibility mirror for the old TakeOn scanner.
+{
+  "$format": "ssjson/0.1",
+  "id": "lunar-silicates",
+  "kind": "level",
+  "runtime": {
+    "id": "lunar-silicates",
+    "sceneId": "moon-mining",
+    "actions": [
+      {
+        "operation": "configure-mining",
+        "parameters": {
+          "rocket": "explorer",
+          "palette": "stony",
+          "terrain": "Rocky crater",
+          "speed": 39,
+          "steering": 104,
+          "gap": 170,
+          "laserTier": 1,
+          "charges": 13,
+          "seed": 432,
+          "descent": 0.72,
+          "hasDescent": true,
+          "drift": 0,
+          "hasDrift": false
+        }
+      },
+      {
+        "operation": "ore-type",
+        "parameters": {
+          "material": "silicon"
+        }
+      },
+      {
+        "operation": "ore-type",
+        "parameters": {
+          "material": "iron"
+        }
+      },
+      {
+        "operation": "ore-type",
+        "parameters": {
+          "material": "aluminium"
+        }
+      },
+      {
+        "operation": "ore-type",
+        "parameters": {
+          "material": "cobalt"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "silicon"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "iron"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "silicon"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "aluminium"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "silicon"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "silicon"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "iron"
+        }
+      },
+      {
+        "operation": "ore-goal",
+        "parameters": {
+          "material": "silicon",
+          "quantity": 3
+        }
+      },
+      {
+        "operation": "ore-goal",
+        "parameters": {
+          "material": "iron",
+          "quantity": 1
+        }
+      },
+      {
+        "operation": "return-haul",
+        "parameters": {}
+      }
+    ]
+  }
+}

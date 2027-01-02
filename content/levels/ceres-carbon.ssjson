@@ -1,0 +1,109 @@
+# KES-589: authoritative level wrapper; legacy runtime payload unchanged.
+# The .json companion is a generated compatibility mirror for the old TakeOn scanner.
+{
+  "$format": "ssjson/0.1",
+  "id": "ceres-carbon",
+  "kind": "level",
+  "runtime": {
+    "id": "ceres-carbon",
+    "sceneId": "ceres-mining",
+    "actions": [
+      {
+        "operation": "configure-mining",
+        "parameters": {
+          "rocket": "prospector",
+          "palette": "bennu",
+          "terrain": "Dark rubble",
+          "speed": 61,
+          "steering": 120,
+          "gap": 215,
+          "laserTier": 2,
+          "charges": 17,
+          "seed": 311,
+          "drift": -60,
+          "descent": 0,
+          "hasDescent": false,
+          "hasDrift": true
+        }
+      },
+      {
+        "operation": "ore-type",
+        "parameters": {
+          "material": "carbon"
+        }
+      },
+      {
+        "operation": "ore-type",
+        "parameters": {
+          "material": "ice"
+        }
+      },
+      {
+        "operation": "ore-type",
+        "parameters": {
+          "material": "nickel"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "carbon"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "ice"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "carbon"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "nickel"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "carbon"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "ice"
+        }
+      },
+      {
+        "operation": "ore-lead",
+        "parameters": {
+          "material": "carbon"
+        }
+      },
+      {
+        "operation": "ore-goal",
+        "parameters": {
+          "material": "carbon",
+          "quantity": 3
+        }
+      },
+      {
+        "operation": "ore-goal",
+        "parameters": {
+          "material": "ice",
+          "quantity": 1
+        }
+      },
+      {
+        "operation": "return-haul",
+        "parameters": {}
+      }
+    ]
+  }
+}

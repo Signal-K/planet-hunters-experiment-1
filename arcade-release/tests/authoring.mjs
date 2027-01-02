@@ -1,9 +1,10 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {compileLevel,LEVEL_IDS} from '../src/level-compiler.mjs';
+import {readLevel} from '../src/read-level.mjs';
 const root=new URL('../../',import.meta.url);
 const meta=JSON.parse(readFileSync(new URL('arcade-release/src/mission-presentation.json',root)));
-const file=id=>JSON.parse(readFileSync(new URL('content/levels/'+id+'.json',root)));
+const file=id=>readLevel(root,id);
 for(const id of LEVEL_IDS) assert.equal(compileLevel(file(id),meta[id]).id,id);
 const id=LEVEL_IDS[0], original=file(id),test=(change,regex)=>{const f=structuredClone(original);change(f);assert.throws(()=>compileLevel(f,meta[id]),regex)};
 const f=structuredClone(original);f.actions.find(a=>a.operation==='ore-goal').parameters.quantity=3;assert.equal(compileLevel(f,meta[id]).goal.iron,3);
